@@ -16,11 +16,11 @@
 // tunnel walls / soffit / street canopy for exits.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=bdb557c';
-import { CELL } from '../world.js?v=bdb557c';
-import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=bdb557c';
-import { styleOf } from './styles.js?v=bdb557c';
-import { KELVIN } from './kit.js?v=bdb557c';
+import { GeoBatch } from '../../render/geobatch.js?v=e3de39b';
+import { CELL } from '../world.js?v=e3de39b';
+import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=e3de39b';
+import { styleOf } from './styles.js?v=e3de39b';
+import { KELVIN } from './kit.js?v=e3de39b';
 
 const STEP = 0.4;   // chain pitch along the step path (m)
 const SPEED = 0.5;  // m/s (= world.conveyor)

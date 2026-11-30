@@ -6,10 +6,10 @@
 // Pose parameters are smoothed here (only for visible agents).
 // =============================================================================
 import * as THREE from 'three';
-import { buildHuman, buildBlob } from './humanGeo.js?v=bdb557c';
-import { makeHumanMaterial, makeBlobMaterial, INSTANCE_ATTRS } from './humanMat.js?v=bdb557c';
-import { POSE, MODE } from './sim.js?v=bdb557c';
-import { BIT } from './looks.js?v=bdb557c';
+import { buildHuman, buildBlob } from './humanGeo.js?v=e3de39b';
+import { makeHumanMaterial, makeBlobMaterial, INSTANCE_ATTRS } from './humanMat.js?v=e3de39b';
+import { POSE, MODE } from './sim.js?v=e3de39b';
+import { BIT } from './looks.js?v=e3de39b';
 
 const LOD_CAP = [180, 500, 1200];
 const FADE_CAP = [48, 96, 192]; // alpha-blended set for agents that are fading in / out

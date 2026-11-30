@@ -19,7 +19,7 @@
 // ?nofade restores v23 exactly (nothing is marked, the hook adds nothing, the governors use the old limits).
 // =============================================================================
 import * as THREE from 'three';
-import { params } from '../core/params.js?v=bdb557c';
+import { params } from '../core/params.js?v=e3de39b';
 
 export const FADE_ON = !params.has('nofade');
 export const INT_ON = FADE_ON && !params.has('noint');   // ?noint: shop interiors share the detail class (the first v24 build), for before / after pictures

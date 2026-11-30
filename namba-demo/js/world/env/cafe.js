@@ -10,11 +10,11 @@
 //
 // Contract: calls S.service('barista', order, staff)  ->  ctx.counters (see notes/v2-shops.md).
 // =============================================================================
-import { mix, WHITE } from './kit.js?v=bdb557c';
-import { MENU } from './catalog.js?v=bdb557c';
-import { hash } from '../../core/rng.js?v=bdb557c';
-import { foodItem, aFrame, queuePoints } from './shopbuild.js?v=bdb557c';
-import { WOOD, WOODS, FABRIC, GREENS, POTS, frameOf, obox, chair, barStool, sofa, armchair, cushion, roundTable, squareTable, cup, glass, laptop, book, plantPot, hangingPlant, pendant, globeLamp } from './furnish.js?v=bdb557c';
+import { mix, WHITE } from './kit.js?v=e3de39b';
+import { MENU } from './catalog.js?v=e3de39b';
+import { hash } from '../../core/rng.js?v=e3de39b';
+import { foodItem, aFrame, queuePoints } from './shopbuild.js?v=e3de39b';
+import { WOOD, WOODS, FABRIC, GREENS, POTS, frameOf, obox, chair, barStool, sofa, armchair, cushion, roundTable, squareTable, cup, glass, laptop, book, plantPot, hangingPlant, pendant, globeLamp } from './furnish.js?v=e3de39b';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

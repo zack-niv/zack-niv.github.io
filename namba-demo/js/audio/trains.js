@@ -15,9 +15,9 @@
 // train:approach {etaSec|eta} / train:arrive / train:closing / train:depart,
 // with our own bilingual announcements (phrases.js).
 // =============================================================================
-import { LAYOUT, LEVELS } from '../world/layout.js?v=bdb557c';
-import { approach, arrival, doorsClosing, departure, firstSentences } from './phrases.js?v=bdb557c';
-import { platformGain, platformOf } from './zones.js?v=bdb557c';
+import { LAYOUT, LEVELS } from '../world/layout.js?v=e3de39b';
+import { approach, arrival, doorsClosing, departure, firstSentences } from './phrases.js?v=e3de39b';
+import { platformGain, platformOf } from './zones.js?v=e3de39b';
 
 const MEL = { midosuji: 'mel:midosuji', sennichimae: 'mel:sennichimae' };
 const V0 = 16, TB = 14; // fallback: m/s entry speed, braking time (s)

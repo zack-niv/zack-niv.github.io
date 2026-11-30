@@ -40,13 +40,13 @@
 //   the 240 s cap is only a never-stall guard and logs 'story:timer'. Every beat logs 'story:beat' {id, why}.)
 //   question or the café counter); its words fit the why. The offer closes any open question (no stale chips).
 // =============================================================================
-import { AYA, TUTORIAL, DEMO, ERRAND_DRINK, ERRAND_DRINK_V22, UPGRADE, LATTE_REFUSABLE } from './script.js?v=bdb557c';
-import { businessBySlot } from '../world/directory.js?v=bdb557c';
-import { LEVEL_ORDER, LAYOUT, rampEnds } from '../world/layout.js?v=bdb557c';
-import { params } from '../core/params.js?v=bdb557c';
-import { missionScore, START_PTS, SEATS_PTS, COFFEE_PTS } from './mission.js?v=bdb557c';
-import { Aya } from './aya.js?v=bdb557c';
-import { Tutorial } from './tutorial.js?v=bdb557c';
+import { AYA, TUTORIAL, DEMO, ERRAND_DRINK, ERRAND_DRINK_V22, UPGRADE, LATTE_REFUSABLE } from './script.js?v=e3de39b';
+import { businessBySlot } from '../world/directory.js?v=e3de39b';
+import { LEVEL_ORDER, LAYOUT, rampEnds } from '../world/layout.js?v=e3de39b';
+import { params } from '../core/params.js?v=e3de39b';
+import { missionScore, START_PTS, SEATS_PTS, COFFEE_PTS } from './mission.js?v=e3de39b';
+import { Aya } from './aya.js?v=e3de39b';
+import { Tutorial } from './tutorial.js?v=e3de39b';
 
 // =============================================================================
 // v24 (Aya pacing): PacedAya = the v9 outbox with the turn-taking rules of a friend who types with her thumbs.

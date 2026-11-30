@@ -7,8 +7,8 @@
 // node, computed by reverse Dijkstra; agents descend it. Fields are cached by
 // key, so a few dozen shared destinations serve thousands of agents.
 // =============================================================================
-import { CELL } from './world.js?v=bdb557c';
-import { LEVELS, rampLength, rampEnds } from './layout.js?v=bdb557c';
+import { CELL } from './world.js?v=e3de39b';
+import { LEVELS, rampLength, rampEnds } from './layout.js?v=e3de39b';
 
 export class Nav {
   constructor(world) {
