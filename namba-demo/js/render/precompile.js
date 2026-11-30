@@ -15,7 +15,7 @@
 // (no re-parenting, nothing in the scene graph changes).
 // =============================================================================
 import * as THREE from 'three';
-import { LEVEL_ORDER } from '../world/layout.js?v=e3de39b';
+import { LEVEL_ORDER } from '../world/layout.js?v=91eb6d6';
 
 function proxy(list) { const g = new THREE.Group(); g.children = list; return g; }
 

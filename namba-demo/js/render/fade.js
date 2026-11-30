@@ -19,7 +19,7 @@
 // ?nofade restores v23 exactly (nothing is marked, the hook adds nothing, the governors use the old limits).
 // =============================================================================
 import * as THREE from 'three';
-import { params } from '../core/params.js?v=e3de39b';
+import { params } from '../core/params.js?v=91eb6d6';
 
 export const FADE_ON = !params.has('nofade');
 // ?noint: shop interiors appear and vanish instantly (v23); without it they dissolve in and out over time (see world/shops.js)

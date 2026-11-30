@@ -17,14 +17,14 @@
 //   ctx.phone.stats()            (guarded; own fallbacks computed here)
 // Emits 'demo:arrive' and 'demo:end'.
 // =============================================================================
-import { businessBySlot } from '../world/directory.js?v=e3de39b';
-import { params } from '../core/params.js?v=e3de39b';
-import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT } from './script.js?v=e3de39b';
-import { Story } from './story.js?v=e3de39b';
-import { makeLook, BIT } from '../npc/looks.js?v=e3de39b';
-import { showEndCard } from './endcard.js?v=e3de39b';
-import { newMission } from './mission.js?v=e3de39b';
-import { playLunch } from './lunch.js?v=e3de39b';
+import { businessBySlot } from '../world/directory.js?v=91eb6d6';
+import { params } from '../core/params.js?v=91eb6d6';
+import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT } from './script.js?v=91eb6d6';
+import { Story } from './story.js?v=91eb6d6';
+import { makeLook, BIT } from '../npc/looks.js?v=91eb6d6';
+import { showEndCard } from './endcard.js?v=91eb6d6';
+import { newMission } from './mission.js?v=91eb6d6';
+import { playLunch } from './lunch.js?v=91eb6d6';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
