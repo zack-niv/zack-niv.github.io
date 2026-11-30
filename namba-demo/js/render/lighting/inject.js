@@ -8,7 +8,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=bdb557c';
-import { fadePatch, fadeKey } from '../fade.js?v=bdb557c';
+import { fadePatch, fadeKey, markFade, INT_ON, intBucket } from '../fade.js?v=bdb557c';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
 export const NB_DYN = 4; // real specular fixtures per fragment (8 unrolled GGX evaluations made every lit program slow to compile)
@@ -213,10 +213,29 @@ function fixVertex(shader) {
   shader.vertexShader = head + vs.slice(decl);
 }
 
+// v24: per-material variants for shop interiors (same shared env_* material, own dissolve class). One cached clone per source material.
+// The clone shares maps and, through the copied user hook and cache key, the same shader program: no new programs, no new draw calls.
+const userHooks = new WeakMap();
+const intVariants = new Map();
+export function interiorVariant(m, radius) {
+  if (!INT_ON || !m || Array.isArray(m) || !m.isMaterial) return m;
+  if (m.userData && m.userData.nbIntOf) return m;
+  const b = intBucket(radius || 0), key = m.uuid + '#' + b;
+  let v = intVariants.get(key);
+  if (!v) {
+    v = m.clone();
+    v.name = m.name;
+    const h = userHooks.get(m); if (h) userHooks.set(v, h);
+    if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) v.customProgramCacheKey = m.customProgramCacheKey;
+    v.userData = Object.assign({}, m.userData, { nbIntOf: m.name || true, nbIntB: b, nbFlags: 0, nbFade: undefined, nbKeyWrapped: !!(m.userData && m.userData.nbKeyWrapped) });
+    markFade(v, 'I' + b);
+    intVariants.set(key, v);
+  }
+  return v;
+}
 let installed = false;
 export function installMaterialHook() {
   if (installed) return; installed = true;
-  const userHooks = new WeakMap();
   const P = THREE.Material.prototype;
   function nbHook(shader, renderer) {
     // re-entrancy guard: a builder hook that chains to the "previous"

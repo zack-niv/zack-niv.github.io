@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { BUSINESSES, isOpen } from './directory.js?v=bdb557c';
 import { LAYOUT, LEVELS } from './layout.js?v=bdb557c';
 import { GeoBatch } from '../render/geobatch.js?v=bdb557c';
+import { interiorVariant } from '../render/lighting/inject.js?v=bdb557c';
 import { Atlas } from './env/atlas.js?v=bdb557c';
 import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=bdb557c';
 import { ShopCtx } from './env/shopctx.js?v=bdb557c';
@@ -256,7 +257,8 @@ export class Shops {
       const group = new THREE.Group();
       group.name = 'shop:' + S.slot.id;
       group.userData.chunk = { level: rec.level, x: S.cx, z: S.cz, r: Math.hypot(S.W, S.D) / 2 + 1 };
-      for (const m of gb.build(ctx.materials, { name: 'shop' })) { m.receiveShadow = false; group.add(m); }
+      // v24: interiors use their own dissolve class (render/fade.js 'i'): they are hidden at a fixed distance below, so they must be gone before it
+      for (const m of gb.build(ctx.materials, { name: 'shop' })) { m.receiveShadow = false; m.material = interiorVariant(m.material, group.userData.chunk.r); group.add(m); }
       // visible straight away when in range (the 0.2 s distance pass would otherwise leave it empty for a few frames)
       { const b = ctx.player && ctx.player.body, cam = b ? { x: b.x, y: (b.y || 0) + 1.6, z: b.z } : ctx.engine.camera.position, far = ctx.engine.qualityName === 'low' ? 30 : 46;
         const dx = rec.cx - cam.x, dy = (rec.y - cam.y) * 3, dz = rec.cz - cam.z; group.visible = dx * dx + dy * dy + dz * dz < far * far; }

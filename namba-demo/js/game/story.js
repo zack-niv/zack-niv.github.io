@@ -250,7 +250,8 @@ class PacedAya extends Aya {
         if (c.direct && !c.restored) this._park();                         // R4: it comes back after this one
         else { this.open = null; this.ctx.events.emit('aya:closed', { msgId: o.msg.id, reason: c.supersede ? 'moot: superseded by the plan' : 'superseded' }); if (o.onExpire) { try { o.onExpire(); } catch (e) { console.error('[aya] expire', e); } } }
       }
-      this.open = c.restored ? Object.assign({}, c.restored, { alias: m.id, t: this.t, at: this.at })
+      // (a re-asked question has had its nudge: "so, are you coming?" IS the nudge)
+      this.open = c.restored ? Object.assign({}, c.restored, { alias: m.id, t: this.t, at: this.at, nudged: true, nudgeAt: this.at })
         : { msg: m, onReply: c.onReply, onExpire: c.onExpire, onTimeout: c.onTimeout, patience: c.patience, nudge: c.nudge, valid: c.valid, lapse: c.lapse, t: this.t, at: this.at };
     }
     // (v24: a statement NEVER closes the open question: v9's "a new topic closes the old question" is what took the pills away)

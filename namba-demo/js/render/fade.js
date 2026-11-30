@@ -22,8 +22,9 @@ import * as THREE from 'three';
 import { params } from '../core/params.js?v=bdb557c';
 
 export const FADE_ON = !params.has('nofade');
+export const INT_ON = FADE_ON && !params.has('noint');   // ?noint: shop interiors share the detail class (the first v24 build), for before / after pictures
 const far = new THREE.Vector2(1e6, 1e6 + 1);   // "never fades" until a governor sets real numbers
-export const FADE = { d: { value: far.clone() }, s: { value: far.clone() }, p: { value: far.clone() } };
+export const FADE = { d: { value: far.clone() }, s: { value: far.clone() }, p: { value: far.clone() }, i0: { value: far.clone() }, i1: { value: far.clone() }, i2: { value: far.clone() }, n: { value: far.clone() } };
 
 const VS_PARS = 'varying vec3 vNbMv;';
 const FS_PARS = 'varying vec3 vNbMv;\nuniform vec2 nbFade;';
@@ -42,18 +43,28 @@ const FS_FOG = /* glsl */`
 #endif
 `;
 
+// Every plain lit / basic material whose program key is the shared prototype key gets the dissolve code in its shader, marked or not (unmarked ones
+// read the 'n' range, which never fades): marked and unmarked materials with the same features then share ONE program, so v24 compiles no more
+// programs than v23. Materials with a builder-set cache key only get it once marked (their key is wrapped at that moment).
+const plain = (m) => !!(m && m.userData && (m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial));
+const ownKey = (m) => Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey');
+
 // A material is marked with the KIND of use that needs the dissolve; the class that sets its range follows from all kinds seen so far
 // (the same library material can be used by several chunk types, and its range must match the strictest cull that can hide it):
 //   'S' shell: the material is on the shell list (floors, walls, ceilings, lights): hidden only beyond the shell distance  -> class s
 //   'D' detail: used by a normal chunk (props, shop fronts, signs, kit): hidden at the detail distance                      -> class d
 //   'B' structure: used by a very wide chunk (track / platform structure), which is culled at the shell distance             -> class s, unless also D
 //   'P' people: far crowd instances                                                                                         -> class p
+//   'I0','I1','I2' interior: the per-material variant a shop interior of that radius bucket uses (inject.js interiorVariant); fades before the interior's own hide distance -> class i0..i2
 // The shader reads its range through a getter on material.userData.nbFade, so a class that changes later needs no recompile.
-const CLASS = (f) => (f & 8 ? 'p' : f & 1 ? 's' : f & 2 ? 'd' : 's');
+// interior radius buckets: r <= 8 / <= 12 / larger (max 15.5): each has its own end, far - bucket radius, so its nearest point is already gone when world/shops.js hides it (centre `far` away)
+export const INT_RMAX = [8, 12, 15.5];
+export const intBucket = (r) => (r <= INT_RMAX[0] ? 0 : r <= INT_RMAX[1] ? 1 : 2);
+const CLASS = (f) => (f & 8 ? 'p' : f & 16 ? 'i0' : f & 32 ? 'i1' : f & 64 ? 'i2' : f & 1 ? 's' : f & 2 ? 'd' : 's');
 export function markFade(m, kind) {
   if (!FADE_ON || !m || !m.userData) return false;
   if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return false;
-  const bit = kind === 'S' ? 1 : kind === 'D' ? 2 : kind === 'P' ? 8 : 4;
+  const bit = kind === 'S' ? 1 : kind === 'D' ? 2 : kind === 'P' ? 8 : kind === 'I0' ? 16 : kind === 'I1' ? 32 : kind === 'I2' ? 64 : 4;
   const had = m.userData.nbFlags || 0;
   if (had & bit) return false;
   m.userData.nbFlags = had | bit;
@@ -65,14 +76,14 @@ export function markFade(m, kind) {
     const f = m.customProgramCacheKey;
     m.customProgramCacheKey = function () { return f.call(this) + '|nbf'; };
   }
-  m.needsUpdate = true;
+  if (ownKey(m)) m.needsUpdate = true;   // its key just changed; prototype-key materials had the dissolve code from the start
   return true;
 }
-export function fadeKey(m) { return FADE_ON && m.userData && m.userData.nbFade ? '|nbf' : ''; }
+export function fadeKey(m) { return FADE_ON && plain(m) ? '|nbf' : ''; }
 
 // called from the material hook (before the builder's own onBeforeCompile); leaves the shader alone when it cannot be done safely
 export function fadePatch(m, sh) {
-  const cls = FADE_ON && m.userData && m.userData.nbFade;
+  const cls = FADE_ON && plain(m) && (m.userData.nbFade || (ownKey(m) ? null : 'n'));
   if (!cls) return;
   let vs = sh.vertexShader, fs = sh.fragmentShader;
   if (!vs.includes('#include <common>') || !vs.includes('#include <project_vertex>') || !fs.includes('#include <common>') || !fs.includes('#include <clipping_planes_fragment>')) return;
@@ -80,5 +91,5 @@ export function fadePatch(m, sh) {
   fs = fs.replace('#include <common>', '#include <common>\n' + FS_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FS_BODY);
   if (FADE_HAZE > 0 && fs.includes('#include <fog_fragment>')) fs = fs.replace('#include <fog_fragment>', '#include <fog_fragment>\n' + FS_FOG);
   sh.vertexShader = vs; sh.fragmentShader = fs;
-  sh.uniforms.nbFade = { get value() { return (FADE[m.userData.nbFade] || FADE.d).value; } };
+  sh.uniforms.nbFade = { get value() { return (FADE[m.userData.nbFade || 'n'] || FADE.n).value; } };
 }

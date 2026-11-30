@@ -32,7 +32,7 @@ import { params } from '../core/params.js?v=bdb557c';
 import { QUALITY_ORDER } from '../core/engine.js?v=bdb557c';
 import * as visFan from './visfan.js?v=bdb557c';
 import { clipIntrusions } from './intrusions.js?v=bdb557c';
-import { FADE, FADE_ON, markFade } from './fade.js?v=bdb557c';
+import { FADE, FADE_ON, INT_ON, INT_RMAX, intBucket, markFade } from './fade.js?v=bdb557c';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)
@@ -77,6 +77,7 @@ export function drsGovern(st, in_) {
 const FADE_BAND_D = 0.4;     // detail class: the dissolve starts at (1 - this) x the limit (28 m limit: dissolve 17 to 28 m: ~8 s of walking at 1.4 m/s)
 const FADE_BAND_S = 0.4;     // shell class: same fraction of the shell distance (110 m: 66 to 110 m, where the haze is already thickening)
 const FADE_BIG_R = 100;      // chunks wider than this (the track / platform structure chunks, r 132..240) are STRUCTURE: all their materials use the shell fade and the shell limit, as the shell does for floors and walls
+// shop interiors are hidden by world/shops.js when their CENTRE is `far` away (30 low tier, 46 otherwise), so their own dissolve must end that much minus their radius (fade.js INT_RMAX buckets)
 const FADE_PAD = 1.5;        // m: chunk centres sit at floor + 3 and the chunk radius is approximate, so cull this far beyond the band end
 // v24 distance governor (?v23dist = the call-count rule above). The lateness signal is the share of frames that missed a refresh; the
 // resolution governor (drsGovern) steps down at GOV_DOWN_AT 0.25, so distance gives way first (0.18) and only grows back when the
@@ -92,6 +93,7 @@ const DIST_LOCK_MAX = 48;
 const DIST_CEIL = 2.2;       // hard draw-call ceiling = this x callBudget: above it the distance shrinks whatever the frame times say
 const DIST_EASE = 1.2;       // 1/s: the applied distScale follows its target smoothly, so the dissolve band slides instead of jumping
 
+const _v = new THREE.Vector3();
 const FAN = visFan.FAN;
 const HOLD = 0.45;       // seconds an occluded chunk stays on
 const OPEN_CELL = 4;     // opening clustering (m)
@@ -196,12 +198,23 @@ export class Visibility {
         if (!rec) {
           const c = o.userData.chunk;
           const r = c.r || 40;
-          rec = { g: o, level: lv, x: c.x, z: c.z, r, re: Math.min(r, r * 0.8 + 2), seen: -1e9, los: true, open: true, shown: true, state: FULL, hasShell: false, nk: -1 };
+          rec = { g: o, level: lv, x: c.x, z: c.z, r, re: Math.min(r, r * 0.8 + 2), int: INT_ON && typeof o.name === 'string' && o.name.startsWith('shop:'), seen: -1e9, los: true, open: true, shown: true, state: FULL, hasShell: false, nk: -1 };
         }
         // v24: opt the chunk's materials into the dissolve (class from the same SHELL_RE the shell uses; shell wins when a material is in both)
         if (this.fade && rec.mk !== o.children.length) {
           rec.mk = o.children.length;
-          const re = this._shellRe || SHELL_RE, big = rec.r > FADE_BIG_R && this.shell;
+          const re = this._shellRe || SHELL_RE;
+          // the declared (x, z, r) of a few chunks (platform boards and gantries) is smaller than the geometry in them, which would switch the part
+          // that sticks out off while it is still inside its dissolve band: grow r to cover the real horizontal extent (the culling distance only)
+          o.updateMatrixWorld(true);
+          let need = rec.r;
+          o.traverse(m => {
+            if (!m.isMesh) return;
+            const gg = m.geometry, bb = gg && (gg.boundingBox || (gg.computeBoundingBox(), gg.boundingBox));
+            if (bb && !m.isInstancedMesh && !m.isSkinnedMesh) for (let k = 0; k < 4; k++) { _v.set(k & 1 ? bb.max.x : bb.min.x, 0, k & 2 ? bb.max.z : bb.min.z).applyMatrix4(m.matrixWorld); need = Math.max(need, Math.hypot(_v.x - rec.x, _v.z - rec.z)); }
+          });
+          if (need > rec.r) rec.r = Math.min(need, 400);
+          const big = rec.r > FADE_BIG_R && this.shell;
           o.traverse(m => {
             if (!m.isMesh) return;
             const ms = Array.isArray(m.material) ? m.material : [m.material];
@@ -342,7 +355,10 @@ export class Visibility {
     // that are still visible in the band of the shared material). Ed also honours NEAR_KEEP, as the cull below always did.
     const fadeOn = this.fade;
     const Ed = Math.max(dd, this._nearKeep ? NEAR_KEEP : 0), Es = this.shell ? Math.max(this.shellDist, Ed) : Ed;
+    const farI = this.ctx.engine.qualityName === 'low' ? 30 : 46, Ei = this.fadeIs || (this.fadeIs = [0, 0, 0]);
+    for (let b = 0; b < 3; b++) Ei[b] = Math.max(6, Math.min(Ed, farI - INT_RMAX[b]));
     if (fadeOn) {
+      for (let b = 0; b < 3; b++) FADE['i' + b].value.set(Ei[b] * (1 - FADE_BAND_D), Ei[b]);
       FADE.d.value.set(Ed * (1 - FADE_BAND_D), Ed);
       FADE.s.value.set(Es * (1 - FADE_BAND_S), Es);
       this.fadeD[0] = Ed * (1 - FADE_BAND_D); this.fadeD[1] = Ed; this.fadeS[0] = Es * (1 - FADE_BAND_S); this.fadeS[1] = Es;
@@ -367,7 +383,7 @@ export class Visibility {
           const dx = rec.x - cp.x, dz = rec.z - cp.z, dy = (ly + 3) - cp.y;
           const d = Math.sqrt(dx * dx + dz * dz + dy * dy) - rec.r;
           // small chunks (shops, props, signs) stop reading earlier (v24 dissolve: no, see Ed)
-          let l2 = fadeOn ? (rec.r > FADE_BIG_R && this.shell ? Es : Ed) + FADE_PAD : rec.r < 14 ? lim * 0.6 : lim;
+          let l2 = fadeOn ? (rec.r > FADE_BIG_R && this.shell ? Es : rec.int ? Ei[intBucket(g.userData.chunk.r)] : Ed) + FADE_PAD : rec.r < 14 ? lim * 0.6 : lim;
           if (!fadeOn && this._nearKeep && (isOwn || lv === dest) && l2 < NEAR_KEEP) l2 = NEAR_KEEP;
           // beyond the detail distance a chunk with structural meshes drops to the shell state while inside shellDist
           const far = d > l2;
