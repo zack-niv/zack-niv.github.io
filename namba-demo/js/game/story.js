@@ -73,6 +73,7 @@ class PacedAya extends Aya {
     this.parked = [];              // R4: questions put on hold by a direct question
     this.bursts = [];              // game-time stamps of the bubbles sent (the burst window)
     this._tickN = 0; this._beatSeq = 0; this._lastSayTick = -1; this._lastSayDirect = false; this._direct = 0;
+    this.muted = false;
     this.beatNo = 0; this.beatSent = 0;      // the beat that sent last, and how many bubbles it has sent
   }
   get at() { return this.story.at; }
@@ -86,6 +87,7 @@ class PacedAya extends Aya {
     const msg = typeof m === 'string' ? { text: m } : Object.assign({}, m);
     if (!msg.id) msg.id = `aya_${++this._seq}`;
     msg.from = msg.from || 'Aya';
+    if (this.muted) return msg.id;      // v24: the lunch scene owns the screen: nothing of leg 1 is said (or queued) until leg2Begin
     const direct = opts.direct != null ? !!opts.direct : this._direct > 0;
     // beats: everything said in the same tick (and the same kind) is one beat; {newBeat:true} starts another
     const same = !opts.newBeat && this._lastSayTick === this._tickN && this._lastSayDirect === direct && this._beatSeq > 0;
@@ -109,6 +111,15 @@ class PacedAya extends Aya {
   }
   // a custom send behind the typing beat (the old Lodestone offer): an unprompted one-off
   act(run, o = {}) { super.act(run, o); const it = this.q[this.q.length - 1]; it.beat = ++this._beatSeq; it.direct = false; it.coach = 0; it.qt = this.t; it.typing = clamp(DEMO.typeBase + 0.3, DEMO.typeMin, DEMO.typeMax); }
+  // v24 (arrival): everything of leg 1 that has not been said is DROPPED, not delayed: the outbox, the bubble being typed, any open question (closed as
+  // moot, reason "arrived", pills removed) and anything said until unmute() (leg2Begin)
+  dropAll(reason = 'arrived') {
+    this.q.length = 0; this.parked.length = 0; this.bursts.length = 0;
+    if (this.cur) { this._typing(false); this.cur = null; }
+    this.closeOpen(reason);
+    this.muted = true;
+  }
+  unmute() { this.muted = false; }
   // a statement said inside fn() is a direct answer (a photo answer, the ack to a chip)
   directly(fn) { this._direct++; try { return fn(); } finally { this._direct--; } }
   // the next thing she is going to say is a direct answer: the camera button waits for it
@@ -1066,6 +1077,7 @@ export class Story {
     const m = this.mission, S = m.seats;
     if (!m.leg) { m.leg = 1; this._t1 = this.t; }
     S.seconds = this.t - this._t1; S.left = Math.max(0, S.limit - S.seconds); S.made = S.seconds <= S.limit; m.seconds = S.seconds;
+    this.aya.dropAll('arrived');      // v24: nothing of leg 1 survives the door (the active clock is already held: demo.over)
     m.t1 = Math.round(S.seconds * 10); m.liveScore = START_PTS - m.t1 + (S.made ? SEATS_PTS : 0);      // v22 (amendment 2): the leg's tenths, rounded once
     this.ctx.events.emit('mission:lunch', m);
   }
@@ -1073,12 +1085,16 @@ export class Story {
   leg2Begin() {
     const m = this.mission, E = this.errand, M = AYA.mission, aya = this.aya;
     m.leg = 2; this._t2 = this.t; this.mission.train.seconds = 0;
+    // v24: leg 2's clocks start here (active time), whatever leg 1 or the scene did; her first beat is a direct, prompt one (a train clock is running and she has said nothing)
+    this.aya.unmute();
+    const S2 = this._stall; S2.key = null; S2.n = 0; S2.best = Infinity; S2.tBest = this.at; this._stallT = -1e9; this._helpT = null; this._helpUsed.clear();
+    this._lastCheckT = null; this._checkins = {}; this._atTalk = this.at; this._lastEngageT = null;
     this.game.setQuest('train', 'active', null, true);
     this.ctx.events.emit('mission:leg2', m);
     const fill = (x) => x.replace('{train}', Math.round(DEMO.trainS / 60)).replace('{cafe}', E.name);
     // v24: the lunch beat is over: the train first (cantMove + the gates = one beat), the optional coffee as the next beat (>= quietS later, a question of its own)
-    aya.say(fill(M.cantMove), { wait: 1.2 });
-    aya.say(M.gates, {});
+    aya.say(fill(M.cantMove), { wait: 0.3, direct: true });
+    aya.say(M.gates, { direct: true });
     if (E.slot) {
       aya.say({ id: 'coffee', text: fill(M.coffee.text), place: E.slot, replies: M.coffee.replies }, { newBeat: true, lapse: DEMO.lapseS, valid: () => E.state === 'asked',
         run: () => {

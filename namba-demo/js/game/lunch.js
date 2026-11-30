@@ -10,8 +10,10 @@
 // =============================================================================
 import * as THREE from 'three';
 import { GeoBatch } from '../render/geobatch.js?v=bdb557c';
+import { params } from '../core/params.js?v=bdb557c';
 import { LEVELS } from '../world/layout.js?v=bdb557c';
 
+const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const fmt = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -57,35 +59,43 @@ function pickSeats(ctx, biz) {
 // ---- the set on the counter (a tray, a plate of tempura, a bowl, chopsticks) -----------------------------------------
 // One GeoBatch, existing env materials, vertex colours, no textures. ~290 triangles for both places.
 function buildSet(ctx, level, me, her) {
-  const gb = new GeoBatch(), y = LEVELS[level].y + 1.04, tmp = [];
+  const y = LEVELS[level].y + 1.04, tmp = [], meshes = [], parts = [];
+  const root = ctx.engine.levelRoot(level);
   // 10-sided cylinders (vertex-coloured: GeoBatch.cylinder takes no colour)
-  const cyl = (mat, x, z, r, y0, y1, col) => { const g = new THREE.CylinderGeometry(r, r, y1 - y0, 10, 1); tmp.push(g); gb.geometry(mat, g, new THREE.Matrix4().makeTranslation(x, (y0 + y1) / 2, z), col); };
-  const one = (S, full) => {
+  const cyl = (gb, mat, x, z, r, y0, y1, col) => { const g = new THREE.CylinderGeometry(r, r, y1 - y0, 10, 1); tmp.push(g); gb.geometry(mat, g, new THREE.Matrix4().makeTranslation(x, (y0 + y1) / 2, z), col); };
+  const emit = (gb, name) => { const ms = gb.build(ctx.materials, { name }); for (const m of ms) { m.frustumCulled = false; m.receiveShadow = false; root.add(m); meshes.push(m); } return ms; };
+  // a part is its own tiny batch so the time-lapse can switch it: visible while k < t (hide) or from k >= t (show)
+  const part = (t, show, fn) => { const gb = new GeoBatch(); fn(gb); parts.push({ t, show, ms: emit(gb, 'lunch-part') }); };
+  const base = new GeoBatch();
+  const one = (S, full, hides) => {
     const yaw = S.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;      // forward (toward the counter) and right
     const at = (f, r) => [S.x + fx * f + rx * r, S.z + fz * f + rz * r];
     const rot = Math.atan2(-rz, rx);       // gb.box local x -> world lateral
     const [tx, tz] = at(0.5, 0);
-    gb.box('env_matte', tx, y + 0.006, tz, 0.36, 0.012, 0.25, rot, { col: [0.1, 0.045, 0.035] });                    // lacquer tray
+    base.box('env_matte', tx, y + 0.006, tz, 0.36, 0.012, 0.25, rot, { col: [0.1, 0.045, 0.035] });                    // lacquer tray
     const [px, pz] = at(0.5, -0.03);
-    cyl('env_gloss', px, pz, 0.1, y + 0.012, y + 0.02, [0.96, 0.95, 0.92]);             // plate
+    cyl(base, 'env_gloss', px, pz, 0.1, y + 0.012, y + 0.02, [0.96, 0.95, 0.92]);             // plate
     const n = full ? 4 : 3;
     for (let k = 0; k < n; k++) {
       const [qx, qz] = at(0.5 + (k % 2 ? 0.025 : -0.02), -0.03 + (k - (n - 1) / 2) * 0.045);
-      gb.box('env_matte', qx, y + 0.034, qz, k === 0 ? 0.095 : 0.075, 0.024, 0.032, rot + (k - 1.5) * 0.35, { col: k === 0 ? [0.85, 0.5, 0.16] : [0.9, 0.64, 0.26] });
+      part(hides[k], false, (gb) => gb.box('env_matte', qx, y + 0.034, qz, k === 0 ? 0.095 : 0.075, 0.024, 0.032, rot + (k - 1.5) * 0.35, { col: k === 0 ? [0.85, 0.5, 0.16] : [0.9, 0.64, 0.26] }));
     }
-    if (full) { const [qx, qz] = at(0.5 + 0.08, 0.06); gb.box('env_matte', qx, y + 0.03, qz, 0.03, 0.02, 0.012, rot + 0.5, { col: [0.78, 0.2, 0.1] }); }   // a prawn tail
+    if (full) { const [qx, qz] = at(0.5 + 0.08, 0.06); part(0.15, false, (gb) => gb.box('env_matte', qx, y + 0.03, qz, 0.03, 0.02, 0.012, rot + 0.5, { col: [0.78, 0.2, 0.1] })); }   // a prawn tail
     const [bx, bz] = at(0.55, 0.17);
-    cyl('env_gloss', bx, bz, 0.052, y + 0.012, y + 0.058, [0.4, 0.06, 0.05]);          // rice bowl
-    cyl('env_matte', bx, bz, 0.044, y + 0.0585, y + 0.0605, [0.97, 0.95, 0.9]);           // rice
-    for (const o of [-0.009, 0.009]) { const [cx, cz] = at(0.33, -0.05 + o * 1.4); gb.box('env_wood', cx, y + 0.016, cz, 0.2, 0.006, 0.006, rot + o * 3, { col: [0.62, 0.42, 0.22] }); }   // chopsticks
+    cyl(base, 'env_gloss', bx, bz, 0.052, y + 0.012, y + 0.058, [0.4, 0.06, 0.05]);          // rice bowl
+    cyl(base, 'env_matte', bx, bz, 0.044, y + 0.0585, y + 0.0605, [0.97, 0.95, 0.9]);           // rice
+    // chopsticks: resting in front of the plate, then (last caption) laid across the empty plate
+    part(0.86, false, (gb) => { for (const o of [-0.009, 0.009]) { const [cx, cz] = at(0.33, -0.05 + o * 1.4); gb.box('env_wood', cx, y + 0.016, cz, 0.2, 0.006, 0.006, rot + o * 3, { col: [0.62, 0.42, 0.22] }); } });
+    part(0.86, true, (gb) => { for (const o of [-1, 1]) { const [cx, cz] = at(0.5 + o * 0.012, -0.03); gb.box('env_wood', cx, y + 0.026, cz, 0.21, 0.006, 0.006, rot + o * 0.08, { col: [0.62, 0.42, 0.22] }); } });
   };
-  one(me, true); one(her, false);
-  const meshes = gb.build(ctx.materials, { name: 'lunch-set' });
+  one(me, true, [0.88, 0.75, 0.5, 0.3]);
+  one(her, false, [0.85, 0.55, 0.3]);
+  emit(base, 'lunch-set');
   for (const g of tmp) g.dispose();
-  const grp = { meshes, dispose() { for (const m of meshes) { m.parent && m.parent.remove(m); m.geometry && m.geometry.dispose(); } } };
-  const root = ctx.engine.levelRoot(level);
-  for (const m of meshes) { m.frustumCulled = false; m.receiveShadow = false; root.add(m); }
-  return grp;
+  // k: 0..1 through the time-lapse
+  const apply = (k) => { for (const q of parts) { const v = q.show ? k >= q.t : k < q.t; for (const m of q.ms) if (m.visible !== v) m.visible = v; } };
+  apply(0);
+  return { meshes, apply, dispose() { for (const m of meshes) { m.parent && m.parent.remove(m); m.geometry && m.geometry.dispose(); } } };
 }
 
 // ---- the scene ----------------------------------------------------------------------------------------------------
@@ -101,7 +111,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
   const doAbort = () => { if (S.abort) return; S.abort = true; flush(); };
   const fade = (a, ms) => { try { return hud.fade(a, ms); } catch (e) { return Promise.resolve(); } };
   const log = (e, w) => { console.error('[lunch]', w, e); try { ctx.errors.push(`lunch ${w}: ${e && e.message}`); } catch (x) { /* optional */ } };
-  try { window.__lunchState = S; } catch (e) { /* test hook */ }
+  if (TEST) { try { window.__lunchState = S; } catch (e) { /* test hook */ } }
   const lines = (seatsMade ? LUNCH_LINES.made : LUNCH_LINES.standing);
 
   // -- the little DOM: the clock readout, the bonus pop, the skip hint
@@ -122,6 +132,14 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     S.skipped = true; doAbort();
   };
   const onHide = () => { if (document.hidden) { S.skipped = true; doAbort(); } };
+
+  // -- Aya turns on her stool towards the camera (three-quarter view), her head a little further
+  const faceCamera = () => {
+    const a = S.aya, her = S.herSeat; if (!a || !a.alive || !S.view) return;
+    const toCam = Math.atan2(-(S.view.x - her.x), -(S.view.z - her.z)), turn = Math.max(-2.0, Math.min(2.0, wrap(toCam - her.yaw)));
+    a.faceYaw = her.yaw + turn * 0.92; a.faceSet = true; a.yaw = a.faceYaw;
+    a.lookYaw = Math.max(-0.5, Math.min(0.5, wrap(toCam - a.yaw))); a.lookT = 5;
+  };
 
   // -- the seated camera
   const seat = () => {
@@ -149,8 +167,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
         if (aya.spot === her.s) BH._seatOn(aya, her.s, B, true);
         aya.fade = 1; aya.fadeDir = 1;
         // she turns a little towards you
-        const toMe = Math.atan2(-(me.x - her.x), -(me.z - her.z)), turn = wrap(toMe - her.yaw);
-        aya.faceYaw = her.yaw + turn * 0.4; aya.faceSet = true; aya.yaw = aya.faceYaw;
+        S.aya = aya; S.herSeat = her;
       } catch (e) { log(e, 'aya'); }
     }
     // you sit a little back from the counter and lean away from her so that she fits the frame beside the plates
@@ -160,6 +177,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     body.x = cx; body.z = cz;
     p.eye = me.h + 0.72;
     S.view = { x: cx, z: cz, y0 };
+    faceCamera();
     // the look: between the counter and Aya
     const toHer = Math.atan2(-(her.x - cx), -(her.z - cz)), d = wrap(toHer - me.yaw);
     S.look = { yaw: me.yaw + d * 0.6, pitch: -0.17 };
@@ -198,13 +216,13 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
   };
 
   const run = async () => {
-    try { if (window.__lunchGate) await window.__lunchGate; } catch (e) { /* test hook: holds the scene at its start for a picture */ }
+    try { if (TEST && window.__lunchGate) await window.__lunchGate; } catch (e) { /* test hook: holds the scene at its start for a picture */ }
     buildUI(); clockFrom = ctx.clock.minutes; setClock(clockFrom);
     addEventListener('pointerdown', onSkip, true); addEventListener('keydown', onSkip, true); document.addEventListener('visibilitychange', onHide);
     let last = performance.now();
     tick = setInterval(() => {
       const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
-      if (game.paused || S.dead || window.__lunchHold) return;      // (__lunchHold: a test-only freeze so a slow screenshot does not eat scene time)
+      if (game.paused || S.dead || (TEST && window.__lunchHold)) return;      // (__lunchHold: a test-only freeze so a slow screenshot does not eat scene time)
       S.t += dt;
       for (const w of waiters.slice()) { w.left -= dt; if (w.left <= 0) { waiters.splice(waiters.indexOf(w), 1); w.res(); } }
       if (S.t >= WATCHDOG) { S.skipped = true; S.dead = true; log(new Error('watchdog'), 'watchdog'); try { hud.fade(0, 400); } catch (e) { /* ok */ } cleanup(); return; }
@@ -213,9 +231,10 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
       if (S.shot && !S.abort && S.view) {
         const k = Math.max(0, Math.min(1, (S.t - S.shot) / 8));
         const e = k * k * (3 - 2 * k);
-        if (ui && S.clockOn) setClock(clockFrom + ADVANCE_MIN * Math.max(0, Math.min(1, (S.t - S.clockOn) / 5.6)));
+        if (ui && S.clockOn) { const kc = Math.max(0, Math.min(1, (S.t - S.clockOn) / 6.6)); setClock(clockFrom + ADVANCE_MIN * kc); if (set) set.apply(kc); }
         const f = me0();
         if (f) { body.x = S.view.x + f.x * 0.08 * e; body.z = S.view.z + f.z * 0.08 * e; }
+        faceCamera();
         if (S.look) game.lookYaw(S.look.yaw - (S.look.yaw - seats.me.yaw) * 0.06 * e, S.look.pitch + 0.02 * e, 3);
       }
     }, 33);
@@ -246,7 +265,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     await T(0.9);
     if (!S.abort) { hud.caption({ en: lines[1].en, speaker: 'Aya', duration: 3.2 }); ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); }
     await T(3.1);
-    if (!S.abort) hud.caption({ en: lines[2].en, speaker: 'Aya', duration: 2.8 });
+    if (!S.abort) { hud.caption({ en: lines[2].en, speaker: 'Aya', duration: 2.8 }); }
     await T(2.9);
     // 4) to black, step out, fade in
     if (ui) { ui.clock.classList.remove('on'); ui.skip.classList.remove('on'); }
