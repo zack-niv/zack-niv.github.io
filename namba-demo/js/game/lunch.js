@@ -258,15 +258,23 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     // 3) the shot
     const t0 = S.t; S.shot = t0 + 0.8; S.clockOn = t0 + 0.9;
     if (!S.abort) { ui.clock.classList.add('on'); if (seats) fade(0, 800); }
-    await T(0.9);
-    if (!S.abort) { ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); hud.caption({ en: lines[0].en, speaker: 'Aya', duration: 3.2 }); }
-    await T(2.3);
+    // captions live on SCENE time (a slow phone or a long screenshot must not shorten them): each is shown with a long
+    // hud duration and retired by us; the picture is clear from t0+0.8, line 1 appears at +0.9 and each line holds 2.5-2.8 s
+    let cap = null;
+    const until = async (sec) => { while (!S.abort && !S.dead && S.t < t0 + sec) await T(Math.max(0.02, t0 + sec - S.t)); };
+    const say = (txt) => { try { if (cap) hud._retire(cap); cap = hud.caption({ en: txt, speaker: 'Aya', duration: 60 }) || null; } catch (e) { cap = null; } };
+    const unsay = () => { try { if (cap) hud._retire(cap); } catch (e) { /* ok */ } cap = null; };
+    await until(0.9);
+    if (!S.abort) { ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); say(lines[0].en); }
+    await until(3.2);
     if (!S.abort && seatsMade) { ui.pop.textContent = '+1,000 seats'; ui.pop.classList.remove('on'); void ui.pop.offsetWidth; ui.pop.classList.add('on'); try { ctx.audio.play('notify'); } catch (e) { /* ok */ } }
-    await T(0.9);
-    if (!S.abort) { hud.caption({ en: lines[1].en, speaker: 'Aya', duration: 3.2 }); ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); }
-    await T(3.1);
-    if (!S.abort) { hud.caption({ en: lines[2].en, speaker: 'Aya', duration: 2.8 }); }
-    await T(2.9);
+    await until(3.5); unsay();
+    await until(4.1);
+    if (!S.abort) { say(lines[1].en); ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); }
+    await until(6.9); unsay();
+    await until(7.4);
+    if (!S.abort) say(lines[2].en);
+    await until(10.2); unsay();
     // 4) to black, step out, fade in
     if (ui) { ui.clock.classList.remove('on'); ui.skip.classList.remove('on'); }
     await fade(1, S.skipped ? 450 : 700);
