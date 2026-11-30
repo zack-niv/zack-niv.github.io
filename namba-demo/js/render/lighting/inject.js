@@ -8,7 +8,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=e3de39b';
-import { fadePatch, fadeKey, markFade, INT_ON, intBucket } from '../fade.js?v=e3de39b';
+import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=e3de39b';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
 export const NB_DYN = 4; // real specular fixtures per fragment (8 unrolled GGX evaluations made every lit program slow to compile)
@@ -217,18 +217,21 @@ function fixVertex(shader) {
 // The clone shares maps and, through the copied user hook and cache key, the same shader program: no new programs, no new draw calls.
 const userHooks = new WeakMap();
 const intVariants = new Map();
-export function interiorVariant(m, radius) {
-  if (!INT_ON || !m || Array.isArray(m) || !m.isMaterial) return m;
+// slot null = the SOLID interior variant (class 'n', never fades; it is not the base material, which other users may have marked); slot 0..3 = the
+// variant that follows time-fade slot k (world/shops.js runs the slot's value 0 -> 1 on show, 1 -> 0 on hide). With ?noint everything is solid.
+export function interiorVariant(m, slot) {
+  if (!m || Array.isArray(m) || !m.isMaterial || !m.isMeshStandardMaterial && !m.isMeshBasicMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial) return m;
+  if (!FADE_ON) return m;
   if (m.userData && m.userData.nbIntOf) return m;
-  const b = intBucket(radius || 0), key = m.uuid + '#' + b;
+  const k = !INT_ON || slot == null ? 'n' : 'i' + slot, key = m.uuid + '#' + k;
   let v = intVariants.get(key);
   if (!v) {
     v = m.clone();
     v.name = m.name;
     const h = userHooks.get(m); if (h) userHooks.set(v, h);
     if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) v.customProgramCacheKey = m.customProgramCacheKey;
-    v.userData = Object.assign({}, m.userData, { nbIntOf: m.name || true, nbIntB: b, nbFlags: 0, nbFade: undefined, nbKeyWrapped: !!(m.userData && m.userData.nbKeyWrapped) });
-    markFade(v, 'I' + b);
+    v.userData = Object.assign({}, m.userData, { nbIntOf: m.name || true, nbFlags: 0, nbFixed: false, nbFade: undefined });
+    fixFade(v, k);
     intVariants.set(key, v);
   }
   return v;

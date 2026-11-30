@@ -32,7 +32,7 @@ import { params } from '../core/params.js?v=e3de39b';
 import { QUALITY_ORDER } from '../core/engine.js?v=e3de39b';
 import * as visFan from './visfan.js?v=e3de39b';
 import { clipIntrusions } from './intrusions.js?v=e3de39b';
-import { FADE, FADE_ON, INT_ON, INT_RMAX, intBucket, markFade, setFade } from './fade.js?v=e3de39b';
+import { FADE_ON, markFade, setFade } from './fade.js?v=e3de39b';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)
@@ -74,11 +74,11 @@ export function drsGovern(st, in_) {
 
 // v24 (render/fade.js): things dissolve over the last part of their range instead of popping. An object is only switched off when ALL of it
 // is beyond the END of its fade band, so the band and the cull limit are one number. ?nofade = v23 exactly.
-const FADE_BAND_D = 0.4;     // detail class: the dissolve starts at (1 - this) x the limit (28 m limit: dissolve 17 to 28 m: ~8 s of walking at 1.4 m/s)
-const FADE_BAND_S = 0.4;     // shell class: same fraction of the shell distance (110 m: 66 to 110 m, where the haze is already thickening)
-const FADE_BAND_I = 0.25;    // shop interiors: a shorter dissolve, so a shop stays furnished for most of its (short) visible range
+// Band widths (the END of the band is the cull limit; one number per class): detail clamp(0.25 x limit, 4, 12) m (25 m: 18.75 to 25; 56 m: 44 to 56),
+// shell clamp(0.25 x limit, 4, 28) m. Shop interiors have NO distance band: world/shops.js hides them at its own distance and dissolves them over time.
+const bandD = (E) => Math.max(4, Math.min(12, 0.25 * E));
+const bandS = (E) => Math.max(4, Math.min(28, 0.25 * E));
 const FADE_BIG_R = 100;      // chunks wider than this (the track / platform structure chunks, r 132..240) are STRUCTURE: all their materials use the shell fade and the shell limit, as the shell does for floors and walls
-// shop interiors are hidden by world/shops.js when their CENTRE is `far` away (30 low tier, 46 otherwise), so their own dissolve must end that much minus their radius (fade.js INT_RMAX buckets)
 const FADE_PAD = 1.5;        // m: chunk centres sit at floor + 3 and the chunk radius is approximate, so cull this far beyond the band end
 // v24 distance governor (?v23dist = the call-count rule above). The lateness signal is the share of frames that missed a refresh; the
 // resolution governor (drsGovern) steps down at GOV_DOWN_AT 0.25, so distance gives way first (0.18) and only grows back when the
@@ -199,7 +199,7 @@ export class Visibility {
         if (!rec) {
           const c = o.userData.chunk;
           const r = c.r || 40;
-          rec = { g: o, level: lv, x: c.x, z: c.z, r, re: Math.min(r, r * 0.8 + 2), int: INT_ON && typeof o.name === 'string' && o.name.startsWith('shop:'), seen: -1e9, los: true, open: true, shown: true, state: FULL, hasShell: false, nk: -1 };
+          rec = { g: o, level: lv, x: c.x, z: c.z, r, re: Math.min(r, r * 0.8 + 2), int: typeof o.name === 'string' && o.name.startsWith('shop:'), seen: -1e9, los: true, open: true, shown: true, state: FULL, hasShell: false, nk: -1 };
         }
         // v24: opt the chunk's materials into the dissolve (class from the same SHELL_RE the shell uses; shell wins when a material is in both)
         if (this.fade && rec.mk !== o.children.length) {
@@ -356,13 +356,11 @@ export class Visibility {
     // that are still visible in the band of the shared material). Ed also honours NEAR_KEEP, as the cull below always did.
     const fadeOn = this.fade;
     const Ed = Math.max(dd, this._nearKeep ? NEAR_KEEP : 0), Es = this.shell ? Math.max(this.shellDist, Ed) : Ed;
-    const farI = this.ctx.engine.qualityName === 'low' ? 30 : 46, Ei = this.fadeIs || (this.fadeIs = [0, 0, 0]);
-    for (let b = 0; b < 3; b++) Ei[b] = Math.max(6, Math.min(Ed, farI - INT_RMAX[b]));
     if (fadeOn) {
-      for (let b = 0; b < 3; b++) setFade('i' + b, Ei[b] * (1 - FADE_BAND_I), Ei[b]);
-      setFade('d', Ed * (1 - FADE_BAND_D), Ed);
-      setFade('s', Es * (1 - FADE_BAND_S), Es);
-      this.fadeD[0] = Ed * (1 - FADE_BAND_D); this.fadeD[1] = Ed; this.fadeS[0] = Es * (1 - FADE_BAND_S); this.fadeS[1] = Es;
+      const bd = bandD(Ed), bs = bandS(Es);
+      setFade('d', Ed - bd, Ed);
+      setFade('s', Es - bs, Es);
+      this.fadeD[0] = Ed - bd; this.fadeD[1] = Ed; this.fadeS[0] = Es - bs; this.fadeS[1] = Es;
     }
     // per-frame pass
     const frustum = this._frustum, sph = this._sph;
@@ -382,13 +380,13 @@ export class Visibility {
         if (cull) {
           const outdoorChunk = g.userData.nbOutdoor;
           const dx = rec.x - cp.x, dz = rec.z - cp.z, dy = (ly + 3) - cp.y;
-          const dyw = rec.int ? dy * 3 : dy;   // interiors: the same vertical weight as world/shops.js's own hide rule
-          const d = Math.sqrt(dx * dx + dz * dz + dyw * dyw) - rec.r;
+          const d = Math.sqrt(dx * dx + dz * dz + dy * dy) - rec.r;
           // small chunks (shops, props, signs) stop reading earlier (v24 dissolve: no, see Ed)
-          let l2 = fadeOn ? (rec.r > FADE_BIG_R && this.shell ? Es : rec.int ? Ei[intBucket(g.userData.chunk.r)] : Ed) + FADE_PAD : rec.r < 14 ? lim * 0.6 : lim;
+          let l2 = fadeOn ? (rec.r > FADE_BIG_R && this.shell ? Es : Ed) + FADE_PAD : rec.r < 14 ? lim * 0.6 : lim;
           if (!fadeOn && this._nearKeep && (isOwn || lv === dest) && l2 < NEAR_KEEP) l2 = NEAR_KEEP;
           // beyond the detail distance a chunk with structural meshes drops to the shell state while inside shellDist
-          const far = d > l2;
+          // shop interiors (rec.int) are never hidden by distance here: world/shops.js shows and hides them (and fades them over time); frustum and occlusion still apply
+          const far = rec.int && fadeOn ? false : d > l2;
           const sl = fadeOn ? Es + FADE_PAD : isOwn || lv === dest ? this.shellDist : this.shellDist * 0.6;
           if (far && !(this.shell && rec.hasShell && d <= sl)) { state = HIDDEN; st.dist++; }
           else {

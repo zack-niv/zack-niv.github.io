@@ -827,6 +827,10 @@ body:has(.h-mission:not([hidden])) .g-mouse.phone { top: 92px; }
 .lu-card-en { font: 500 15px/1.3 var(--g-sans); letter-spacing: .14em; color: var(--g-dim); text-transform: uppercase; }
 .lu-card-sub { font: 400 13px/1.3 var(--g-sans); color: var(--g-dim); }
 .lu-carding .h-captions { z-index: 8; }
+/* the scene's three lines appear at once (no fade-in: on a slow frame loop a transition could still be at opacity 0 for seconds) and leave with a short fade */
+.h-cap.lu-now { transition: none; }
+.h-cap.lu-now.on { opacity: 1; transform: none; }
+.h-cap.lu-now:not(.on) { transition: opacity .3s; }
 /* the phone is put away for the scene (its lowered frame, the 'texted you' cue, the peek): it is back when control returns */
 body:has(.lu) .ph-peek, body:has(.lu) .ph-wrap, body:has(.lu) .ph-cue { visibility: hidden !important; }
 @media (max-height: 420px) {
