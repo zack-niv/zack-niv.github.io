@@ -159,7 +159,7 @@ export const viewportBars = {
     if (!c) {
       c = this._chip = document.createElement('button');
       c.type = 'button'; c.className = 'vp-chip'; c.hidden = true;
-      c.innerHTML = '<span>Browser bars are back</span><i aria-hidden="true">·</i><span>pause <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg> and swipe up</span>';
+      c.innerHTML = '<span>Browser bars are back</span><i aria-hidden="true">\u00b7</i><span>tap to pause</span>';
       c.addEventListener('click', (e) => { e.stopPropagation(); this.chipOff(); const g = this.ctx.game; if (g && g.pause) g.pause(); });
       (this.ctx.ui && this.ctx.ui.overlay || document.body).appendChild(c);
     }
@@ -410,7 +410,8 @@ export class TouchUI {
         if (r.width > 4 && r.height > 4 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
           // a small control: its centre; a wide card or chip: towards its right end, so the thumb does not hide the words
           // v23: on the Use card the ring sits on its hand icon, not on the price (QA M2); elsewhere towards the right end
-          const x = e.classList && e.classList.contains('tu-use') ? r.left + 28 : r.width > 90 ? r.right - Math.min(34, r.width * 0.18) : r.left + r.width / 2;
+          const ic = e.classList && e.classList.contains('tu-use') ? e.querySelector('.tu-use-ic') : null, icr = ic ? ic.getBoundingClientRect() : null;
+          const x = icr && icr.width ? icr.left + icr.width / 2 : e.classList && e.classList.contains('tu-use') ? r.left + 28 : r.width > 90 ? r.right - Math.min(34, r.width * 0.18) : r.left + r.width / 2;
           pt = [Math.round(x), Math.round(r.top + r.height / 2)];
         }
       }

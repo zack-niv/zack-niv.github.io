@@ -47,6 +47,9 @@ export function reloadWithQuality(q) {
 }
 
 // Shared settings form (title + pause menu). Returns an element.
+// v24: the same test the rest of the UI uses (bootTouch in js/ui/touch.js puts html.is-touch on coarse-pointer devices)
+const touchUI = () => document.documentElement.classList.contains('is-touch');
+
 export function buildSettingsPanel(ctx, onChange) {
   const s = ctx.settings;
   const el = document.createElement('div');
@@ -79,7 +82,8 @@ export function buildSettingsPanel(ctx, onChange) {
     i.addEventListener('click', e => e.stopPropagation());
     w.append(i, v); return w;
   };
-  el.appendChild(row('Mouse sensitivity', 'マウス感度', slider('sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + '×')));
+  // v24: on a phone it is the right thumb that looks (same slider, same stored key)
+  el.appendChild(touchUI() ? row('Look sensitivity', '視点感度', slider('sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + '×')) : row('Mouse sensitivity', 'マウス感度', slider('sensitivity', 0.2, 3, 0.05, v => v.toFixed(2) + '×')));
   el.appendChild(row('Head bob', '視点の揺れ', slider('headBob', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
   el.appendChild(row('Master volume', '音量', slider('volume', 0, 1, 0.01, v => Math.round(v * 100) + '%')));
   const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'g-toggle' + (s.subtitles ? ' on' : '');
@@ -101,8 +105,30 @@ export const CONTROLS = [
   [['E'], 'Interact', '調べる'],
   [['Esc'], 'Pause', '一時停止'],
 ];
+// v24: the touch card: a glyph where the keys were (drawn as small SVGs, styled in css/touch.css under .g-tg)
+const G = {
+  stick: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="10" r="3.6" fill="currentColor" opacity=".7"/></svg>',
+  look: '<svg viewBox="0 0 24 24"><path d="M4 12h16M7.5 8.5 4 12l3.5 3.5M16.5 8.5 20 12l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  run: '<svg viewBox="0 0 24 24"><circle cx="14.5" cy="4.6" r="2.1" fill="currentColor"/><path d="M9 21l2.6-5.4 3 2.4.4 3M7.2 11.6l2.6-3.1 4 .4 2 3.3 2.7 1M11.6 15.6l1.7-6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  phone: '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 5.2h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  use: '<svg viewBox="0 0 24 24"><path d="M8.5 12.5V5.8a1.5 1.5 0 0 1 3 0v5.4M11.5 11V4.6a1.5 1.5 0 0 1 3 0V11M14.5 11V6a1.5 1.5 0 0 1 3 0v7.4c0 4-2.6 7.1-6.3 7.1-2.4 0-3.8-1-5.1-2.9l-2.3-3.4a1.5 1.5 0 0 1 2.4-1.8l1.3 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+};
+export const TOUCH_CONTROLS = [
+  ['stick', 'Left thumb: walk', '左手で歩く'],
+  ['look', 'Right thumb: drag to look', '右手で見回す'],
+  ['run', 'Run button: hurry (tap again to stop)', '走る'],
+  ['phone', 'Phone button: raise or lower your phone', 'スマホを出す・しまう'],
+  ['use', 'Gold card: tap to use what is in front of you', '金のカードで調べる'],
+  ['pause', 'Pause button', '一時停止'],
+];
 export function buildControlsCard() {
   const el = document.createElement('div'); el.className = 'g-controls';
+  if (touchUI()) {
+    el.classList.add('g-controls-touch');
+    el.innerHTML = TOUCH_CONTROLS.map(([g, en, ja]) => `<div class="g-ctl"><span class="g-keys"><span class="g-tg g-tg-${g}">${G[g]}</span></span><span class="g-ctl-en">${en}</span><span class="g-ctl-ja">${ja}</span></div>`).join('');
+    return el;
+  }
   el.innerHTML = CONTROLS.map(([keys, en, ja]) =>
     `<div class="g-ctl"><span class="g-keys">${keys.map(k => `<kbd class="g-key${k.length > 1 ? ' wide' : ''}">${k}</kbd>`).join('')}</span><span class="g-ctl-en">${en}</span><span class="g-ctl-ja">${ja}</span></div>`).join('');
   return el;
