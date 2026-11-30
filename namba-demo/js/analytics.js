@@ -18,6 +18,7 @@
 //   v22: namba_score {ok, score, tier, rank, total, error} (a finish-screen scoreboard post succeeded or failed; no initials)
 //   namba_contact {kind: agent|call, where: endcard|pause} · namba_pause · namba_restart · namba_perf {fps, p95Ms, …}
 //   namba_reply {msg, reply, lost} (v9: every reply chip the player picks)
+//   v24: namba_lunch {skipped, seconds, t} · namba_bars {up, h, max, paused, t} (at most 12 per page)
 //   v23: namba_help {why, key, src, t} · namba_rescue {n, zone, target, rem, via, t} · namba_photo {ok, coarse, why, via, lm, zone, target, level, t}
 //   namba_pa {at: first|summary, mode, speech, tried, started, ended, missing, late, errors, last_err, clips, clip_mb, state, t} (v20: did a recorded PA line play?
 //   v12-v19 reported the browser voice: ja, unlocked, unlock_via, no_start; speechSynthesis is gone)
@@ -164,6 +165,10 @@ export function setupAnalytics(ctx) {
   E.on('story:help', (e) => { if (e) send('namba_help', { why: e.why, key: e.key, src: e.src, t: t() }); });
   E.on('story:rescue', (e) => { if (e) send('namba_rescue', { n: e.n, zone: e.zone, target: e.target, rem: e.rem, via: e.via, t: t() }); });
   E.on('story:photo', (e) => { if (e) send('namba_photo', { ok: !!e.ok, coarse: !!e.coarse, why: e.why || null, via: e.via || null, lm: e.lm || null, zone: e.zone || null, target: e.target || null, level: e.level || null, t: t() }); });
+  // v24: the lunch scene between the two legs (js/game/lunch.js) and Safari's bars returning mid-run (js/ui/touch.js viewportBars)
+  E.on('demo:lunch', (e) => { if (e) send('namba_lunch', { skipped: !!e.skipped, seconds: e.seconds != null ? e.seconds : null, t: t() }); });
+  let barsSent = 0;
+  E.on('viewport:bars', (e) => { if (e && barsSent++ < 12) send('namba_bars', { up: !!e.up, h: e.h != null ? Math.round(e.h) : null, max: e.max != null ? Math.round(e.max) : null, paused: !!e.paused, t: t() }); });
   E.on('demo:offer', (e) => { reach('offer'); send('namba_lodestone_offer', { why: e && e.why, t: t() }); });
   E.on('phone:upgrade', (e) => {
     if (e && e.stage === 'installing') send('namba_lodestone_install', { t: t() });

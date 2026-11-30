@@ -23,15 +23,19 @@ import { params } from '../core/params.js?v=bdb557c';
 
 export const FADE_ON = !params.has('nofade');
 export const INT_ON = FADE_ON && !params.has('noint');   // ?noint: shop interiors share the detail class (the first v24 build), for before / after pictures
-const far = new THREE.Vector2(1e6, 1e6 + 1);   // "never fades" until a governor sets real numbers
-export const FADE = { d: { value: far.clone() }, s: { value: far.clone() }, p: { value: far.clone() }, i0: { value: far.clone() }, i1: { value: far.clone() }, i2: { value: far.clone() }, n: { value: far.clone() } };
+// x start, y end (m), z vertical weight of the distance (1 = true distance; the interior classes use 3, the same as world/shops.js's hide rule dy * 3)
+const far = (z = 1) => ({ value: new THREE.Vector3(1e6, 1e6 + 1, z) });   // "never fades" until a governor sets real numbers
+export const FADE = { d: far(), s: far(), p: far(), i0: far(3), i1: far(3), i2: far(3), n: far() };
+export const setFade = (cls, a, b) => { const v = FADE[cls].value; v.x = a; v.y = b; };
 
 const VS_PARS = 'varying vec3 vNbMv;';
-const FS_PARS = 'varying vec3 vNbMv;\nuniform vec2 nbFade;';
+const FS_PARS = 'varying vec3 vNbMv;\nuniform vec3 nbFade;';
 // ?fadehaze=<0..1>: how far the pixels that survive the dither are also pulled to the haze colour at the far end of the band (0 = dither only)
 export const FADE_HAZE = params.has('fadehaze') ? Math.max(0, Math.min(1, +params.get('fadehaze') || 0)) : 0.35;
 const FS_BODY = /* glsl */`
-float nbK = 1.0 - smoothstep( nbFade.x, nbFade.y, length( vNbMv ) );
+vec3 nbW = ( vec4( vNbMv, 0.0 ) * viewMatrix ).xyz;
+float nbDist = nbFade.z > 1.5 ? length( vec3( nbW.x, nbW.y * nbFade.z, nbW.z ) ) : length( vNbMv );
+float nbK = 1.0 - smoothstep( nbFade.x, nbFade.y, nbDist );
 if ( nbK < 0.999 ) {
   float nbN = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
   if ( nbN >= nbK ) discard;

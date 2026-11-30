@@ -32,7 +32,7 @@ import { params } from '../core/params.js?v=bdb557c';
 import { QUALITY_ORDER } from '../core/engine.js?v=bdb557c';
 import * as visFan from './visfan.js?v=bdb557c';
 import { clipIntrusions } from './intrusions.js?v=bdb557c';
-import { FADE, FADE_ON, INT_ON, INT_RMAX, intBucket, markFade } from './fade.js?v=bdb557c';
+import { FADE, FADE_ON, INT_ON, INT_RMAX, intBucket, markFade, setFade } from './fade.js?v=bdb557c';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)
@@ -358,9 +358,9 @@ export class Visibility {
     const farI = this.ctx.engine.qualityName === 'low' ? 30 : 46, Ei = this.fadeIs || (this.fadeIs = [0, 0, 0]);
     for (let b = 0; b < 3; b++) Ei[b] = Math.max(6, Math.min(Ed, farI - INT_RMAX[b]));
     if (fadeOn) {
-      for (let b = 0; b < 3; b++) FADE['i' + b].value.set(Ei[b] * (1 - FADE_BAND_D), Ei[b]);
-      FADE.d.value.set(Ed * (1 - FADE_BAND_D), Ed);
-      FADE.s.value.set(Es * (1 - FADE_BAND_S), Es);
+      for (let b = 0; b < 3; b++) setFade('i' + b, Ei[b] * (1 - FADE_BAND_D), Ei[b]);
+      setFade('d', Ed * (1 - FADE_BAND_D), Ed);
+      setFade('s', Es * (1 - FADE_BAND_S), Es);
       this.fadeD[0] = Ed * (1 - FADE_BAND_D); this.fadeD[1] = Ed; this.fadeS[0] = Es * (1 - FADE_BAND_S); this.fadeS[1] = Es;
     }
     // per-frame pass
@@ -381,7 +381,8 @@ export class Visibility {
         if (cull) {
           const outdoorChunk = g.userData.nbOutdoor;
           const dx = rec.x - cp.x, dz = rec.z - cp.z, dy = (ly + 3) - cp.y;
-          const d = Math.sqrt(dx * dx + dz * dz + dy * dy) - rec.r;
+          const dyw = rec.int ? dy * 3 : dy;   // interiors: the same vertical weight as world/shops.js's own hide rule
+          const d = Math.sqrt(dx * dx + dz * dz + dyw * dyw) - rec.r;
           // small chunks (shops, props, signs) stop reading earlier (v24 dissolve: no, see Ed)
           let l2 = fadeOn ? (rec.r > FADE_BIG_R && this.shell ? Es : rec.int ? Ei[intBucket(g.userData.chunk.r)] : Ed) + FADE_PAD : rec.r < 14 ? lim * 0.6 : lim;
           if (!fadeOn && this._nearKeep && (isOwn || lv === dest) && l2 < NEAR_KEEP) l2 = NEAR_KEEP;

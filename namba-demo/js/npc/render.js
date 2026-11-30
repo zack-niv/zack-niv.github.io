@@ -22,7 +22,7 @@ import { buildBlob } from './humanGeo.js?v=bdb557c';
 import { makeBlobMaterial } from './humanMat.js?v=bdb557c';
 import { POSE } from './sim.js?v=bdb557c';
 import { BIT } from './looks.js?v=bdb557c';
-import { FADE, FADE_ON, markFade } from '../render/fade.js?v=bdb557c';
+import { setFade, FADE_ON, markFade } from '../render/fade.js?v=bdb557c';
 import { variantFor, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=bdb557c';
 
 const FAR_CAP = 320, FADE_CAP = 64;
@@ -149,7 +149,7 @@ export class CrowdRenderer {
     const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
     const drawD = (engine.quality && engine.quality.drawDist) || 200;
     // v24: the dissolve runs from CROWD_FADE_FROM x drawD to drawD; a person is only dropped 2 m beyond it (their centre is 0.9 m up and they are 0.6 m wide)
-    if (FADE_ON) FADE.p.value.set(drawD * CROWD_FADE_FROM, drawD);
+    if (FADE_ON) setFade('p', drawD * CROWD_FADE_FROM, drawD);
     const dd2 = FADE_ON ? (drawD + 2) * (drawD + 2) : drawD * drawD;
     const levels = engine.levels || {};
     const S = this.sim, A = S.agents, simT = S.time;
