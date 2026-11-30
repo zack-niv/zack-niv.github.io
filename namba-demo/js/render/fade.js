@@ -1,0 +1,74 @@
+// =============================================================================
+// v24: distance dissolve ("things dissolve, they never pop").
+//
+// Everything the visibility governor can switch off by distance (chunk props, shop fronts, signs, boards, the arch shell,
+// the crowd) used to pop on / off at its limit. Now each such material discards a screen-door dither share of its
+// fragments that grows from 0 at `start` to 100 % at `end` metres of view distance, and the governor only switches an
+// object off when ALL of it lies beyond `end`. No transparency, no sorting, no extra draw calls, no per-object clones: the
+// patch is injected centrally by render/lighting/inject.js (the one material hook every lit material already goes
+// through), into materials that visibility.js / npc/render.js MARK (opt-in: sky, skyline, street, parks, vegetation and
+// trains manage their own distance and must not dissolve).
+//
+//   FADE.d  detail class  (props, shop fronts, signs, boards, kit)          x start, y end (m)   set by Visibility.update
+//   FADE.s  shell class   (floors, walls, ceilings, lights; SHELL_RE)       x start, y end (m)   set by Visibility.update
+//   FADE.p  people class  (far crowd instances)                             x start, y end (m)   set by CrowdRenderer.update
+//
+// The uniform OBJECT is chosen per material in onBeforeCompile (which three calls once per material), so materials of all
+// classes share the same shader program: one extra program variant per feature set, not three.
+// Noise: interleaved gradient noise on gl_FragCoord (Jimenez): fixed per pixel, so a still picture is a still picture.
+// ?nofade restores v23 exactly (nothing is marked, the hook adds nothing, the governors use the old limits).
+// =============================================================================
+import * as THREE from 'three';
+import { params } from '../core/params.js?v=bdb557c';
+
+export const FADE_ON = !params.has('nofade');
+const far = new THREE.Vector2(1e6, 1e6 + 1);   // "never fades" until a governor sets real numbers
+export const FADE = { d: { value: far.clone() }, s: { value: far.clone() }, p: { value: far.clone() } };
+
+const VS_PARS = 'varying vec3 vNbMv;';
+const FS_PARS = 'varying vec3 vNbMv;\nuniform vec2 nbFade;';
+// ?fadehaze=<0..1>: how far the pixels that survive the dither are also pulled to the haze colour at the far end of the band (0 = dither only)
+export const FADE_HAZE = params.has('fadehaze') ? Math.max(0, Math.min(1, +params.get('fadehaze') || 0)) : 0.35;
+const FS_BODY = /* glsl */`
+float nbK = 1.0 - smoothstep( nbFade.x, nbFade.y, length( vNbMv ) );
+if ( nbK < 0.999 ) {
+  float nbN = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  if ( nbN >= nbK ) discard;
+}
+`;
+const FS_FOG = /* glsl */`
+#ifdef USE_FOG
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, ( 1.0 - nbK ) * ${FADE_HAZE.toFixed(3)} );
+#endif
+`;
+
+// material classes: 'd' | 's' | 'p' (see FADE). Marks a material (once) and makes sure a recompile happens if it already has a program.
+export function markFade(m, cls) {
+  if (!FADE_ON || !m || !m.userData) return false;
+  if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return false;
+  const cur = m.userData.nbFade;
+  if (cur === cls || cur === 's') return false;   // shell wins over detail: a floor that fades at the detail range would vanish while its chunk still draws it as shell
+  m.userData.nbFade = cls;
+  // a material with its own program cache key (instance property, set by a builder) never sees the prototype key: append ours
+  if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') && !m.userData.nbKeyWrapped) {
+    m.userData.nbKeyWrapped = true;
+    const f = m.customProgramCacheKey;
+    m.customProgramCacheKey = function () { return f.call(this) + '|nbf'; };
+  }
+  m.needsUpdate = true;
+  return true;
+}
+export function fadeKey(m) { return FADE_ON && m.userData && m.userData.nbFade ? '|nbf' : ''; }
+
+// called from the material hook (before the builder's own onBeforeCompile); leaves the shader alone when it cannot be done safely
+export function fadePatch(m, sh) {
+  const cls = FADE_ON && m.userData && m.userData.nbFade;
+  if (!cls) return;
+  let vs = sh.vertexShader, fs = sh.fragmentShader;
+  if (!vs.includes('#include <common>') || !vs.includes('#include <project_vertex>') || !fs.includes('#include <common>') || !fs.includes('#include <clipping_planes_fragment>')) return;
+  vs = vs.replace('#include <common>', '#include <common>\n' + VS_PARS).replace('#include <project_vertex>', '#include <project_vertex>\nvNbMv = mvPosition.xyz;');
+  fs = fs.replace('#include <common>', '#include <common>\n' + FS_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FS_BODY);
+  if (FADE_HAZE > 0 && fs.includes('#include <fog_fragment>')) fs = fs.replace('#include <fog_fragment>', '#include <fog_fragment>\n' + FS_FOG);
+  sh.vertexShader = vs; sh.fragmentShader = fs;
+  sh.uniforms.nbFade = FADE[cls] || FADE.d;
+}

@@ -51,6 +51,7 @@
 // =============================================================================
 const KEY = 'namba_run';
 const MAX_CRUMBS = 30;
+const CARRY_KEY = 'namba_bootcarry';    // v24: see ctx.bootReload
 const FRESH_MS = 20 * 60 * 1000;      // a localStorage marker older than this is stale (not "the last run")
 
 const store = {
@@ -74,6 +75,19 @@ const store = {
 // At boot: did the previous run die on screen? (consumes the marker)
 export function readRecovery() {
   const q = new URLSearchParams(location.search);
+  // v24: main.js reloaded this page on purpose (a part of the game did not arrive). That is no crash and no new recovery, but what
+  // the page that reloaded knew (its recovery, a hidden last run, hence the safe tier and the resume checkpoint) is handed on as it was.
+  try {
+    const c = JSON.parse(sessionStorage.getItem(CARRY_KEY) || 'null');
+    sessionStorage.removeItem(CARRY_KEY);
+    if (c && Date.now() - (c.at || 0) < 120000) {
+      const el = Math.round((Date.now() - c.at) / 1000);
+      store.clear();
+      if (c.hid) { hiddenRun = c.hid; if (hiddenRun.ago != null) hiddenRun.ago += el; }
+      if (c.rec && c.rec.ago != null) c.rec.ago += el;
+      return c.rec || null;
+    }
+  } catch (e) { /* ignore */ }
   const forced = q.has('safe') ? Math.max(1, Math.min(2, +q.get('safe') || 1)) : 0;
   const m = store.get();
   store.clear();
@@ -150,6 +164,13 @@ export function armRecovery(ctx, rec) {
   // armed from boot: a tab that dies while loading (or on the title) counts too; hiding the tab flags it (v12.1)
   let stage = 'loading', running = true, stageAt = performance.now(), mem = null;
   let reloading = false;      // our own reload after a lost context must keep its marker
+  // v24: main.js is about to reload this page deliberately (healBoot). The boot's own marker goes (a normal pagehide would clear it
+  // too, but not every browser fires it before a reload), and a recovery this boot consumed is carried to the next one.
+  ctx.bootReload = () => {
+    reloading = true; running = false;
+    store.clear();
+    if (rec || hiddenRun) try { sessionStorage.setItem(CARRY_KEY, JSON.stringify({ at: Date.now(), rec: rec || null, hid: hiddenRun || null })); } catch (e) { /* ignore */ }
+  };
   const playT = () => Math.round((ctx.game && ctx.game.demo && ctx.game.demo.t) || 0);
   const crumbs = [], errs = [];         // v14: the flight recorder (see the header); v18: crumbs are { n: name, c: repeats, t: play time }
   const crumb = (n) => {

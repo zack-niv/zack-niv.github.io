@@ -1,0 +1,261 @@
+// =============================================================================
+// v24: the lunch scene. After Aya greets you at Tempura Daikichi the screen fades to black, you are SEATED at the
+// counter beside her (the real interior, a real stool, Aya as a crowd agent on the next stool), tempura arrives, the
+// clock runs forward ~40 minutes, three short lines, and you step back out of the door with the train as the problem.
+//   playLunch(demo, { aya, seatsMade, door, from }) -> Promise (never rejects; resolves when control may return)
+// Guarantees: a try/finally around everything, a 25 s (unpaused) watchdog, skippable after 1.5 s, a hidden page ends it.
+// The scene does not touch the mission clocks: story.lunchDone() already stopped the seats clock, leg2Begin() (the
+// caller) starts the train clock only after this resolves. While demo.over is true the story's stall ladder holds its window.
+// Without a 3D shot possible (no interior / no seat) it degrades to a card over black with the same clock and lines.
+// =============================================================================
+import * as THREE from 'three';
+import { GeoBatch } from '../render/geobatch.js?v=bdb557c';
+import { LEVELS } from '../world/layout.js?v=bdb557c';
+
+const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const fmt = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+export const LUNCH_LINES = {
+  made: [
+    { en: 'You made it! I ordered for us.' },
+    { en: '…and that is why you never take the Midosuji exit.' },
+    { en: 'Okay. Your train. Go, I\'ll get this.' },
+  ],
+  standing: [
+    { en: 'You made it! They gave our seats away, so this is us.' },
+    { en: '…and that is why you never take the Midosuji exit.' },
+    { en: 'Okay. Your train. Go, I\'ll get this.' },
+  ],
+};
+
+// ---- the seats --------------------------------------------------------------------------------------------------
+// Two neighbouring counter stools nearest the door: the camera sits on one, Aya on the other. Returns null when the
+// shop has no usable seat pair (then the caller plays the card version).
+function pickSeats(ctx, biz) {
+  const slot = biz.slot, sh = ctx.shops;
+  const P = ctx.crowd && ctx.crowd.sim && ctx.crowd.sim.places, B = P && P.bizBySlot && P.bizBySlot[slot];
+  let seats = [];
+  try {
+    if (B) seats = P.spots(B).filter(s => s.real && !s.bad).map(s => ({ s, x: s.sx !== undefined ? s.sx : s.x, z: s.sz !== undefined ? s.sz : s.z, yaw: s.yaw, h: s.h || 0.584 }));
+    else if (sh && sh.spots) seats = sh.spots(slot).filter(s => s.kind === 'seat').map(s => ({ s, x: s.x, z: s.z, yaw: s.yaw || 0, h: s.h || 0.584 }));
+  } catch (e) { seats = []; }
+  const d = biz.door; let best = null, bd = 1e9;
+  for (let i = 0; i < seats.length; i++) for (let j = i + 1; j < seats.length; j++) {
+    const a = seats[i], b = seats[j];
+    if (Math.abs(wrap(a.yaw - b.yaw)) > 0.2 || a.h > 0.7) continue;
+    const g = Math.hypot(a.x - b.x, a.z - b.z); if (g < 0.55 || g > 1.05) continue;
+    const dd = Math.hypot((a.x + b.x) / 2 - d.x, (a.z + b.z) / 2 - d.z);
+    if (dd < bd) { bd = dd; best = [a, b]; }
+  }
+  if (!best) return null;
+  // the camera takes the stool whose neighbour lies on the door-ward side
+  let [me, her] = best;
+  return { me, her, B, P };
+}
+
+// ---- the set on the counter (a tray, a plate of tempura, a bowl, chopsticks) -----------------------------------------
+// One GeoBatch, existing env materials, vertex colours, no textures. ~290 triangles for both places.
+function buildSet(ctx, level, me, her) {
+  const gb = new GeoBatch(), y = LEVELS[level].y + 1.04, tmp = [];
+  // 10-sided cylinders (vertex-coloured: GeoBatch.cylinder takes no colour)
+  const cyl = (mat, x, z, r, y0, y1, col) => { const g = new THREE.CylinderGeometry(r, r, y1 - y0, 10, 1); tmp.push(g); gb.geometry(mat, g, new THREE.Matrix4().makeTranslation(x, (y0 + y1) / 2, z), col); };
+  const one = (S, full) => {
+    const yaw = S.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;      // forward (toward the counter) and right
+    const at = (f, r) => [S.x + fx * f + rx * r, S.z + fz * f + rz * r];
+    const rot = Math.atan2(-rz, rx);       // gb.box local x -> world lateral
+    const [tx, tz] = at(0.5, 0);
+    gb.box('env_matte', tx, y + 0.006, tz, 0.36, 0.012, 0.25, rot, { col: [0.1, 0.045, 0.035] });                    // lacquer tray
+    const [px, pz] = at(0.5, -0.03);
+    cyl('env_gloss', px, pz, 0.1, y + 0.012, y + 0.02, [0.96, 0.95, 0.92]);             // plate
+    const n = full ? 4 : 3;
+    for (let k = 0; k < n; k++) {
+      const [qx, qz] = at(0.5 + (k % 2 ? 0.025 : -0.02), -0.03 + (k - (n - 1) / 2) * 0.045);
+      gb.box('env_matte', qx, y + 0.034, qz, k === 0 ? 0.095 : 0.075, 0.024, 0.032, rot + (k - 1.5) * 0.35, { col: k === 0 ? [0.85, 0.5, 0.16] : [0.9, 0.64, 0.26] });
+    }
+    if (full) { const [qx, qz] = at(0.5 + 0.08, 0.06); gb.box('env_matte', qx, y + 0.03, qz, 0.03, 0.02, 0.012, rot + 0.5, { col: [0.78, 0.2, 0.1] }); }   // a prawn tail
+    const [bx, bz] = at(0.55, 0.17);
+    cyl('env_gloss', bx, bz, 0.052, y + 0.012, y + 0.058, [0.4, 0.06, 0.05]);          // rice bowl
+    cyl('env_matte', bx, bz, 0.044, y + 0.0585, y + 0.0605, [0.97, 0.95, 0.9]);           // rice
+    for (const o of [-0.009, 0.009]) { const [cx, cz] = at(0.33, -0.05 + o * 1.4); gb.box('env_wood', cx, y + 0.016, cz, 0.2, 0.006, 0.006, rot + o * 3, { col: [0.62, 0.42, 0.22] }); }   // chopsticks
+  };
+  one(me, true); one(her, false);
+  const meshes = gb.build(ctx.materials, { name: 'lunch-set' });
+  for (const g of tmp) g.dispose();
+  const grp = { meshes, dispose() { for (const m of meshes) { m.parent && m.parent.remove(m); m.geometry && m.geometry.dispose(); } } };
+  const root = ctx.engine.levelRoot(level);
+  for (const m of meshes) { m.frustumCulled = false; m.receiveShadow = false; root.add(m); }
+  return grp;
+}
+
+// ---- the scene ----------------------------------------------------------------------------------------------------
+export function playLunch(demo, { aya = null, seatsMade = true, door = null, from = null } = {}) {
+  const { ctx, game } = demo, hud = game.hud, biz = demo.biz, p = ctx.player, body = p.body;
+  const S = { t: 0, abort: false, dead: false, clean: false, skipped: false, seated: false };
+  const waiters = [];
+  let resolveDone; const done = new Promise(r => { resolveDone = r; });
+  const saved = { eye: p.eye, level: body.level, x: body.x, z: body.z, yaw: p.yaw, pitch: p.pitch };
+  let set = null, seats = null, ui = null, tick = null, clockFrom = ctx.clock.minutes;
+  const T = (sec) => new Promise(res => { if (S.abort || S.dead) res(); else waiters.push({ left: sec, res }); });
+  const flush = () => { for (const w of waiters.splice(0)) w.res(); };
+  const doAbort = () => { if (S.abort) return; S.abort = true; flush(); };
+  const fade = (a, ms) => { try { return hud.fade(a, ms); } catch (e) { return Promise.resolve(); } };
+  const log = (e, w) => { console.error('[lunch]', w, e); try { ctx.errors.push(`lunch ${w}: ${e && e.message}`); } catch (x) { /* optional */ } };
+  try { window.__lunchState = S; } catch (e) { /* test hook */ }
+  const lines = (seatsMade ? LUNCH_LINES.made : LUNCH_LINES.standing);
+
+  // -- the little DOM: the clock readout, the bonus pop, the skip hint
+  const buildUI = () => {
+    const el = document.createElement('div'); el.className = 'lu';
+    el.innerHTML = '<div class="lu-clock"><span class="lu-clock-k">LUNCH · 昼食</span><span class="lu-clock-t">--:--</span></div><div class="lu-pop"></div><div class="lu-skip"></div>';
+    (ctx.ui.hud || document.body).appendChild(el);
+    ui = { el, clock: el.querySelector('.lu-clock'), t: el.querySelector('.lu-clock-t'), pop: el.querySelector('.lu-pop'), skip: el.querySelector('.lu-skip') };
+    ui.skip.textContent = (ctx.input && ctx.input.touch) ? 'tap to skip' : 'Enter to skip';
+  };
+  const setClock = (m) => { if (ui) ui.t.textContent = fmt(m); };
+
+  // -- skipping: a tap / click / E / Enter after 1.5 s of scene time
+  const onSkip = (e) => {
+    if (S.t < SKIP_AFTER || S.abort || game.paused) return;
+    if (e && e.type === 'keydown' && !(e.code === 'KeyE' || e.code === 'Enter' || e.code === 'NumpadEnter')) return;
+    if (e && e.target && e.target.closest && e.target.closest('.g-pause, .tu-pause, .g-end')) return;
+    S.skipped = true; doAbort();
+  };
+  const onHide = () => { if (document.hidden) { S.skipped = true; doAbort(); } };
+
+  // -- the seated camera
+  const seat = () => {
+    const { me, her } = seats, y0 = LEVELS[biz.level].y;
+    // an interior that is not built yet is built now (it exists to ~30 m on phones; the door is a few metres away)
+    try { const rec = ctx.shops.recs.get(biz.slot); if (rec && !rec.group) ctx.shops.buildNear(biz.level, me.x, me.z, 0, y0 + 1.5, 24); } catch (e) { /* the card fallback below */ }
+    // whoever sits on these two stools leaves (the crowd's own bookkeeping frees the seats); the pair is held for us
+    try {
+      const sim = ctx.crowd.sim, evict = [];
+      for (const s of [me, her]) sim.near(biz.level, s.x, s.z, 0.6, (a) => { if (a && a !== aya && a.alive && (a.seatH || a.spot === s.s)) evict.push(a); });
+      for (const a of evict) { if (a.alive) sim.kill(a); }
+    } catch (e) { /* nobody to move */ }
+    me.s.used = 1; her.s.used = 1;
+    S.seated = true;
+    // Aya takes the next stool through the crowd's own 'dine' leg, with the seat handed to it
+    if (aya && aya.alive && seats.B && ctx.crowd.behave) {
+      try {
+        const BH = ctx.crowd.behave, P = seats.P, B = seats.B;
+        BH.endLeg(aya); aya.legs = null;
+        her.s.used = 0;
+        P.takeSpot = () => { delete P.takeSpot; her.s.used = 1; return her.s; };
+        BH.begin(aya, [{ t: 'dine', B, dur: 600, inside: true }]);
+        delete P.takeSpot;
+        // already seated (no sit-down animation in the first seconds of the shot)
+        if (aya.spot === her.s) BH._seatOn(aya, her.s, B, true);
+        aya.fade = 1; aya.fadeDir = 1;
+        // she turns a little towards you
+        const toMe = Math.atan2(-(me.x - her.x), -(me.z - her.z)), turn = wrap(toMe - her.yaw);
+        aya.faceYaw = her.yaw + turn * 0.4; aya.faceSet = true; aya.yaw = aya.faceYaw;
+      } catch (e) { log(e, 'aya'); }
+    }
+    // you sit a little back from the counter and lean away from her so that she fits the frame beside the plates
+    const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), gl = Math.hypot(her.x - me.x, her.z - me.z) || 1, ax = (her.x - me.x) / gl, az = (her.z - me.z) / gl;
+    const cx = me.x - fx * 0.3 - ax * 0.14, cz = me.z - fz * 0.3 - az * 0.14;
+    ctx.teleport({ level: biz.level, x: me.x, z: me.z, yaw: me.yaw, pitch: -0.12 });
+    body.x = cx; body.z = cz;
+    p.eye = me.h + 0.72;
+    S.view = { x: cx, z: cz, y0 };
+    // the look: between the counter and Aya
+    const toHer = Math.atan2(-(her.x - cx), -(her.z - cz)), d = wrap(toHer - me.yaw);
+    S.look = { yaw: me.yaw + d * 0.6, pitch: -0.17 };
+    p.yaw = S.look.yaw; p.pitch = S.look.pitch;
+    game.lookYaw(S.look.yaw, S.look.pitch, 6);
+    set = buildSet(ctx, biz.level, me, her);
+  };
+
+  // -- back out of the door, facing the way you came
+  const outside = () => {
+    const b = biz.door, nx = b.nx, nz = b.nz, ox = b.ox, oz = b.oz;
+    let yaw = Math.atan2(-nx, -nz);
+    if (from && Math.hypot(from.x - ox, from.z - oz) > 4) yaw = Math.atan2(-(from.x - ox), -(from.z - oz));
+    p.eye = saved.eye;
+    ctx.teleport({ level: biz.level, x: ox, z: oz, yaw, pitch: 0 });
+    game.clearLook();
+  };
+
+  const cleanup = () => {
+    if (S.clean) return; S.clean = true;
+    S.dead = true; flush();
+    try { clearInterval(tick); } catch (e) { /* ok */ }
+    removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); document.removeEventListener('visibilitychange', onHide);
+    try { if (p.eye !== saved.eye) p.eye = saved.eye; } catch (e) { /* ok */ }
+    if (S.seated) { try { outside(); } catch (e) { log(e, 'outside'); } }
+    try { if (seats) seats.me.s.used = 0; } catch (e) { /* ok */ }
+    try { if (seats && seats.P) delete seats.P.takeSpot; } catch (e) { /* ok */ }
+    try { set && set.dispose(); } catch (e) { /* ok */ }
+    try { ui && ui.el.remove(); } catch (e) { /* ok */ }
+    try { hud.fadeText(''); hud.veil(false); (ctx.ui.hud || document.body).classList.remove('lu-carding'); } catch (e) { /* ok */ }
+    // the in-game clock moves with what the player saw (shops, light and trains read it; the mission clocks do not)
+    try { ctx.clock.minutes = clockFrom + ADVANCE_MIN; ctx.clock.update(0); } catch (e) { /* ok */ }
+    try { const c = hud._mSeen = hud._mSeen || { s: false, c: false }; c.s = true; } catch (e) { /* the bonus pop is ours now */ }
+    try { ctx.events.emit('demo:lunch', { skipped: S.skipped, seconds: +S.t.toFixed(1) }); } catch (e) { /* ok */ }
+    resolveDone();
+  };
+
+  const run = async () => {
+    buildUI(); clockFrom = ctx.clock.minutes; setClock(clockFrom);
+    addEventListener('pointerdown', onSkip, true); addEventListener('keydown', onSkip, true); document.addEventListener('visibilitychange', onHide);
+    let last = performance.now();
+    tick = setInterval(() => {
+      const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
+      if (game.paused || S.dead || window.__lunchHold) return;      // (__lunchHold: a test-only freeze so a slow screenshot does not eat scene time)
+      S.t += dt;
+      for (const w of waiters.slice()) { w.left -= dt; if (w.left <= 0) { waiters.splice(waiters.indexOf(w), 1); w.res(); } }
+      if (S.t >= WATCHDOG) { S.skipped = true; S.dead = true; log(new Error('watchdog'), 'watchdog'); try { hud.fade(0, 400); } catch (e) { /* ok */ } cleanup(); return; }
+      if (ui && S.t > HINT_AFTER && S.shot && !S.abort) ui.skip.classList.add('on');
+      // the readout rolls forward and the camera pushes in a hair (slow: ~8 cm over the shot)
+      if (S.shot && !S.abort && S.view) {
+        const k = Math.max(0, Math.min(1, (S.t - S.shot) / 8));
+        const e = k * k * (3 - 2 * k);
+        if (ui && S.clockOn) setClock(clockFrom + ADVANCE_MIN * Math.max(0, Math.min(1, (S.t - S.clockOn) / 5.6)));
+        const f = me0();
+        if (f) { body.x = S.view.x + f.x * 0.08 * e; body.z = S.view.z + f.z * 0.08 * e; }
+        if (S.look) game.lookYaw(S.look.yaw - (S.look.yaw - seats.me.yaw) * 0.06 * e, S.look.pitch + 0.02 * e, 3);
+      }
+    }, 33);
+    const me0 = () => (seats ? { x: -Math.sin(S.look ? S.look.yaw : 0) * 0.6, z: -Math.cos(S.look ? S.look.yaw : 0) * 0.6 } : null);
+
+    // 1) to black, 2) set the shot under it
+    await fade(1, 700);
+    if (S.dead) return;
+    try { hud.prompt(null); ctx.phone && ctx.phone.isOpen && ctx.phone.close(true); } catch (e) { /* ok */ }
+    try { hud.clearCaptions(); } catch (e) { /* ok */ }
+    demo._showMarker(false); demo._wave = 0; demo._aya = null;
+    seats = null;
+    try { const sp = pickSeats(ctx, biz); if (sp && ctx.shops.recs.get(biz.slot)) { seats = sp; seat(); } } catch (e) { log(e, 'seat'); seats = null; if (S.seated) { try { outside(); } catch (x) { /* ok */ } S.seated = false; } }
+    demo._releaseQueue();
+    if (!seats) {
+      // the card: the shop's name, the readout, the lines (no 3D shot possible)
+      try { (ctx.ui.hud || document.body).classList.add('lu-carding'); } catch (e) { /* ok */ }
+      hud.fadeText(`<div class="lu-card"><div class="lu-card-ja">天ぷら 大吉</div><div class="lu-card-en">Tempura Daikichi</div><div class="lu-card-sub">Counter seats · two of you</div></div>`);
+    }
+    await T(0.3);
+    // 3) the shot
+    const t0 = S.t; S.shot = t0 + 0.8; S.clockOn = t0 + 0.9;
+    if (!S.abort) { ui.clock.classList.add('on'); if (seats) fade(0, 800); }
+    await T(0.9);
+    if (!S.abort) { ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); hud.caption({ en: lines[0].en, speaker: 'Aya', duration: 3.2 }); }
+    await T(2.3);
+    if (!S.abort && seatsMade) { ui.pop.textContent = '+1,000 seats'; ui.pop.classList.remove('on'); void ui.pop.offsetWidth; ui.pop.classList.add('on'); try { ctx.audio.play('notify'); } catch (e) { /* ok */ } }
+    await T(0.9);
+    if (!S.abort) { hud.caption({ en: lines[1].en, speaker: 'Aya', duration: 3.2 }); ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); }
+    await T(3.1);
+    if (!S.abort) hud.caption({ en: lines[2].en, speaker: 'Aya', duration: 2.8 });
+    await T(2.9);
+    // 4) to black, step out, fade in
+    if (ui) { ui.clock.classList.remove('on'); ui.skip.classList.remove('on'); }
+    await fade(1, S.skipped ? 450 : 700);
+    if (S.dead) return;
+    try { hud.clearCaptions(); } catch (e) { /* ok */ }
+    cleanup();
+    await hud.fade(0, 900);
+  };
+
+  (async () => { try { await run(); } catch (e) { log(e, 'run'); try { hud.fade(0, 400); } catch (x) { /* ok */ } } finally { cleanup(); } })();
+  return done;
+}

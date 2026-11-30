@@ -32,6 +32,7 @@ import { params } from '../core/params.js?v=bdb557c';
 import { QUALITY_ORDER } from '../core/engine.js?v=bdb557c';
 import * as visFan from './visfan.js?v=bdb557c';
 import { clipIntrusions } from './intrusions.js?v=bdb557c';
+import { FADE, FADE_ON, markFade } from './fade.js?v=bdb557c';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)
@@ -71,6 +72,26 @@ export function drsGovern(st, in_) {
   return null;
 }
 
+// v24 (render/fade.js): things dissolve over the last part of their range instead of popping. An object is only switched off when ALL of it
+// is beyond the END of its fade band, so the band and the cull limit are one number. ?nofade = v23 exactly.
+const FADE_BAND_D = 0.4;     // detail class: the dissolve starts at (1 - this) x the limit (28 m limit: dissolve 17 to 28 m: ~8 s of walking at 1.4 m/s)
+const FADE_BAND_S = 0.4;     // shell class: same fraction of the shell distance (110 m: 66 to 110 m, where the haze is already thickening)
+const FADE_BIG_R = 100;      // chunks wider than this (the track / platform structure chunks, r 132..240) are STRUCTURE: all their materials use the shell fade and the shell limit, as the shell does for floors and walls
+const FADE_PAD = 1.5;        // m: chunk centres sit at floor + 3 and the chunk radius is approximate, so cull this far beyond the band end
+// v24 distance governor (?v23dist = the call-count rule above). The lateness signal is the share of frames that missed a refresh; the
+// resolution governor (drsGovern) steps down at GOV_DOWN_AT 0.25, so distance gives way first (0.18) and only grows back when the
+// resolution is already full. All numbers in one place so they can be tuned after a real phone run.
+const DIST_UP_BELOW = 0.06;  // late fraction under which the distance may grow ...
+const DIST_UP_HOLD = 4.0;    // ... after this many seconds of calm, one step per hold,
+const DIST_UP_STEP = 0.05;   // of distScale (1 = full draw distance)
+const DIST_DOWN_AT = 0.18;   // late fraction above which the distance shrinks
+const DIST_DOWN_STEP = 0.06;
+const DIST_DOWN_COOL = 1.2;  // s between shrink steps
+const DIST_LOCK = 12;        // s without growing after a lateness shrink (doubles on repeats within a minute, up to DIST_LOCK_MAX)
+const DIST_LOCK_MAX = 48;
+const DIST_CEIL = 2.2;       // hard draw-call ceiling = this x callBudget: above it the distance shrinks whatever the frame times say
+const DIST_EASE = 1.2;       // 1/s: the applied distScale follows its target smoothly, so the dissolve band slides instead of jumping
+
 const FAN = visFan.FAN;
 const HOLD = 0.45;       // seconds an occluded chunk stays on
 const OPEN_CELL = 4;     // opening clustering (m)
@@ -106,6 +127,11 @@ export class Visibility {
     this.shellDist = this.shell ? SHELL_DIST : 0;
     this._shellRe = P.has('noshellx') ? SHELL_RE_V22 : null;
     this._nearKeep = !P.has('nonear');
+    this.fade = FADE_ON && !P.has('nofade');
+    this._v24dist = !P.has('v23dist');
+    this.dbgLate = null;   // test hook: a number replaces the measured late fraction (0 = "this phone is idle"); null = real signal
+    this.lateF = 0; this._lateWarm = 0; this.lateOK = false; this._dTick = 0; this._dCalm = 0; this._dCool = 0; this._dLock = 0; this._dFails = 0; this._dUntil = 0;
+    this.fadeD = [1e6, 1e6 + 1]; this.fadeS = [1e6, 1e6 + 1];
     this.shownChunks = 0; this._nChunks = 0;
     this.fan = new Float32Array(FAN);
     this._fanKey = { x: 1e9, z: 1e9, level: '' };
@@ -172,7 +198,17 @@ export class Visibility {
           const r = c.r || 40;
           rec = { g: o, level: lv, x: c.x, z: c.z, r, re: Math.min(r, r * 0.8 + 2), seen: -1e9, los: true, open: true, shown: true, state: FULL, hasShell: false, nk: -1 };
         }
-        if (this.shell && rec.nk !== o.children.length && typeof o.name === 'string' && o.name.startsWith('arch')) {
+        // v24: opt the chunk's materials into the dissolve (class from the same SHELL_RE the shell uses; shell wins when a material is in both)
+        if (this.fade && rec.mk !== o.children.length) {
+          rec.mk = o.children.length;
+          const re = this._shellRe || SHELL_RE, big = rec.r > FADE_BIG_R && this.shell;
+          o.traverse(m => {
+            if (!m.isMesh) return;
+            const ms = Array.isArray(m.material) ? m.material : [m.material];
+            for (const mat of ms) if (mat) markFade(mat, big || (this.shell && !mat.transparent && re.test(mat.name || '')) ? 's' : 'd');
+          });
+        }
+        if (this.shell && rec.nk !== o.children.length && typeof o.name === 'string' && (o.name.startsWith('arch') || (this.fade && o.name.startsWith('transit')))) {
           rec.nk = o.children.length;
           for (const m of o.children) {
             if (!m.isMesh || m.userData.nbShell !== undefined) continue;
@@ -248,11 +284,15 @@ export class Visibility {
     // draw-call governor: when the last frames needed more than the budget, pull the draw distance in
     // (farthest chunks first); creep back out when there is headroom. Budget is per quality tier.
     const nowMs = performance.now();
-    if (nowMs - (this._callT || 0) > 400) {
+    // v24: with a lateness signal (frame cap, measured late fraction) the distance follows the frame times (see _distGovern); without it,
+    // and under ?v23dist, the v23 call-count rule below
+    if (this._v24dist && (this.lateOK || this.dbgLate != null)) this._distGovern(dt, engine);
+    else if (nowMs - (this._callT || 0) > 400) {
       this._callT = nowMs;
       const budget = engine.quality.callBudget || 900, calls = engine.stats.calls || 0;
       const k = this.distScale || 1;
       this.distScale = calls > budget ? Math.max(engine.quality.distFloor || 0.55, k * (calls > budget * 1.3 ? 0.9 : 0.96)) : calls < budget * 0.75 ? Math.min(1, k + 0.02) : k;
+      this._distTarget = this.distScale;
     }
     const dd = engine.quality.drawDist * (outdoor || parks ? 1 : 0.8) * (this.distScale || 1);
     this.dd = dd; // v17: effective draw distance this frame (read by lighting haze mode)
@@ -298,6 +338,15 @@ export class Visibility {
         }
       }
     }
+    // v24: the dissolve bands. One limit per class for every level (the old 0.6 x for small chunks and for other levels would cut things
+    // that are still visible in the band of the shared material). Ed also honours NEAR_KEEP, as the cull below always did.
+    const fadeOn = this.fade;
+    const Ed = Math.max(dd, this._nearKeep ? NEAR_KEEP : 0), Es = this.shell ? Math.max(this.shellDist, Ed) : Ed;
+    if (fadeOn) {
+      FADE.d.value.set(Ed * (1 - FADE_BAND_D), Ed);
+      FADE.s.value.set(Es * (1 - FADE_BAND_S), Es);
+      this.fadeD[0] = Ed * (1 - FADE_BAND_D); this.fadeD[1] = Ed; this.fadeS[0] = Es * (1 - FADE_BAND_S); this.fadeS[1] = Es;
+    }
     // per-frame pass
     const frustum = this._frustum, sph = this._sph;
     for (const lv of LEVEL_ORDER) {
@@ -317,12 +366,12 @@ export class Visibility {
           const outdoorChunk = g.userData.nbOutdoor;
           const dx = rec.x - cp.x, dz = rec.z - cp.z, dy = (ly + 3) - cp.y;
           const d = Math.sqrt(dx * dx + dz * dz + dy * dy) - rec.r;
-          // small chunks (shops, props, signs) stop reading earlier
-          let l2 = rec.r < 14 ? lim * 0.6 : lim;
-          if (this._nearKeep && (isOwn || lv === dest) && l2 < NEAR_KEEP) l2 = NEAR_KEEP;
+          // small chunks (shops, props, signs) stop reading earlier (v24 dissolve: no, see Ed)
+          let l2 = fadeOn ? (rec.r > FADE_BIG_R && this.shell ? Es : Ed) + FADE_PAD : rec.r < 14 ? lim * 0.6 : lim;
+          if (!fadeOn && this._nearKeep && (isOwn || lv === dest) && l2 < NEAR_KEEP) l2 = NEAR_KEEP;
           // beyond the detail distance a chunk with structural meshes drops to the shell state while inside shellDist
           const far = d > l2;
-          const sl = isOwn || lv === dest ? this.shellDist : this.shellDist * 0.6;
+          const sl = fadeOn ? Es + FADE_PAD : isOwn || lv === dest ? this.shellDist : this.shellDist * 0.6;
           if (far && !(this.shell && rec.hasShell && d <= sl)) { state = HIDDEN; st.dist++; }
           else {
             if (far) state = SHELL;
@@ -342,10 +391,51 @@ export class Visibility {
     this._perf(dt);
   }
 
+  // v24: draw distance from frame times. Called every frame while a lateness signal exists; acts every 0.4 s.
+  //   too many calls (> DIST_CEIL x budget)  -> shrink, whatever the frame times say (the guard)
+  //   late fraction > DIST_DOWN_AT          -> shrink one step (and lock growth for DIST_LOCK s, doubling when it repeats)
+  //   resolution full, late < DIST_UP_BELOW for DIST_UP_HOLD s -> grow one step
+  // distScale is the eased value actually used; _distTarget is what the rules move.
+  _distGovern(dt, engine) {
+    const q = engine.quality, budget = q.callBudget || 900, calls = engine.stats.calls || 0, floor = q.distFloor || 0.55;
+    if (this._distTarget == null) this._distTarget = this.distScale || 1;
+    this._dTick += dt; this._dCool -= dt; this._dLock -= dt;
+    if (this._dTick >= 0.4) {
+      const tk = this._dTick; this._dTick = 0;
+      const late = this.dbgLate != null ? this.dbgLate : this.lateF;
+      const full = this.dbgLate != null || engine.drs >= 0.999;
+      let t = this._distTarget;
+      if (calls > budget * DIST_CEIL) { t = Math.max(floor, t * (calls > budget * DIST_CEIL * 1.25 ? 0.9 : 0.96)); this._dCalm = 0; }
+      else if (late > DIST_DOWN_AT) {
+        this._dCalm = 0;
+        if (this._dCool <= 0 && t > floor) {
+          t = Math.max(floor, t - DIST_DOWN_STEP); this._dCool = DIST_DOWN_COOL;
+          this._dFails = this._dLock > -60 ? this._dFails + 1 : 1;
+          this._dLock = Math.min(DIST_LOCK_MAX, DIST_LOCK * Math.pow(2, Math.max(0, this._dFails - 1)));
+        }
+      } else if (late < DIST_UP_BELOW && full && calls < budget * DIST_CEIL * 0.92) {
+        this._dCalm += tk;
+        if (this._dCalm >= DIST_UP_HOLD && this._dLock <= 0 && t < 1) { t = Math.min(1, t + DIST_UP_STEP); this._dCalm = 0; }
+      } else this._dCalm = 0;
+      this._distTarget = t;
+    }
+    const cur = this.distScale || 1;
+    this.distScale = cur + (this._distTarget - cur) * (1 - Math.exp(-dt * DIST_EASE));
+  }
+
   // ---- performance governor ------------------------------------------------
   _perf() {
     const now = performance.now();
     const rawMs = now - this._last, ms = Math.min(100, rawMs); this._last = now;
+    // v24: own late-fraction average (same definition as drsGovern's: an interval over GOV_LATE x the cap's period), kept for any capped device
+    // so the distance governor works whether or not the GPU timer exists. A pause / hidden tab (> GOV_GAP) is ignored.
+    {
+      const eng = this.ctx.engine, Tp = eng.fpsCap > 0 ? 1000 / eng.fpsCap : 0;
+      if (Tp > 0 && this.ctx.started && rawMs > 0 && rawMs <= GOV_GAP) {
+        if (this._lateWarm < GOV_WARM) this._lateWarm += rawMs;
+        else { this.lateF += ((rawMs > Tp * GOV_LATE ? 1 : 0) - this.lateF) * (1 - Math.exp(-rawMs / GOV_TAU)); this.lateOK = true; }
+      }
+    }
     this.frameMs += (ms - this.frameMs) * 0.05;
     const { engine } = this.ctx;
     this.gpuMs = engine.stats.gpuMs || 0;

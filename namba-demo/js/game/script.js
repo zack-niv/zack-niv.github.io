@@ -34,9 +34,10 @@ export const DEMO = {
   introHold: 4.6,                   // seconds the player is held for the opening look
   arriveRadius: 7.5,                // metres from the door point: the arrival moment begins
   // v9 (notes/v9-progression.md): patience — Aya waits for answers, nudges, then follows up naturally
-  helloNudge: 30, helloNudgeM: 45,  // "hello?? 👀" after 30 s or 45 m walked without an answer (v14: was 20 s / 30 m)...
-  helloGiveUp: 12, helloGiveUpM: 25, // ...then she sends the plan anyway 12 s (or 25 m) after the nudge
-  meetGiveUp: 18, meetGiveUpM: 25,  // Meet's chips: silence for 18 s or 25 m walked → the latte ask
+  // v24: these are replaced by openGuardS / helloPlanS below (active seconds; walking no longer withdraws a question) — kept for the old arc's reading only
+  helloNudge: 30, helloNudgeM: 45,  // (v9-v23) "hello?? 👀" after 30 s or 45 m walked without an answer
+  helloGiveUp: 12, helloGiveUpM: 25, // (v9-v23) ...then she sends the plan anyway 12 s (or 25 m) after the nudge
+  meetGiveUp: 18, meetGiveUpM: 25,  // (v9-v23) Meet's chips withdrawn after 18 s / 25 m: this is what took the owner's pills away
   latteGiveUp: 25,                  // the latte question: silence = yes (chips withdrawn)
   whereNudge: 25, whereGiveUp: 45,  // "Where are you??": nudge, then she sends Lodestone anyway
   offerGrace: 15,                   // the 195 s fallback waits up to this long for a fresh question / the café counter
@@ -52,6 +53,26 @@ export const DEMO = {
   // for the seats / train warnings. stallNearM: this close to the target (by foot) she stays quiet. gatesAt: the Nankai Central Gate
   // as a nav goal (the paid-side lane line is z = -70; this is the concourse side of it; same place as places.js tp_nk_gate).
   stallS: 75, stallNowS: 30, stallNearM: 25, stallStepM: 15, gatesAt: ['3F', -16, -73],
+  // v24 (Aya pacing; owner, v23 iPhone: "Aya is rushing into things so I get a flood of messages, and before I start replying, the canned
+  // replies are gone"). The rules live in story.js (PacedAya); every number is here. "active" seconds = story.at: the clock runs only while
+  // the game is live, the tab visible, the phone DOWN, no cut-scene, and not within activeQuietS s after an Aya bubble (R6).
+  // R1 one beat at a time: <= beatMax bubbles (the opening hello / ack / meet may be 3), each preceded by "typing" for
+  //    clamp(typeBase + typePerChar x characters, typeMin, typeMax) s, bubbles of a beat >= beatGapS apart, and never more than burstMax
+  //    bubbles inside any burstWinS s (a direct answer waits for the window rather than make a third)
+  typeBase: 0.9, typePerChar: 0.035, typeMin: 1.2, typeMax: 3.2, beatMax: 2, beatGapS: 2.2, burstMax: 2, burstWinS: 10,
+  // R2 an unprompted beat waits this long after her last bubble AND after the player's last reply (a direct answer does not); urgent ones
+  //    (the seats / train warnings) wait urgentQuietS
+  quietS: 12, urgentQuietS: 6,
+  // R3 an unanswered question's pills are protected for openGuardS active s (no unprompted beat); then ONE short nudge, and the other beats
+  //    stay held another afterNudgeS active s. The pills stay until answered or moot. lapseS = the safety net for the optional questions
+  //    (coffee, "you ok?", the photo offer): pills withdrawn after that many active s of silence, logged 'moot: lapsed'
+  openGuardS: 40, afterNudgeS: 20, lapseS: 120,
+  // hello unanswered: the nudge at openGuardS, then the plan goes out anyway helloPlanS active s later (hello is superseded, logged)
+  helloPlanS: 25,
+  // R6 no active time within this many seconds after an Aya bubble
+  activeQuietS: 6,
+  // R7 an unprompted beat waits while a hint that points at the phone is on screen, at most this long (then it comes anyway)
+  coachWaitS: 20,
 };
 // v9: Zack's call pending — can the player refuse the latte? (false = two yes-flavoured chips)
 export const LATTE_REFUSABLE = true;
@@ -66,6 +87,10 @@ export const AYA = {
     replies: [{ id: 'omw', text: 'On my way! 🏃' }, { id: 'lost', text: 'Which way?? 😵', lost: true }] },        // v9: she waits for an answer
   // v9: patience and answers
   helloNudge: 'hello?? 👀 did you land?',
+  // v24: the one nudge for the "meet me" question (she never withdraws it), and the very short re-ask when a photo exchange sat between her question and
+  // your answer (askBack[<question id>] or .default; the same pills come back with it)
+  meetNudge: 'psst, tap my link 👆 it opens the map',
+  askBack: { hello: 'so, did you land? 😄', meet: 'so, are you coming? 🏃', default: 'so?? 👀' },
   helloAck: { yes: 'yay!! 🎉', huge: 'it\'s a whole city down there 😂' },
   meetAnyway: 'ok I\'ll assume you landed 😂 ',
   meetLost: 'lol it\'s Namba, everyone\'s lost 😂 tap my link, Maps will get you close. stuck? send me a pic 📸',

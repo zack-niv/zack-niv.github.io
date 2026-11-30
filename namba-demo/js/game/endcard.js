@@ -314,6 +314,9 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (kb) { try { $('.e-post').scrollIntoView({ block: 'center' }); } catch (e) { /* old browsers */ } }
   };
   if (vv) { vv.addEventListener('resize', kbSync); vv.addEventListener('scroll', kbSync); }
+  // v24: size the card to the VISIBLE height from the first frame (it used to wait for the first keyboard event, so --e-vh fell back to 100vh,
+  // which on iPhone Safari is the height WITHOUT the bars: at 852 x 283 the card was 110 px too tall and the Post button sat under the bar)
+  addEventListener('resize', kbSync); kbSync();
   ini.addEventListener('focus', () => { setTimeout(kbSync, 120); setTimeout(kbSync, 450); });
   ini.addEventListener('blur', () => setTimeout(kbSync, 120));
   // the ledger chips open and close the full breakdown (short screens only; on a roomy screen the list is always there)
@@ -354,6 +357,6 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   el.querySelectorAll('.e-link').forEach(x => x.addEventListener('click', (ev) => ev.stopPropagation()));
   return {
     el,
-    close() { closed = true; clearTimeout(copyT); if (vv) { vv.removeEventListener('resize', kbSync); vv.removeEventListener('scroll', kbSync); } removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); el.classList.remove('on'); setTimeout(() => el.remove(), 900); },
+    close() { closed = true; clearTimeout(copyT); removeEventListener('resize', kbSync); if (vv) { vv.removeEventListener('resize', kbSync); vv.removeEventListener('scroll', kbSync); } removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); el.classList.remove('on'); setTimeout(() => el.remove(), 900); },
   };
 }

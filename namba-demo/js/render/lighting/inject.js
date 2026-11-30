@@ -8,6 +8,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=bdb557c';
+import { fadePatch, fadeKey } from '../fade.js?v=bdb557c';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
 export const NB_DYN = 4; // real specular fixtures per fragment (8 unrolled GGX evaluations made every lit program slow to compile)
@@ -224,6 +225,8 @@ export function installMaterialHook() {
     this.__nbInHook = true;
     try {
       try { patch(this, shader); } catch (e) { console.error('[render] material patch failed', e); }
+      // v24: distance dissolve for materials the visibility governor / crowd marked (render/fade.js); before the builder's own hook, which only touches its own tokens
+      try { fadePatch(this, shader); } catch (e) { console.error('[render] fade patch failed', e); }
       const u = userHooks.get(this);
       if (u) {
         u.call(this, shader, renderer);
@@ -238,6 +241,6 @@ export function installMaterialHook() {
   });
   P.customProgramCacheKey = function () {
     const u = userHooks.get(this);
-    return 'nb4|' + (u ? (this.name || '') : '') + '|' + (this.userData && this.userData.nbUnlit ? 'u' : '') + (isHDRBasic(this) ? 'h' : '') + '|' + (u ? u.toString() : '');
+    return 'nb4|' + (u ? (this.name || '') : '') + '|' + (this.userData && this.userData.nbUnlit ? 'u' : '') + (isHDRBasic(this) ? 'h' : '') + '|' + (u ? u.toString() : '') + fadeKey(this);
   };
 }

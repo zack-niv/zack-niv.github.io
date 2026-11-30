@@ -22,7 +22,9 @@ import { params } from '../core/params.js?v=bdb557c';
 import { TUTORIAL } from './script.js?v=bdb557c';
 
 const KEY = 'namba.tutorial.v3';
-const NUDGE_S = [12, 26, 42];          // seconds a step may sit idle before each nudge
+// v24 (R7): never more than two nudges for one step inside a minute (was 12 / 26 / 42: three in 30 s). The idle clock also holds while Aya is typing or has
+// just spoken (`voice`), and a hint that is about SENDING A PHOTO stays away while a question's pills are waiting (`asking`)
+const NUDGE_S = [14, 40, 78];          // seconds a step may sit idle before each nudge
 
 let doneThisPage = false;
 export const tutorialStore = {
@@ -42,6 +44,8 @@ export class Tutorial {
     this.off = params.has('notutorial');
     this.teach = true;                 // v7: always (see the header); tutorialStore only records completion
     this.el = null; this._html = ''; this._at = '';
+    this.pointing = false;             // v24 (R7): a hint that points at the phone is on screen now (Aya's unprompted beats wait for it)
+    this.voice = null; this.asking = null;      // v24: story.js hooks (see NUDGE_S)
     // v23: "open Aya's link / pick where to go" is taught once: after the player has opened Maps and then left it (another app, or the
     // phone lowered) the step is retired even when no destination was picked (the hint stayed up through photos and texts)
     this._mapsIn = false; this._mapsLeft = false;
@@ -116,7 +120,7 @@ export class Tutorial {
     if (cur !== this.cur) { this.cur = cur; this.age = 0; this._pulse(false); }
     if (cur) {
       const st = this.state[cur.id];
-      this.age += dt; st.idle += dt;
+      this.age += dt; if (!(this.voice && this.voice())) st.idle += dt;
       const next = NUDGE_S[st.nudges];
       if (!cur.side && next != null && st.idle >= next) {
         st.nudges++;
@@ -133,6 +137,9 @@ export class Tutorial {
       if (teachNow && this.age > (this.cur.delay || 0.35)) { try { h = this.cur.hint(); } catch (e) { h = null; } }
       if (h) st.shown = true;
     }
+    // v24: a camera / photo hint never shows over a question that is waiting for its answer; and R7: is this hint about the phone?
+    if (h && this.asking && this.asking() && (/^(snap|photo|pic|camera)($|[^a-z])/i.test(String((this.cur && this.cur.id) || '')) || h.target === 'camera' || /\b(pic|photo|camera)\b/i.test(String(h.html || '')))) h = null;
+    this.pointing = !!h && (h.at === 'phone' || h.at === 'phoneup');
     const T = this.ctx.touch;
     if (T && T.active && T.coach) h = this._touchCoach(T, h);
     // v14 (touch): one voice at a time. While the lowered phone pops up with its own cue, the hint waits (the ghost

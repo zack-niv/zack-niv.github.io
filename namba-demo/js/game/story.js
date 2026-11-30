@@ -24,6 +24,10 @@
 // v23 (story): the game never leaves a player silently lost, and every photo earns an answer. _ladderTick: no progress toward the CURRENT target for
 //   DEMO.stallS s = a stall; stall 1 is the photo offer, stall 2 and on are outright zone-level steps (AYA.steps, read off her "friend dot").
 //   A photo with nothing readable in it gets the same step (coarse), a floor / ceiling shot a retry line, with no cap. Mission arc only.
+// v24 (Aya pacing): one beat at a time (PacedAya below, constants in script.js DEMO "v24"). Unprompted beats wait 12 s after her last bubble and your last
+//   reply, and while a question's pills are unanswered (40 ACTIVE seconds, then one nudge and the same pills); the rescue ladder and every check-in run on
+//   ACTIVE seconds (this.at: not paused / hidden / phone raised / cut-scene / just after a bubble) and only after the "meet me" was answered or opened.
+//   A photo is an interruption, not a replacement: her answer comes and the pills are still there (or come back: askBack).
 // v9 (notes/v9-progression.md): every beat is gated on the conversation + whereabouts + time, never time alone.
 //   HELLO? ─reply─► MEET? (On my way / Which way??) ─► LATTE? (Sure / Not today) — each waits for its answer, Aya
 //   nudges ("hello?? 👀") and then follows up naturally (aya.js patience). The latte is asked only if the player is
@@ -44,6 +48,232 @@ import { missionScore, START_PTS, SEATS_PTS, COFFEE_PTS } from './mission.js?v=b
 import { Aya } from './aya.js?v=bdb557c';
 import { Tutorial } from './tutorial.js?v=bdb557c';
 
+// =============================================================================
+// v24 (Aya pacing): PacedAya = the v9 outbox with the turn-taking rules of a friend who types with her thumbs.
+//   Owner (v23, iPhone): "Aya is rushing into things so I get a flood of messages, and before I start replying, the canned replies are gone".
+//   R1 one beat at a time: a beat is at most DEMO.beatMax bubbles (the opening: 3); before each bubble she is typing for
+//      clamp(typeBase + typePerChar x characters, typeMin, typeMax) s; bubbles of a beat are >= beatGapS apart. No more than
+//      burstMax bubbles in any burstWinS window (the opening is exempt).
+//   R2 unprompted beats (not a direct answer to a reply / a photo) wait quietS after her last bubble and after the player's last reply.
+//      Direct answers (say() inside an onReply, a photo answer, or {direct:true}) skip that and come after their typing time.
+//   R3 open question: while its pills are up and unanswered, no unprompted beat for openGuardS ACTIVE seconds; then ONE nudge, same
+//      pills. Pills are only withdrawn when answered, or MOOT (valid() false: the link was opened, the errand ended, a photo answered it).
+//      Every withdrawal is logged: 'aya:closed' {reason}. Nothing is ever withdrawn because another text arrived or because time ran out
+//      (except {lapse}: a long safety net for the optional questions, see DEMO.lapseS).
+//   R4 a direct QUESTION that arrives while another question is open parks the old one; when the new one is done the old one comes back
+//      (re-asked with one very short bubble: AYA.askBack). A direct statement (a photo answer) leaves the pills on screen as they are.
+//   R7 an unprompted beat also waits while a tutorial hint that points at the phone is on screen (at most DEMO.coachWaitS per text).
+// All clocks here that say "active" are story.at (R6: not while paused / hidden / phone raised / cut-scene / <6 s after a bubble).
+// =============================================================================
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+class PacedAya extends Aya {
+  constructor(ctx, game, story) {
+    super(ctx, game);
+    this.story = story;
+    this.parked = [];              // R4: questions put on hold by a direct question
+    this.bursts = [];              // game-time stamps of the bubbles sent (the burst window)
+    this._tickN = 0; this._beatSeq = 0; this._lastSayTick = -1; this._lastSayDirect = false; this._direct = 0;
+    this.beatNo = 0; this.beatSent = 0;      // the beat that sent last, and how many bubbles it has sent
+  }
+  get at() { return this.story.at; }
+  // text length -> seconds of "typing…" (R1); explicit {typing: 0} keeps an instant send (the Lodestone fallback)
+  typeFor(msg, opts) {
+    if (opts && opts.typing === 0) return 0;
+    const n = (msg.text || '').length;
+    return clamp(DEMO.typeBase + DEMO.typePerChar * n, DEMO.typeMin, DEMO.typeMax);
+  }
+  say(m, opts = {}) {
+    const msg = typeof m === 'string' ? { text: m } : Object.assign({}, m);
+    if (!msg.id) msg.id = `aya_${++this._seq}`;
+    msg.from = msg.from || 'Aya';
+    const direct = opts.direct != null ? !!opts.direct : this._direct > 0;
+    // beats: everything said in the same tick (and the same kind) is one beat; {newBeat:true} starts another
+    const same = !opts.newBeat && this._lastSayTick === this._tickN && this._lastSayDirect === direct && this._beatSeq > 0;
+    if (!same) this._beatSeq++;
+    this._lastSayTick = this._tickN; this._lastSayDirect = direct;
+    this.q.push({ msg, beat: this._beatSeq, direct, urgent: !!opts.urgent, opening: !!opts.opening, supersede: !!opts.supersede,
+      // `wait` is only a breath before the typing starts now (the gates below are the pacing); direct answers keep at most a second of it
+      wait: Math.min(opts.wait != null ? opts.wait : 0.25, direct ? 1.0 : 0.6), typing: this.typeFor(msg, opts), run: opts.run || null, onReply: opts.onReply || null,
+      onExpire: opts.onExpire || null, onTimeout: opts.onTimeout || null, patience: opts.patience || null, nudge: opts.nudge || null, valid: opts.valid || null,
+      lapse: opts.lapse != null ? opts.lapse : null, keepOpen: !!opts.keepOpen, nudgeOf: opts.nudgeOf || null, defer: opts.defer != null ? opts.defer : null,
+      stale: opts.stale || null, qt: this.t, coach: 0, state: 'wait', t: 0 });
+    return msg.id;
+  }
+  sayNow(m) { this._direct++; try { return super.sayNow(m); } finally { this._direct--; } }
+  // a custom send behind the typing beat (the old Lodestone offer): an unprompted one-off
+  act(run, o = {}) { super.act(run, o); const it = this.q[this.q.length - 1]; it.beat = ++this._beatSeq; it.direct = false; it.coach = 0; it.qt = this.t; it.typing = clamp(DEMO.typeBase + 0.3, DEMO.typeMin, DEMO.typeMax); }
+  // a statement said inside fn() is a direct answer (a photo answer, the ack to a chip)
+  directly(fn) { this._direct++; try { return fn(); } finally { this._direct--; } }
+  // the next thing she is going to say is a direct answer: the camera button waits for it
+  answering() { return !!(this.cur && this.cur.direct) || this.q.some(it => it.direct); }
+  // she is typing now, or a bubble of the beat she has started is still to come (waiting beats do not count: they are "later")
+  busy() { return !!this.cur || this.q.some(it => it.direct || (it.beat === this.beatNo && this.beatSent < DEMO.beatMax)); }
+  // a question is open and still inside its R3 protection
+  guarded() {
+    const o = this.open; if (!o) return false;
+    if (this.at - o.at < DEMO.openGuardS) return true;
+    return !!o.nudged && this.at - o.nudgeAt < DEMO.afterNudgeS;      // after the one nudge the other beats stay held a little longer
+  }
+  fresh() { return this.guarded(); }
+
+  // ---- the open question -----------------------------------------------------------------------------------------------
+  _patience() {
+    const o = this.open; if (!o) return;
+    let ok = true;
+    if (o.valid) { try { ok = !!o.valid(); } catch (e) { ok = true; } }
+    if (!ok) { this.closeOpen('moot'); return; }
+    const age = this.at - o.at;
+    if (o.patience && o.patience[0] != null && o.nudge && !o.nudged && age >= o.patience[0] && !this.cur) this.nudgeNow();
+    if (o.patience && o.patience[1] != null && !o.gaveUp && age >= o.patience[1] && !this.cur) { o.gaveUp = true; if (o.onTimeout) { try { o.onTimeout(); } catch (e) { console.error('[aya] timeout', e); } } }
+    if (o.lapse != null && age >= o.lapse) this.closeOpen('moot: lapsed');
+  }
+  // ONE short text, the same pills stay attached (R3)
+  nudgeNow() {
+    const o = this.open; if (!o || o.nudged || !o.nudge) return false;
+    o.nudged = true; o.nudgeT = this.t; o.nudgeAt = this.at;
+    this.say({ text: o.nudge }, { newBeat: true, nudgeOf: o.msg.id });
+    this.q.unshift(this.q.pop());      // the nudge goes before anything else that is waiting
+    this.ctx.events.emit('aya:nudge', { msgId: o.msg.id, at: +this.at.toFixed(1) });
+    return true;
+  }
+  closeOpen(reason = 'closed', timeout = false) {
+    const o = this.open; if (!o) return false;
+    this.open = null;
+    const ph = this.ctx.phone;
+    try { const P = ph && ph.pendingReply; if (P && (P.msgId === o.msg.id || P.msgId === o.alias) && ph.messages && typeof ph.messages.clearReplies === 'function') ph.messages.clearReplies(); } catch (e) { /* cosmetic */ }
+    this.ctx.events.emit('aya:closed', { msgId: o.msg.id, reason });      // v24: every withdrawal of pills says why
+    const fn = timeout ? o.onTimeout : o.onExpire;
+    if (fn) { try { fn(); } catch (e) { console.error('[aya] close', e); } }
+    this._restore();
+    return true;
+  }
+  // R4: put the open question on hold (a direct question is about to take the pills), and bring it back afterwards
+  _park() { const o = this.open; if (!o) return; this.open = null; this.parked.push(o); this.ctx.events.emit('aya:parked', { msgId: o.msg.id }); }
+  _restore() {
+    if (this.open || !this.parked.length) return;
+    if (this.q.some(it => it.msg && it.msg.replies && it.msg.replies.length) || (this.cur && this.cur.msg && this.cur.msg.replies)) return;      // a question of hers is on its way: it can wait
+    const o = this.parked.pop();
+    if (o.valid) { try { if (!o.valid()) { this.ctx.events.emit('aya:closed', { msgId: o.msg.id, reason: 'moot: premise gone while parked' }); return this._restore(); } } catch (e) { /* keep it */ } }
+    const back = (AYA.askBack && (AYA.askBack[o.msg.id] || AYA.askBack.default)) || 'so?? 👀';
+    // the bubble carries a fresh id (the phone ignores an id it has already shown); the question keeps its own and answers under it (o.alias)
+    const msg = Object.assign({}, o.msg, { id: o.msg.id + '~' + (++this._seq), text: back });
+    delete msg.place; delete msg.link;
+    const id = this.say(msg, { direct: true, newBeat: true });
+    const it = this.q[this.q.length - 1]; it.restored = o;
+    this.ctx.events.emit('aya:restore', { msgId: o.msg.id, as: id });
+  }
+
+  // ---- the outbox ----------------------------------------------------------------------------------------------------
+  // can this item start now?  returns true | false
+  _ready(it) {
+    const t = this.t, S = this.story;
+    const sinceBubble = t - this.lastSentT, sinceReply = t - this.lastReplyT;
+    const cont = it.beat === this.beatNo && this.beatSent > 0 && this.beatSent < DEMO.beatMax;      // the second bubble of the beat she is in
+    if (cont) return sinceBubble >= 0;
+    if (!it.direct) {
+      if (!it.urgent) {
+        if (sinceBubble < DEMO.quietS || sinceReply < DEMO.quietS) return false;                           // R2
+        if (this.open && !it.nudgeOf && !it.supersede && this.guarded()) return false;                   // R3
+        if (it.msg && it.msg.replies && it.msg.replies.length && this.open && !it.supersede && !it.nudgeOf) return false;       // never a second question over an open one
+        const tut = S.tut;
+        if (tut && tut.pointing && !it.nudgeOf && it.coach < DEMO.coachWaitS) return false;               // R7 (counted in update; a nudge is about the very question the hint teaches)
+      } else if (sinceBubble < DEMO.urgentQuietS) return false;
+    }
+    return true;
+  }
+  _burstOk(it) {
+    if (it.opening || it.typing === 0) return true;
+    const t = this.t, W = DEMO.burstWinS, w = this.bursts.filter(x => t + it.typing - x < W);
+    return w.length < DEMO.burstMax;
+  }
+  update(dt) {
+    this.t += dt; this._tickN++;
+    this._patience();
+    // choose what she does next: stale / deferred items are dropped, a direct answer jumps the queue, then the first waiting item whose gates are open
+    if (!this.cur && this.q.length) {
+      for (let i = this.q.length - 1; i >= 0; i--) {
+        const nx = this.q[i];
+        // an unprompted question that has waited 45 s behind an open one is dropped (never two questions at once)
+        if (!nx.direct && !nx.supersede && nx.msg && nx.msg.replies && nx.msg.replies.length && this.open && this.t - nx.qt > 45) { this.q.splice(i, 1); this.ctx.events.emit('aya:dropped', { msgId: nx.msg.id }); }
+        else if (nx.stale && (() => { try { return !!nx.stale(); } catch (e) { return false; } })()) this.q.splice(i, 1);
+        else if (nx.defer != null && !nx.direct && this.t - nx.qt > nx.defer + DEMO.quietS) this.q.splice(i, 1);
+      }
+      // R7: count how long unprompted beats have been held by a hint that points at the phone (and let them through after coachWaitS)
+      const tut = this.story.tut;
+      if (tut && tut.pointing) for (const it of this.q) if (!it.direct) it.coach += dt;
+      let pick = -1, head = -1;
+      for (let i = 0; i < this.q.length; i++) {
+        const it = this.q[i];
+        if (!it.direct) { if (head >= 0) continue; head = i; }       // the unprompted queue stays in order
+        if (this._ready(it) && this._sendOk(it)) { pick = i; break; }
+      }
+      if (pick >= 0) { this.cur = this.q.splice(pick, 1)[0]; this.cur.t = 0; }
+    }
+    const c = this.cur;
+    if (c) {
+      c.t += dt;
+      if (c.state === 'wait' && c.t >= c.wait) {
+        // the bubble must land at least beatGapS after the one before it: start typing late enough for that
+        const need = this.lastSentT + DEMO.beatGapS - this.t - c.typing;
+        if (need <= 0) { c.state = 'typing'; c.t = 0; if (c.typing > 0) this._typing(true); }
+      }
+      if (c.state === 'typing' && c.t >= c.typing) { this._typing(false); this._send(c); this.cur = null; }
+    }
+    const o = this.open, ph = this.ctx.phone;
+    if (o && !this.rich) {
+      const reading = ph && ph.isOpen && ph.app === 'messages';
+      this._readT = reading ? this._readT + dt : 0;
+      if (this._readT > 1.5) { this._readT = 0; const r = o.msg.replies && o.msg.replies[0]; this._onReply({ msgId: o.msg.id, replyId: r ? r.id : null, text: r ? r.text : '', auto: true }); }
+    }
+  }
+  _sendOk(it) { return this._burstOk(it); }
+  _send(c) {
+    this.lastSentT = this.t;
+    if (c.beat !== this.beatNo) { this.beatNo = c.beat; this.beatSent = 0; }
+    this.beatSent++;
+    if (c.msg) this.bursts.push(this.t);
+    if (this.bursts.length > 12) this.bursts.shift();
+    this.story._atTalk = this.story.at;
+    if (c.run) { try { c.run(); } catch (e) { console.error('[aya] run', e); } }
+    const m = c.msg; if (!m) return;
+    const replies = m.replies && m.replies.length ? m.replies.map(r => (r.photo ? { id: r.id, text: r.text, photo: true } : { id: r.id, text: r.text })) : null;
+    if (replies) {
+      if (this.open && this.open.msg.id !== m.id) {
+        const o = this.open;
+        if (c.direct && !c.restored) this._park();                         // R4: it comes back after this one
+        else { this.open = null; this.ctx.events.emit('aya:closed', { msgId: o.msg.id, reason: c.supersede ? 'moot: superseded by the plan' : 'superseded' }); if (o.onExpire) { try { o.onExpire(); } catch (e) { console.error('[aya] expire', e); } } }
+      }
+      this.open = c.restored ? Object.assign({}, c.restored, { alias: m.id, t: this.t, at: this.at })
+        : { msg: m, onReply: c.onReply, onExpire: c.onExpire, onTimeout: c.onTimeout, patience: c.patience, nudge: c.nudge, valid: c.valid, lapse: c.lapse, t: this.t, at: this.at };
+    }
+    // (v24: a statement NEVER closes the open question: v9's "a new topic closes the old question" is what took the pills away)
+    this.sent.push(m.id);
+    const ph = this.ctx.phone;
+    const payload = { id: m.id, from: m.from, text: m.text, time: this.ctx.clock.hhmm };
+    if (m.link) payload.link = m.link;
+    if (m.place) payload.place = m.place;
+    if (this.rich) {
+      if (replies) { payload.replies = replies; payload.expectReply = true; }
+      try { ph.message(payload); return; } catch (e) { console.error('[aya] phone.message', e); }
+    }
+    this.ctx.events.emit('phone:message', payload);
+  }
+  _onReply(e) {
+    if (!e || !e.msgId) return;
+    const o = this.open;
+    if (!o || (o.msg.id !== e.msgId && o.alias !== e.msgId)) { if (e.msgId && this.answers[e.msgId] == null) this.answers[e.msgId] = e.replyId; return; }
+    this.open = null;
+    e = Object.assign({}, e, { msgId: o.msg.id });
+    this.answers[e.msgId] = e.replyId;
+    this.lastReplyT = this.t; this.story._atTalk = this.story.at;
+    if (!e.auto) this.replied++;
+    const reply = (o.msg.replies || []).find(r => r.id === e.replyId) || null;
+    this.ctx.events.emit('aya:answered', { msgId: e.msgId, replyId: e.replyId, lost: !!(reply && reply.lost), auto: !!e.auto });
+    if (o.onReply) { this._direct++; try { o.onReply(e.replyId, reply); } catch (err) { console.error('[aya] onReply', err); } finally { this._direct--; } }
+    this._restore();
+  }
+}
+
 export class Story {
   constructor(ctx, game, demo) {
     this.ctx = ctx; this.game = game; this.demo = demo;
@@ -52,8 +282,14 @@ export class Story {
     this._helpT = null; this._helpN = 0; this._helpUsed = new Set(); this._photoT = -1e9; this._mf = {};
     // v11: was the 📸 really taken? (registered before Aya's own listener, so her onReply already knows)
     ctx.events.on('phone:reply', (e) => { if (e && e.photo) this._photoOk = e.img !== false; });
-    this.aya = new Aya(ctx, game);
+    // v24: the clocks of the pacing rules. `at` = ACTIVE play seconds (R6: not while paused / hidden / the phone is raised / a cut-scene or beat owns the
+    // screen / within DEMO.activeQuietS s after an Aya bubble); `_atTalk` = `at` at her last bubble or the player's last answer
+    this.at = 0; this._act = false; this._atTalk = 0; this._meetNudged = false;
+    this.aya = new PacedAya(ctx, game, this);
     this.tut = new Tutorial(ctx, game);
+    // v24 (R7): the coach waits its nudges while she is talking, and keeps its camera hint away from an open question
+    this.tut.voice = () => this.aya.busy() || this.aya.t - this.aya.lastSentT < 4;
+    this.tut.asking = () => !!this.aya.open;
     this.t = 0; this._tick = 0;
     this.f = { raised: false, maps: false, mapsT: 0, interacted: false, walk0: 0, look: 0, lastYaw: null };
     this.engaged = null; this._offering = false;
@@ -103,6 +339,8 @@ export class Story {
     ev.on('phone:open', () => { this.f.raised = true; });
     ev.on('phone:app', (e) => { if (e && e.app === 'maps' && this.aya.wasSent('meet')) this.f.maps = true; });
     ev.on('interact', () => { this.f.interacted = true; });
+    // v24: the ladder opens once she has nudged the unanswered "meet me" (a player who never answers is never left without help)
+    ev.on('aya:nudge', (e) => { if (e && e.msgId === 'meet') this._meetNudged = true; });
     // v6 (item 2): the gate teaches E. A player tap ('gate:tap', notes/v6-gates.md) is the lesson; walking into a lane
     // untapped ('gate:blocked' reason 'notap') brings a short "tap first" hint back
     const mine = (e) => !!(e && (e.player === true || (e.player == null && this.game._isPlayerGateEv && this.game._isPlayerGateEv(e))));
@@ -241,9 +479,11 @@ export class Story {
     if (this.helloT != null) return;
     this.helloT = this.t; this._helloW = this.walked;
     // v9: she waits for the answer; "hello?? 👀" after 20 s (or 30 m walked), then the plan anyway
-    this.aya.say(AYA.hello, { typing: 1.3, wait: 0,
-      patience: [DEMO.helloNudge, DEMO.helloNudge + DEMO.helloGiveUp], nudge: AYA.helloNudge,
-      onReply: (r) => { const ack = AYA.helloAck[r]; if (ack) this.aya.say(ack, { wait: 0.5 }); this._sendMeet(DEMO.openingBreath, false); },
+    // v24: the nudge after openGuardS ACTIVE seconds, the plan anyway helloPlanS later (the hello pills stay until then). The ack and the plan are
+    // direct answers (one beat, "opening": hello / ack / meet is the only place she may send three inside ten seconds)
+    this.aya.say(AYA.hello, { wait: 0, opening: true,
+      patience: this.classic ? [DEMO.helloNudge, DEMO.helloNudge + DEMO.helloGiveUp] : [DEMO.openGuardS, DEMO.openGuardS + DEMO.helloPlanS], nudge: AYA.helloNudge,
+      onReply: (r) => { const ack = AYA.helloAck[r]; if (ack) this.aya.say(ack, { wait: 0.5, opening: true }); this._sendMeet(DEMO.openingBreath, false); },
       onTimeout: () => this._sendMeet(0.4, true),
       onExpire: () => this._sendMeet(0.4, true) });
   }
@@ -254,25 +494,20 @@ export class Story {
     if (anyway) m.text = AYA.meetAnyway + m.text;
     this._beat('meet', anyway ? 'patience' : 'reply');
     const done = (how) => { this._meetDone = true; if (!this._meetHow) this._meetHow = how; };
-    this.aya.say(m, { wait,
+    // v24 (R3): the pills stay until you answer, or until it is moot: you opened her link in Maps (or picked a place, or the run is over). One
+    // nudge after openGuardS active seconds ("psst, tap my link"), same pills. (v9-v23: they were withdrawn after meetGiveUp / meetGiveUpM)
+    this.aya.say(m, { wait, opening: true, supersede: !!anyway,
       run: () => { this.game.setQuest('tempura', 'active', null, true); this._meetW = this.walked; if (!this.classic) this._missionStart(); },
-      patience: [null, DEMO.meetGiveUp], onTimeout: () => done('patience'), onExpire: () => done('patience'),
+      patience: this.classic ? [null, DEMO.meetGiveUp] : [DEMO.openGuardS, null], nudge: this.classic ? null : AYA.meetNudge,
+      valid: this.classic ? null : () => !(this.f.maps || this.f.picked) && !this.demo.over,
+      onTimeout: () => done('patience'), onExpire: () => done('moot'),
       onReply: (r, reply) => {
         done('reply');
         // "Which way?? 😵": an early cry for help — she points at Maps for now; it earns the offer sooner (see _beforeOffer)
         if (reply && reply.lost) { this.engaged = this.engaged || 'early'; this.aya.say(this._w('meetLost'), { wait: 0.6 }); }
       } });
   }
-  // v9: walking on while Aya waits counts as an answer of sorts (the nudge comes sooner, she moves on sooner)
-  _walkPatience() {
-    const o = this.aya.open; if (!o) return;
-    const id = o.msg.id;
-    if (id === 'hello') {
-      if (o.nudged && this._nudgeW == null) this._nudgeW = this.walked;
-      if (!o.nudged && this.walked - this._helloW >= DEMO.helloNudgeM) { if (!this.aya.busy()) this.aya.nudgeNow(); }
-      else if (o.nudged && this.walked - this._nudgeW >= DEMO.helloGiveUpM && !this.aya.busy()) this.aya.closeOpen('walked', true);
-    } else if (id === 'meet' && this._meetW != null && this.walked - this._meetW >= DEMO.meetGiveUpM && !this.aya.busy()) this.aya.closeOpen('walked', true);
-  }
+  // v24: walking on no longer closes or hurries a question (v9's _walkPatience took the pills away after 25 m): R3 is about active seconds only
 
   _steps() {
     const { ctx, aya } = this, ph = () => ctx.phone || {};
@@ -348,9 +583,19 @@ export class Story {
     }
     return false;
   }
+  // v24 (R6): ACTIVE play seconds. The game is live, the tab is visible, the phone is DOWN (raised = the player is reading or on the map: working on it),
+  // no cut-scene / lunch beat owns the screen, and she has not just spoken. Every rescue / check-in / nudge clock below counts these, not wall time.
+  _activeTick(dt) {
+    const a = this.aya, ph = this.ctx.phone;
+    const raised = !!(ph && (ph.isOpen || ph.pose === 'up'));
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    const live = this._free() && !hidden && !raised && a.t - a.lastSentT >= DEMO.activeQuietS && !(a.cur && a.cur.state === 'typing');
+    this._act = live; if (live) this.at += dt;
+  }
   update(dt) {
     const { ctx, demo, aya } = this;
     this.t += dt;
+    this._activeTick(dt);
     aya.update(dt);
     const ph = ctx.phone, p = ctx.player;
     if (ph && ph.isOpen && ph.app === 'maps' && aya.wasSent('meet')) { this.f.mapsT += dt; if (this.f.mapsT > 0.5) this.f.maps = true; } else this.f.mapsT = 0;
@@ -376,7 +621,6 @@ export class Story {
       this._sendHello();
     }
     // v9: unanswered questions — walking on brings the nudge / the follow-up sooner; then the latte gate
-    this._walkPatience();
     this._coffeeGate();
     this._cityWatch();
     this._engage();
@@ -385,7 +629,7 @@ export class Story {
   }
 
   _beforeOffer() {
-    const { demo, aya } = this, t = this.t;
+    const { demo, aya } = this, t = this.classic ? this.t : this.at;      // v24: the mission arc's offers / check-ins run on ACTIVE seconds (R6)
     const prog = demo.progressOver(30), moving = prog != null && prog >= 15;
     // v10: the never-stall safety cap — NOT a pacing beat. Logged ('story:timer') so a moving player hitting it shows up
     if (t >= demo._offerAt && this.classic) {      // v22: the cap only guards the old Lodestone arc (Aya's help is rate-limited, never a gate)
@@ -406,12 +650,13 @@ export class Story {
   _checkIn(t) {
     const d = this.demo, aya = this.aya, cap = (v) => Math.min(v, Math.max(5, d._offerAt - 15));   // ?offerat=N (tests)
     if (t < cap(DEMO.whereMin) || aya.open || aya.fresh() || !aya.idle(10)) return;
+    if (!this.classic && !this._ladderOpen()) return;      // v24 (R5): not before the "meet me" was seen and answered (or nudged) / the link opened
     const leg = d.legState ? d.legState() : null, key = leg && leg.key === 'cafe' ? 'cafe' : 'dk';
     const n = this._checkins[key] || 0;
     if (n >= DEMO.checkinsPerLeg || (this._lastCheckT != null && t - this._lastCheckT < DEMO.checkinGap)) return;
     if (t - this._stallT < 20) return;      // v23: never within 20 s of a stall message (the ladder holds the same gap the other way)
     const E = this.errand;
-    if (E.at != null && t - E.at < DEMO.orderCool) return;
+    if (E.at != null && this.t - E.at < DEMO.orderCool) return;      // (E.at is story time)
     if (this.engaged === 'early') return;              // she already knows ("Which way?? 😵"): the early offer handles it
     const prog = d.progressOver(30), known = prog != null, moving = known && prog >= 15;
     const onTask = d.onTask ? d.onTask() : moving;
@@ -437,7 +682,8 @@ export class Story {
     this._beat(id, kind);
     const rs = key === 'cafe' ? AYA.whereCoffee.replies : AYA.where.replies;
     aya.say({ id, text, replies: [rs[0], AYA.photoChip, rs[1]] }, {      // v11: I'm lost · 📸 Send a pic · On my way
-      patience: [DEMO.whereNudge, DEMO.whereGiveUp], nudge: AYA.whereNudge,
+      // v24: one nudge after openGuardS active s, the pills stay (lapse = the long safety net); the stall ladder carries on from here
+      patience: this.classic ? [DEMO.whereNudge, DEMO.whereGiveUp] : [DEMO.openGuardS, null], nudge: AYA.whereNudge, lapse: this.classic ? null : DEMO.lapseS,
       onTimeout: () => this._offer(kind === 'behind' ? 'behind' : 'silent'),
       onReply: (r, reply) => {
         if (reply && reply.lost) { this._offer('lost'); return; }
@@ -484,11 +730,11 @@ export class Story {
   //   before Lodestone: "you ok? 😊" (a question), the 📸 photo ask (in CITY, or after 2 min), then light lines;
   //   after it: "is it working? 😌", queue / tempura lines. Each line once.
   _engage() {
-    const aya = this.aya, d = this.demo, t = this.t;
+    const aya = this.aya, d = this.demo, t = this.at;      // v24: her check-in style lines run on ACTIVE seconds (R6)
     const moving = this._moving();
     if (d.arrived || this._offering || aya.open || aya.busy() || (d.offered && !d.upgraded) || !this._meetDone) return;
     if (this.classic && this.errand.slot && this.errand.state === 'none') return;            // the opening conversation is still going
-    const quiet = aya.t - Math.max(aya.lastSentT, aya.lastReplyT);
+    const quiet = this.at - this._atTalk;      // v24: active seconds since she or you last spoke
     // the photo ask, timed by where you are (internal): just inside Namba CITY, the first mall floor puzzle (not held by
     // the engagement gap: it is the beat that matters here; it still never stacks — 8 s of quiet, no open question)
     if (!this._photoAsked && !d.offered && this._cityT != null && quiet >= DEMO.photoQuiet) { this._lastEngageT = t; this._askPhoto('city'); return; }
@@ -518,7 +764,7 @@ export class Story {
   _askOk() {
     this._okAsked = true; this._beat('ok', 'quiet');
     this.ctx.events.emit('story:engage', { t: +this.t.toFixed(1), text: AYA.okAsk.text });
-    this.aya.say(AYA.okAsk, { patience: [null, 25], onReply: (r, reply) => {
+    this.aya.say(AYA.okAsk, { patience: this.classic ? [null, 25] : null, lapse: this.classic ? null : DEMO.lapseS, onReply: (r, reply) => {
       if (!(reply && reply.lost)) { this.aya.say(AYA.okAck, { wait: 0.5 }); return; }
       if (this.t >= this.demo._offerMin) { this._offer('lost'); return; }
       this.engaged = this.engaged || 'early'; this.aya.say(this._w('okLostEarly'), { wait: 0.6 });
@@ -527,7 +773,7 @@ export class Story {
   _askPhoto(why) {
     this._photoAsked = true; this._beat('photo', why);
     this.ctx.events.emit('story:engage', { t: +this.t.toFixed(1), text: AYA.photoAsk.text });
-    this.aya.say(AYA.photoAsk, { patience: [null, 30], onReply: (r, reply) => {
+    this.aya.say(AYA.photoAsk, { patience: this.classic ? [null, 30] : null, lapse: this.classic ? null : DEMO.lapseS, onReply: (r, reply) => {
       if (reply && reply.photo) this._photoReply(false); else this.aya.say(AYA.photoFine, { wait: 0.6 });
     } });
   }
@@ -545,7 +791,7 @@ export class Story {
         if (sc.why === 'plain') { this._coarsePhoto(sc, via); return; }
         this._beat('spot', 'blur-' + sc.why);
         this.ctx.events.emit('story:photo', { t: +this.t.toFixed(1), ok: false, coarse: false, why: sc.why, via, space: sp, level: p.level, pitch: +(this.ctx.player.pitch || 0).toFixed(2) });
-        aya.say(Object.assign({}, AYA.photoBlur, { id: `photo_again_${this._blurs}`, text: AYA.photoRetry[sc.why] || AYA.photoRetry.nocapture }), { wait: 1.2, typing: 1.4, patience: [null, 30],
+        aya.say(Object.assign({}, AYA.photoBlur, { id: `photo_again_${this._blurs}`, text: AYA.photoRetry[sc.why] || AYA.photoRetry.nocapture }), { wait: 1.2, lapse: DEMO.lapseS,
           onReply: (r, reply) => { if (reply && reply.photo) this._photoReply(fromCheckin); else aya.say(AYA.photoFine, { wait: 0.6 }); } });
         return;
       }
@@ -561,8 +807,8 @@ export class Story {
     if (this.mission.leg) this.mission.hints++;      // v22: a photo she could read
     this._beat('spot', sc.lm || sc.zone);
     this.ctx.events.emit('story:photo', { t: +this.t.toFixed(1), ok: true, coarse: false, lm: sc.lm, zone: sc.zone, via, space: sp, level: p.level, text });
-    aya.say(text, { wait: 1.6, typing: 1.8 });
-    if (!this.classic) this._stall.tBest = this.t;      // v23: she told you where to go: the stall window restarts
+    aya.say(text, { wait: 1.6 });
+    if (!this.classic) this._stall.tBest = this.at;      // v23: she told you where to go: the stall window restarts
     follow();
   }
   // the camera at capture: pitch (floor / ceiling = nothing), then the most specific landmark within ~22 m inside the
@@ -773,21 +1019,22 @@ export class Story {
     this.ctx.events.emit('mission:start', m);
     const mins = (x) => Math.round(x / 60), fill = (x) => x.replace('{seats}', mins(DEMO.seatsS)).replace('{train}', mins(DEMO.trainS));
     const M = AYA.mission;
-    this.aya.say(fill(M.seats), { keepOpen: true, wait: 1.4 });
-    this.aya.say(fill(M.koya), { keepOpen: true, wait: 1.4 });
-    this.aya.say(M.teach, { keepOpen: true, wait: 5, run: () => { this._photoAsked = true; } });      // (her 📸 ask in CITY would repeat this)
+    // v24: two beats, never on top of the "meet me" question (R3) or of the coach (R7): the seats + the Koya, then (>= quietS later) the 📸 tip
+    this.aya.say(fill(M.seats), {});
+    this.aya.say(fill(M.koya), {});
+    this.aya.say(M.teach, { newBeat: true, run: () => { this._photoAsked = true; } });      // (her 📸 ask in CITY would repeat this)
   }
   _fire(k, text, ev) {
     const f = this._mf; if (f[k]) return; f[k] = 1;
     if (ev) this.ctx.events.emit(ev, this.mission);
-    if (text) this.aya.say(text, { keepOpen: true, wait: 0.4, stale: () => this.demo.over });
+    if (text) this.aya.say(text, { urgent: true, stale: () => this.demo.over });      // v24: the warnings skip R2 / R3 (they matter now)
     // v23: "they gave our seats away" is followed by how to get there; the 2-minute warnings add it when you are stuck right now
     if (text && (k === 'sl' || ((k === 'sw' || k === 'tw') && this._stuckNow()))) {
       const key = this._ltarget(), step = this._stepFor(key, this._zoneKey());
       if (step && !this._nearTarget()) {
-        this._stallT = this.t;
+        this._stallT = this.at;
         this.ctx.events.emit('story:rescue', { t: +this.t.toFixed(1), n: this._stall.n, zone: this._zoneKey(), target: key, rem: this._remRound(), via: k === 'sl' ? 'seatsLost' : k === 'sw' ? 'seatsWarn' : 'trainWarn' });
-        this._sayAll(this._stepBubbles(step, AYA.stepLead), { keepOpen: true, wait: 1.4, typing: 1.2, stale: () => this.demo.over });
+        this._sayAll(this._stepBubbles(step, AYA.stepLead), { urgent: true, stale: () => this.demo.over });
       }
     }
   }
@@ -820,9 +1067,11 @@ export class Story {
     this.game.setQuest('train', 'active', null, true);
     this.ctx.events.emit('mission:leg2', m);
     const fill = (x) => x.replace('{train}', Math.round(DEMO.trainS / 60)).replace('{cafe}', E.name);
+    // v24: the lunch beat is over: the train first (cantMove + the gates = one beat), the optional coffee as the next beat (>= quietS later, a question of its own)
     aya.say(fill(M.cantMove), { wait: 1.2 });
+    aya.say(M.gates, {});
     if (E.slot) {
-      aya.say({ id: 'coffee', text: fill(M.coffee.text), place: E.slot, replies: M.coffee.replies }, { wait: 1.6, patience: [null, DEMO.latteGiveUp], valid: () => E.state === 'asked',
+      aya.say({ id: 'coffee', text: fill(M.coffee.text), place: E.slot, replies: M.coffee.replies }, { newBeat: true, lapse: DEMO.lapseS, valid: () => E.state === 'asked',
         run: () => {
           E.state = 'asked'; this._coffeeQueued = true; this._suggest(E.slot);
           this.game.setQuest('coffee', 'active', null, true); this._orderStep();
@@ -832,7 +1081,6 @@ export class Story {
           else { this._coffeeYes = true; aya.say(M.coffeeYes, { wait: 0.6 }); }      // v23: only an explicit yes sends the ladder to the café
         } });
     } else this._suggest(DEMO.gatesPlace);
-    aya.say(M.gates, { keepOpen: true, wait: 1.6 });
   }
   // leg 2 is over. Returns the (final) mission object; Aya's line goes out at once (the end card follows in ~3 s)
   leg2Done(how) {
@@ -853,17 +1101,18 @@ export class Story {
   _help(why, src) {
     const { aya, demo } = this;
     if (this.classic || demo.over || this.game.ended || !aya.wasSent('meet') || this._asking()) return false;
-    if (this._helpT != null && this.t - this._helpT < DEMO.helpGap) return false;
+    if (this._helpT != null && this.at - this._helpT < DEMO.helpGap) return false;      // (v24: active seconds)
     if (this._nearTarget()) return false;      // v23: within 25 m of the door (or at the café counter) she stays quiet: you are nearly there
     const key = why === 'floors' ? 'floors' : why === 'parks' ? 'parks' : why === 'behind' ? 'behind' : 'lost';
     if ((key === 'floors' || key === 'parks') && this._helpUsed.has(key)) return false;
-    this._helpUsed.add(key); this._helpT = this.t;
+    this._helpUsed.add(key); this._helpT = this.at;
     // v23: whichever path made it, a photo offer is the ladder's first rung: the window restarts, outright steps follow
-    if (!this.classic) { const S = this._stall; S.tBest = this.t; this._stallT = this.t; if (S.n < 1) S.n = 1; }
+    if (!this.classic) { const S = this._stall; S.tBest = this.at; this._stallT = this.at; if (S.n < 1) S.n = 1; }
     const id = `help_${++this._helpN}`;
     this.ctx.events.emit('story:help', { why, key, src: src || null, t: +this.t.toFixed(1) });
     this._beat('help', why);
-    aya.say({ id, text: AYA.help[key], replies: AYA.photoAsk.replies }, { typing: 1.5, wait: 0.7, patience: [null, 45],
+    // v24: the pills stay until you answer or send a photo (moot); lapseS of silence is the safety net
+    aya.say({ id, text: AYA.help[key], replies: AYA.photoAsk.replies }, { wait: 0.7, lapse: DEMO.lapseS,
       stale: () => demo.over || !!aya.open,
       onReply: (r, reply) => { if (reply && reply.photo) this._photoReply(false); else aya.say(AYA.photoFine, { wait: 0.6 }); } });
     return true;
@@ -925,28 +1174,35 @@ export class Story {
   _remRound() { const r = this._remTo(this._ltarget()); return r == null ? null : Math.round(r); }
   _nearTarget() { const r = this._remTo(this._ltarget()); return (r != null && r < DEMO.stallNearM) || this._atCafe(); }
   // stuck right now (for the seats / train warnings): no progress for DEMO.stallNowS s on the current target, not by the door
-  _stuckNow() { const S = this._stall; return !this.classic && S.key === this._ltarget() && this.t - S.tBest >= DEMO.stallNowS && !this._nearTarget(); }
+  _stuckNow() { const S = this._stall; return !this.classic && S.key === this._ltarget() && this.at - S.tBest >= DEMO.stallNowS && !this._nearTarget(); }
+  // v24 (R5): the ladder and the check-ins start only once the "meet me" text has been seen and answered (or its link opened: moot), or she has
+  // nudged it once and it is still unanswered (a player who never answers is not left alone with the clock)
+  _ladderOpen() { return !!this._meetDone || this._meetNudged; }
   // test helper: forget the ladder (a teleport is not walking; the next sample starts a clean window and count)
   ladderReset() { this._stall.key = null; this._stallT = -1e9; }
   _ladderTick(dt) {
     if (this.classic) return;
     this._lk += dt; if (this._lk < 1) return; this._lk = 0;
-    const { aya, demo: d } = this, m = this.mission, S = this._stall, t = this.t;
+    const { aya, demo: d } = this, m = this.mission, S = this._stall, t = this.at;      // v24: ACTIVE seconds (R6)
     const key = this._ltarget();
     if (key !== S.key) { S.key = key; S.best = Infinity; S.tBest = t; S.n = 0; }
     this._zoneKey();
     // nothing runs before "meet me" went out, in a cut-scene / pause / the lunch beat / after the run (the window is held, not spent)
-    if (!m.leg || m.leg > 2 || !aya.wasSent('meet') || !this._free() || d.over) { S.tBest = t; return; }
+    if (!m.leg || m.leg > 2 || !aya.wasSent('meet') || !this._ladderOpen() || !this._free() || d.over) { S.tBest = t; return; }
     const rem = this._remTo(key); if (rem == null) return;
     if (rem < S.best - DEMO.stallStepM) { S.best = rem; S.tBest = t; return; }
     if (t - S.tBest < DEMO.stallS || t - this._stallT < DEMO.stallS) return;
     if (rem < DEMO.stallNearM || this._atCafe()) return;
-    if (this._asking() || aya.busy() || aya.t - aya.lastSentT < 10 || aya.t - aya.lastReplyT < 10 || this._offering) return;      // (she spoke, or you answered her, in the last 10 s)
+    if (aya.busy() || aya.t - aya.lastSentT < 10 || aya.t - aya.lastReplyT < 10 || this._offering) return;      // (she spoke, or you answered her, in the last 10 s)
+    // v24 (R3 / R8): a question of hers is on its way, or its pills are still protected: wait. A question that has been open past its guard does NOT stop the
+    // ladder (it used to, and a player who ignored the photo offer got nothing more): the next step goes out and the pills stay
+    if (aya.cur && aya.cur.msg && aya.cur.msg.replies || aya.q.some(x => x.msg && x.msg.replies && x.msg.replies.length) || (aya.open && aya.guarded())) return;
     if (this._lastCheckT != null && t - this._lastCheckT < 20) return;      // a check-in and a stall message never land within 20 s
-    const r = S.n;
+    // rung 1 = the photo offer (a question): not while another question is open (its pills stay), then the outright step is rung 1
+    const r = S.n === 0 && aya.open ? 1 : S.n;
     if (r === 0) { this._help('lost', 'stall'); return; }      // rung 1 (_help counts it and restarts the window itself)
     this._rescue(r, key, rem);
-    S.n++; S.tBest = t; this._stallT = t;
+    S.n = r + 1; S.tBest = t; this._stallT = t;
   }
   // stall 2 and on: the next step, outright (no question, no reply needed), and the place suggested again in Maps
   _rescue(r, key, rem) {
@@ -965,25 +1221,29 @@ export class Story {
     if (this.mission.leg) this.mission.hints++;      // an answer she could give counts as a hint
     this._beat('spot', 'coarse');
     this.ctx.events.emit('story:photo', { t: +this.t.toFixed(1), ok: false, coarse: true, why: sc.why, via, zone, target: key, space: this._space(), level: p.level, text });
-    this._stall.tBest = this.t;
-    this._sayAll(list, { wait: 1.6, typing: 1.8 });
+    this._stall.tBest = this.at;
+    this._sayAll(list, { wait: 1.6 });
   }
   // the persistent "📸 Send Aya a pic" button: 'hide' (before the mission / after arrival / old arc) · 'ready' · 'wait' (cooldown, or she is typing)
   snapState() {
     if (this.classic || !this.mission.leg || this.mission.leg > 2 || this.demo.over || this.game.ended) return 'hide';
-    return this.t - this._photoT >= DEMO.photoGap && !this.aya.busy() ? 'ready' : 'wait';
+    // v24 (R4): a photo is an interruption, not a replacement: it is allowed while a question's pills are up. Only a direct answer of hers (typing now or about to) makes it wait
+    return this.t - this._photoT >= DEMO.photoGap && !this.aya.cur && !this.aya.answering() ? 'ready' : 'wait';
   }
   // v23: how far the camera button's 15 s cooldown has run (0..1; 1 = ready). The button draws it as a ring.
   snapProgress() { const gap = DEMO.photoGap || 15; return Math.max(0, Math.min(1, (this.t - this._photoT) / gap)); }
   // v23: `img` is the picture the camera mode framed and shot (phone/camera.js); the pose is judged right now, at the shutter
   sendPhoto(img) {
     const m = this.ctx.phone && this.ctx.phone.messages;
-    if (!m || typeof m.sendPhoto !== 'function' || m.pending || this.snapState() !== 'ready') return false;
+    if (!m || typeof m.sendPhoto !== 'function' || this.snapState() !== 'ready') return false;      // (v24: no `m.pending` test: the pills may stay up)
     const r = m.sendPhoto(img); if (!r) return false;
     this._photoT = this.t; this._blurs = 0; this._photoOk = r.img !== false;
-    this.ctx.events.emit('story:snap', { t: +this.t.toFixed(1) });
+    this.ctx.events.emit('story:snap', { t: +this.t.toFixed(1), open: this.aya.open ? this.aya.open.msg.id : null });
+    const aya = this.aya; aya.lastReplyT = aya.t; this._atTalk = this.at;      // (R2: a photo counts as your reply)
+    // a photo is the answer to a question that asks for one (the photo offer / check-in pills); any other open question keeps its pills (R4)
+    const o = aya.open; if (o && (o.msg.replies || []).some(x => x.photo)) aya.closeOpen('moot: photo sent');
     this._viaBtn = true;      // v23: reported on the photo event: the camera button, not a reply chip
-    try { this._photoReply(false); } finally { this._viaBtn = false; }
+    try { aya.directly(() => this._photoReply(false)); } finally { this._viaBtn = false; }
     return true;
   }
 

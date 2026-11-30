@@ -207,6 +207,7 @@ export class Game {
           <button type="button" data-a="controls">Controls <small>操作</small></button>
           <button type="button" data-a="restart" class="p-restart">Restart <small>最初から</small></button>
         </nav>
+        <p class="p-bars" aria-live="polite">Swipe up to hide Safari's bars <span aria-hidden="true">↑</span></p>
         <p class="p-esc"><b>Esc</b> frees your mouse and opens this menu. <b>Click Resume</b>, or anywhere outside the menu, and the mouse steers your view again.</p>
       </div>
       <div class="p-body"></div>`;

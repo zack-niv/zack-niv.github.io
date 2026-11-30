@@ -42,6 +42,12 @@
 //   v20: the same panels also carry audio_clips / audio_clip_mb (decoded recorded clips held now and their size, js/audio/clips.js) and the flags list
 //   knows noclips.
 //   The crumbs of a dead run also hold mus+<name> / mus-<name> when a shop-music recipe starts / ends rendering.
+//   v24 (the empty station: a first uncached load lost one module and the game ran with no people, no one noticed): namba_start also carries
+//   boot_errors (the boot's ctx.errors, " | " joined, 300 chars, null when none), boot_missing (systems that failed to import or init, comma-joined,
+//   null when none), boot_retry (1 = this page is the one automatic reload main.js does when a part is missing) and boot_import_retries (module
+//   imports that succeeded on an in-place retry). namba_beat carries boot_missing too, only when it is not null.
+//   namba_boot_fail {missing, errors, will_reload} (send_instantly, just before that automatic reload; the failed boot's page, so its super properties
+//   are the new run's only in part). Off under ?notrack / locally / ?test exactly as every other event.
 // =============================================================================
 const KEY = 'phc_yJA7mFjotHz8F3fe8xfArsxYokMgEkQxqc373mRE9ZoQ';    // project API key (Zack's experiments org, EU): public by design (client-side)
 const HOST = 'https://eu.i.posthog.com';
@@ -78,7 +84,22 @@ export function setupAnalytics(ctx) {
     const i = STAGES.indexOf(name);
     if (i > stage) { stage = i; if (ph) try { (window.posthog || ph).register({ stage: name }); } catch (e) { /* ignore */ } }
   };
-  const api = { enabled: on, capture: send, reach, get stage() { return STAGES[stage] || null; } };
+  // v24: main.js healBoot(): a system is missing and the page is about to reload once. true = handed to PostHog (or a beacon).
+  // With analytics off nothing is sent; the console says what would have been.
+  const bootFail = (props) => {
+    const p = Object.assign({ app: 'lost-in-namba' }, props || {});
+    if (!on) { console.info('[analytics off] would send namba_boot_fail', JSON.stringify(p)); return false; }
+    try {
+      const ph0 = window.posthog;
+      if (ph0 && ph0.__loaded) ph0.capture('namba_boot_fail', p, { send_instantly: true });
+      else {
+        // posthog-js (array.js) has not arrived yet: its stub would lose the call to the reload, so the event goes out by beacon
+        if (navigator.sendBeacon) navigator.sendBeacon(HOST + '/e/', new Blob([JSON.stringify({ api_key: KEY, event: 'namba_boot_fail', properties: { ...p, distinct_id: 'boot-' + Math.random().toString(36).slice(2, 12), v: (new URL(import.meta.url).searchParams.get('v') || 'dev'), test: q.has('track'), $lib: 'namba-beacon' } })], { type: 'text/plain' }));
+      }
+      return true;
+    } catch (e) { return false; }
+  };
+  const api = { enabled: on, capture: send, reach, bootFail, get stage() { return STAGES[stage] || null; } };
   ctx.analytics = api;
   if (!on) return api;
 
@@ -113,13 +134,16 @@ export function setupAnalytics(ctx) {
   // (blocked by an ad blocker or offline: the stub just keeps queueing; the game does not care)
 
   // ---- the story beats ---------------------------------------------------------------------------------------
+  // v24: what the boot lost (ctx.boot from main.js), flattened for namba_start; the beat carries boot_missing alone, and only when something is missing
+  const bootMissing = () => { try { return ctx.boot && ctx.boot.missing.length ? ctx.boot.missing.join(',') : null; } catch (e) { return null; } };
+  const bootProps = () => { try { const b = ctx.boot || {}; return { boot_errors: ctx.errors && ctx.errors.length ? ctx.errors.join(' | ').slice(0, 300) : null, boot_missing: bootMissing(), boot_retry: b.retry ? 1 : 0, boot_import_retries: b.importRetries || 0 }; } catch (e) { return {}; } };
   const E = ctx.events, t = () => Math.round((ctx.game && ctx.game.demo && ctx.game.demo.t) || 0);
-  const started = () => { reach('start'); send('namba_start', { quality: quality() }); perfAt(45, 'play'); paWatch(); };
+  const started = () => { reach('start'); send('namba_start', { quality: quality(), ...bootProps() }); perfAt(45, 'play'); paWatch(); };
   if (ctx.started) started(); else E.on('game:start', started);
   // v11.1: the previous run died on screen (iOS memory kill / context loss) and this boot is the recovery
-  try { const r = ctx.recovered; if (r && r.reason !== 'param') { (window.posthog || {}).register && window.posthog.register({ safe: r.safe || 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe || 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
+  try { const r = ctx.recovered; if (r && r.reason !== 'param' && !r.reported) { r.reported = true; (window.posthog || {}).register && window.posthog.register({ safe: r.safe || 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe || 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
   // v12.1: the last run's tab went hidden and never came back (a background discard, or a kill announced as hidden)
-  try { const h = ctx.lastRunHidden; if (h) send('namba_run_hidden', { last_stage: h.lastStage || null, ago_s: h.ago != null ? h.ago : null, ...memProps(h) }, true); } catch (e) { /* optional */ }
+  try { const h = ctx.lastRunHidden; if (h && !h.reported) { h.reported = true; send('namba_run_hidden', { last_stage: h.lastStage || null, ago_s: h.ago != null ? h.ago : null, ...memProps(h) }, true); } } catch (e) { /* optional */ }
   // v14: JS errors (core/resilience.js), the ones before this module loaded first; at most 15 per page
   let errSent = 0;
   const sendErr = (e) => { if (e && errSent++ < 15) send('namba_error', { kind: e.kind, msg: e.msg, where: e.where, at_stage: e.stage, t: e.t }); };
@@ -187,7 +211,7 @@ export function setupAnalytics(ctx) {
       const L = liveStats(ctx) || {}, f = L.fr || {}, i = L.ri || {}, md = ctx.memdiet && ctx.memdiet.stats, n = (x) => (x != null ? x : null);
       send('namba_beat', { t: t(), stage: STAGES[stage] || null, fps: ctx.engine.stats.fps != null ? Math.round(ctx.engine.stats.fps) : null, gap_max_ms: n(f.g), tick_max_ms: n(f.k), tick_sys: f.s || null,
         calls: n(i.c), tris: n(i.tr), geometries: n(i.g), textures: n(i.t), programs: n(i.p), crowd: ctx.crowd ? ctx.crowd.count : null, phone: L.ph || null, draw_dist: n(L.dd), dist_scale: n(L.ds),
-        drs: ctx.engine.drs != null ? +ctx.engine.drs.toFixed(2) : null, ...prLate(), diet_mb: md ? md.mb : null, diet_canvases: md ? md.canvases : null, dom_nodes: n(L.dom), page_up_s: n(L.up), ...auProps(L.au), n: ++beats }, true);
+        drs: ctx.engine.drs != null ? +ctx.engine.drs.toFixed(2) : null, ...prLate(), diet_mb: md ? md.mb : null, diet_canvases: md ? md.canvases : null, dom_nodes: n(L.dom), page_up_s: n(L.up), ...auProps(L.au), ...(bootMissing() ? { boot_missing: bootMissing() } : {}), n: ++beats }, true);
     } catch (e) { /* analytics never breaks the game */ }
   };
   setInterval(beat, 30000);

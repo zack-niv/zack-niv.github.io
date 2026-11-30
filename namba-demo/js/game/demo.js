@@ -24,6 +24,7 @@ import { Story } from './story.js?v=bdb557c';
 import { makeLook, BIT } from '../npc/looks.js?v=bdb557c';
 import { showEndCard } from './endcard.js?v=bdb557c';
 import { newMission } from './mission.js?v=bdb557c';
+import { playLunch } from './lunch.js?v=bdb557c';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
@@ -347,6 +348,7 @@ export class Demo {
     const nx = b.door.nx, nz = b.door.nz;
     const goal = { x: b.door.x + nx * 4.6, z: b.door.z + nz * 4.6 };
     const toDoor = { x: b.door.x - body.x, z: b.door.z - body.z };
+    const from = { x: body.x, z: body.z };      // v24: where the player came from (the lunch scene steps back out facing it)
     game.lookDir(toDoor.x, toDoor.z, 0.07, 2.6);
     const t0 = performance.now();
     const walk = async (ms) => {
@@ -382,10 +384,21 @@ export class Demo {
     // time, which crawls when frames are slow, so on a slow machine the end card used to arrive first)
     const later = (ms, fn) => setTimeout(() => { if (!this.ended) { try { fn(); } catch (e) { console.error('[arrive]', e); } } }, ms);
     const text = (t) => { if (st.aya && st.aya.sayNow) st.aya.sayNow(t); else game.message(t, 'Aya'); };
-    later(700, () => text(coffee ? ARRIVAL.textCoffee : seatsMade ? ARRIVAL.text : ARRIVAL.textStanding));
+    // v24: the lunch scene speaks for Aya (no phone text during the arrival: the phone is down)
+    if (classic) later(700, () => text(coffee ? ARRIVAL.textCoffee : seatsMade ? ARRIVAL.text : ARRIVAL.textStanding));
     if (coffee) {
       later(1500, () => { hud?.caption({ ja: ARRIVAL.thanks.ja, en: ARRIVAL.thanks.en, speaker: 'Aya', duration: 3.6 }); hud?.cup(false); ctx.audio?.play?.('cup'); });
     } else if (asked && classic) later(2300, () => text(st.errand.state === 'declined' && ARRIVAL.teaseDeclined ? ARRIVAL.teaseDeclined : ARRIVAL.tease));
+    // v24: the new arc: about 2 s of greeting, then the lunch scene (lunch.js); the old arc keeps the beat below
+    if (!classic) {
+      await sleep(2000);
+      await playLunch(this, { aya, seatsMade, from });
+      this._wave = 0; this._aya = null; this._showMarker(false); this._releaseQueue();
+      this.beat = false; game.busy = false; game.clearLook(); game._syncFrozen();
+      try { ctx.input.requestLock(); } catch (e) { /* optional */ }
+      st.leg2Begin();
+      return;
+    }
     await sleep(3100);
 
     // 3) back to the shopfront: the noren, the lanterns, the oil you can hear
