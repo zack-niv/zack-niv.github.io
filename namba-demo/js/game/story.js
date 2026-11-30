@@ -99,7 +99,14 @@ class PacedAya extends Aya {
       stale: opts.stale || null, qt: this.t, coach: 0, state: 'wait', t: 0 });
     return msg.id;
   }
-  sayNow(m) { this._direct++; try { return super.sayNow(m); } finally { this._direct--; } }
+  // right now, outside the queue (the arrival / lunch cut-scene runs on real time): a direct bubble of its own beat
+  sayNow(m) {
+    const msg = typeof m === 'string' ? { text: m } : Object.assign({}, m);
+    if (!msg.id) msg.id = `aya_${++this._seq}`;
+    msg.from = msg.from || 'Aya';
+    this._typing(false); this._send({ msg, beat: ++this._beatSeq, direct: true, opening: true });
+    return msg.id;
+  }
   // a custom send behind the typing beat (the old Lodestone offer): an unprompted one-off
   act(run, o = {}) { super.act(run, o); const it = this.q[this.q.length - 1]; it.beat = ++this._beatSeq; it.direct = false; it.coach = 0; it.qt = this.t; it.typing = clamp(DEMO.typeBase + 0.3, DEMO.typeMin, DEMO.typeMax); }
   // a statement said inside fn() is a direct answer (a photo answer, the ack to a chip)
@@ -336,8 +343,8 @@ export class Story {
     this.f.walk0 = game.journal.distance;
     this.tHold = tHold;
     ev.on('phone:pose', (e) => { if (e && e.pose === 'up') { this.f.raised = true; this.tut.poke('raise'); } });
-    ev.on('phone:open', () => { this.f.raised = true; });
-    ev.on('phone:app', (e) => { if (e && e.app === 'maps' && this.aya.wasSent('meet')) this.f.maps = true; });
+    ev.on('phone:open', (e) => { this.f.raised = true; if (e && e.app === 'maps' && this.aya.wasSent('meet')) this.f.mapsEv = true; });
+    ev.on('phone:app', (e) => { if (e && e.app === 'maps' && this.aya.wasSent('meet')) { this.f.maps = true; this.f.mapsEv = true; } });      // (v24: mapsEv = you SWITCHED to Maps after her text came: the "meet me" question is moot)
     ev.on('interact', () => { this.f.interacted = true; });
     // v24: the ladder opens once she has nudged the unanswered "meet me" (a player who never answers is never left without help)
     ev.on('aya:nudge', (e) => { if (e && e.msgId === 'meet') this._meetNudged = true; });
@@ -499,7 +506,7 @@ export class Story {
     this.aya.say(m, { wait, opening: true, supersede: !!anyway,
       run: () => { this.game.setQuest('tempura', 'active', null, true); this._meetW = this.walked; if (!this.classic) this._missionStart(); },
       patience: this.classic ? [null, DEMO.meetGiveUp] : [DEMO.openGuardS, null], nudge: this.classic ? null : AYA.meetNudge,
-      valid: this.classic ? null : () => !(this.f.maps || this.f.picked) && !this.demo.over,
+      valid: this.classic ? null : () => !(this.f.mapsEv || this.f.picked) && !this.demo.over,
       onTimeout: () => done('patience'), onExpire: () => done('moot'),
       onReply: (r, reply) => {
         done('reply');
@@ -589,7 +596,8 @@ export class Story {
     const a = this.aya, ph = this.ctx.phone;
     const raised = !!(ph && (ph.isOpen || ph.pose === 'up'));
     const hidden = typeof document !== 'undefined' && document.hidden;
-    const live = this._free() && !hidden && !raised && a.t - a.lastSentT >= DEMO.activeQuietS && !(a.cur && a.cur.state === 'typing');
+    const cam = !!(ph && ph.camera && ph.camera.active);      // the viewfinder is open: busy with her too
+    const live = this._free() && !hidden && !raised && !cam && a.t - a.lastSentT >= DEMO.activeQuietS && !(a.cur && a.cur.state === 'typing');
     this._act = live; if (live) this.at += dt;
   }
   update(dt) {
@@ -1101,6 +1109,7 @@ export class Story {
   _help(why, src) {
     const { aya, demo } = this;
     if (this.classic || demo.over || this.game.ended || !aya.wasSent('meet') || this._asking()) return false;
+    if (!this._ladderOpen()) return false;      // v24 (R5): not before the "meet me" was seen and answered (or its link opened, or she nudged it once)
     if (this._helpT != null && this.at - this._helpT < DEMO.helpGap) return false;      // (v24: active seconds)
     if (this._nearTarget()) return false;      // v23: within 25 m of the door (or at the café counter) she stays quiet: you are nearly there
     const key = why === 'floors' ? 'floors' : why === 'parks' ? 'parks' : why === 'behind' ? 'behind' : 'lost';

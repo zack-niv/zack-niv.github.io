@@ -393,6 +393,7 @@ export class Demo {
     if (!classic) {
       await sleep(2000);
       await playLunch(this, { aya, seatsMade, from });
+      for (const [at] of QUEUE_LINES) this._sent.add(at);      // the queue banter belongs to the walk here: none of it lands after lunch
       this._wave = 0; this._aya = null; this._showMarker(false); this._releaseQueue();
       this.beat = false; game.busy = false; game.clearLook(); game._syncFrozen();
       try { ctx.input.requestLock(); } catch (e) { /* optional */ }

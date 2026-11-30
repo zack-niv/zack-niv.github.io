@@ -439,7 +439,7 @@ html.ios-inapp .t-inapp { display: block; margin-top: 8px; font: 400 12px/1.3 va
 /* ---- Safari's bars back mid-run (js/ui/touch.js viewportBars) ---- */
 /* the pause menu line: only while the game is paused AND the bars are up on iPhone Safari (html.bars-pause). House style of the title's swipe cue. */
 .p-bars { display: none; }
-html.bars-pause .p-bars { display: block; margin: 12px 8px 0 0; max-width: 17em; font: 600 12.5px/1.3 var(--g-sans); letter-spacing: .06em; color: var(--g-ink); animation: vp-bob 1.8s ease-in-out infinite; }
+html.bars-pause .p-bars { display: block; margin: 12px 4px 0 0; font: 600 12px/1.3 var(--g-sans); letter-spacing: .02em; color: var(--g-ink); animation: vp-bob 1.8s ease-in-out infinite; }
 html.bars-pause .p-bars span { display: inline-block; margin-left: 2px; }
 @keyframes vp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { html.bars-pause .p-bars { animation: none; } }
@@ -510,3 +510,4 @@ html.ph-cue-done .ph-cue { display: none !important; }
   html.is-touch .g-set-row { padding: 6px 0; }
   .vp-chip { top: 62px; padding: 5px 12px; font-size: 12px; }
 }
+.vp-chip svg { width: 13px; height: 13px; vertical-align: -2px; margin: 0 1px; }

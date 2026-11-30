@@ -42,13 +42,23 @@ const FS_FOG = /* glsl */`
 #endif
 `;
 
-// material classes: 'd' | 's' | 'p' (see FADE). Marks a material (once) and makes sure a recompile happens if it already has a program.
-export function markFade(m, cls) {
+// A material is marked with the KIND of use that needs the dissolve; the class that sets its range follows from all kinds seen so far
+// (the same library material can be used by several chunk types, and its range must match the strictest cull that can hide it):
+//   'S' shell: the material is on the shell list (floors, walls, ceilings, lights): hidden only beyond the shell distance  -> class s
+//   'D' detail: used by a normal chunk (props, shop fronts, signs, kit): hidden at the detail distance                      -> class d
+//   'B' structure: used by a very wide chunk (track / platform structure), which is culled at the shell distance             -> class s, unless also D
+//   'P' people: far crowd instances                                                                                         -> class p
+// The shader reads its range through a getter on material.userData.nbFade, so a class that changes later needs no recompile.
+const CLASS = (f) => (f & 8 ? 'p' : f & 1 ? 's' : f & 2 ? 'd' : 's');
+export function markFade(m, kind) {
   if (!FADE_ON || !m || !m.userData) return false;
   if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return false;
-  const cur = m.userData.nbFade;
-  if (cur === cls || cur === 's') return false;   // shell wins over detail: a floor that fades at the detail range would vanish while its chunk still draws it as shell
-  m.userData.nbFade = cls;
+  const bit = kind === 'S' ? 1 : kind === 'D' ? 2 : kind === 'P' ? 8 : 4;
+  const had = m.userData.nbFlags || 0;
+  if (had & bit) return false;
+  m.userData.nbFlags = had | bit;
+  m.userData.nbFade = CLASS(m.userData.nbFlags);
+  if (had) return false;   // already had a program variant with the dissolve
   // a material with its own program cache key (instance property, set by a builder) never sees the prototype key: append ours
   if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') && !m.userData.nbKeyWrapped) {
     m.userData.nbKeyWrapped = true;
@@ -70,5 +80,5 @@ export function fadePatch(m, sh) {
   fs = fs.replace('#include <common>', '#include <common>\n' + FS_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FS_BODY);
   if (FADE_HAZE > 0 && fs.includes('#include <fog_fragment>')) fs = fs.replace('#include <fog_fragment>', '#include <fog_fragment>\n' + FS_FOG);
   sh.vertexShader = vs; sh.fragmentShader = fs;
-  sh.uniforms.nbFade = FADE[cls] || FADE.d;
+  sh.uniforms.nbFade = { get value() { return (FADE[m.userData.nbFade] || FADE.d).value; } };
 }

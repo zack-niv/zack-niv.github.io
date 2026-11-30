@@ -205,7 +205,7 @@ export class Visibility {
           o.traverse(m => {
             if (!m.isMesh) return;
             const ms = Array.isArray(m.material) ? m.material : [m.material];
-            for (const mat of ms) if (mat) markFade(mat, big || (this.shell && !mat.transparent && re.test(mat.name || '')) ? 's' : 'd');
+            for (const mat of ms) if (mat) markFade(mat, this.shell && !mat.transparent && re.test(mat.name || '') ? 'S' : big ? 'B' : 'D');
           });
         }
         if (this.shell && rec.nk !== o.children.length && typeof o.name === 'string' && (o.name.startsWith('arch') || (this.fade && o.name.startsWith('transit')))) {

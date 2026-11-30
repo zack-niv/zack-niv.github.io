@@ -101,7 +101,7 @@ export class CrowdRenderer {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const mesh = new THREE.Mesh(g, makeFarMaterial(v, blend));
     // v24: far people dissolve towards the crowd draw distance (render/fade.js, class p) instead of popping off at it
-    markFade(mesh.material, 'p');
+    markFade(mesh.material, 'P');
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true;
     if (blend) mesh.renderOrder = 2;
     mesh.name = `crowd_${v.name}_lod${lod}${blend ? '_fade' : ''}`;

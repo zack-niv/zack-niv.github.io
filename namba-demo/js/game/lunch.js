@@ -198,6 +198,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
   };
 
   const run = async () => {
+    try { if (window.__lunchGate) await window.__lunchGate; } catch (e) { /* test hook: holds the scene at its start for a picture */ }
     buildUI(); clockFrom = ctx.clock.minutes; setClock(clockFrom);
     addEventListener('pointerdown', onSkip, true); addEventListener('keydown', onSkip, true); document.addEventListener('visibilitychange', onHide);
     let last = performance.now();

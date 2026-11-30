@@ -115,7 +115,7 @@ export const viewportBars = {
   land() { return innerWidth > innerHeight; },
   init(ctx) {
     if (NOFS || this.ctx) return;
-    this.ctx = ctx; this.on = iphoneSafari();
+    this.ctx = ctx; this.on = iphoneSafari(); ctx.viewportBars = this;   // (also reachable for tests / telemetry)
     const re = () => { clearTimeout(this._t); this._t = setTimeout(() => this.measure(), 140); };
     addEventListener('resize', re);
     if (window.visualViewport) visualViewport.addEventListener('resize', re);
@@ -159,7 +159,7 @@ export const viewportBars = {
     if (!c) {
       c = this._chip = document.createElement('button');
       c.type = 'button'; c.className = 'vp-chip'; c.hidden = true;
-      c.innerHTML = '<span>Browser bars are back</span><i aria-hidden="true">·</i><span>pause <b>⏸</b> and swipe up</span>';
+      c.innerHTML = '<span>Browser bars are back</span><i aria-hidden="true">·</i><span>pause <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg> and swipe up</span>';
       c.addEventListener('click', (e) => { e.stopPropagation(); this.chipOff(); const g = this.ctx.game; if (g && g.pause) g.pause(); });
       (this.ctx.ui && this.ctx.ui.overlay || document.body).appendChild(c);
     }

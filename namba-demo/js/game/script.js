@@ -72,7 +72,7 @@ export const DEMO = {
   // R6 no active time within this many seconds after an Aya bubble
   activeQuietS: 6,
   // R7 an unprompted beat waits while a hint that points at the phone is on screen, at most this long (then it comes anyway)
-  coachWaitS: 20,
+  coachWaitS: 10,
 };
 // v9: Zack's call pending — can the player refuse the latte? (false = two yes-flavoured chips)
 export const LATTE_REFUSABLE = true;
