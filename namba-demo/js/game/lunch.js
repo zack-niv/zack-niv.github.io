@@ -261,11 +261,13 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     // captions live on SCENE time (a slow phone or a long screenshot must not shorten them): each is shown with a long
     // hud duration and retired by us; the picture is clear from t0+0.8, line 1 appears at +0.9 and each line holds 2.6-3.0 s (fully readable >= 2.2 s after its 0.45 s fade-in)
     let cap = null;
-    const until = async (sec) => { while (!S.abort && !S.dead && S.t < t0 + sec) await T(Math.max(0.02, t0 + sec - S.t)); };
+    let base = t0;      // moves later (by at most 2 s) only if the fade-in has not actually painted yet: a line must not run under black
+    const until = async (sec) => { while (!S.abort && !S.dead && S.t < base + sec) await T(Math.max(0.02, base + sec - S.t)); };
     // (the hud adds its 'on' class from a requestAnimationFrame and fades in over .45 s: under a slow or held frame loop the line stayed at opacity 0, so it is shown at once, see .lu-now in game.css)
     const say = (txt) => { try { if (cap) { cap.style.display = 'none'; hud._retire(cap); } cap = hud.caption({ en: txt, speaker: 'Aya', duration: 60 }) || null; if (cap) { cap.classList.add('lu-now', 'on'); } } catch (e) { cap = null; } };
     const unsay = () => { try { if (cap) { cap.style.display = 'none'; hud._retire(cap); } } catch (e) { /* ok */ } cap = null; };
     await until(0.9);
+    try { const fe = hud.el && hud.el.fade; for (let i = 0; seats && fe && i < 20 && !S.abort && parseFloat(getComputedStyle(fe).opacity) > 0.3; i++) await T(0.1); base = Math.max(t0, Math.min(S.t - 0.9, t0 + 2)); } catch (e) { /* ok */ }
     if (!S.abort) { ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); say(lines[0].en); }
     await until(3.2);
     if (!S.abort && seatsMade) { ui.pop.textContent = '+1,000 seats'; ui.pop.classList.remove('on'); void ui.pop.offsetWidth; ui.pop.classList.add('on'); try { ctx.audio.play('notify'); } catch (e) { /* ok */ } }
