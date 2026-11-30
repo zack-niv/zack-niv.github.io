@@ -76,6 +76,7 @@ export function drsGovern(st, in_) {
 // is beyond the END of its fade band, so the band and the cull limit are one number. ?nofade = v23 exactly.
 const FADE_BAND_D = 0.4;     // detail class: the dissolve starts at (1 - this) x the limit (28 m limit: dissolve 17 to 28 m: ~8 s of walking at 1.4 m/s)
 const FADE_BAND_S = 0.4;     // shell class: same fraction of the shell distance (110 m: 66 to 110 m, where the haze is already thickening)
+const FADE_BAND_I = 0.25;    // shop interiors: a shorter dissolve, so a shop stays furnished for most of its (short) visible range
 const FADE_BIG_R = 100;      // chunks wider than this (the track / platform structure chunks, r 132..240) are STRUCTURE: all their materials use the shell fade and the shell limit, as the shell does for floors and walls
 // shop interiors are hidden by world/shops.js when their CENTRE is `far` away (30 low tier, 46 otherwise), so their own dissolve must end that much minus their radius (fade.js INT_RMAX buckets)
 const FADE_PAD = 1.5;        // m: chunk centres sit at floor + 3 and the chunk radius is approximate, so cull this far beyond the band end
@@ -358,7 +359,7 @@ export class Visibility {
     const farI = this.ctx.engine.qualityName === 'low' ? 30 : 46, Ei = this.fadeIs || (this.fadeIs = [0, 0, 0]);
     for (let b = 0; b < 3; b++) Ei[b] = Math.max(6, Math.min(Ed, farI - INT_RMAX[b]));
     if (fadeOn) {
-      for (let b = 0; b < 3; b++) setFade('i' + b, Ei[b] * (1 - FADE_BAND_D), Ei[b]);
+      for (let b = 0; b < 3; b++) setFade('i' + b, Ei[b] * (1 - FADE_BAND_I), Ei[b]);
       setFade('d', Ed * (1 - FADE_BAND_D), Ed);
       setFade('s', Es * (1 - FADE_BAND_S), Es);
       this.fadeD[0] = Ed * (1 - FADE_BAND_D); this.fadeD[1] = Ed; this.fadeS[0] = Es * (1 - FADE_BAND_S); this.fadeS[1] = Es;
