@@ -24,7 +24,7 @@ A 25 s excerpt (original timeline 155.3 s to 180.35 s, with 0.4 s fades) of a fi
 arriving and stopping at the platform of Morinomiya station, Osaka Metro, Osaka. The licence is **Public Domain Mark 1.0**
 (<http://creativecommons.org/publicdomain/mark/1.0/>); that is the `licenseurl` shown on the Internet Archive listing, which is where this licence statement comes
 from. Attribution is not legally required for public domain material; credit is given as a courtesy. The excerpt was cut from the item's Ogg Vorbis derivative,
-downmixed to mono, resampled to 24 kHz and re-encoded as MP3 (the same chain as the crowd loops).
+downmixed to mono, resampled to 24 kHz and re-encoded as MP3 (the same chain as the crowd loops). The excerpt was also edited: background station announcements were removed by filtering and partial resynthesis.
 
 | Clip | Place | Recording | Source |
 | --- | --- | --- | --- |
