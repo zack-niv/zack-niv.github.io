@@ -22,7 +22,7 @@ export function rateFor(name, base) {
   if (kind === 'mel' || kind === 'chime') return Math.min(cap, 32000);
   if (kind === 'bed') { const v = name.split(':')[1]; return v === 'leaves' || v === 'water' || v === 'steps' ? Math.min(cap, 32000) : Math.min(cap, 24000); }
   if (name === 'tr:roll' || name === 'tr:aux') return Math.min(cap, 24000);
-  if (kind === 'tw') return Math.min(cap, 24000);   // v25 train family: everything is band-limited under 6.5 kHz
+  if (kind === 'tw') return Math.min(cap, name === 'tw:squeal' ? 12000 : 24000);   // v25 train family: everything is band-limited under 6.5 kHz
   return cap;
 }
 

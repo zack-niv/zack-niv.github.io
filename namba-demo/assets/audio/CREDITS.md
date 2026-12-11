@@ -18,6 +18,21 @@ Licence, as recorded in the project's source notes: "Public Domain Mark 1.0 (the
 archive.org)". Caveat from the same notes: the Public Domain Mark is an assertion that the work is already free of
 known copyright; it is not a waiver by the creator, and the uploader (radio aporee) did not state CC0.
 
+## Train arrival recording (`train/morinomiya_arrival_mono.mp3`, played only with `?realtrain`)
+
+A 25 s excerpt (original timeline 155.3 s to 180.35 s, with 0.4 s fades) of a field recording by **maciej janasik (via radio aporee)**: a train
+arriving and stopping at the platform of Morinomiya station, Osaka Metro, Osaka. The licence is **Public Domain Mark 1.0**
+(<http://creativecommons.org/publicdomain/mark/1.0/>); that is the `licenseurl` shown on the Internet Archive listing, which is where this licence statement comes
+from. Attribution is not legally required for public domain material; credit is given as a courtesy. The excerpt was cut from the item's Ogg Vorbis derivative,
+downmixed to mono, resampled to 24 kHz and re-encoded as MP3 (the same chain as the crowd loops).
+
+| Clip | Place | Recording | Source |
+| --- | --- | --- | --- |
+| `train/morinomiya_arrival_mono.mp3` | Morinomiya station platform, Osaka Metro, Chuo-ku, Osaka; recorded 2013-04-30 | "Osaka, Morinomiya subway station, platform - passengers gathering at the platform" | <https://archive.org/details/aporee_17612_20490> (file: <https://archive.org/download/aporee_17612_20490/platforma.mp3>) |
+
+Licence, as recorded in the project's source notes: "Public Domain Mark 1.0 (the item's licenseurl field on archive.org)". The same caveat applies as for the crowd
+recordings above (an assertion that the work is free of known copyright, not a waiver by the creator).
+
 ## Announcement and other voices (`voice/*.mp3`)
 
 Announcement and other spoken lines are AI-generated speech (Google Gemini TTS, voice "Zephyr" for announcements;

@@ -208,9 +208,10 @@ const LKEY = { m: 'midosuji', s: 'sennichimae', n: 'nankai' };
 const LSCALE = { midosuji: 1, sennichimae: 1.04, nankai: 0.88 };      // each line's fleet has its own carrier table
 export const TW_REGEN_CUT = 2.2;                                      // m/s (~8 km/h): below this the electric brake is gone and the air brake takes over
 // decel: t = 0 is the moment speed starts to fall from vIn. Buffer length = vIn / decel.
+export const TW_MOTOR_FADE = [9, 6.5];   // seconds before the stop: the motor sound starts to fade / is gone (owner's marks 5.8 to 12 s; real clips: roar down 10 dB by 6 s)
 export function whineDecel(sr, lk) {
-  const k = LINES[LKEY[lk]].kin, tb = k.vIn / k.decel, tCut = (k.vIn - TW_REGEN_CUT) / k.decel;
-  return whine2(sr, { dur: tb, v: (t) => Math.max(0, k.vIn - k.decel * t), tq: (t) => clamp(t / 0.6, 0, 1) * (t < tCut ? 0.85 : Math.max(0, 1 - (t - tCut) / 0.5)), seed: lk.charCodeAt(0), carrierScale: LSCALE[LKEY[lk]] });
+  const k = LINES[LKEY[lk]].kin, tb = k.vIn / k.decel, f0 = tb - TW_MOTOR_FADE[0], f1 = tb - TW_MOTOR_FADE[1];
+  return whine2(sr, { dur: tb, v: (t) => Math.max(0, k.vIn - k.decel * t), tq: (t) => clamp(t / 0.6, 0, 1) * 0.85 * (t < f0 ? 1 : Math.max(0, 1 - (t - f0) / (f1 - f0))) , seed: lk.charCodeAt(0), carrierScale: LSCALE[LKEY[lk]] });
 }
 // accel: t = 0 is the 'departing' state; speed follows timetable.js departSpeed (0.6 s lag, then accel); power is cut at vMax and the whine coasts out
 // over 3 s, so the motor is audible until just before the train leaves view (old: cut at 15.5 s, 13 s before the train is gone).
@@ -252,29 +253,42 @@ export function clack2(sr, k = 0) {
   return normalize(out, 0.7);
 }
 // brake squeal: noise-excited resonators, stick-slip gating, glides down, release clunk at the end. Exactly `dur` long; trains.js starts it `dur` before the stop.
-export function squeal2(sr, dur = 3.2) {
+// v25 refit to the owner's marks + measurements of real Osaka Metro arrivals (see the v25 report, "Part 1"): the "brake squeal" is not a short pure
+// tone at the stop. It is a CLUSTER of 4-5 close lines (8-30 Hz apart: several wheels squealing together, so it beats and chorus-wanders) around
+// 450-950 Hz, riding on the roar (a line sits +15..+25 dB over its local floor; line power ~ the roar power in 350-1500 Hz), rising about 20 % over the
+// first 40 % of its length and falling to about 0.65 of the start by its end, 10-15 s long, ending 3-6 s BEFORE the stop. Weak 2nd partial (-12 dB).
+export const SQUEAL_DUR = 11.5;
+export function squeal2(sr, dur = SQUEAL_DUR) {
   const r = rng(4007), n = Math.floor(dur * sr), out = new Float32Array(n);
-  const modes = [[2700 + r() * 900, 90, 1], [4100 + r() * 1100, 70, 0.55], [1650 + r() * 500, 40, 0.35]];
-  const exc = pink(n, r), gate = smoothRandom(n, sr, 9, r), slow = smoothRandom(n, sr, 1.6, r);
-  const bqs = modes.map(([f, q]) => new Biquad('bandpass', f, q, 0, sr));
+  const NL = 5, off = [-0.022, -0.010, 0, 0.013, 0.027], amp = [1, 0.8, 0.9, 0.7, 0.55];
+  const common = slowRand(n, sr, 0.4, r), exc = pink(n, r);
+  const lines = off.map((d, k) => ({ d, a: amp[k], w: slowRand(n, sr, 0.7 + 0.2 * k, r), am: slowRand(n, sr, 0.35 + 0.17 * k, r), ph: r(), ph2: r(), h2: k === 0 || k === 2 ? 0.25 : 0.06 }));
+  const bq = new Biquad('bandpass', 700, 0.7, 0, sr), bq2 = new Biquad('lowpass', 1500, 0.7, 0, sr);
+  let ph = new Float64Array(NL), ph2 = new Float64Array(NL);
   for (let i = 0; i < n; i++) {
-    const t = i / sr, gl = 1 - 0.1 * (t / dur) ** 1.5;
-    const stick = Math.max(0, 0.45 + 0.55 * gate[i]) * (0.55 + 0.45 * slow[i]);
-    const env = Math.min(1, t / 0.5) * (t < dur - 0.35 ? 1 : Math.max(0, (dur - t) / 0.35)) * stick;
-    if ((i & 31) === 0) modes.forEach(([f, q], k) => bqs[k].set('bandpass', f * gl * (1 + 0.01 * slow[i]), q));
-    let s = 0; bqs.forEach((b, k) => { s += b.tick(exc[i] * 14) * modes[k][2]; });
-    out[i] = s * env;
+    const t = i / sr, u = t / dur;
+    const arch = u < 0.4 ? 0.2 * Math.sin(Math.PI * 0.5 * u / 0.4) : 0.2 - 0.55 * Math.pow((u - 0.4) / 0.6, 1.4);
+    const f0 = 640 * (1 + arch + 0.05 * common[i]);
+    let s = 0;
+    for (let k = 0; k < NL; k++) {
+      const L = lines[k], f = f0 * (1 + L.d + 0.012 * L.w[i]);
+      ph[k] = (ph[k] + f / sr) % 1; ph2[k] = (ph2[k] + 2 * f / sr) % 1;
+      const g = L.a * Math.max(0.1, 0.62 + 0.45 * L.am[i]);                 // each line swells and drops on its own: the sound is never one steady tone
+      s += g * (sinT(ph[k]) + L.h2 * sinT(ph2[k]));
+    }
+    if ((i & 63) === 0) bq.set('bandpass', f0 * 1.05, 0.7);
+    const env = Math.min(1, t / 1.8) * (t < dur - 2.4 ? 1 : Math.max(0, (dur - t) / 2.4)) * (0.85 + 0.15 * common[i]);
+    out[i] = (s * 0.22 + bq2.tick(bq.tick(exc[i] * 6)) * 0.45) * env;
   }
-  addMode(out, sr, Math.floor((dur - 0.25) * sr), 95, 0.06, 0.18);
-  return normalize(out, 0.55);
+  return normalize(out, 0.6);
 }
-export function air2(sr, seconds = 3.2) {
+export function air2(sr, seconds = 2.4) {
   const r = rng(5011), n = Math.floor(seconds * sr), out = new Float32Array(n);
   const nz = white(n, r), bp = new Biquad('bandpass', 5500, 0.8, 0, sr), hp = new Biquad('highpass', 1200, 0.7, 0, sr), flut = smoothRandom(n, sr, 14, r);
   for (let i = 0; i < n; i++) {
     const t = i / sr;
     if ((i & 31) === 0) bp.set('bandpass', 6200 - 2800 * Math.min(1, t / 2.2), 0.8);
-    out[i] = hp.tick(bp.tick(nz[i])) * Math.min(1, t / 0.015) * Math.exp(-t / 0.9) * (0.75 + 0.25 * flut[i]) * 2.4;
+    out[i] = hp.tick(bp.tick(nz[i])) * Math.min(1, t / 0.015) * Math.exp(-t / 0.62) * (0.75 + 0.25 * flut[i]) * 2.4;
   }
   for (let k = 0; k < 4; k++) {
     const s = Math.floor((0.7 + k * 0.45 + r() * 0.3) * sr), d = Math.floor((0.08 + r() * 0.1) * sr);
