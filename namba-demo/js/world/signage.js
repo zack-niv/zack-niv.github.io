@@ -114,8 +114,9 @@ const MANUAL_DESTS = [
 // (the existing 'nankai' field enters the paid area, so the bearing from outside the gates is the true one: through the gate)
 const _NKG = ['nankai', { ja: '南海線 中央改札口', en: 'Nankai Line · Central Gate', key: 'gate', kind: 'floor' }];
 const _plat = [];
+// v25 QA: +2.0 m sideways, the platform columns stand on the centre line and cut a centred board (first sign at the spawn)
 for (const xc of [-42.5, -25.5, -8.5, 8.5]) for (const z of [60, 46, 12, -2, -14, -32, -44]) {
-  _plat.push({ level: '3F', x: xc, z, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 5.6, dests: ['gatex'], note: { ja: '出口は反対方向', en: 'Exit: the other way' }, lm: 'the exit sign' });
+  _plat.push({ level: '3F', x: xc + 2.0, z, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 5.6, dests: ['gatex'], note: { ja: '出口は反対方向', en: 'Exit: the other way' }, lm: 'the exit sign' });
 }
 // at the train doors: a sign over the platform edge facing across the platform ("← 出口 Exit"), read by whoever steps out
 // of a train on either side (face 1 reads east-looking passengers, the back face west-looking ones)
@@ -157,8 +158,9 @@ const WAY_SIGNS = [
   { level: '5F', x: -3, z: 277.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
   // v25 fix: the 3F-5F landing way signs are gone (they hung 2-3 m ahead of the step-off point, cut off at the top of the frame and stacked behind the escalator's own STRATA sign);
   // the escalator signs (escVia) carry the stand on those landings
-  { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
-  { level: '6F', x: -1, z: 296, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.8, dests: ['daik', 'toilet'], back: ['strata', 'canyon'], lm: 'the restaurant sign' },
+  { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 1.1, drop: 0.5, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
+// v25 QA: dropped the (-1,296) restaurant-sign duplicate; it stacked under the (-3,304) board on the Daikichi sightline
+//   { level: '6F', x: -1, z: 296, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.8, dests: ['daik', 'toilet'], back: ['strata', 'canyon'], lm: 'the restaurant sign' },
   { level: '6F', x: -3, z: 304, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['daik'], back: ['strata', 'canyon', _NKG], lm: 'the restaurant sign' },
   // v25 leg 2, part two: B1 from the escalator foot to the Midosuji south gate (the 1F / 2F signs are the existing ones plus the corridor signs above)
   { level: 'B1', x: -12, z: -50, nx: 0, nz: 1, op: 'metro', h: 1.2, maxW: 6.8, dests: ['midosuji', 'sennichimae'], back: ['city'], lm: 'the Midosuji sign' },
@@ -584,7 +586,7 @@ export class Signage {
       if (ceil == null || (!w.post && !isOpenCell(world, w.level, w.x, w.z)) || (w.post && !world.isWalkable(w.level, w.x, w.z))) { console.warn('[signage] way sign not placed', w.level, w.x, w.z); continue; }
       // v25: as tall as the ceiling allows (lower edge above 2.1 m); a post sign (outdoors) stands on two poles at a fixed height
       const h = Math.min(w.h || 0.8, ceil >= 6 ? 1.7 : ceil - 0.12 - 2.1 - 0.08), hTot = h + 0.08;
-      const yc = w.post ? 2.55 : ceil >= 6 ? 3.15 : Math.min(2.62 + h / 2 - 0.21, ceil - 0.12 - hTot / 2);
+      const yc = w.post ? 2.55 : ceil >= 6 ? 3.15 : Math.min(2.62 + h / 2 - 0.21, ceil - 0.12 - hTot / 2) - (w.drop || 0);   // v25 QA: optional drop (m) so a far board clears a nearer one on the same sightline
       let top = ceil;
       const above = LEVEL_ORDER[LEVEL_ORDER.indexOf(w.level) + 1], ga = above && world.grids[above];
       if (ga) { const t = ga.typeAt(w.x, w.z); if (t === CELL.VOID || t === CELL.RAMP) top = Math.min(4.6, LEVELS[above].y - LEVELS[w.level].y - 0.3); }
