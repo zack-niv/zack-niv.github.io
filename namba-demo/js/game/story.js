@@ -87,7 +87,7 @@ class PacedAya extends Aya {
     const msg = typeof m === 'string' ? { text: m } : Object.assign({}, m);
     if (!msg.id) msg.id = `aya_${++this._seq}`;
     msg.from = msg.from || 'Aya';
-    if (this.muted) return msg.id;      // v24: the lunch scene owns the screen: nothing of leg 1 is said (or queued) until leg2Begin
+    if (this.muted || this._fin) return msg.id;      // v25: _fin = the mission is over: nothing but the finish line itself reaches the thread; v24: the lunch scene owns the screen: nothing of leg 1 is said (or queued) until leg2Begin
     const direct = opts.direct != null ? !!opts.direct : this._direct > 0;
     // beats: everything said in the same tick (and the same kind) is one beat; {newBeat:true} starts another
     const same = !opts.newBeat && this._lastSayTick === this._tickN && this._lastSayDirect === direct && this._beatSeq > 0;
@@ -120,6 +120,8 @@ class PacedAya extends Aya {
     this.muted = true;
   }
   unmute() { this.muted = false; }
+  // v25: the mission finished (gate tap / timeout): drop everything queued, parked, typing or open, and refuse new sends. The finish line itself goes out through sayNow() first.
+  finish() { this._fin = true; this.q.length = 0; this.parked.length = 0; this.bursts.length = 0; if (this.cur) { this._typing(false); this.cur = null; } this.closeOpen('finished'); }
   // a statement said inside fn() is a direct answer (a photo answer, the ack to a chip)
   directly(fn) { this._direct++; try { return fn(); } finally { this._direct--; } }
   // the next thing she is going to say is a direct answer: the camera button waits for it
@@ -206,6 +208,7 @@ class PacedAya extends Aya {
   }
   update(dt) {
     this.t += dt; this._tickN++;
+    if (this._fin) { if (this.q.length) this.q.length = 0; return; }      // v25: the mission is over: nothing more is queued or sent
     this._patience();
     // choose what she does next: stale / deferred items are dropped, a direct answer jumps the queue, then the first waiting item whose gates are open
     if (!this.cur && this.q.length) {
@@ -1127,6 +1130,7 @@ export class Story {
     this.game.setQuest('train', T.made ? 'done' : 'failed', T.made ? QUESTS.train.made : QUESTS.train.lost, true);
     this.game.setQuest('coffee', 'hidden', null, true);
     this.aya.sayNow(T.made ? (m.coffee ? M.madeCoffee : M.made) : M.trainLost);
+    this.aya.finish();      // v25: no queued reply ("yesss", a help offer, a nudge ...) may land after the finish line
     this.ctx.events.emit('mission:done', m);
     return m;
   }
