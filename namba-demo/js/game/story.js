@@ -20,7 +20,7 @@
 //   shows. Walking on past the café without it → one tease, never a block.
 // Words in script.js (AYA, UPGRADE, TUTORIAL); measurements in demo.js.
 // v22: NO Lodestone (unless ?lodestone = this.classic, the old arc untouched). Leg 1 LUNCH (seats clock) → lunch beat → leg 2 TRAIN (train clock,
-//   optional coffee, finish = a Nankai gate tap), scored in points (mission.js). Every old _offer(why) funnels into _help(why): Aya offers to read a photo.
+//   optional coffee, finish = a Midosuji gate tap), scored in points (mission.js). Every old _offer(why) funnels into _help(why): Aya offers to read a photo.
 // v23 (story): the game never leaves a player silently lost, and every photo earns an answer. _ladderTick: no progress toward the CURRENT target for
 //   DEMO.stallS s = a stall; stall 1 is the photo offer, stall 2 and on are outright zone-level steps (AYA.steps, read off her "friend dot").
 //   A photo with nothing readable in it gets the same step (coarse), a floor / ceiling shot a retry line, with no cap. Mission arc only.
@@ -40,7 +40,7 @@
 //   the 240 s cap is only a never-stall guard and logs 'story:timer'. Every beat logs 'story:beat' {id, why}.)
 //   question or the café counter); its words fit the why. The offer closes any open question (no stale chips).
 // =============================================================================
-import { AYA, TUTORIAL, DEMO, ERRAND_DRINK, ERRAND_DRINK_V22, UPGRADE, LATTE_REFUSABLE } from './script.js?v=91eb6d6';
+import { AYA, TUTORIAL, DEMO, QUESTS, ERRAND_DRINK, ERRAND_DRINK_V22, UPGRADE, LATTE_REFUSABLE } from './script.js?v=91eb6d6';
 import { businessBySlot } from '../world/directory.js?v=91eb6d6';
 import { LEVEL_ORDER, LAYOUT, rampEnds } from '../world/layout.js?v=91eb6d6';
 import { params } from '../core/params.js?v=91eb6d6';
@@ -316,8 +316,10 @@ export class Story {
     this._meetDone = false;                  // v9: Meet answered or given up — the latte gate opens
     // v4: the coffee errand. state: 'none' → 'asked' → 'done' (got a coffee) | 'skipped' (walked on without one)
     // v9: | 'declined' ("Not today 🙈") | 'dropped' (already past the café when she would have asked: never asked)
-    const cb = businessBySlot[DEMO.coffeeSlot] || null;
-    this.errand = { slot: cb ? DEMO.coffeeSlot : null, biz: cb, name: cb ? cb.en : 'the café', state: 'none', got: null, at: null };
+    // v25: leg 2's coffee is the stand in the Parks canyon (DEMO.coffeeSlot); the old arc keeps its CITY 1F café. A slot that does not exist (the stand failed
+    // to build / load) leaves the errand slot null: the coffee question is skipped and the run goes straight to the gates
+    const cslot = this.classic ? DEMO.classicCoffeeSlot : DEMO.coffeeSlot, cb = businessBySlot[cslot] || null;
+    this.errand = { slot: cb ? cslot : null, biz: cb, name: cb ? cb.en : 'the café', state: 'none', got: null, at: null };
     this.f.picked = false; this.f.picks = 0; this.f.pick2 = false; this.f.atCafe = false;
     this.suggested = null; this._reacted = false; this._leg2 = false;
     // v23: the stall ladder (see _ladderTick). A fresh Story (a crash resume builds one) always starts with a clean ladder
@@ -347,7 +349,7 @@ export class Story {
   _free() { const g = this.game; return !g.busy && !g.intro && !g.paused && !this.demo.over && !g.ended; }      // v22: demo.over, not arrived (leg 2 follows the lunch)
   // v22: no latte ask before lunch any more (the café is leg 2's optional errand): the opening conversation ends with Meet
   _noLatte() { return !this.classic || !this.errand.slot || this.errand.state === 'dropped'; }
-  // v22: what Aya's photo answers point at: Daikichi (leg 1), the café while the coffee is wanted, else the Nankai gates (leg 2)
+  // v22: what Aya's photo answers point at: Daikichi (leg 1), the coffee stand while the coffee is wanted, else the Midosuji gates (leg 2)
   _target() { if (this.classic) return this.errand.state === 'asked' ? 'cafe' : 'dk'; if (this.mission.leg < 2) return 'dk'; return this.errand.state === 'asked' ? 'cafe' : 'gates'; }
 
   begin(tHold) {
@@ -366,8 +368,11 @@ export class Story {
     ev.on('gate:tap', (e) => {
       if (!mine(e)) return;
       this.f.gateTapped = true; this.f.blockedT = null;
-      // v22: leg 2 ends when the player taps through a Nankai gate
-      if (!this.classic && this.mission.leg === 2 && !this.demo.finished && e && e.line === 'nankai') this.demo.finish('gate');
+      // v25: leg 2 ends when the player taps IN at a Midosuji gate (v22-v24: a Nankai gate). A Nankai (or Sennichimae) tap is the wrong line: Aya says so once
+      if (!this.classic && this.mission.leg === 2 && !this.demo.finished && e && !(e.dir < 0)) {
+        if (e.line === 'midosuji') this.demo.finish('gate');
+        else if (e.line === 'nankai' || e.line === 'sennichimae') this._wrongLine(e.line);
+      }
     });   // v6 critic: a tap ends the "tap first" hint (it sat beside "Open — walk through")
     // only the player is ever blocked; 'lane' (wrong-way channel) and a refused card get their own words in game.js
     ev.on('gate:blocked', (e) => { if (e && (!e.reason || e.reason === 'notap')) { this.f.blockedT = this.t; this.f.blocks = (this.f.blocks || 0) + 1; this.tut.poke('gate'); } });
@@ -376,6 +381,16 @@ export class Story {
     ev.on('nav:arrived', (e) => { if (e && e.slotId && e.slotId === this.errand.slot) this.f.atCafe = true; });
     ev.on('demo:order', (e) => this._onOrder(e || {}));
     this._steps();
+  }
+  // v25: leg 2, a tap at the wrong line's gates: no finish, one text (ever), the ladder's window restarts and the Midosuji gates are suggested again
+  _wrongLine(line) {
+    if (this._wrongSaid) return;
+    this._wrongSaid = true;
+    this._stall.tBest = this.at; this._stallT = this.at;
+    this.ctx.events.emit('story:wrongline', { t: +this.t.toFixed(1), line });
+    this._beat('wrongline', line);
+    this._suggest(DEMO.gatesPlace);
+    this.aya.say(AYA.mission.wrongLine, { urgent: true, wait: 0.8, stale: () => this.demo.over });
   }
   _onPick(e) {
     this.f.picked = true; this.f.picks++;
@@ -876,7 +891,7 @@ export class Story {
       if (gt.level !== p.level) continue;
       const x = gt.axis === 'x' ? Math.max(gt.from, Math.min(gt.to, p.x)) : gt.at, z = gt.axis === 'x' ? gt.at : Math.max(gt.from, Math.min(gt.to, p.z));
       const d = Math.hypot(x - p.x, z - p.z); if (d < gd) { gd = d; gateNear = { x, z, name: gt.name || 'the gates' }; }
-      if (!lm && inView(x, z, 22) != null) lm = `the ${gt.name || 'gates'}`;
+      if (!lm && inView(x, z, 22) != null) lm = (AYA.gateLm && AYA.gateLm[gt.line]) || `the ${gt.name || 'gates'}`;
     }
     const ramps = (LAYOUT && LAYOUT.ramps) || [];
     const ends = (want) => { let best = null, d0 = Infinity;
@@ -888,29 +903,24 @@ export class Story {
     if (!lm && !distinct) return { ok: false, why: 'plain' };
     // where the escalator she means is: toward the café's floor on the latte leg, else up toward 2F
     const tg = this._target(), li = LEVEL_ORDER.indexOf(p.level), E = this.errand;
-    const want = tg === 'gates' ? (li < LEVEL_ORDER.indexOf('3F') ? LEVEL_ORDER[li + 1] : '3F') : tg === 'cafe' && E.biz ? (li > LEVEL_ORDER.indexOf(E.biz.level) ? LEVEL_ORDER[li - 1] : LEVEL_ORDER[li + 1]) : '2F';
+    // v25: leg 2 goes DOWN to the Midosuji gates (B1) and to the stand on 2F; the old arc's targets are as before
+    const leg2 = !this.classic && this.mission.leg === 2;
+    const want = leg2 ? (tg === 'gates' ? LEVEL_ORDER[Math.max(0, li - 1)] : '2F') : tg === 'gates' ? (li < LEVEL_ORDER.indexOf('3F') ? LEVEL_ORDER[li + 1] : '3F') : tg === 'cafe' && E.biz ? (li > LEVEL_ORDER.indexOf(E.biz.level) ? LEVEL_ORDER[li - 1] : LEVEL_ORDER[li + 1]) : '2F';
     const esc = ends(want);
     return { ok: true, lm, fg: fgBoard, distinct: fgBoard ? null : distinct, zone, id, esc: esc ? rel(esc.x, esc.z) : 'nearby', gate: gateNear ? rel(gateNear.x, gateNear.z) : 'ahead' };
   }
-  // v22: leg 2, no café errand pending: every answer points back to the Nankai gates (3F)
-  _spotGates(sc) {
-    const S = AYA.spotGates, p = this.ctx.player.body, { id, zone } = sc, lvl = p.level;
-    const fill = (t) => t.replace('{lm}', sc.lm || 'the shops').replace('{esc}', sc.esc).replace('{gate}', sc.gate);
+  // v25: leg 2: a photo answer from AYA.spotCafe (the coffee is still wanted: the stand) or AYA.spotGates (the Midosuji gates). The same zone keys as the steps
+  _spotLeg2(S, sc) {
+    const p = this.ctx.player.body;
+    const fill = (t) => t.replace('{lm}', sc.lm || 'the shops').replace('{esc}', sc.esc).replace('{gate}', sc.gate).replace('{cafe}', this.errand.name);
     if (sc.distinct === 'platform') return fill(S.platform);
-    if (sc.distinct === 'canyon') return S.canyon;
-    if (sc.distinct === 'bridge') return fill(S.parks.replace('{lm}', 'the glass bridge'));
-    if (zone === 'nankai' || /^nankai/.test(id)) return fill(lvl === '3F' ? S.nankai : lvl === '2F' ? S.nankai2 : S.nankaiLow);
-    if (zone === 'city' || /^city/.test(id)) return fill(lvl === '2F' ? S.city2 : lvl === '1F' ? S.city1 : S.cityB1);
-    if (zone === 'nambawalk' || zone === 'link') return fill(S.walk);
-    if (zone === 'street') return S.street;
-    if (/^parks/.test(zone) || /^parks/.test(id)) return fill(S.parks);
-    if (!id) return AYA.spot.ramp;
-    return fill(S.other);
+    if (!sc.id) return AYA.spot.ramp;
+    return fill(this._entry(S, this._zoneFrom(sc.id, sc.zone, p.level)) || S.other);
   }
   _spot(sc) {
     const S = AYA.spot, p = this.ctx.player.body, { id, zone } = sc;
     const leg = this._target(), lvl = p.level;
-    if (leg === 'gates') return this._spotGates(sc);
+    if (!this.classic && this.mission.leg === 2) return this._spotLeg2(leg === 'cafe' ? AYA.spotCafe : AYA.spotGates, sc);      // v25
     const fill = (t) => t.replace('{lm}', sc.lm || 'the shops').replace('{esc}', sc.esc).replace('{gate}', sc.gate);
     if (sc.distinct === 'platform') return fill(S.platform);
     if (sc.distinct === 'canyon') return S.canyon;
@@ -978,7 +988,7 @@ export class Story {
     // her first text: the place you are heading for, as a link card (the old thread is gone with the crash)
     if (cp.meet) {
       const cafe = st === 'asked' && E.slot;
-      const leg2 = !this.classic && this.mission.leg === 2;      // v22: leg 2: the café (if the coffee is still wanted) and the gates
+      const leg2 = !this.classic && this.mission.leg === 2;      // v22: leg 2: the stand (if the coffee is still wanted) and the Midosuji gates
       const text = leg2 ? (cafe ? AYA.resume.leg2cafe.replace('{cafe}', E.name) : AYA.resume.leg2) : cafe ? AYA.resume.cafe.replace('{cafe}', E.name) : AYA.resume.dk;
       aya.say({ id: 'resume', text, place: cafe ? E.slot : leg2 ? DEMO.gatesPlace : DEMO.slot }, { wait: 2.5 });
     }
@@ -1031,7 +1041,7 @@ export class Story {
   // ---- v22: the mission (mission.js): leg 1 LUNCH, leg 2 TRAIN ---------------------------------------------------
   // Clocks count story seconds (pause-aware: story.update only runs while the game is not paused, the same base as every beat).
   // leg 1 starts when Aya sends "meet me at Tempura Daikichi"; it stops at the door (demo.arrive → lunchDone); leg 2 starts when
-  // the lunch beat ends (leg2Begin) and stops at the Nankai gate tap (demo.finish('gate')) or at zero (demo.finish('timeout')).
+  // the lunch beat ends (leg2Begin) and stops at the Midosuji gate tap (demo.finish('gate')) or at zero (demo.finish('timeout')).
   _missionStart() {
     const m = this.mission; if (m.leg) return;
     m.leg = 1; this._t1 = this.t;
@@ -1039,9 +1049,9 @@ export class Story {
     this.ctx.events.emit('mission:start', m);
     const mins = (x) => Math.round(x / 60), fill = (x) => x.replace('{seats}', mins(DEMO.seatsS)).replace('{train}', mins(DEMO.trainS));
     const M = AYA.mission;
-    // v24: two beats, never on top of the "meet me" question (R3) or of the coach (R7): the seats + the Koya, then (>= quietS later) the 📸 tip
+    // v24: two beats, never on top of the "meet me" question (R3) or of the coach (R7): the seats + the Shinkansen, then (>= quietS later) the 📸 tip
     this.aya.say(fill(M.seats), {});
-    this.aya.say(fill(M.koya), {});
+    this.aya.say(fill(M.shinkansen), {});
     this.aya.say(M.teach, { newBeat: true, run: () => { this._photoAsked = true; } });      // (her 📸 ask in CITY would repeat this)
   }
   _fire(k, text, ev) {
@@ -1114,7 +1124,7 @@ export class Story {
     T.made = how === 'gate' && T.seconds <= T.limit; m.seconds = S.seconds + T.seconds; m.leg = 3;
     m.t2 = Math.round(T.seconds * 10);
     Object.assign(m, missionScore(m)); m.liveScore = m.score;
-    this.game.setQuest('train', T.made ? 'done' : 'failed', T.made ? 'You made the Koya express.' : 'The train left without you.', true);
+    this.game.setQuest('train', T.made ? 'done' : 'failed', T.made ? QUESTS.train.made : QUESTS.train.lost, true);
     this.game.setQuest('coffee', 'hidden', null, true);
     this.aya.sayNow(T.made ? (m.coffee ? M.madeCoffee : M.made) : M.trainLost);
     this.ctx.events.emit('mission:done', m);
@@ -1145,7 +1155,7 @@ export class Story {
   }
   // ---- v23: the stall ladder (the game never leaves a player silently lost) -------------------------------------------------------
   // Progress = the smallest nav distance to the CURRENT target (Daikichi in leg 1; the café while the coffee is wanted, else the Nankai
-  // gates in leg 2) seen so far. It is measured here with the nav fields (own fields: demo.targetRem() only follows Daikichi and the
+  // Midosuji gates in leg 2) seen so far. It is measured here with the nav fields (own fields: demo.targetRem() only follows Daikichi and the
   // classic café leg, and stops updating at the lunch beat). It is route metres over every floor: escalator metres weigh 0.7, stairs 1.6,
   // so riding the escalator the route needs counts as progress, and a floor change that takes you away from the route does not.
   // Sampled once a second. An improvement of DEMO.stallStepM restarts the window. DEMO.stallS s without one = a STALL:
@@ -1157,16 +1167,35 @@ export class Story {
     if (this.classic || this.mission.leg < 2) return 'dk';
     return this.errand.state === 'asked' && this._coffeeYes && this.mission.train.left > 150 ? 'cafe' : 'gates';
   }
+  // v25: the zone a player is in, as the step / spot tables key it. Leg 2 crosses CITY by floor and ends in the B1 passages, so the old 'city' / 'walk' split
+  // into: city2 / city1 / cityB1 / cityB1n (the plaza at the north end of the B1 corridor) · parks (Parks floors above 2F and the gardens) / parks2 (Parks 2F: the bridge
+  // and the hall) / canyon · walk (NAMBAWALK) / link (the passage west of CITY B1) / linkN (its north arm, towards Takashimaya) / mid (the Midosuji concourse and
+  // platforms) / sen (Sennichimae line). Tables fall back through AYA.zoneAlias to the v22 keys (nankai, city, walk, street, parks, other).
+  _zoneFrom(id, z, level) {
+    id = id || ''; z = z || '';
+    if (z === 'nankai') return 'nankai';
+    if (z === 'city') return level === 'B1' ? (id === 'city_b1_north' ? 'cityB1n' : 'cityB1') : level === '1F' ? 'city1' : 'city2';
+    if (z === 'parks' || z === 'parksGarden') return /^parks_(canyon|stage|cyn)/.test(id) ? 'canyon' : level === '2F' && z === 'parks' ? 'parks2' : 'parks';
+    if (z === 'nambawalk') return 'walk';
+    if (z === 'link') return id === 'link_south' || id === 'link_sw' ? 'link' : 'linkN';
+    if (z === 'midosuji') return 'mid';
+    if (z === 'sennichimae') return 'sen';
+    if (z === 'takashimaya') return level === 'B1' || level === 'B2' ? 'linkN' : 'street';
+    return 'street';
+  }
   _zoneKey() {
     const P = this.ctx.player, sp = P && P.space, b = P && P.body;
     if (!sp || !sp.id || !b) return this._zoneLast;      // on a ramp or between spaces: the last place you were in
-    const z = sp.zone || '';
-    const k = z === 'nankai' ? 'nankai' : z === 'city' ? 'city' : (z === 'parks' || z === 'parksGarden') ? 'parks'
-      : (z === 'nambawalk' || z === 'link' || z === 'midosuji' || z === 'sennichimae') ? 'walk'
-      : z === 'takashimaya' ? (b.level === 'B1' || b.level === 'B2' ? 'walk' : 'street') : 'street';
-    return (this._zoneLast = k);
+    return (this._zoneLast = this._zoneFrom(sp.id, sp.zone, b.level));
   }
-  _stepFor(key, zone) { const T = AYA.steps[key]; return T ? (T[zone] || T.other) : null; }
+  // a table entry for a zone key: its own, else its AYA.zoneAlias parent's, and so on
+  _entry(T, k) { for (let i = 0; i < 5 && k; i++) { if (T[k]) return T[k]; k = AYA.zoneAlias[k]; } return null; }
+  // the step for a target and a zone; a `go` list gives a different text per rung r (1, 2, 3 ...)
+  _stepFor(key, zone, r) {
+    const T = AYA.steps[key]; if (!T) return null;
+    const e = this._entry(T, zone) || T.other; if (!e) return null;
+    return Array.isArray(e.go) ? Object.assign({}, e, { go: e.go[(Math.max(1, r || 1) - 1) % e.go.length] }) : e;
+  }
   // the texts of a step: the lead-in, then the step's text; neighbours merge while they stay within `max` characters. The phone's thread
   // shows about 3.5 lines (~22 characters a line) above the pinned place card, so a bubble over ~70 characters is clipped at the top
   _bubbles(parts, max = 70) {
@@ -1178,7 +1207,7 @@ export class Story {
     }
     return out;
   }
-  _stepBubbles(step, lead, tail) { return this._bubbles([lead.replace('{at}', step.at), step.go].concat(tail ? [tail] : [])); }
+  _stepBubbles(step, lead, tail) { return this._bubbles([lead.replace('{at}', step.at), step.go.replace('{cafe}', this.errand.name)].concat(tail ? [tail] : [])); }
   _sayAll(list, o) { list.forEach((t, i) => this.aya.say(t, Object.assign({}, o, { wait: i ? 0.9 : (o && o.wait != null ? o.wait : 0.6), typing: i ? 1.2 : (o && o.typing != null ? o.typing : 1.6) }))); }
   _slotFor(key) { return key === 'dk' ? DEMO.slot : key === 'cafe' ? this.errand.slot : DEMO.gatesPlace; }
   // the nav field of a target (cached; dk is the demo's own)
@@ -1232,7 +1261,7 @@ export class Story {
   }
   // stall 2 and on: the next step, outright (no question, no reply needed), and the place suggested again in Maps
   _rescue(r, key, rem) {
-    const zone = this._zoneKey(), step = this._stepFor(key, zone); if (!step) return;
+    const zone = this._zoneKey(), step = this._stepFor(key, zone, r); if (!step) return;
     const list = this._stepBubbles(step, AYA.rescueLead[(r - 1) % AYA.rescueLead.length], r % 3 === 0 ? AYA.floorGuide : null);      // every third rescue ends with the floor guide board
     this._suggest(this._slotFor(key));
     this.ctx.events.emit('story:rescue', { t: +this.t.toFixed(1), n: r, zone, target: key, rem: Math.round(rem), via: 'stall' });

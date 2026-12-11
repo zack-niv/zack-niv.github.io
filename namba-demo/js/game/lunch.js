@@ -21,13 +21,13 @@ const fmt = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${Strin
 export const LUNCH_LINES = {
   made: [
     { en: 'You made it! I ordered for us.' },
-    { en: '…and that is why you never take the Midosuji exit.' },
-    { en: 'Okay. Your train. Go, I\'ll get this.' },
+    { en: '…and that is why you never take the first exit you see.' },
+    { en: 'Okay. The red line. Go, I\'ll get this.' },
   ],
   standing: [
     { en: 'You made it! They gave our seats away, so this is us.' },
-    { en: '…and that is why you never take the Midosuji exit.' },
-    { en: 'Okay. Your train. Go, I\'ll get this.' },
+    { en: '…and that is why you never take the first exit you see.' },
+    { en: 'Okay. The red line. Go, I\'ll get this.' },
   ],
 };
 

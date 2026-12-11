@@ -18,12 +18,28 @@
 import { LAYOUT, LEVELS } from '../world/layout.js?v=91eb6d6';
 import { approach, arrival, doorsClosing, departure, firstSentences } from './phrases.js?v=91eb6d6';
 import { platformGain, platformOf } from './zones.js?v=91eb6d6';
+import { LINES } from '../world/transit/timetable.js?v=91eb6d6';
+import { params } from '../core/params.js?v=91eb6d6';
+import { rng, hash } from '../core/rng.js?v=91eb6d6';
 
 const MEL = { midosuji: 'mel:midosuji', sennichimae: 'mel:sennichimae' };
 const V0 = 16, TB = 14; // fallback: m/s entry speed, braking time (s)
+// v25: the new train sounds ("tw:" recipes, trainsfx.js) follow each line's real kinematics (timetable.js LINES). ?oldtrains plays the v24 sounds and
+// logic exactly as they were (the old recipes are still in trainsfx.js).
+const LK = { midosuji: 'm', sennichimae: 's', nankai: 'n' };
+const SQUEAL_S = 3.2;       // length of tw:squeal: started this long before the stop so its release clunk lands on the stop
+const OLD_NAMES = { decel: 'tr:vvvf:decel:0', accel: 'tr:vvvf:accel:0', roll: 'tr:roll', squeal: 'tr:squeal:0', air: 'tr:air:0', dopen: 'tr:doors:open', dclose: 'tr:doors:close', clacks: ['tr:joint:0'] };
+export function trainNames(line, old = false) {
+  if (old) return OLD_NAMES;
+  const id = LK[line] ? line : 'midosuji', L = LINES[id], k = LK[id];
+  return { decel: `tw:decel:${k}:0`, accel: `tw:accel:${k}:0`, roll: 'tw:roll', squeal: 'tw:squeal', air: 'tw:air', dopen: `tw:doors:open:${Math.round(L.door.openDur * 10)}`, dclose: `tw:doors:close:${Math.round(L.door.closeDur * 10)}`, clacks: ['tw:clack:0', 'tw:clack:1', 'tw:clack:2', 'tw:clack:3'] };
+}
+const kinOf = (line) => (LINES[LINES[line] ? line : 'midosuji']).kin;
+const doorOf = (line) => (LINES[LINES[line] ? line : 'midosuji']).door;
 
 export class Trains {
   constructor(sys) {
+    this.old = params.has('oldtrains');
     this.sys = sys; this.mixer = sys.mixer; this.bank = sys.bank; this.ac = sys.mixer.ac; this.ctx = sys.ctx;
     this.trains = new Map(); // key -> state
     const ev = this.ctx.events;
@@ -37,8 +53,33 @@ export class Trains {
   }
   get live() { const t = this.ctx.transit; return !!(t && Array.isArray(t.trains)); }
   dispose() { for (const f of this.offs) f(); }
-  prefetch() {
-    this.bank.want(['tr:roll', 'tr:vvvf:decel:0', 'tr:vvvf:accel:0', 'tr:squeal:0', 'tr:air:0', 'tr:doors:open', 'tr:doors:close', 'chime:door', 'tr:joint:0', 'bed:tunnel', 'chime:pa'], 6);
+  // v25: the shared set (roll, clacks, squeal, air, chimes) is fetched for any train with an emitter. The whines and door timings are NOT:
+  // they are a near-field sound and are held for ONE line at a time, the line of the nearest in-range train (_claimLine).
+  prefetch(tr) {
+    if (this.old) { this.bank.want(['tr:roll', 'tr:vvvf:decel:0', 'tr:vvvf:accel:0', 'tr:squeal:0', 'tr:air:0', 'tr:doors:open', 'tr:doors:close', 'chime:door', 'tr:joint:0', 'bed:tunnel', 'chime:pa'], 6); return; }
+    const n = trainNames(tr && tr.line);
+    this.bank.want([n.roll, n.squeal, n.air, ...n.clacks, 'chime:door', 'bed:tunnel', 'chime:pa'], 6);
+    if (!this.live && tr && this._nearPlatform(tr)) this._claimLine(tr.line);   // fallback mode: no list of trains to rank
+  }
+  _lineSet(line) { if (!line) return []; const n = trainNames(line); return [n.decel, n.accel, n.dopen, n.dclose]; }
+  // hold the whine + door buffers of exactly one line; release the previous line's at once (names shared between lines, e.g. the 2.0 s door, stay)
+  _claimLine(line) {
+    if (this.old || this.whineLine === line) return;
+    const keep = new Set(this._lineSet(line));
+    for (const k of this._lineSet(this.whineLine)) if (!keep.has(k)) this.bank.drop(k);
+    if (this.log) this.log.push({ t: +this.ac.currentTime.toFixed(2), name: 'whine-line', from: this.whineLine || null, to: line || null });
+    this.whineLine = line;
+    if (line) this.bank.want([...keep], 3);
+  }
+  // whine range: gain 0.9 x distance law 1/(1+(d/16)^1.4) x platform gate must stay >= 0.03 (0.9*lvl < 0.03 is inaudible): on the platform
+  // (gate 1) that is d <= 177 m, on the concourse above (gate 0.2) d <= 50 m, elsewhere (gate 0) never. PSD / tunnel only lower it further.
+  _whineRange(s, d) { return this._hears(s) * 0.9 / (1 + Math.pow(d / 16, 1.4)) >= 0.03; }
+  // every decel / accel attempt of a train that matters, at most once a second per train (test hook: sys.trains.log)
+  _attempt(s, kind, info) {
+    if (!this.log) return;
+    const now = this.ac.currentTime; s._att = s._att || {};
+    if (now - (s._att[kind] || -9) < 1) return; s._att[kind] = now;
+    this.log.push(Object.assign({ t: +now.toFixed(2), what: kind + '-attempt', train: s.key, slot: s.var.slot, v: +s.v.toFixed(2), ready: this.bank.has(s.nm[kind]), line: s.tr.line, whineLine: this.whineLine || null }, info));
   }
   track(e) {
     const t = e && e.track;
@@ -73,8 +114,16 @@ export class Trains {
   }
   state(key, tr) {
     let s = this.trains.get(key);
-    if (!s) { s = { key, tr, g: this.geo(tr), phase: 'idle', head: 0, v: 0, ems: null, seen: 0 }; this.trains.set(key, s); }
+    if (!s) { s = { key, tr, g: this.geo(tr), phase: 'idle', head: 0, v: 0, ems: null, seen: 0 }; s.nm = trainNames(tr.line, this.old); s.var = this._variant(key); this.trains.set(key, s); }
     return s;
+  }
+  // per-train character (v25): a slot 0..5 from the train id, never one that another live train holds, so two trains side by side differ.
+  // slot -> whine / squeal pitch +-4 %, roll rate and loop start, which clack is first, joint spacing, chime detune +-1.5 %.
+  _variant(key) {
+    const used = new Set(); for (const o of this.trains.values()) if (o.var && o.phase !== 'gone') used.add(o.var.slot);
+    let slot = hash(String(key)) % 6; for (let i = 0; i < 6 && used.has(slot); i++) slot = (slot + 1) % 6;
+    const r = rng(hash('tv' + key));
+    return { slot, rate: 1 + (slot - 2.5) * 0.016, rollRate: 1 + (((slot * 5) % 6) - 2.5) * 0.014, rollOff: slot * 1.3, lpK: 1 + (((slot * 7) % 6) - 2.5) * 0.03, chime: 1 + (slot - 2.5) * 0.006, r, jit: 1 };
   }
   _ensureEms(s) {
     if (s.ems) return s.ems;
@@ -87,7 +136,7 @@ export class Trains {
     const wind = this.mixer.emitter({ bus: 'ambience', pos: p, ref: 8, rolloff: 0.8, send: 0.6, lp: 200 });
     roll.fade(0, 0.01); motor.fade(0, 0.01); fx.fade(0, 0.01); wind.fade(0, 0.01);
     s.ems = { roll, motor, fx, wind };
-    this.prefetch();
+    this.prefetch(s.tr);
     return s.ems;
   }
   // how audible this train's platform is from where the listener stands (zones.js): 1 on the platform, ~0.2 on the
@@ -117,25 +166,46 @@ export class Trains {
   }
   _say(item) { if (this.sys.announcer) this.sys.announcer.say(item); }
   _plat(tr) { return LAYOUT.spaces.find(x => x.id === tr.platform) || null; }
-  _fx(s, name, gain, delay = 0, bus = 'sfx', at = null) {
+  _fx(s, name, gain, delay = 0, bus = 'sfx', at = null, rate = 0) {
+    if (!this.old && name.startsWith('tw:doors:') && s.tr.line !== this.whineLine) return true;   // door buffers belong to the held line only
     const buf = this.bank.peek(name);
-    if (!buf) { this.bank.get(name, 2); return; }
+    if (!buf) { this.bank.get(name, 2); return false; }
     const em = this._ensureEms(s).fx;
     const when = this.ac.currentTime + delay;
-    if (bus === 'voice' || at) this.mixer.play(buf, { bus, pos: at || em.pos || { x: 0, y: s.g.y, z: 0 }, gain: gain * (bus === 'voice' ? 1.2 : 1) * this._hears(s), send: 0.6, ref: 4, when, lp: this._hears(s) < 0.9 ? 500 : undefined });
-    else em.oneShot(buf, { gain: gain * this._hears(s), when });
+    if (this.log) this.log.push({ t: +this.ac.currentTime.toFixed(2), name, gain: +(gain * this._hears(s)).toFixed(2), delay, train: s.key, slot: s.var && s.var.slot, rate: +(rate || 1).toFixed(3), bus: at || bus === 'voice' ? bus : 'sfx-em' });
+    const rr = rate && !this.old ? { rate } : {};
+    if (bus === 'voice' || at) this.mixer.play(buf, Object.assign({ bus, pos: at || em.pos || { x: 0, y: s.g.y, z: 0 }, gain: gain * (bus === 'voice' ? 1.2 : 1) * this._hears(s), send: 0.6, ref: 4, when, lp: this._hears(s) < 0.9 ? 500 : undefined }, rr));
+    else em.oneShot(buf, Object.assign({ gain: gain * this._hears(s), when }, rr));
+    return true;
+  }
+  // the motor one-shots (whines). old: exactly v24 (the decel `offset` was ignored by oneShot, so it is not passed any more: same sound).
+  _motor(s, kind, offset = 0, when = null) {
+    const name = s.nm[kind], b = this.bank.peek(name);
+    if (!this.old && s.tr.line !== this.whineLine) return false;   // never fetches a whine for a line that is not the held one
+    if (!b) { this.bank.get(name, 2); return false; }
+    const em = this._ensureEms(s).motor;
+    const gain = kind === 'decel' ? 0.9 : 0.95;
+    const o = { gain };
+    if (when != null) o.when = when;
+    if (!this.old) {
+      o.rate = s.var.rate; if (offset > 0) o.offset = offset;
+      if (offset > 0.3) { em.fade(0, 0.004); s.motorIn = this.ac.currentTime; if (when == null) o.when = s.motorIn + 0.04; }   // late start: 0.15 s fade-in (see _render), no click
+    }
+    if (this.log) this.log.push({ t: +this.ac.currentTime.toFixed(2), name, gain, offset: +offset.toFixed(2), train: s.key, slot: s.var.slot, rate: +(o.rate || 1).toFixed(3), bus: 'motor' });
+    em.oneShot(b, o);
+    return true;
   }
   _key(e) { return e.trainId || (this.track(e) || {}).id; }
 
   // ---- events ---------------------------------------------------------------------
   onApproach(e) {
     const tr = this.track(e); if (!tr) return;
-    this.prefetch();
+    this.prefetch(tr);
     if (this.live) return; // kinematics come from ctx.transit.trains; voice from 'announce'
     const s = this.state(this._key(e), tr);
     const now = this.ac.currentTime;
     const eta = Math.max(6, Math.min(90, e.etaSec != null ? +e.etaSec : (+e.eta > 0 && +e.eta < 6 ? +e.eta * 10 : +e.eta || 30)));
-    s.phase = 'approach'; s.tStop = now + eta - 2.5; s.vvvfAt = s.tStop - 12.5; s.squealAt = s.tStop - 3.1; s.airAt = s.tStop + 0.4;
+    s.phase = 'approach'; s.tStop = now + eta - 2.5; s.vvvfAt = s.tStop - (this.old ? 12.5 : kinOf(tr.line).vIn / kinOf(tr.line).decel); s.squealAt = s.tStop - (this.old ? 3.1 : SQUEAL_S); s.airAt = s.tStop + 0.4;
     s.vvvfOn = s.squealOn = s.airOn = false; s.melodyDone = false;
     s.head = s.g.stop - s.g.dirIn * (V0 * TB / 2 + V0 * 10);
     this._ensureEms(s);
@@ -157,14 +227,15 @@ export class Trains {
     const now = this.ac.currentTime;
     this._ensureEms(s);
     if (!this.live) {
-      if (s.phase !== 'approach' || Math.abs(now - (s.tStop + 2.5)) > 6) this._fx(s, 'tr:air:0', 0.6);
+      if (s.phase !== 'approach' || Math.abs(now - (s.tStop + 2.5)) > 6) this._fx(s, s.nm.air, 0.6);
       s.phase = 'stopped'; s.v = 0; s.head = s.g.stop;
     }
     if (e.initial) return; // train already standing when the game started
     // doors along the train (transit tells us where they are)
     const d = Array.isArray(e.doors) && e.doors.length ? this._nearestDoor(e.doors) : null;
-    this._fx(s, 'tr:doors:open', 1.2, 0.1, 'sfx', d);
-    if (tr.line !== 'nankai') this._fx(s, 'chime:door', 0.3, 0, 'voice', d);
+    // v25: the door animation starts at this very event (transit.js _events 'arrive' = doorsOpenAt; open = ease(t / openDur)), so the sound starts now (v24: +0.1 s)
+    this._fx(s, s.nm.dopen, 1.2, this.old ? 0.1 : 0, 'sfx', d, s.var.rate);
+    if (tr.line !== 'nankai') this._fx(s, 'chime:door', 0.3, 0, 'voice', d, this.old ? 0 : s.var.chime);
     if (!this.live && this._nearPlatform(tr)) {
       const a = arrival(tr);
       setTimeoutAudio(this.ac, 1.5, () => this._say({ kind: 'station', platform: this._plat(tr), parts: [{ lang: 'ja', text: a.ja }, { lang: 'en', text: a.en }] }));
@@ -188,8 +259,9 @@ export class Trains {
     const s = this.state(this._key(e), tr);
     this._ensureEms(s);
     s.closed = this.ac.currentTime;
-    this._fx(s, 'tr:doors:close', 1.2, 0.2);
-    this._fx(s, 'tr:air:0', 0.3, 2.0);
+    // v25: 'closing' = doorsCloseAt, the start of the close animation (closeDur 2.6 / 3.0 s): sound now, lock puff when it ends (v24: +0.2 s and +2.0 s)
+    this._fx(s, s.nm.dclose, 1.2, this.old ? 0.2 : 0, 'sfx', null, s.var.rate);
+    this._fx(s, s.nm.air, 0.3, this.old ? 2.0 : doorOf(tr.line).closeDur - 0.3);
     if (!this.live && this._nearPlatform(tr)) {
       this._fx(s, 'chime:door', 0.4, 0, 'voice');
       const d = doorsClosing();
@@ -200,7 +272,7 @@ export class Trains {
     const tr = this.track(e); if (!tr) return;
     const s = this.state(this._key(e), tr);
     this._ensureEms(s);
-    if (!s.closed || this.ac.currentTime - s.closed > 30) this._fx(s, 'tr:doors:close', 1.0, 0); // no closing event seen
+    if (!s.closed || this.ac.currentTime - s.closed > 30) this._fx(s, s.nm.dclose, 1.0, 0, 'sfx', null, s.var.rate); // no closing event seen
     s.closed = 0;
     if (this.live) return; // live kinematics pick up 'departing'
     if (tr.line === 'nankai' && !s.melodyDone) this._melody(s);
@@ -255,6 +327,20 @@ export class Trains {
   }
   _syncLive(now) {
     const list = this.ctx.transit.trains;
+    if (!this.old && this.sys.L) {
+      // v25: rank the trains that are inside whine range; the nearest one's line owns the whine buffers
+      let best = null, bd = 1e9, cur = null, cd = 1e9;
+      for (const t of list) {
+        const tr = this.track({ track: t.track, line: t.line, trackNo: t.trackNo, platform: t.platform }); if (!tr) continue;
+        const s = this.state(t.id || t.track, tr);
+        if (t.front != null) s.head = t.front;
+        const d = this._distToTrain(s, this.sys.L);
+        s.inR = this._whineRange(s, d);
+        if (s.inR) { if (d < bd) { bd = d; best = s; } if (tr.line === this.whineLine && d < cd) { cd = d; cur = s; } }
+      }
+      if (best) { this._noR = 0; if (!(cur && cd <= bd + 15)) this._claimLine(best.tr.line); }
+      else { this._noR = (this._noR || 0) + 1; if (this._noR > 240 && this.whineLine) this._claimLine(null); }   // about 4 s with nothing in range at 60 fps
+    }
     for (const t of list) {
       const key = t.id || t.track;
       const tr = this.track({ track: t.track, line: t.line, trackNo: t.trackNo, platform: t.platform });
@@ -270,21 +356,41 @@ export class Trains {
       const dAlong = this._distToTrain(s, this.sys.L);
       if (!s.ems && dAlong > 260) continue;
       this._ensureEms(s);
+      if (this.old) {
       if (s.phase === 'arriving' && prev !== 'arriving' && !s.vvvfOn) {
         // regenerative braking: align the falling whine so it reaches zero at the stop
         s.vvvfOn = true;
-        const b = this.bank.peek('tr:vvvf:decel:0');
-        const vmax = Math.max(s.v, 1);
-        if (b) s.ems.motor.oneShot(b, { gain: 0.9, offset: Math.max(0, 12.5 * (1 - Math.min(1, vmax / 16.7))) });
+        this._motor(s, 'decel');
       }
-      if (s.phase === 'arriving' && s.v < 4.5 && !s.squealOn) { s.squealOn = true; this._fx(s, 'tr:squeal:0', 0.5); }
-      if ((s.phase === 'stopped' || s.phase === 'doors') && prev === 'arriving' && !s.airOn) { s.airOn = true; this._fx(s, 'tr:air:0', 0.8); }
+      if (s.phase === 'arriving' && s.v < 4.5 && !s.squealOn) { s.squealOn = true; this._fx(s, s.nm.squeal, 0.5); }
+      if ((s.phase === 'stopped' || s.phase === 'doors') && prev === 'arriving' && !s.airOn) { s.airOn = true; this._fx(s, s.nm.air, 0.8); }
       if (s.phase === 'departing' && prev !== 'departing') {
         s.vvvfOn = s.squealOn = s.airOn = false;
-        const b = this.bank.peek('tr:vvvf:accel:0');
-        if (b) s.ems.motor.oneShot(b, { gain: 0.95 });
+        this._motor(s, 'accel');
       }
-      if (s.phase === 'approach' && prev !== 'approach') { s.vvvfOn = s.squealOn = s.airOn = false; }
+      } else {
+        // v25: everything is keyed to the line's real kinematics (timetable.js): braking starts when the speed starts to fall below vIn, the whine
+        // buffer is entered at the matching point (offset = (vIn - v) / decel), the squeal starts SQUEAL_S before the stop, the accel whine runs
+        // until just before the train is out of sight.
+        const K = kinOf(s.tr.line), braking = (s.phase === 'approach' || s.phase === 'arriving') && s.v > 0.3 && s.v < K.vIn - 0.25;
+        const wOk = s.inR && s.tr.line === this.whineLine;   // whines: only the nearest in-range train's line
+        // rule: a train in range that is braking and has no decel whine gets it as soon as the buffer is ready, at the matching point of the profile
+        if (braking && !s.vvvfOn) {
+          const off = (K.vIn - s.v) / K.decel;
+          if (wOk) { this._attempt(s, 'decel', { offset: +off.toFixed(2), phase: s.phase }); if (this._motor(s, 'decel', off)) s.vvvfOn = true; }
+          else this._attempt(s, 'decel', { offset: +off.toFixed(2), phase: s.phase, skip: s.inR ? 'other line holds the whines' : 'out of whine range' });
+        }
+        if (braking && !s.squealOn && s.v / K.decel <= SQUEAL_S + 0.05) { if (this._fx(s, s.nm.squeal, 0.5, 0, 'sfx', null, s.var.rate)) s.squealOn = true; }
+        if ((s.phase === 'stopped' || s.phase === 'doors') && (prev === 'arriving' || prev === 'approach') && !s.airOn) { if (this._fx(s, s.nm.air, 0.8)) s.airOn = true; }
+        if (s.phase === 'departing' && prev !== 'departing') { s.vvvfOn = s.squealOn = s.airOn = false; s.accelOn = false; }
+        // accel whine: from the departing transition, or as soon as the train is in range with the buffer ready; offset = time since departure
+        // (departSpeed = accel * (tau - 0.6), so tau = v / accel + 0.6)
+        if (s.phase === 'departing' && !s.accelOn) {
+          const off = s.v > 0.1 ? s.v / K.accel + 0.6 : 0;
+          if (wOk) { this._attempt(s, 'accel', { offset: +off.toFixed(2) }); if (this._motor(s, 'accel', off)) s.accelOn = true; }
+        }
+      }
+      if (s.phase === 'approach' && prev !== 'approach') { s.vvvfOn = s.squealOn = s.airOn = s.accelOn = false; }
     }
     // trains that vanished from the list (gone out of the tunnel)
     for (const s of this.trains.values()) if (s.ems && now - s.seen > 1.5) s.phase = 'gone';
@@ -305,13 +411,12 @@ export class Trains {
         if (now < tb0) { s.v = V0; s.head = g.stop - g.dirIn * (V0 * TB / 2 + V0 * (tb0 - now)); }
         else if (now < s.tStop) { const tt = s.tStop - now; s.v = V0 * tt / TB; s.head = g.stop - g.dirIn * (V0 / (2 * TB)) * tt * tt; }
         else { s.v = 0; s.head = g.stop; }
-        if (!s.vvvfOn && now >= s.vvvfAt) { s.vvvfOn = true; const b = this.bank.peek('tr:vvvf:decel:0'); if (b) this._ensureEms(s).motor.oneShot(b, { gain: 0.9, when: s.vvvfAt }); }
-        if (!s.squealOn && now >= s.squealAt) { s.squealOn = true; this._fx(s, 'tr:squeal:0', 0.5); }
-        if (!s.airOn && now >= s.airAt) { s.airOn = true; this._fx(s, 'tr:air:0', 0.8); }
+        if (!s.vvvfOn && now >= s.vvvfAt) { s.vvvfOn = true; this._motor(s, 'decel', 0, this.old ? s.vvvfAt : null); }
+        if (!s.squealOn && now >= s.squealAt) { s.squealOn = true; this._fx(s, s.nm.squeal, 0.5, 0, 'sfx', null, s.var.rate); }
+        if (!s.airOn && now >= s.airAt) { s.airOn = true; this._fx(s, s.nm.air, 0.8); }
       } else if (s.phase === 'closing' && now >= s.tMove) {
         s.phase = 'departing'; s.tLeave = now; s.vvvfOn = false;
-        const b = this.bank.peek('tr:vvvf:accel:0');
-        if (b) this._ensureEms(s).motor.oneShot(b, { gain: 0.95 });
+        this._motor(s, 'accel');
       } else if (s.phase === 'departing') {
         const t = now - s.tLeave, vmax = V0 * 1.2, ta = vmax / 0.95;
         s.v = Math.min(vmax, 0.95 * t);
@@ -343,12 +448,13 @@ export class Trains {
     const psd = 1 - (1 - psd0) * (inTunnel ? 1 : 0.4); // the glass only really hides a train that is still in the tunnel
     const lvl = dl * psd * tun * hear;   // hear = platform zone gate (zones.js): loud on the platform, faint above it, 0 elsewhere
     const muffled = hear < 0.9, lpK = (0.3 + 0.7 * hear) * (0.45 + 0.55 * psd);
-    if (sp > 0.01 && !s.ems.roll.src) { const b = this.bank.peek('tr:roll'); if (b) s.ems.roll.setLoop(b); }
+    if (sp > 0.01 && !s.ems.roll.src) { const b = this.bank.peek(s.nm.roll); if (b) s.ems.roll.setLoop(b, this.old ? {} : { offset: s.var.rollOff }); }
     s.ems.roll.fade(2.6 * Math.pow(sp, 1.1) * lvl, 0.25);
-    s.ems.roll.setRate(0.65 + 0.45 * sp, 0.25);
-    s.ems.roll.setLP(Math.max(120, (muffled ? 250 : 220 + 3200 * sp * open) * (0.35 + 0.65 * lpK)), 0.2);
+    const vr = this.old ? 1 : s.var.rollRate, vl = this.old ? 1 : s.var.lpK;   // v25: per-train roll pitch and brightness
+    s.ems.roll.setRate((0.65 + 0.45 * sp) * vr, 0.25);
+    s.ems.roll.setLP(Math.max(120, (muffled ? 250 : 220 + 3200 * sp * open) * (0.35 + 0.65 * lpK)) * vl, 0.2);
     s.ems.motor.setLP(Math.max(250, (muffled ? 400 : 700 + 5300 * open) * (0.3 + 0.7 * lpK)), 0.3);
-    s.ems.motor.fade(lvl, 0.3);
+    s.ems.motor.fade(lvl, !this.old && s.motorIn && now - s.motorIn < 0.6 ? 0.05 : 0.3);
     s.ems.fx.setLP(muffled ? 500 + 3000 * lpK : 18000, 0.3);
     s.ems.fx.fade(lvl, 0.3);
     // tunnel wind push ahead of an arriving subway train
@@ -366,8 +472,24 @@ export class Trains {
     }
     // rail joints (ta-tan) as bogies pass the listener's projection
     if (sp > 0.15 && la > a0 - 20 && la < a1 + 20) {
-      s.jointT = (s.jointT || 0) - dt * s.v / (g.carLen / 2);
-      if (s.jointT <= 0) { s.jointT = 1; const b = this.bank.peek('tr:joint:0'); if (b) s.ems.roll.oneShot(b, { gain: (g.terminal ? 0.5 : 0.25) * sp, rate: 0.9 + sp * 0.2 }); }
+      if (this.old) {
+        s.jointT = (s.jointT || 0) - dt * s.v / (g.carLen / 2);
+        if (s.jointT <= 0) { s.jointT = 1; const b = this.bank.peek('tr:joint:0'); if (b) s.ems.roll.oneShot(b, { gain: (g.terminal ? 0.5 : 0.25) * sp, rate: 0.9 + sp * 0.2 }); }
+      } else {
+        // v25: a bogie crossing clacks only 7 times in 10 (welded rail), spacing jittered +-30 %, one of 4 clack sounds each time, and the second axle
+        // of the bogie follows 2.1 m / v later (so the pair stretches as the train slows, like the real thing); body 90-400 Hz survives the phone's high-pass
+        const V = s.var;
+        s.jointT = (s.jointT || 0) - dt * s.v / (g.carLen / 2 * V.jit);
+        if (s.jointT <= 0) {
+          s.jointT = 1; V.jit = 0.75 + V.r() * 0.6;
+          if (V.r() < 0.7) {
+            const k1 = Math.floor(V.r() * 4), k2 = Math.floor(V.r() * 4), b1 = this.bank.peek(s.nm.clacks[k1]), b2 = this.bank.peek(s.nm.clacks[k2]);
+            const gn = (g.terminal ? 0.5 : 0.25) * sp * (0.6 + 0.8 * V.r()), rt = (0.9 + sp * 0.2) * (0.95 + 0.1 * V.r());
+            if (b1) { s.ems.roll.oneShot(b1, { gain: gn, rate: rt, when: now }); if (this.log) this.log.push({ t: +now.toFixed(2), name: s.nm.clacks[k1], gain: +(gn * lvl).toFixed(3), train: s.key, slot: V.slot, bus: 'roll' }); }
+            if (b2) s.ems.roll.oneShot(b2, { gain: gn * 0.85, rate: rt, when: now + 2.1 / Math.max(2, s.v) });
+          }
+        }
+      }
     }
     if (s.phase === 'gone') { for (const k in s.ems) s.ems[k].dispose(0.5); s.ems = null; s.vvvfOn = s.squealOn = s.airOn = false; }
   }

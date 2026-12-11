@@ -2,13 +2,15 @@
 // Hand-built dressing: the quest businesses (directory FEATURED), the
 // Takashimaya depachika (B1 food hall) and the 1F cosmetics hall.
 // =============================================================================
-import { Frame, Painter, NullPainter, ChunkBatches, rgb, mix, WHITE, protoUV } from './kit.js?v=91eb6d6';
+import { Frame, Painter, NullPainter, ChunkBatches, rgb, mix, WHITE, protoUV, FONT_EN, FONT_JA } from './kit.js?v=91eb6d6';
 import * as D from './draw.js?v=91eb6d6';
 import { MENU } from './catalog.js?v=91eb6d6';
 import { foodItem, aFrame, chair, standingLedges, queuePoints, showcase, mannequin } from './shopbuild.js?v=91eb6d6';
 import { rng, hash } from '../../core/rng.js?v=91eb6d6';
 import { CELL } from '../world.js?v=91eb6d6';
 import { LEVELS, spaceById } from '../layout.js?v=91eb6d6';
+import { STAND, CANYON } from '../directory.js?v=91eb6d6';
+import { cup, barStool, pendant } from './furnish.js?v=91eb6d6';
 
 const K = (h, k = 1) => rgb(h, k);
 const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -23,7 +25,38 @@ export const FEATURED_STYLE = {
   tempura_great: { bg: '#f4efe2', fg: '#1a1a1a', accent: '#8a1c1c', mode: 'wood', primary: 'ja', serif: true, emblem: '天' },
   tempura_tendon: { bg: '#f39800', fg: '#ffffff', accent: '#c8102e', mode: 'lightbox', primary: 'ja', serif: false, emblem: '天' },
   tempura_closed: { bg: '#2a1a10', fg: '#ffcc66', accent: '#c8102e', mode: 'letters', primary: 'ja', serif: true, emblem: '狐' },
+  // v25 STRATA Coffee (open-air canyon stand): dark espresso fascia, cream English capitals, drawn on the daylight 'print' atlas
+  // (a lit x2 glow sign would wash out in the sun) and 1.0 m tall so the capitals stand ~0.38 m high (readable from 15 m+)
+  [STAND.key]: { bg: '#2b211b', fg: '#f3e6cf', accent: '#c4743c', mode: 'letters', primary: 'en', serif: false, print: true, signH: 1.0 },
 };
+
+// hand-lettered chalk menu board for the stand's back wall (EN + JA, hot and iced columns); text from directory.js CANYON
+function drawStrataBoard(g, w, h) {
+  const M = CANYON.menu, r = rng(hash(STAND.key));
+  g.fillStyle = '#1f2a24'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let k = 0; k < 14; k++) g.fillRect(r() * w, r() * h, w * (0.1 + r() * 0.3), h * 0.012);       // chalk smears
+  g.strokeStyle = '#8a6540'; g.lineWidth = w * 0.022; g.strokeRect(0, 0, w, h);
+  g.fillStyle = '#f3e6cf'; D.fitText(g, STAND.en.toUpperCase(), w * 0.5, h * 0.105, w * 0.62, h * 0.125, 800, FONT_EN);
+  g.globalAlpha = 0.85; D.fitText(g, STAND.ja, w * 0.5, h * 0.215, w * 0.4, h * 0.062, 600, FONT_JA); g.globalAlpha = 1;
+  g.strokeStyle = '#c4743c'; g.lineWidth = 2; g.beginPath(); g.moveTo(w * 0.07, h * 0.275); g.lineTo(w * 0.93, h * 0.275); g.stroke();
+  g.beginPath(); g.moveTo(w * 0.5, h * 0.31); g.lineTo(w * 0.5, h * 0.8); g.stroke();
+  const col = (x0, x1, head, hja, rows) => {
+    g.fillStyle = '#e9a15d'; D.fitText(g, head, x0, h * 0.33, (x1 - x0) * 0.4, h * 0.062, 800, FONT_EN, 'left');
+    g.globalAlpha = 0.85; D.fitText(g, hja, x1, h * 0.335, (x1 - x0) * 0.4, h * 0.05, 600, FONT_JA, 'right'); g.globalAlpha = 1;
+    rows.forEach(([en, ja, yen], i) => {
+      const y = h * 0.42 + i * h * 0.1;
+      g.save(); g.translate(x0, y); g.rotate((r() - 0.5) * 0.02);
+      g.fillStyle = '#f6efe0'; D.fitText(g, en, 0, 0, (x1 - x0) * 0.66, h * 0.06, 700, FONT_EN, 'left');
+      g.fillStyle = '#cfc4ae'; D.fitText(g, ja, 0, h * 0.04, (x1 - x0) * 0.66, h * 0.036, 500, FONT_JA, 'left');
+      g.fillStyle = '#f3e6cf'; D.fitText(g, '¥' + yen, x1 - x0, 0, (x1 - x0) * 0.28, h * 0.058, 800, FONT_EN, 'right');
+      g.restore();
+    });
+  };
+  col(w * 0.07, w * 0.46, 'HOT', 'ホット', M.hot);
+  col(w * 0.54, w * 0.93, 'ICED', 'アイス', M.iced);
+  g.fillStyle = '#e9a15d'; D.fitText(g, `${M.bake[0]}  ${M.bake[1]}  ¥${M.bake[2]}`, w * 0.5, h * 0.9, w * 0.7, h * 0.06, 700, FONT_EN);
+}
 
 export const FEATURED_BUILD = {
   // Wakakusa Coffee Stand — tiny standing bar, wood, pour-over, hand-written menu
@@ -84,6 +117,118 @@ export const FEATURED_BUILD = {
     // queue along the front (locals before work)
     S.queue.length = 0; S.spots = S.spots.filter(s => s.kind !== 'queue');
     queuePoints(S, 1.4, 2.6, 6);
+  },
+
+
+  // STRATA Coffee: speciality espresso bar cut into the canyon wall (open front, no door).
+  // Local frame: a = lateral 0..10, d = depth 0..7 (d < 0 is the canyon paving). Deterministic: only S.solid()'s
+  // answers and the fixed numbers below steer the layout (replay-safe). Big, readable pieces go in the front
+  // painter F (always built, never pops); small gear goes in the interior painter P (fades with the shop interior).
+  canyon_coffee(S) {
+    const F = S.front, P = S.inner, R = S.R, W = S.W, D = S.D, ceil = S.ceil;
+    const timber = [0.62, 0.43, 0.25], timberL = [0.84, 0.66, 0.44], dark = [0.22, 0.14, 0.09], steel = [0.8, 0.81, 0.84], steelD = [0.35, 0.36, 0.38];
+    const cd = 4.0, cw = 0.6, top = 1.09;
+    // --- counter: full width and parallel to the front, so the service area is sealed (barista unreachable from behind)
+    S.solid(0, W, cd, cd + cw, { force: true });
+    F.box('env_wood', 0, W, 0, 1.04, cd, cd + cw, timber, 'nsewt');
+    F.box('env_wood', 0, W, 1.04, top, cd - 0.08, cd + cw + 0.02, timberL, 'nsewt');
+    for (let a = 0.15; a < W - 0.2; a += 0.3) F.qd('env_wood', a, a + 0.14, 0.12, 0.98, cd - 0.006, -1, dark);      // vertical slats
+    F.box('env_metal', 0.1, W - 0.1, 0.15, 0.18, cd - 0.14, cd - 0.1, [0.72, 0.58, 0.32], 'nsewt');                 // brass foot rail
+    // --- espresso machine (on the counter, customer side of the barista)
+    const m0 = 3.0, m1 = 4.9;
+    F.box('env_metal', m0, m1, top, top + 0.38, cd + 0.08, cd + 0.52, steel, 'nsewt');
+    F.box('env_metal', m0 + 0.04, m1 - 0.04, top + 0.38, top + 0.44, cd + 0.12, cd + 0.48, steelD, 'nsewt');
+    F.box('env_matte', m0 + 0.1, m1 - 0.1, top + 0.14, top + 0.3, cd + 0.075, cd + 0.085, [0.07, 0.07, 0.08], 'nsewt');
+    for (const a of [m0 + 0.5, m1 - 0.5]) {
+      F.box('env_matte', a - 0.05, a + 0.05, top + 0.1, top + 0.14, cd - 0.08, cd + 0.08, [0.08, 0.08, 0.09], 'nsewt');   // portafilter
+      F.cyl('env_matte', a, top + 0.02, top + 0.1, cd - 0.07, 0.04, [0.08, 0.08, 0.09]);
+    }
+    F.box('env_metal', m1 - 0.02, m1 + 0.0, top + 0.1, top + 0.36, cd + 0.12, cd + 0.14, steelD, 'nsewt');             // steam wand
+    // v25 silhouette: drip tray, group heads with long portafilter handles, gauge, steam knob, cup rail with cups
+    F.box('env_metal', m0 - 0.02, m1 + 0.02, top, top + 0.035, cd - 0.03, cd + 0.2, [0.22, 0.22, 0.24], 'nsewt');
+    for (const a of [m0 + 0.5, m1 - 0.5]) {
+      F.cyl('env_metal', a, top + 0.17, top + 0.3, cd + 0.02, 0.06, [0.62, 0.63, 0.66]);                                  // group head
+      F.box('env_matte', a - 0.018, a + 0.018, top + 0.12, top + 0.15, cd - 0.3, cd + 0.02, [0.06, 0.05, 0.05], 'nsewt');  // handle
+      F.cyl('env_matte', a, top + 0.04, top + 0.11, cd - 0.22, 0.012, [0.5, 0.35, 0.2]);                                  // coffee stream
+    }
+    F.cyl('env_gloss', (m0 + m1) / 2, top + 0.27, top + 0.3, cd + 0.065, 0.045, [0.95, 0.95, 0.92]);                      // pressure gauge face
+    F.cyl('env_matte', m0 + 0.1, top + 0.28, top + 0.36, cd + 0.075, 0.018, [0.1, 0.1, 0.1]);
+    F.box('env_metal', m0 + 0.06, m1 - 0.06, top + 0.44, top + 0.47, cd + 0.14, cd + 0.46, steel, 'nsewt');               // cup-warmer rail
+    for (let k = 0; k < 5; k++) cup(F, m0 + 0.3 + k * 0.28, top + 0.47, cd + 0.3, [0.97, 0.96, 0.92], 0.04);
+    // warm plaster on the back and side walls (the stand's default wall reads cold grey against the timber)
+    const plaster = [0.93, 0.78, 0.58];
+    F.qd('env_matte', 0.03, W - 0.03, 0.9, ceil - 0.3, D - 0.035, -1, plaster);
+    F.qa('env_matte', 0.5, D - 0.03, 0.9, ceil - 0.3, 0.035, 1, plaster);
+    F.qa('env_matte', 0.5, D - 0.03, 0.9, ceil - 0.3, W - 0.035, -1, plaster);
+    // --- two pendant lamps over the customer side of the counter (+ matching light pools)
+    for (const a of [2.9, 7.1]) pendant(F, a, 3.15, 2.0, ceil);
+    S.light(2.9, 1.9, 3.1, [1, 0.78, 0.5], 0.9, 4.5, 'lamp');
+    S.light(7.1, 1.9, 3.1, [1, 0.78, 0.5], 0.9, 4.5, 'lamp2');
+    // timber batten ceiling over the customer zone with warm downlights
+    F.qh('env_matte', 0.02, W - 0.02, 0.03, cd + 0.7, ceil - 0.02, false, dark);
+    for (let a = 0.12; a < W - 0.2; a += 0.26) F.qh('env_wood', a, a + 0.15, 0.03, cd + 0.7, ceil - 0.035, false, timber);
+    for (const a of [1.5, 5.0, 8.5]) for (const d of [1.1, 2.4]) F.qh('env_glow', a - 0.09, a + 0.09, d - 0.09, d + 0.09, ceil - 0.04, false, [2.6, 2.0, 1.4]);
+    // back bar + shelves with jars and bags
+    F.box('env_wood', 0.3, W - 0.3, 0, 0.92, D - 0.62, D - 0.02, timber, 'nsewt');
+    F.box('env_wood', 0.25, W - 0.25, 0.92, 0.96, D - 0.66, D - 0.02, timberL, 'nsewt');
+    for (const [a0, a1] of [[0.5, 3.4], [6.6, 9.5]]) {
+      for (let k = 0; k < 2; k++) {
+        const y = 1.5 + k * 0.45;
+        F.box('env_wood', a0, a1, y, y + 0.035, D - 0.3, D - 0.02, timberL, 'nsewt');
+        for (let a = a0 + 0.12; a < a1 - 0.1; a += 0.2) {
+          if (((a * 10) | 0) % 3 === 0) F.cyl('env_glass_case', a + 0.07, y + 0.035, y + 0.27, D - 0.16, 0.065, WHITE, 'cylOpen');
+          else F.box('env_matte', a, a + 0.14, y + 0.035, y + 0.3, D - 0.24, D - 0.1, [[0.85, 0.78, 0.65], [0.3, 0.45, 0.3], [0.7, 0.35, 0.25], [0.2, 0.2, 0.2]][(k + ((a * 7) | 0)) % 4], 'nsewt');
+        }
+      }
+    }
+    // menu board on the back wall (EN + JA, iced coffee among the drinks)
+    const board = R.custom('strata|board', 680, 340, (g, w, h) => drawStrataBoard(g, w, h));
+    F.box('env_wood', 3.5, 6.5, 1.82, 3.42, D - 0.07, D - 0.03, timber, 'nsewt');
+    F.tq(board, 3.54, 6.46, 1.86, 3.38, D - 0.072, -1);
+    // --- interior gear (P)
+    for (let k = 0; k < 3; k++) {                      // pour-over stand: drippers over glass servers, gooseneck kettle
+      const a = 1.35 + k * 0.5;
+      P.box('env_wood', a - 0.1, a + 0.1, top, top + 0.2, cd + 0.2, cd + 0.4, dark, 'nsewt');
+      P.geo('env_gloss', 'bowl', a, top + 0.2, cd + 0.3, 0, [0.07, -0.09, 0.07], [0.96, 0.95, 0.92]);
+      P.cyl('env_glass_case', a, top, top + 0.14, cd + 0.3, 0.045, WHITE);
+      P.cyl('env_gloss', a, top, top + 0.06, cd + 0.3, 0.04, [0.25, 0.12, 0.05]);
+    }
+    P.cyl('env_metal', 2.62, top, top + 0.17, cd + 0.3, 0.06, steel);
+    P.box('env_metal', 2.64, 2.68, top + 0.12, top + 0.14, cd + 0.12, cd + 0.3, steel, 'nsewt');
+    P.box('env_matte', 6.3, 6.62, top, top + 0.38, cd + 0.2, cd + 0.5, [0.1, 0.1, 0.11], 'nsewt');                   // grinder
+    P.geo('env_gloss', 'bowl', 6.46, top + 0.38, cd + 0.35, 0, [0.12, 0.26, 0.12], [0.3, 0.17, 0.08]);                    // hopper cone (beans)
+    P.cyl('env_metal', 6.46, top + 0.57, top + 0.6, cd + 0.35, 0.125, steelD);                                             // lid
+    P.box('env_metal', 6.34, 6.58, top + 0.14, top + 0.22, cd + 0.15, cd + 0.2, steel, 'nsewt');                            // dosing chute
+    P.box('env_metal', 6.58, 6.64, top + 0.2, top + 0.34, cd + 0.12, cd + 0.2, steelD, 'nsewt');                            // lever
+    P.cyl('env_gloss', 8.0, top, top + 0.025, cd + 0.3, 0.27, [0.96, 0.95, 0.92]);                                    // pastry dome
+    const bread = R.food('bread');
+    P.qh(bread.atlas.mat(bread), 7.78, 8.22, cd + 0.08, cd + 0.52, top + 0.03, true, WHITE, bread.atlas.uv(bread));
+    P.geo('env_glass_case', 'sphere', 8.0, top + 0.02, cd + 0.3, 0, [0.25, 0.2, 0.25], WHITE);
+    for (let k = 0; k < 5; k++) cup(P, 5.35 + (k % 3) * 0.11, top + (k > 2 ? 0.1 : 0), cd + 0.22, [0.97, 0.96, 0.92], 0.04);
+    for (const a of [5.8, 6.0]) cup(P, a, top, cd + 0.45, [0.9, 0.55, 0.3], 0.04);
+    // --- barista + order point (order from the paving side of the counter)
+    S.service('barista', [5.5, 3.5], [5.5, 5.3]);
+    // --- outside: bench (north end), planter (south end), a stool table; the middle ~4 m of the 8 m opening stays clear
+    const reg = (a0, a1, d0, d1) => { if (!S.replay) S._addBox(a0, a1, d0, d1); };
+    // bench facing the canyon
+    P.box('env_wood', 1.1, 2.9, 0.4, 0.46, -0.95, -0.5, timberL, 'nsewt');
+    P.box('env_wood', 1.1, 2.9, 0.46, 0.78, -0.52, -0.48, timberL, 'nsewt');
+    for (const a of [1.25, 2.75]) P.box('env_metal', a - 0.03, a + 0.03, 0, 0.4, -0.9, -0.55, steelD, 'nsewt');
+    reg(1.0, 3.0, -1.0, -0.45);
+    S.spot('seat', 1.6, -0.74, 0, -1, { h: 0.46 }); S.spot('seat', 2.4, -0.74, 0, -1, { h: 0.46 });
+    // high table with two stools
+    P.cyl('env_metal', 8.0, 0, 1.0, -0.7, 0.03, steelD);
+    P.cyl('env_wood', 8.0, 1.0, 1.04, -0.7, 0.3, timberL);
+    barStool(P, 7.35, -0.7, [0.3, 0.2, 0.14]); barStool(P, 8.65, -0.7, [0.3, 0.2, 0.14]);
+    reg(7.1, 8.9, -1.0, -0.4);
+    S.spot('seat', 7.35, -0.7, 1, 0, { h: 0.8 }); S.spot('seat', 8.65, -0.7, -1, 0, { h: 0.8 });
+    // stone planter with a small tree beside the opening
+    F.box('env_matte', 9.1, 9.92, 0, 0.55, -0.98, -0.12, [0.78, 0.7, 0.55], 'nsewt');
+    F.geo('env_matte', 'tallplant', 9.5, 0.5, -0.55, 0.7, 1.15, [0.2, 0.42, 0.18]);
+    reg(9.1, 9.95, -1.0, -0.1);
+    // queue: along the paving in front of the counter
+    S.queue.length = 0; S.spots = S.spots.filter(s => s.kind !== 'queue');
+    queuePoints(S, 1, 9, 5);
   },
 
   // Café Mocca Rest — generic chain café

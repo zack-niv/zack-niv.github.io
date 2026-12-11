@@ -21,7 +21,7 @@
 // Events: emits 'shop:shutter' { slot, closed } when a shutter opens/closes.
 // =============================================================================
 import * as THREE from 'three';
-import { BUSINESSES, isOpen } from './directory.js?v=91eb6d6';
+import { BUSINESSES, isOpen, canyonText } from './directory.js?v=91eb6d6';
 import { LAYOUT, LEVELS } from './layout.js?v=91eb6d6';
 import { GeoBatch } from '../render/geobatch.js?v=91eb6d6';
 import { interiorVariant } from '../render/lighting/inject.js?v=91eb6d6';
@@ -97,6 +97,7 @@ function glyphText() {
   txt += '醤油味玉チャーシュー麺つけ餃子ライス生ビールきつね肉釜玉いなり上海老野菜小そばみそ汁定食海老天きす舞茸ハイボールビーフカツチキントッピング大盛りにぎり並ちらし鉄火巻赤だしランチ握りロースヒレミックスフライ丼キャベツおかわり自由豚モダンねぎ焼きそば串どて土手盛合せだし巻き玉子枝豆唐揚げ日本酒特上カルビタン塩ホルモンセットビビンバオムライスハンバーグエビナポリタンシチューブレンドラテ抹茶チーズケーキ季節タルトサンドイッチモーニングクリームソーダ厚切りトーストジュースプリンハンドドリップエスプレッソ豆クロワッサンメロンあん詰め合わせお土産箱個明石';
   txt += '秋冬コレクション入荷セール最大医薬品化粧品毎日安いうるおい続く新登場マロン乾杯夜明けの境界線全国ロードショーいのち輝く未来へ大阪関西みらい高野山特急で北斎と浪華浮世絵市立美術館機種のりかえ還元ラーメン博なんばパークスハロウィンごくっと新幹線回数券高速バス切手営業時間開店';
   txt += POSTER_TEXT + 'ご注文はこちらドリンクスイーツおすすめ本日の豆若草珈琲';
+  txt += canyonText();   // v25: canyon stand menu + named canyon shopfronts (directory.js CANYON)
   txt += 'ウォーク新作入荷激安特価人気限定開催中ペットボトル缶びん燃えるゴミカプセルトイ時間運行情報平常どおり南海電車御堂筋線千日前線ご利用ありがとうございます開催中ハロウィンフェア';
   return txt;
 }

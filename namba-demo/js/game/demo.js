@@ -410,12 +410,12 @@ export class Demo {
     this._showMarker(false); this._wave = 0; this._aya = null;
     this._releaseQueue();
     if (classic) { await this._end(); return; }
-    // v22: the lunch beat is over: the player is released and leg 2 (the train) begins; the end card waits for the gates
+    // v22: the lunch beat is over: the player is released and leg 2 (the train) begins; the end card waits for the Midosuji gate tap (v25)
     this.beat = false; game.busy = false; game.clearLook(); game._syncFrozen();
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }
     st.leg2Begin();
   }
-  // v22: leg 2 is over — 'gate' (tapped through a Nankai gate) or 'timeout' (the train clock reached zero). Aya answers, the end card follows
+  // v22: leg 2 is over — 'gate' (tapped in at a Midosuji gate; v22-v24: a Nankai gate) or 'timeout' (the train clock reached zero). Aya answers, the end card follows
   finish(how) {
     if (this.finished) return;
     this.finished = true;

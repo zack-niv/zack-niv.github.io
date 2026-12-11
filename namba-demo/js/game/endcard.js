@@ -146,7 +146,7 @@ export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
 // =============================================================================
 // v22: the race card. Left: how it ended, the score and its breakdown, the buttons, the contact cards. Right: "Top scores" (scores.js).
 // =============================================================================
-const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The Koya left <span>without you.</span>');
+const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The train left <span>without you.</span>');
 const BRAG = 'https://zack-niv.github.io/namba-demo/?ref=brag';
 const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
@@ -191,7 +191,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
         ${lines.length ? `<button type="button" class="e-chips" aria-expanded="false" aria-label="Show how the score adds up">${chips.join('')}<u aria-hidden="true">\u25BE</u></button>` : ''}
         ${lines.length ? `<ul class="e-lines${eligible ? '' : ' void'}">${lineHtml}<li class="e-sum"><span class="e-li"></span><span class="e-ll"><b>Total</b></span><span class="e-lp">${num(score)}</span></li></ul>${eligible ? '' : '<p class="e-lcap">not counted: the train left</p>'}` : ''}
         <p class="e-facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</p>
-        <p class="e-where">${esc(ENDCARD.kicker)}</p>
+        <p class="e-where">${esc(ENDCARD.kickerMission || ENDCARD.kicker)}</p>
         <p class="e-note">${esc(ENDCARD.note)}</p>
         <div class="e-btns">
           <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>

@@ -31,6 +31,15 @@ export function regions(env) {
       const w = Math.min(1200, Math.max(H * 3, D.fasciaWidth(g, b, st, H)));
       return sign.add(`fascia|${b.en}|${b.ja}|${st.bg}|${st.fg}|${st.mode}|${st.emblem || ''}`, w, H, (g2, W2, H2) => D.drawFascia(g2, W2, H2, b, st));
     },
+    // v25: the same name panel on the (daylight-lit) print atlas, for open-air fascias (the sign atlas is a lit, x2 glow material)
+    fasciaPrint(b, st) {
+      const H = 96;
+      const g = print.pages[0].g;
+      const w = Math.min(1200, Math.max(H * 3, D.fasciaWidth(g, b, st, H)));
+      return print.add(`fasciaP|${b.en}|${b.ja}|${st.bg}|${st.fg}|${st.mode}|${st.emblem || ''}`, w, H, (g2, W2, H2) => D.drawFascia(g2, W2, H2, b, st));
+    },
+    // v25: one-off boards drawn by the caller (key must be unique), on the print atlas
+    custom(key, w, h, draw) { return print.add(key, w, h, draw); },
     blade(b, st, glyph) { return sign.add(`blade|${b.en}|${st.bg}|${glyph}`, 88, 132, (g, w, h) => D.drawBlade(g, w, h, b, st, glyph)); },
     noren(text, sub, bg, fg) { return print.add(`noren|${text}|${sub}|${bg}`, 320, 144, (g, w, h) => D.drawNoren(g, w, h, text, sub, bg, fg)); },
     lantern(text, bg) { return sign.add(`lantern|${text}|${bg}`, 160, 128, (g, w, h) => D.drawLantern(g, w, h, text, bg)); },
@@ -121,7 +130,7 @@ const POSTER_KINDS = {
   bakery: ['autumn'], sweets: ['autumn', 'halloween'], takoyaki: ['ramenfair'], rcounter: ['ramenfair', 'beer'], rtable: ['beer', 'ramenfair'], sushi: ['travel'],
 };
 function dressWalls(S, c) {
-  if (S.b.key === 'tempura_great' || c.group === 'cafe') return;   // hand-dressed
+  if (S.b.key === 'tempura_great' || S.b.key === 'canyon_coffee' || c.group === 'cafe') return;   // hand-dressed
   const P = S.inner, R = S.R, r = S.r;
   const kinds = POSTER_KINDS[c.group];
   if (!kinds || c.group === 'closed') return;
@@ -240,8 +249,8 @@ function front(S, c) {
     }
   }
   // name panel
-  const reg = R.fascia(S.b, st);
-  const maxH = Math.min(0.62, bandTop - dt - 0.08);
+  const reg = st.print ? R.fasciaPrint(S.b, st) : R.fascia(S.b, st);
+  const maxH = Math.min(st.signH || 0.62, bandTop - dt - 0.08);
   let sh = maxH, sw = sh * reg.w / reg.h;
   const maxW = W - 0.4;
   if (sw > maxW) { sw = maxW; sh = sw * reg.h / reg.w; }
@@ -1365,6 +1374,7 @@ INTERIOR.kissa = (S, c) => {
 
 // coffee stand (small standing bar)
 INTERIOR.stand = (S, c) => {
+  if (S.b.key === 'canyon_coffee') return;      // v25: built entirely by FEATURED_BUILD.canyon_coffee (open-air canyon stand)
   const P = S.inner, W = S.W;
   const wood = [0.72, 0.55, 0.36];
   // shallow room: counter parallel to the front

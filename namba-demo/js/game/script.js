@@ -6,14 +6,16 @@
 
 export const QUESTS = {
   tempura: { text: 'Meet Aya at Tempura Daikichi', textJa: '天ぷら大吉でアヤと合流', detail: 'Namba Parks, 6F. She\'s already in the queue.' },
-  coffee: { text: 'Iced coffees for the ride', textJa: '電車用のアイスコーヒー', detail: 'Optional. Only if you can still make the train.' },
-  train: { text: 'Catch the Koya express', textJa: '高野線に乗る', detail: 'Tap in at the Nankai gates before it leaves.' },
+  coffee: { text: 'Iced coffees for the ride', textJa: '電車用のアイスコーヒー', detail: 'Optional. The coffee stand in the Parks canyon, 2F.' },
+  // v25: leg 2 ends at the Midosuji subway line (red, B1 gates), not at the Nankai gates. made / lost = the quest's closing notes (story.js leg2Done)
+  train: { text: 'Catch the Midosuji line', textJa: '御堂筋線に乗る', detail: 'Tap in at the red line gates, B1, before it leaves.', made: 'You made the Midosuji line.', lost: 'The Shinkansen left without you.' },
 };
 
 // The demo's destination and pacing knobs.
 export const DEMO = {
   slot: 'parks_6Fdw03',
-  coffeeSlot: 'city_1e12',          // v4: Aya's coffee errand (Namba CITY 1F, at the foot of the esc_city_b escalators)
+  coffeeSlot: 'parks_cyn01',        // v25: leg 2's coffee: STRATA Coffee, the stand in the open-air Parks canyon (2F). v4-v24: 'city_1e12' (Namba CITY 1F) — the ?lodestone arc keeps asking for that one (story.js _coffeeSlot)
+  classicCoffeeSlot: 'city_1e12',   // the old arc's errand café (Namba CITY 1F, at the foot of the esc_city_b escalators)
   // v6 pacing (item 9): the ordinary map has to be FELT for ~2-3 min before Lodestone (real statistics need a real
   // "before"), and Aya's "Where are you??" must not arrive while the player is still taking in the station (item 1)
   // v10 (V10.md): no fixed-clock beats. offerAt is only the never-stall safety cap (logged as 'story:timer' if it fires)
@@ -43,16 +45,19 @@ export const DEMO = {
   offerGrace: 15,                   // the 195 s fallback waits up to this long for a fresh question / the café counter
   aheadFrac: 0.3,                   // (v9) reaching Parks (or < 30% of the start distance left) before any offer
   orderCool: 20,                    // no "Where are you??" within this long of buying her latte
-  // v22: the mission (mission.js): leg 1 = seats held seatsS s from Aya's "meet me" text; leg 2 = the Koya express leaves trainS s after the lunch beat
-  seatsS: 480, trainS: 420,
-  gatesPlace: 't:tp_nk_gate',      // v22: leg 2's second suggestion in the phone's list: Nankai Namba, Central Gate (a transit place in Maps)
+  // v22: the mission (mission.js): leg 1 = seats held seatsS s from Aya's "meet me" text; leg 2 = the Midosuji train for the Shinkansen leaves trainS s after the lunch beat (v25; was the Koya express)
+  // v25: trainS 420 -> 600: leg 2 is Daikichi -> STRATA Coffee in the Parks canyon -> the Midosuji South Gate (~505 m, 86 m of it on escalators). A walker who never runs, orders (20 s)
+  // and walks on the escalators needs ~448 s (nav metres x 1.08 at 1.5 m/s, escalators at 1.325 m/s) = 25 % of the clock to spare; with no coffee ~344 s. The old 420 s gave 27 % on the no-coffee Nankai route.
+  seatsS: 480, trainS: 600,
+  gatesPlace: 't:tp_m_sgate',      // v25: leg 2's finish in the phone's list: Midosuji Line, South Gate (a transit place in Maps). v22-v24: 't:tp_nk_gate'
   helpGap: 60, photoGap: 15,         // v22: Aya's "want me to look?" at most once per helpGap s; the 📸 button's cooldown
   // v23: the stall ladder (story.js _ladderTick). Progress = the smallest nav distance to the CURRENT target seen so far (route metres,
   // escalator metres weigh 0.7 and stair metres 1.6, so a floor change that the route needs counts as progress); it must improve by
   // stallStepM to restart the window. No improvement for stallS s = a stall; messages at least stallS s apart. stallNowS: "stuck right now"
-  // for the seats / train warnings. stallNearM: this close to the target (by foot) she stays quiet. gatesAt: the Nankai Central Gate
-  // as a nav goal (the paid-side lane line is z = -70; this is the concourse side of it; same place as places.js tp_nk_gate).
-  stallS: 75, stallNowS: 30, stallNearM: 25, stallStepM: 15, gatesAt: ['3F', -16, -73],
+  // for the seats / train warnings. stallNearM: this close to the target (by foot) she stays quiet. gatesAt: the Midosuji South
+  // Gate as a nav goal (B1; the gate line g_m_south is z = -80 and the free concourse is z > -80, so this is 4 m in front of it, on the free side;
+  // near places.js tp_m_sgate). v22-v24 it was the Nankai Central Gate: ['3F', -16, -73].
+  stallS: 75, stallNowS: 30, stallNearM: 25, stallStepM: 15, gatesAt: ['B1', -116, -76],
   // v24 (Aya pacing; owner, v23 iPhone: "Aya is rushing into things so I get a flood of messages, and before I start replying, the canned
   // replies are gone"). The rules live in story.js (PacedAya); every number is here. "active" seconds = story.at: the clock runs only while
   // the game is live, the tab visible, the phone DOWN, no cut-scene, and not within activeQuietS s after an Aya bubble (R6).
@@ -157,7 +162,7 @@ export const AYA = {
   // between CITY 2F and 1F; Nankai 1F walks straight into CITY 1F; NAMBAWALK (B1) reaches CITY through Takashimaya B1 and the underground
   // passage, and reaches the street by the Midosuji stairs; the Nankai gates are only reached up the Nankai escalators 1F>2F>3F).
   // Words match Maps (mapsteps.js): Central Gate, Namba CITY, Namba Parks, the Parks bridge, Nankai Line, escalator.
-  // `go` is ONE short text (60 characters at most): it is its own bubble (after the lead-in), and the phone's thread shows only about
+  // `go` is ONE short text (60 characters at most; v25: or a list of them, one per rung): it is its own bubble (after the lead-in), and the phone's thread shows only about
   // 3.5 lines of ~22 characters above the pinned place card, so a bubble over ~70 characters is clipped at the top
   steps: {
     dk: {
@@ -168,23 +173,46 @@ export const AYA = {
       parks: { at: 'at Namba Parks', go: 'so close!! escalators to 6F, the noren with 天 on it' },
       other: { at: 'somewhere in the complex', go: 'head for Namba CITY 2F, follow the Namba Parks signs' },
     },
+    // v25 (leg 2 = the stand in the Parks canyon, then the Midosuji line). Zone keys come from story.js _zoneKey: nankai · city2 / city1 / cityB1 (CITY by floor;
+    // cityB1n = the north plaza at the end of the B1 corridor) · parks · canyon · walk (NAMBAWALK, Takashimaya's far side) · link (the passage west of CITY B1)
+    // · linkN (the passage's north arm, towards Takashimaya) · mid (the Midosuji concourse and platforms) · sen (Sennichimae line) · street · other.
+    // A zone with no entry falls back through AYA.zoneAlias, then `other`. `go` may be a list: the stall ladder walks down it (rung 1, 2, 3 ...), so a
+    // player who is stuck in the same place hears a different, more specific step each time (B1 is where people get lost). {cafe} = the stand's name.
     cafe: {
-      nankai: { at: 'around Nankai station', go: 'next door in Namba CITY: 2F, big escalators down to 1F ☕' },
-      city: { at: 'around Namba CITY', go: 'big escalators down to 1F, the café\'s at the bottom ☕' },
-      walk: { at: 'down in NAMBAWALK', go: 'too low 😂 into Namba CITY, up to 1F, big escalators ☕' },
-      street: { at: 'out on the street', go: 'come inside, Namba CITY 1F, by the big escalators ☕' },
-      parks: { at: 'at Namba Parks', go: 'wrong way 😂 down to 2F, over the bridge, escalators to 1F ☕' },
-      other: { at: 'somewhere in the complex', go: 'head for Namba CITY 1F, by the big escalators ☕' },
+      nankai: { at: 'around Nankai station', go: 'down to 2F, Namba CITY, the Parks bridge, then the canyon ☕' },
+      city2: { at: 'in Namba CITY, 2F', go: 'keep going to the Parks bridge, the canyon is right there ☕' },
+      city1: { at: 'on CITY 1F', go: 'up to 2F (big escalators), then on to the Parks bridge ☕' },
+      cityB1: { at: 'down on CITY B1', go: 'too low, up to 2F, then on to the Parks bridge ☕' },
+      parks: { at: 'inside Namba Parks', go: 'escalators down to 2F, then out into the canyon ☕' },
+      parks2: { at: 'on Parks 2F', go: 'right floor, out into the canyon, the open-air bit ☕' },
+      canyon: { at: 'in the canyon', go: 'you\'re here!! look for the {cafe} stand ☕' },
+      walk: { at: 'down in NAMBAWALK', go: 'too low, up into Namba CITY, to 2F, then Parks ☕' },
+      link: { at: 'in the B1 passages', go: 'too low, east to Namba CITY, up to 2F, then Parks ☕' },
+      mid: { at: 'at the Midosuji station', go: 'wrong way, Namba CITY, up to 2F, the Parks bridge ☕' },
+      street: { at: 'out on the street', go: 'come inside, Namba CITY 2F, then the Parks bridge ☕' },
+      other: { at: 'somewhere in the complex', go: 'head for Namba CITY 2F, then the Parks bridge ☕' },
     },
     gates: {
-      nankai: { at: 'around Nankai station', go: 'escalators up to 3F, the Central Gate\'s right there 🏃' },
-      city: { at: 'around Namba CITY', go: 'back to 2F, Nankai Line signs, escalators up to 3F 🏃' },
-      walk: { at: 'down in NAMBAWALK', go: 'up to street level, into Nankai station, escalators to 3F 🏃' },
-      street: { at: 'out on the street', go: 'into Nankai station, escalators up to 3F, Central Gate 🏃' },
-      parks: { at: 'at Namba Parks', go: 'wrong way!! down to 2F, bridge, Nankai Line signs, up to 3F 🏃' },
-      other: { at: 'somewhere in the complex', go: 'back to Nankai station, the Central Gate is up on 3F 🏃' },
+      nankai: { at: 'around Nankai station', go: ['wrong line, the red one: Namba CITY, down to B1 🚇', 'down to 2F, Namba CITY, then escalators down to B1 🚇'] },
+      city2: { at: 'in Namba CITY, 2F', go: ['big escalators down to 1F, then again down to B1 🚇', 'find the escalators down, 1F then B1, red M signs 🚇'] },
+      city1: { at: 'on CITY 1F', go: ['the escalators down to B1, then the red M signs 🚇', 'down to B1 and follow the red M 🚇'] },
+      cityB1: { at: 'down on CITY B1', go: ['right floor, follow the red M signs, it\'s a long walk 🚇', 'keep going to the end of this corridor, then the red M 🚇', 'the red M signs, to the far end of CITY B1 🚇'] },
+      cityB1n: { at: 'at the end of CITY B1', go: ['now the long passage west, red M signs all the way 🚇', 'west! the passage with the red M signs 🚇', 'the wide passage west, it ends at the red line 🚇'] },
+      link: { at: 'in the B1 passage', go: ['keep going west, the red line gates are at the end 🚇', 'nearly there, the ticket gates with the red colour 🚇', 'straight on west, then the red line ticket gates 🚇'] },
+      linkN: { at: 'in the passage by Takashimaya', go: ['too far north, back south, then west to the red M 🚇', 'back south, the red line station is the other way 🚇'] },
+      mid: { at: 'at the Midosuji station', go: ['the ticket gates with the red line colour, tap in 🚇', 'look for the red M ticket gates, tap in there 🚇'] },
+      walk: { at: 'down in NAMBAWALK', go: ['west to the end of NAMBAWALK, the red M gates are there 🚇', 'wrong end, west, the long way, to the red line 🚇'] },
+      sen: { at: 'at the Sennichimae line', go: ['wrong colour, west along NAMBAWALK, the red M gates 🚇', 'the pink line is not ours, west to the red M 🚇'] },
+      parks2: { at: 'on Parks 2F', go: ['back over the Parks bridge, into CITY, then down to B1 🚇', 'the bridge back to CITY, then escalators down 🚇'] },
+      parks: { at: 'at Namba Parks', go: ['wrong way!! down to 2F, over the bridge, then down to B1 🚇', 'down to 2F, the bridge, Namba CITY, then B1 🚇'] },
+      canyon: { at: 'in the canyon', go: ['back to the Parks bridge, into CITY, then down to B1 🚇', 'out of the canyon, over the bridge, then down 🚇'] },
+      street: { at: 'out on the street', go: ['the red M sign, stairs down to B1, Midosuji line 🚇', 'find the stairs down, the red M station sign 🚇'] },
+      other: { at: 'somewhere in the complex', go: ['down to B1, follow the red M signs, Midosuji line 🚇', 'B1! the red M signs, the Midosuji line 🚇'] },
     },
   },
+  // v25: a zone key with no steps / spot entry of its own reads as its parent (the dk table and the old arc only know the v22 keys)
+  gateLm: { midosuji: 'the Midosuji gates' },      // v25: a gate in a photo: how she names it ({lm}); any other gate is 'the <name>'
+  zoneAlias: { parks2: 'parks', city2: 'city', city1: 'city', cityB1: 'city', cityB1n: 'cityB1', canyon: 'parks', link: 'walk', linkN: 'link', mid: 'walk', sen: 'walk' },
   // v23: the lead-ins of an outright rescue, in rotation ({at} = steps[..].at). Every third rescue ends with `floorGuide`.
   rescueLead: ['your dot: {at} 📍', 'ok your dot: {at} 📍', 'checking… your dot: {at} 📍', 'your dot again: {at} 📍'],
   floorGuide: 'or find a floor guide board 🗺️',
@@ -222,38 +250,58 @@ export const AYA = {
   // v22: the mission. {seats} / {train} = the two limits in whole minutes (computed from DEMO), {cafe} = the café's name
   mission: {
     seats: 'they\'re holding our two counter seats for {seats} min ⏱️ after that they give them away',
-    koya: 'and we\'re on the Koya express after lunch 🚃 so no sightseeing',
+    shinkansen: 'and we have Shinkansen seats from Shin-Osaka 🚅 so no sightseeing',
     teach: 'if you get lost send me a pic of whatever\'s near you 📸 I know this place',
     seatsWarn: '2 minutes on those seats 😬 where are you??',
     seatsLost: '…they gave our seats away 😭 ok. standing bar. just GET here',
     // leg 2 (after the lunch beat)
-    cantMove: 'ok I can\'t move 😵 but the Koya leaves in {train} min ⏱️',
-    coffee: { id: 'coffee', text: 'I\'ll go get our tickets. you: two iced coffees from {cafe} for the ride ☕ only if you can still make the train',
-      replies: [{ id: 'yes', text: 'On it ☕' }, { id: 'no', text: 'Straight to the train 🚃' }] },
+    cantMove: 'ok I can\'t move 😵 but our Shinkansen leaves in {train} min ⏱️',
+    coffee: { id: 'coffee', text: 'I\'ll go ahead. you: two iced coffees from {cafe}, in the canyon, outside on 2F ☕ only if you can still make the train',
+      replies: [{ id: 'yes', text: 'On it ☕' }, { id: 'no', text: 'Straight to the train 🚇' }] },
     coffeeYes: 'yesss. don\'t get lost 😌',
-    coffeeNo: 'smart. see you at the gates',
-    gates: 'meet me at the Nankai gates. tap in and we\'re golden 🚃',
-    mine: 'got the coffees ☕ heading to the gates',
+    coffeeNo: 'smart. see you at the red line',
+    gates: 'meet me at the Midosuji gates, B1. tap in and we\'re golden 🚇',
+    mine: 'got the coffees ☕ heading to the red line',
     gotCoffee: 'you legend ☕☕ now MOVE',
-    trainWarn: '2 min to the train. RUN 🏃',
-    made: 'MADE IT 😭🎉 doors are closing, get in get in',
-    madeCoffee: 'MADE IT 😭🎉 and you brought coffee!! best friend ever. get in get in',
-    trainLost: 'the train just left 😑 …I waited. you owe me SO much tempura',
+    trainWarn: '2 min left. the red line, RUN 🏃',
+    made: 'MADE IT 😭🎉 the train\'s pulling in, get down here',
+    madeCoffee: 'MADE IT 😭🎉 and you brought coffee!! best friend ever. get down here',
+    trainLost: 'the Shinkansen left 😑 …I waited. you owe me SO much tempura',
+    // v25: a Nankai gate tap in leg 2 does not end the run; she says this once
+    wrongLine: 'wrong line 😂 we want the red one, Midosuji, down on B1',
   },
-  // v22: her photo answers when the target is the Nankai gates (leg 2); {lm} / {esc} / {gate} as in spot
+  // v25: her photo answers in leg 2. {lm} / {esc} / {gate} as in spot; {cafe} = the stand's name. Keys as in steps (a missing one reads as its AYA.zoneAlias
+  // parent, then `other`). spotCafe = the coffee is still wanted (the stand in the canyon); spotGates = the Midosuji gates (v22-v24: the Nankai gates)
+  spotCafe: {
+    platform: 'that\'s the Nankai platforms! down to 2F, Namba CITY, the Parks bridge ☕',
+    nankai: 'that\'s Nankai Namba, by {lm}! down to 2F, then Namba CITY and the Parks bridge ☕',
+    city2: 'that\'s Namba CITY 2F, by {lm}! keep going to the Parks bridge, then the canyon ☕',
+    city1: 'that\'s CITY 1F, by {lm}! go up to 2F 👆 (escalator {esc}), then on to the Parks bridge',
+    cityB1: 'that\'s CITY B1, by {lm}, way too low! up to 2F (escalator {esc}), then the Parks bridge',
+    walk: 'that\'s NAMBAWALK, by {lm}! you\'re underground, up into Namba CITY, 2F, then Parks ☕',
+    street: 'that\'s outside on Midosuji! come back inside to Namba CITY, 2F, then Parks ☕',
+    canyon: 'that\'s the Parks canyon!! 🌿 look for the {cafe} stand, it\'s outside on 2F',
+    parks2: 'that\'s Parks 2F, by {lm}! right floor, out into the canyon, the open-air bit ☕',
+    parks: 'that\'s Namba Parks, by {lm}! escalators down to 2F, then out into the canyon ☕',
+    other: 'hmm is that by {lm}? 😅 head for Namba CITY 2F, then the Parks bridge',
+  },
   spotGates: {
-    platform: 'omg that\'s the Nankai platforms 🚃 you\'re basically there, the Central Gate is {gate}',
-    nankai: 'that\'s Nankai Namba, by {lm}! the Central Gate is {gate} 🚃 tap in',
-    nankai2: 'that\'s Nankai 2F, by {lm}! go up to 3F 👆 the gates are up there (escalator {esc})',
-    nankaiLow: 'that\'s the Nankai station hall, by {lm}! go up to 3F 👆 the gates are up there (escalator {esc})',
-    city2: 'that\'s Namba CITY 2F, by {lm}! back towards Nankai station 👈 then up to 3F for the gates',
-    city1: 'that\'s CITY 1F, by {lm}! go up to 2F 👆 (escalator {esc}) then back to Nankai station',
-    cityB1: 'that\'s CITY B1, by {lm} 😂 go up to 2F 👆 (escalator {esc}) then back to Nankai station',
-    walk: 'that\'s NAMBAWALK, by {lm}! go up and back to Nankai station, the gates are on 3F',
-    street: 'that\'s outside on Midosuji! go back into Nankai station, the gates are on 3F',
-    canyon: 'that\'s the Parks canyon 🌿 wrong way!! back down and out towards Nankai station 🚃',
-    parks: 'that\'s Namba Parks, by {lm}! 🌿 you\'re going the wrong way, back to Nankai station 🚃',
-    other: 'hmm is that by {lm}? 😅 back to Nankai station, the gates are on 3F',
+    platform: 'that\'s the Nankai platforms! wrong line, the red one is down on B1, Namba CITY first 🚇',
+    nankai: 'that\'s Nankai Namba, by {lm}! wrong line, we want the red one: Namba CITY, down to B1 🚇',
+    city2: 'that\'s Namba CITY 2F, by {lm}! big escalators down to 1F ({esc}), then again to B1 🚇',
+    city1: 'that\'s CITY 1F, by {lm}! escalators down to B1 ({esc}), then follow the red M signs 🚇',
+    cityB1: 'that\'s CITY B1, by {lm}! right floor, follow the red M signs, it\'s a long way 🚇',
+    cityB1n: 'that\'s the end of CITY B1, by {lm}! now the long passage west, red M signs 🚇',
+    link: 'that\'s the B1 passage, by {lm}! keep going west, the red line gates are at the end 🚇',
+    linkN: 'that\'s the Takashimaya side, by {lm}, too far north! back south, then west 🚇',
+    mid: 'that\'s the Midosuji station, by {lm}!! the ticket gates are right there, tap in 🚇',
+    walk: 'that\'s NAMBAWALK, by {lm}! west to the end, the red line gates are there 🚇',
+    sen: 'that\'s the Sennichimae line, by {lm}, wrong colour! west along NAMBAWALK, red M 🚇',
+    street: 'that\'s outside on Midosuji! find the red M stairs down to B1 🚇',
+    canyon: 'that\'s the Parks canyon, wrong way! back over the bridge, into CITY, then down to B1 🚇',
+    parks2: 'that\'s Parks 2F, by {lm}! back over the bridge into CITY, then down to B1 🚇',
+    parks: 'that\'s Namba Parks, by {lm}! wrong way, down to 2F, over the bridge, then B1 🚇',
+    other: 'hmm is that by {lm}? 😅 head for Namba CITY, down to B1, follow the red M signs',
   },
   // v22: Aya's offer to look at a photo (replaces the Lodestone offer); chips = the existing photo chip + "I'm good"
   help: {
@@ -264,7 +312,7 @@ export const AYA = {
   },
   snap: '📸 Send Aya a pic',
   // v15: the first text after a crash resume (the phone "restarted": its message history is gone, so she re-sends the place)
-  resume: { leg2: 'ugh my messages glitched 😅 meet me at the Nankai gates!! 🚃', leg2cafe: 'ugh my messages glitched 😅 iced coffees from {cafe} if you can make it, then the Nankai gates 🚃', dk: 'ugh my messages glitched 😅 anyway, still here: Daikichi, Parks 6F 🍤', cafe: 'ugh my messages glitched 😅 still want that latte from {cafe} pls 🥺' },
+  resume: { leg2: 'ugh my messages glitched 😅 meet me at the Midosuji gates, B1!!', leg2cafe: 'ugh my messages glitched 😅 iced coffees from {cafe} if you can make it, then the Midosuji gates, B1', dk: 'ugh my messages glitched 😅 anyway, still here: Daikichi, Parks 6F 🍤', cafe: 'ugh my messages glitched 😅 still want that latte from {cafe} pls 🥺' },
 };
 // v4: what the player asks for at the errand café (overrides the café's own drink)
 export const ERRAND_DRINK = { say: 'iced latte', label: 'iced latte', ja: 'アイスラテ', price: 520, icon: '🥤', who: 'Barista', line: 'One iced latte, please. To go!' };
@@ -344,6 +392,7 @@ export const ARRIVAL = {
 
 export const ENDCARD = {
   kicker: 'Tempura Daikichi · Namba Parks 6F · 天ぷら 大吉',
+  kickerMission: 'Tempura Daikichi → Midosuji Line · 天ぷら 大吉 → 御堂筋線',      // v25: the race card (the run now ends at the Midosuji gates)
   line: 'Indoor spaces shouldn\'t run on guesswork.',
   note: 'Built by Zack Niv — a love letter to Namba and to getting lost in Japan.',
   contact: '',                       // none yet: the end card hides the line when this is empty

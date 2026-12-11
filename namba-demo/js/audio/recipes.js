@@ -22,6 +22,7 @@ export function rateFor(name, base) {
   if (kind === 'mel' || kind === 'chime') return Math.min(cap, 32000);
   if (kind === 'bed') { const v = name.split(':')[1]; return v === 'leaves' || v === 'water' || v === 'steps' ? Math.min(cap, 32000) : Math.min(cap, 24000); }
   if (name === 'tr:roll' || name === 'tr:aux') return Math.min(cap, 24000);
+  if (kind === 'tw') return Math.min(cap, 24000);   // v25 train family: everything is band-limited under 6.5 kHz
   return cap;
 }
 
@@ -85,6 +86,20 @@ export function synthesize(name, base) {
         case 'doors': ch = mono(T.doors(sr, p[2] !== 'close')); break;
         case 'aux': ch = mono(T.auxHum(sr)); loop = true; break;
         default: throw new Error('no train sound ' + p[1]);
+      }
+      break;
+    }
+    // v25 trains (see trainsfx.js "tw"): tw:decel:<m|s|n> | tw:accel:<m|s|n> | tw:roll | tw:clack:<0-3> | tw:squeal | tw:air | tw:doors:<open|close>:<anim seconds x10>
+    case 'tw': {
+      switch (p[1]) {
+        case 'decel': ch = mono(T.whineDecel(sr, p[2])); break;
+        case 'accel': ch = mono(T.whineAccel(sr, p[2])); break;
+        case 'roll': ch = T.roll2(sr); loop = true; break;
+        case 'clack': ch = mono(T.clack2(sr, +p[2] || 0)); break;
+        case 'squeal': ch = mono(T.squeal2(sr)); break;
+        case 'air': ch = mono(T.air2(sr)); break;
+        case 'doors': ch = mono(T.doors2(sr, p[2] !== 'close', (+p[3] || 20) / 10)); break;
+        default: throw new Error('no tw sound ' + p[1]);
       }
       break;
     }

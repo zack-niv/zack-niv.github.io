@@ -16,7 +16,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LAYOUT, LEVELS, LEVEL_ORDER, rampEnds } from './layout.js?v=91eb6d6';
-import { BUSINESSES, CATEGORIES, businessBySlot } from './directory.js?v=91eb6d6';
+import { BUSINESSES, CATEGORIES, businessBySlot, STAND } from './directory.js?v=91eb6d6';
 import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=91eb6d6';
 import { FACILITY_INFO, DESTINATIONS, EXIT_INFO } from '../ui/phone/places.js?v=91eb6d6';
 
@@ -71,12 +71,12 @@ export function buildingData(key) {
     const sorted = arr.slice().sort((a, b) => (b.key ? 1 : 0) - (a.key ? 1 : 0) || (a.ja.length > 10) - (b.ja.length > 10) || b.rating - a.rating);
     for (const b of sorted) {
       const g = b.cat; if (used[g] && !b.key) continue;
-      if (b.key && !(b.key === 'tempura_great')) { if (!/Mitsubachi/.test(b.en)) continue; }
+      if (b.key && !isStory(b)) continue;
       used[g] = 1; pick.push(b); if (pick.length >= 3) break;
     }
     // the café Aya sends you to is on its floor even if not rated highest
-    const cafe = arr.find(b => /Mitsubachi/.test(b.en)); if (cafe && !pick.includes(cafe)) { pick.pop(); pick.unshift(cafe); }
-    const star = (b) => (b.key === 'tempura_great' || /Mitsubachi/.test(b.en)) ? '★' : '';
+    const cafe = arr.find(b => b.key === STAND.key); if (cafe && !pick.includes(cafe)) { pick.pop(); pick.unshift(cafe); }
+    const star = (b) => isStory(b) ? '★' : '';
     // v23 signs2: names small enough to need a nose against the board were noise. Only the floor that holds a shop the story
     // names (Daikichi, Mitsubachi) keeps ONE tenant line, big; every other floor is its category alone.
     const st = pick.filter(b => star(b));
@@ -94,11 +94,14 @@ export function rowLayout(bd) {
   return bd.rows.map((r, i) => { const h = unit * w[i], o = { y, h }; y += h; return o; });
 }
 
+// v25: the shops the story names (lunch, then the canyon coffee stand): starred in the list and on the plan
+const isStory = (b) => b.key === 'tempura_great' || b.key === STAND.key;
+
 // ---- footprint of a building's floor (m) -------------------------------------
 function footprint(bkey, level) {
   const B = BLD[bkey]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   for (const s of LAYOUT.spaces) {
-    if (s.level !== level || !B.zones.includes(s.zone) || s.outdoor) continue;
+    if (s.level !== level || !B.zones.includes(s.zone) || (s.outdoor && !(bkey === 'parks' && s.id === 'parks_canyon'))) continue;   // v25: the canyon is on the Parks 2F plan (the stand is there)
     if (s.rect) { x0 = Math.min(x0, s.rect[0]); z0 = Math.min(z0, s.rect[1]); x1 = Math.max(x1, s.rect[2]); z1 = Math.max(z1, s.rect[3]); }
     else for (const [x, z] of s.poly) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
   }
@@ -250,16 +253,19 @@ export class FloorGuides {
         g.fillStyle = '#4b5058'; fitFont(g, r.en, p => EN(p, 700), rh * 0.27, mw); g.fillText(r.en, x0, y + rh * 0.75);
       }
     });
-    this._legend(g, W, H);
+    this._legend(g, W, H, bld);
   }
-  _legend(g, W, H) {
+  _legend(g, W, H, bld) {
     const { JA, EN, picto } = this.K, y = H - 54;
     g.fillStyle = '#e4e0d4'; g.fillRect(0, y, W, 54);
     const items = [['escalator', '#3b6fb6', 'エスカレーター', 'Escalator'], ['toilet', '#2b6cb0', 'トイレ', 'Toilets'], ['locker', '#4a5568', 'ロッカー', 'Lockers'], ['star', '#d7191f', '現在地', 'You are here']];
+    // v25: on the CITY and Parks boards the Midosuji line (the way to the subway, B1 of Namba CITY) replaces the lockers
+    if (bld && (bld.key === 'city' || bld.key === 'parks')) items[2] = ['midosuji', '#E5171F', '御堂筋線', 'Midosuji · B1'];
     const cw = W / items.length;
     items.forEach(([kind, col, ja, en], i) => {
       const cx = i * cw + 22, cy = y + 27;
-      if (kind === 'star') { g.fillStyle = '#d7191f'; g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 5.5, 0, Math.PI * 2); g.fill(); }
+      if (kind === 'midosuji') { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, 15, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = EN(18, 900); g.fillText('M', cx, cy + 1); }
+      else if (kind === 'star') { g.fillStyle = '#d7191f'; g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 5.5, 0, Math.PI * 2); g.fill(); }
       else picto(g, kind, cx, cy, 34, '#ffffff', col);
       g.fillStyle = '#1f2328'; g.textAlign = 'left'; g.textBaseline = 'middle';
       g.font = JA(14, 900); g.fillText(ja, cx + 24, cy - 8);
@@ -352,7 +358,7 @@ export class FloorGuides {
     // the shops the story sends you to
     for (const sl of LAYOUT.shopSlots) {
       if (sl.level !== s.level) continue;
-      const b = businessBySlot[sl.id]; if (!b || !(b.key === 'tempura_great' || /Mitsubachi/.test(b.en))) continue;
+      const b = businessBySlot[sl.id]; if (!b || !isStory(b)) continue;
       const [px, py] = proj(b.x, b.z);
       if (!inMap(px, py, 4)) continue;
       g.fillStyle = '#d7191f'; g.strokeStyle = '#fff'; g.lineWidth = 2;
@@ -360,8 +366,9 @@ export class FloorGuides {
       const lab = b.ja, ew = b.en.replace('Café ', '');
       g.font = JA(12, 900); const wl = g.measureText(lab).width + 12;
       let bx = px - wl / 2; bx = Math.max(mx + 2, Math.min(mx + mw - wl - 2, bx));
-      g.fillStyle = '#fff'; g.strokeStyle = '#d7191f'; g.lineWidth = 1.5; rr(g, bx, py + 16, wl, 24, 5); g.fill(); g.stroke();
-      g.fillStyle = '#16191d'; g.textAlign = 'center'; g.fillText(lab, bx + wl / 2, py + 24); g.font = EN(8.5, 800); g.fillText(ew, bx + wl / 2, py + 34);
+      const ly = b.key === STAND.key ? py - 42 : py + 16;      // v25: the stand's label sits above its star (the 'you are here' callout is usually below)
+      g.fillStyle = '#fff'; g.strokeStyle = '#d7191f'; g.lineWidth = 1.5; rr(g, bx, ly, wl, 24, 5); g.fill(); g.stroke();
+      g.fillStyle = '#16191d'; g.textAlign = 'center'; g.fillText(lab, bx + wl / 2, ly + 8); g.font = EN(8.5, 800); g.fillText(ew, bx + wl / 2, ly + 18);
     }
     g.restore();
     // north mark

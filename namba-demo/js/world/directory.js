@@ -113,11 +113,37 @@ const NAMES = {
   closed: [['(closed)', '改装中']],
 };
 
+// v25: the speciality coffee stand in the open-air canyon (Parks 2F, layout.js slot parks_cyn01). The ONE place its name lives:
+// the fascia, the order prompt, the phone and the story all read it through the business record (en / ja below).
+export const STAND = { slot: 'parks_cyn01', key: 'canyon_coffee', en: 'STRATA Coffee', ja: 'ストラータ コーヒー' };
+// v25: every invented string of the canyon stand and the four named canyon shopfronts lives here (ONE place): the
+// menu board, the fake-shop name plaques, and the glyph list the font loader needs (see shops.js glyphText).
+export const CANYON = {
+  menu: {
+    hot: [['Espresso', 'エスプレッソ', 400], ['Americano', 'アメリカーノ', 450], ['Latte', 'ラテ', 560], ['Pour-over', 'ハンドドリップ', 600]],
+    iced: [['Iced Coffee', 'アイスコーヒー', 480], ['Iced Latte', 'アイスラテ', 580], ['Cold Brew', '水出しコーヒー', 550], ['Tonic Espresso', 'エスプレッソトニック', 620]],
+    bake: ['Pastries', 'ペストリー', 380],
+  },
+  // nearest-first order is decided by distance in canyon.js; the trade decides the plaque colours
+  shops: [
+    { trade: 'florist', en: 'Komorebi Florist', ja: 'こもれび 花店', bg: '#3f5a3a', fg: '#f4efe2' },
+    { trade: 'ceramics', en: 'Tsuchi Ceramics', ja: '土ものや 陶器', bg: '#5a3a2a', fg: '#f1e3cf' },
+    { trade: 'bakery', en: 'Kogane Bakery', ja: 'パン工房 こがね', bg: '#c9923a', fg: '#2a1a0c' },
+    { trade: 'gear', en: 'Peak Provisions', ja: 'ピーク アウトドア', bg: '#27384a', fg: '#f2f0e6' },
+  ],
+};
+export function canyonText() {
+  const M = CANYON.menu;
+  return [...M.hot, ...M.iced, M.bake].map(r => r[0] + r[1]).join('') + CANYON.shops.map(x => x.en + x.ja).join('') + 'ホットアイス';
+}
+
 // ---- hand-placed businesses (the quest targets and their decoys) ----------
 // rating: out of 5 (phone search shows it). hours: [open, close] in minutes.
 export const FEATURED = {
   link_e03:     { key: 'coffee_great', cat: 'coffeestand', en: 'Wakakusa Coffee Stand', ja: '若草珈琲スタンド', rating: 4.7, reviews: 1284,
                   blurb: 'Tiny standing bar. Single-origin pour-overs, hand-ground. Locals queue before work.', hours: [450, 1140] },
+  [STAND.slot]: { key: STAND.key, cat: 'coffeestand', en: STAND.en, ja: STAND.ja, rating: 4.8, reviews: 536,
+                  blurb: 'Open-air espresso and pour-over bar cut into the canyon wall. Single origins, iced coffee, pastries. Take a stool in the sun.', hours: [420, 1200] },
   city_2nw01:   { key: 'coffee_chain', cat: 'cafe', en: 'Café Mocca Rest', ja: 'カフェ モッカレスト', rating: 3.3, reviews: 912,
                   blurb: 'Chain café by the Nankai gates. Fine. Busy. Fine.', hours: [420, 1320] },
   walk_n05:     { key: 'coffee_kissa', cat: 'kissaten', en: 'Kissa Rondo', ja: '喫茶 ロンド', rating: 4.3, reviews: 655,

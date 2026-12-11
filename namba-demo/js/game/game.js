@@ -495,8 +495,8 @@ export class Game {
   }
   _gateView() {
     const T = this._gateTgt; if (!T) return null;
-    // v22: the run's last tap (Aya has the tickets) is never a low-balance tap: see _tapGate
-    const gt = T.g.gt, last = !!(T.entering && gt.line === 'nankai' && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
+    // v22: the run's last tap (Aya has the tickets) is never a low-balance tap: see _tapGate (v25: a Midosuji gate, or a Nankai one by mistake)
+    const gt = T.g.gt, last = !!(T.entering && (gt.line === 'midosuji' || gt.line === 'nankai') && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
     // v23: after the finished run (free roam) the gates are ordinary gates: the card balance is never a blocker
     const over = !!(this.demo && this.demo.finished);
     const low = T.entering && !last && !over && this.ic.balance < MIN_FARE;
@@ -521,9 +521,9 @@ export class Game {
       if (gt.line === 'nankai' && !this._rapitDone) { fare = FARES.nankai.amount; note = FARES.nankai.note; }
       else if ((gt.line === 'midosuji' || gt.line === 'sennichimae') && this._tapInLine === gt.line) { fare = Math.min(FARES.metro.amount, this.ic.balance); metro = true; }
     }
-    // v22: the run's last act is tapping in at the Nankai gates for the train. Aya has the tickets, so a card the player has
-    // spent down (coffee, snacks) can never refuse that tap and strand a finished run outside the gate.
-    const lastTap = !!(entering && gt.line === 'nankai' && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
+    // v22: the run's last act is tapping in at the gates for the train (v25: the Midosuji gates; the Nankai ones too, so the wrong-line text can come out).
+    // Aya has the tickets, so a card the player has spent down (coffee, snacks) can never refuse that tap and strand a finished run outside the gate.
+    const lastTap = !!(entering && (gt.line === 'midosuji' || gt.line === 'nankai') && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
     if (entering && !again && !lastTap && !(this.demo && this.demo.finished) && this.ic.balance < MIN_FARE) {
       // not enough on the card to get in: the reader refuses it
       this.hud?.ic({ balance: this.ic.balance, ok: false, reason: 'Charge at a machine · チャージしてください' });

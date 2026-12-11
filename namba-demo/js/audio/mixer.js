@@ -287,12 +287,13 @@ export class Emitter {
     this.src = null; this._srcG = null; this.buffer = null;
   }
   // one-shot through this emitter's chain
-  oneShot(buf, { gain = 1, rate = 1, when = null } = {}) {
+  // v25: `offset` (seconds into the buffer) is honoured; before, a caller passing it (trains.js decel whine) had it silently ignored
+  oneShot(buf, { gain = 1, rate = 1, when = null, offset = 0 } = {}) {
     if (!buf) return null;
     const ac = this.ac;
     const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
     const g = ac.createGain(); g.gain.value = gain; s.connect(g); g.connect(this.input);
-    s.start(when ?? ac.currentTime);
+    s.start(when ?? ac.currentTime, Math.max(0, Math.min(offset, buf.duration - 0.01)));
     s.onended = () => { try { s.disconnect(); g.disconnect(); } catch (e) { /* */ } };
     return s;
   }

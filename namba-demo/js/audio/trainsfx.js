@@ -9,6 +9,7 @@
 //   roll(): wheel/rail roar loop; brakeSqueal(); airRelease(); doors().
 // =============================================================================
 import { TAU, rng, Biquad, white, pink, brown, smoothRandom, foldLoop, filt, normalize, addMode, clamp } from './dsp.js?v=91eb6d6';
+import { LINES } from '../world/transit/timetable.js?v=91eb6d6';   // v25: per-line kinematics (vIn, decel, accel, vMax, door times) drive the new whine / door recipes
 
 // speed profile → per-sample motor electrical frequency fm (Hz)
 function inverterTone(sr, dur, fmAt, torqueAt, variant = 0) {
@@ -137,4 +138,169 @@ export function auxHum(sr, seconds = 8) {
   const nz = foldLoop(filt(pink(n + Math.floor(0.3 * sr), r), sr, ['lowpass', 600, 0.6]), sr, n, 0.3);
   for (let i = 0; i < n; i++) out[i] += nz[i] * 0.3;
   return normalize(out, 0.5);
+}
+
+
+// =============================================================================
+// v25 "tw" family (the old recipes above stay untouched: ?oldtrains plays them exactly as before).
+// Why: the old whine was 8 pure sines (75 dB above its surroundings, a real one stands ~21 dB over), identical for every train, with a
+// pitch ramp that ignored the real speed; the squeal was one sine; the doors were 5 hits from one noise stream. These are rendered at
+// 24 kHz (everything here is band-limited under 6.5 kHz) and follow js/world/transit/timetable.js kinematics (LINES).
+// Measurements and the prototype they come from: see the v25 audio report (src/synth2.mjs there).
+// =============================================================================
+const SINT = new Float32Array(4097);
+for (let i = 0; i <= 4096; i++) SINT[i] = Math.sin(TAU * i / 4096);
+function slowRand(n, sr, rate, r) {      // like smoothRandom, linear segments (no per-sample cosine): ~5x cheaper, plenty for wander / shimmer
+  const out = new Float32Array(n), step = Math.max(1, Math.floor(sr / rate));
+  let a = r() * 2 - 1, b = r() * 2 - 1;
+  for (let i = 0; i < n; i++) { const k = i % step; if (k === 0 && i > 0) { a = b; b = r() * 2 - 1; } out[i] = a + (b - a) * (k / step); }
+  return out;
+}
+const sinT = (ph) => { const x = ph * 4096, i = x | 0, f = x - i; return SINT[i] + (SINT[i + 1] - SINT[i]) * f; };   // ph in [0,1)
+
+// speed -> inverter whine. profile { dur, v(t) m/s, tq(t) 0..1 }; fm = v * 70/16.7 as in the old recipe.
+function whine2(sr, { dur, v, tq, seed = 1, carrierScale = 1, cars = 2, level = 0.28, noise = 3 }) {
+  const r = rng(1000 + seed * 17);
+  const n = Math.floor(dur * sr), out = new Float32Array(n);
+  const steps = [[0, 740], [5, 830], [10, 932], [15, 1046], [20, 1175]].map(([a, f]) => [a, f * carrierScale]);
+  const sync = [[26, 15], [40, 9], [56, 5], [70, 3], [85, 1]];
+  const NC = 7;
+  const car = [];
+  for (let c = 0; c < cars; c++) car.push({
+    ph: new Float64Array(NC).map(() => r()), det: 1 + (r() - 0.5) * 0.007,      // random phases, +-0.35 % detune between cars
+    jit: slowRand(n, sr, 4 + r() * 5, r), amp: slowRand(n, sr, 2 + r() * 3, r), path: 0.55 + 0.45 * r(),
+  });
+  const skirt = white(n, r), grit = pink(n, r);
+  const sk = new Biquad('bandpass', 1000, 4, 0, sr), gl = new Biquad('lowpass', 700, 0.7, 0, sr);
+  let fcSm = steps[0][1], glide = 0, prevF = fcSm;
+  const comps = new Float64Array(NC * 2);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, vv = v(t), q = tq(t);
+    if (q <= 0.001) continue;
+    const fm = vv * 70 / 16.7;
+    let fc, asyncMode = true;
+    if (fm < sync[0][0]) { fc = steps[0][1]; for (const [th, f] of steps) if (fm >= th) fc = f; }
+    else { asyncMode = false; let P = 15; for (const [th, p] of sync) if (fm >= th) P = p; fc = P * fm * (P === 1 ? 6 : 1); }
+    if (Math.abs(fc - prevF) > 3) { glide = 0.06 * sr; prevF = fc; }          // a step changes over ~60 ms: the inverter retunes, nothing clicks
+    fcSm += (fc - fcSm) * (glide > 0 ? 1 / Math.max(1, glide--) : 1);
+    if (asyncMode) { comps[0] = fcSm; comps[1] = 0.5; comps[2] = fcSm + 2 * fm; comps[3] = 0.42; comps[4] = fcSm - 2 * fm; comps[5] = 0.42; comps[6] = fcSm + 4 * fm; comps[7] = 0.15; comps[8] = fcSm - 4 * fm; comps[9] = 0.15; comps[10] = 2 * fcSm + fm; comps[11] = 0.2; comps[12] = 6 * fm + 1; comps[13] = 0.14; }
+    else { comps[0] = fcSm; comps[1] = 0.55; comps[2] = fcSm + 2 * fm; comps[3] = 0.25; comps[4] = fcSm - 2 * fm; comps[5] = 0.25; comps[6] = 2 * fcSm; comps[7] = 0.15; comps[8] = 6 * fm + 1; comps[9] = 0.28; comps[10] = 12 * fm + 1; comps[11] = 0.1; comps[12] = 3 * fcSm; comps[13] = 0.06; }
+    let s = 0;
+    for (let c = 0; c < cars; c++) {
+      const C = car[c], jt = 1 + 0.0018 * C.jit[i], sh = 0.7 + 0.3 * C.amp[i];
+      let cs = 0;
+      for (let k = 0; k < NC; k++) {
+        const f = comps[2 * k] * C.det * jt; if (f <= 0 || f > sr * 0.45) continue;
+        let ph = C.ph[k] + f / sr; ph -= Math.floor(ph); C.ph[k] = ph;
+        cs += sinT(ph) * comps[2 * k + 1];
+      }
+      s += cs * sh * C.path;
+    }
+    s /= cars;
+    if ((i & 63) === 0) { sk.set('bandpass', clamp(fcSm, 200, sr * 0.4), 4); gl.set('lowpass', 350 + 20 * fm, 0.7); }
+    const nz = sk.tick(skirt[i]) * 0.9 + gl.tick(grit[i]) * (0.35 + 0.5 * vv / 16.7);
+    out[i] = (s + nz * 0.55 * noise) * q;                                        // tonal lines sit INSIDE noise
+  }
+  filt(out, sr, ['highpass', 130, 0.7], ['peaking', 850, 1.0, 4], ['peaking', 1900, 1.2, 3], ['lowpass', 5200, 0.7]);
+  return normalize(out, level);
+}
+const LKEY = { m: 'midosuji', s: 'sennichimae', n: 'nankai' };
+const LSCALE = { midosuji: 1, sennichimae: 1.04, nankai: 0.88 };      // each line's fleet has its own carrier table
+export const TW_REGEN_CUT = 2.2;                                      // m/s (~8 km/h): below this the electric brake is gone and the air brake takes over
+// decel: t = 0 is the moment speed starts to fall from vIn. Buffer length = vIn / decel.
+export function whineDecel(sr, lk) {
+  const k = LINES[LKEY[lk]].kin, tb = k.vIn / k.decel, tCut = (k.vIn - TW_REGEN_CUT) / k.decel;
+  return whine2(sr, { dur: tb, v: (t) => Math.max(0, k.vIn - k.decel * t), tq: (t) => clamp(t / 0.6, 0, 1) * (t < tCut ? 0.85 : Math.max(0, 1 - (t - tCut) / 0.5)), seed: lk.charCodeAt(0), carrierScale: LSCALE[LKEY[lk]] });
+}
+// accel: t = 0 is the 'departing' state; speed follows timetable.js departSpeed (0.6 s lag, then accel); power is cut at vMax and the whine coasts out
+// over 3 s, so the motor is audible until just before the train leaves view (old: cut at 15.5 s, 13 s before the train is gone).
+export function whineAccel(sr, lk) {
+  const k = LINES[LKEY[lk]].kin, ta = 0.6 + k.vMax / k.accel, dur = ta + 3.4;
+  const v = (t) => (t < 0.6 ? 0 : Math.min(k.vMax, k.accel * (t - 0.6)));
+  const tq = (t) => clamp(t / 0.5, 0, 1) * (1 - 0.35 * clamp(v(t) / k.vMax, 0, 1)) * (t < ta ? 1 : Math.max(0, 1 - (t - ta) / 3));
+  return whine2(sr, { dur, v, tq, seed: lk.charCodeAt(0) + 5, carrierScale: LSCALE[LKEY[lk]] });
+}
+// wheel/rail roar loop (stereo, 8 s like the old one). Body sits at 150-900 Hz (old: 74 % of the energy under 150 Hz, which a phone throws away).
+export function roll2(sr, seconds = 8) {
+  const r = rng(2000 + 13), n = Math.floor(seconds * sr), m = Math.floor(0.5 * sr), N = n + m;
+  const chans = [];
+  for (let c = 0; c < 1; c++) {            // one channel is synthesized; the other is the same loop rotated by 37 % (periodic, so still seamless): half the work
+    const boom = filt(brown(N, r), sr, ['lowpass', 160, 0.7]), mid = filt(pink(N, r), sr, ['bandpass', 240, 0.8]);
+    const roar = filt(pink(N, r), sr, ['bandpass', 520, 0.9]), roar2 = filt(pink(N, r), sr, ['bandpass', 880, 1.1]);
+    const grind = filt(white(N, r), sr, ['bandpass', 1900, 1.3]), hiss = filt(white(N, r), sr, ['highpass', 3500, 0.7]), corr = filt(white(N, r), sr, ['bandpass', 300, 8]);
+    const g1 = slowRand(N, sr, 0.7, r), g2 = slowRand(N, sr, 1.9, r), g3 = slowRand(N, sr, 5, r), g4 = slowRand(N, sr, 0.35, r);
+    const ch = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const bog = 1 + 0.18 * Math.sin(TAU * 3.4 * i / sr + g1[i] * 2);                 // bogies passing: slow irregular beat
+      ch[i] = boom[i] * (0.3 + 0.15 * g4[i]) + mid[i] * 0.9 * (0.7 + 0.3 * g2[i]) + roar[i] * 0.55 * (0.7 + 0.3 * g1[i]) * bog + roar2[i] * 0.35 * (0.7 + 0.3 * g2[i])
+            + grind[i] * 0.16 * (0.5 + 0.5 * g2[i]) + hiss[i] * 0.05 * (0.6 + 0.4 * g3[i]) + corr[i] * 0.9 * Math.max(0, 0.4 + 0.6 * g4[i]);
+    }
+    chans.push(foldLoop(ch, sr, n, 0.5));
+  }
+  { const L = chans[0], sh = Math.floor(0.37 * n), R = new Float32Array(n); for (let i = 0; i < n; i++) R[i] = L[(i + sh) % n]; chans.push(R); }
+  let p = 0; for (const c of chans) for (let i = 0; i < c.length; i++) p = Math.max(p, Math.abs(c[i]));
+  for (const c of chans) for (let i = 0; i < c.length; i++) c[i] *= 0.7 / p;
+  return chans;
+}
+// ONE axle hit; trains.js plays the second axle of the bogie 2.1 m / v later and skips some (welded rail). Body at 90-400 Hz so it survives a phone.
+export function clack2(sr, k = 0) {
+  const r = rng(3000 + k * 31), out = new Float32Array(Math.floor(0.5 * sr));
+  addMode(out, sr, 0, 95 + r() * 35, 0.05 + r() * 0.03, 0.9); addMode(out, sr, 0, 210 + r() * 90, 0.035, 0.6);
+  addMode(out, sr, 0, 420 + r() * 200, 0.012, 0.3); addMode(out, sr, 0, 1200 + r() * 700, 0.006, 0.18); addMode(out, sr, 0, 2600 + r() * 900, 0.003, 0.1);
+  const tick = filt(white(Math.floor(0.03 * sr), r), sr, ['bandpass', 1800 + r() * 1500, 1.4]);
+  for (let i = 0; i < tick.length; i++) out[i] += tick[i] * 0.5 * Math.exp(-i / (0.006 * sr));
+  return normalize(out, 0.7);
+}
+// brake squeal: noise-excited resonators, stick-slip gating, glides down, release clunk at the end. Exactly `dur` long; trains.js starts it `dur` before the stop.
+export function squeal2(sr, dur = 3.2) {
+  const r = rng(4007), n = Math.floor(dur * sr), out = new Float32Array(n);
+  const modes = [[2700 + r() * 900, 90, 1], [4100 + r() * 1100, 70, 0.55], [1650 + r() * 500, 40, 0.35]];
+  const exc = pink(n, r), gate = smoothRandom(n, sr, 9, r), slow = smoothRandom(n, sr, 1.6, r);
+  const bqs = modes.map(([f, q]) => new Biquad('bandpass', f, q, 0, sr));
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, gl = 1 - 0.1 * (t / dur) ** 1.5;
+    const stick = Math.max(0, 0.45 + 0.55 * gate[i]) * (0.55 + 0.45 * slow[i]);
+    const env = Math.min(1, t / 0.5) * (t < dur - 0.35 ? 1 : Math.max(0, (dur - t) / 0.35)) * stick;
+    if ((i & 31) === 0) modes.forEach(([f, q], k) => bqs[k].set('bandpass', f * gl * (1 + 0.01 * slow[i]), q));
+    let s = 0; bqs.forEach((b, k) => { s += b.tick(exc[i] * 14) * modes[k][2]; });
+    out[i] = s * env;
+  }
+  addMode(out, sr, Math.floor((dur - 0.25) * sr), 95, 0.06, 0.18);
+  return normalize(out, 0.55);
+}
+export function air2(sr, seconds = 3.2) {
+  const r = rng(5011), n = Math.floor(seconds * sr), out = new Float32Array(n);
+  const nz = white(n, r), bp = new Biquad('bandpass', 5500, 0.8, 0, sr), hp = new Biquad('highpass', 1200, 0.7, 0, sr), flut = smoothRandom(n, sr, 14, r);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    if ((i & 31) === 0) bp.set('bandpass', 6200 - 2800 * Math.min(1, t / 2.2), 0.8);
+    out[i] = hp.tick(bp.tick(nz[i])) * Math.min(1, t / 0.015) * Math.exp(-t / 0.9) * (0.75 + 0.25 * flut[i]) * 2.4;
+  }
+  for (let k = 0; k < 4; k++) {
+    const s = Math.floor((0.7 + k * 0.45 + r() * 0.3) * sr), d = Math.floor((0.08 + r() * 0.1) * sr);
+    const pf = filt(white(d, r), sr, ['bandpass', 2800 + r() * 2500, 1]);
+    for (let i = 0; i < d && s + i < n; i++) out[s + i] += pf[i] * 0.5 * Math.exp(-i / (0.35 * d)) * Math.pow(0.7, k);
+  }
+  addMode(out, sr, 0, 85 + r() * 25, 0.08, 0.45); addMode(out, sr, Math.floor(0.03 * sr), 210 + r() * 60, 0.03, 0.2);
+  return normalize(out, 0.55);
+}
+// doors: 8 independent doors. `anim` = the visual door animation length (LINES[..].door.openDur / closeDur): every slide starts inside the first
+// third of it and every end-stop thunk lands by its end, so the sound is over when the animation is.
+export function doors2(sr, open, anim) {
+  const r = rng(6000 + (open ? 0 : 1) + Math.round(anim * 10)), seconds = anim + 1.6, n = Math.floor(seconds * sr), out = new Float32Array(n);
+  for (let d = 0; d < 8; d++) {
+    const t0 = anim * (0.08 + 0.3 * r()), travel = Math.max(0.5, anim * (0.88 + 0.12 * r()) - t0), f0 = 500 + r() * 900, g = 0.35 + 0.4 * r();
+    const s0 = Math.floor(t0 * sr), len = Math.floor(travel * sr);
+    const nz = white(len, r), lp = new Biquad('lowpass', f0, 0.7, 0, sr), bp = new Biquad('bandpass', 1700 + r() * 1400, 1.2, 0, sr), rat = smoothRandom(len, sr, 22, r);
+    for (let i = 0; i < len && s0 + i < n; i++) {
+      const u = i / len, mv = Math.sin(Math.PI * Math.pow(u, open ? 0.8 : 1.25));
+      out[s0 + i] += (lp.tick(nz[i]) * 0.8 + bp.tick(nz[i]) * 0.12 * (0.5 + 0.5 * rat[i])) * mv * g * 0.9;
+    }
+    const se = s0 + len, amp = 0.28 + 0.3 * r();
+    addMode(out, sr, se, (open ? 120 : 95) + r() * 90, 0.045 + r() * 0.03, amp); addMode(out, sr, se, 620 + r() * 500, 0.012, amp * 0.4);
+    if (!open) addMode(out, sr, se + Math.floor(0.045 * sr), 240 + r() * 120, 0.03, amp * 0.5);
+    const hs = filt(white(Math.floor(0.22 * sr), r), sr, ['highpass', 2200 + r() * 800, 0.7]);
+    for (let i = 0; i < hs.length && s0 + i < n; i++) out[s0 + i] += hs[i] * 0.12 * Math.exp(-i / (0.07 * sr));
+  }
+  return normalize(out, 0.6);
 }

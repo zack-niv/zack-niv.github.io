@@ -5,8 +5,8 @@
 //   t1 / t2 = the two legs' durations in whole TENTHS of a second (rounded once, when each leg ends: every consumer uses these integers).
 //   leg 1 LUNCH  from Aya's "meet me" text: a seats clock counts down (DEMO.seatsS). Reaching her in time = seats made;
 //                late = seats gone, the run continues (no fail state here).
-//   leg 2 TRAIN  after the lunch beat: a train clock counts down (DEMO.trainS). Finish = tapping through a Nankai ticket
-//                gate. Optional: iced coffees from one café (DEMO.coffeeSlot) for bonus points. Clock at zero = train missed.
+//   leg 2 TRAIN  after the lunch beat: a train clock counts down (DEMO.trainS). Finish = tapping in at a Midosuji ticket
+//                gate (v25; v22-v24: a Nankai gate). Optional: iced coffees from one stand / café (DEMO.coffeeSlot) for bonus points. Clock at zero = train missed.
 // The mission object lives on demo.mission (also game.mission / story.mission — the same object, mutated in place):
 //   { leg: 0|1|2|3, seats: {limit, seconds, made, left}, train: {limit, seconds, made, left}, coffee, hints,
 //     seconds, t1, t2, liveScore, score, tier, lines }

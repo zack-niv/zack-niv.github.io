@@ -29,7 +29,7 @@ import { GeoBatch } from '../render/geobatch.js?v=91eb6d6';
 import { CELL } from './world.js?v=91eb6d6';
 import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from './layout.js?v=91eb6d6';
 import { rng, hash } from '../core/rng.js?v=91eb6d6';
-import { businessBySlot } from './directory.js?v=91eb6d6';
+import { businessBySlot, STAND } from './directory.js?v=91eb6d6';
 import { LINES, DESTINATIONS, EXIT_INFO, FACILITIES, FACILITY_INFO, PLATFORM_BOARDS, NANKAI_TRACKS, ZONE_OPERATOR, walkStreet } from '../ui/phone/places.js?v=91eb6d6';
 import { computeDirections, STRIDE } from '../ui/phone/routes.js?v=91eb6d6';
 import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=91eb6d6';
@@ -41,6 +41,13 @@ const CHUNK = 48;
 const qpx = (px) => px > 14 ? Math.round(px / 2) * 2 : Math.max(6, Math.round(px));
 const JA = (px, w = 700) => `${w} ${qpx(px)}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif`;
 const EN = (px, w = 600) => `${w} ${qpx(px)}px Inter, "Helvetica Neue", Arial, "Noto Sans JP", sans-serif`;
+// v25 READABLE SIGNS. A destination block is two rows, Japanese over English, each as tall as TY.* of the sign height H. From the
+// cap height 0.727 em of the Inter face: 0.40 H em -> cap 0.29 H, which on a way sign 1.1 m tall is 0.32 m = 10 render px from 12 m
+// on a phone at dynamic resolution 0.8 (focal length 378 px); on a 0.62 m hanging sign it is 10 px from 7 m. The old rows were 0.36 H Japanese /
+// 0.20 H English (the English a smudge on anything under 1 m). Column wraps keep the old proportions (they are ambient, read from 3 m).
+const TY = { ja: 0.40, en: 0.40, jaY: 0.265, enY: 0.725 };
+const TY_OLD = { ja: 0.36, en: 0.20, jaY: 0.38, enY: 0.76 };
+const SECOND_K = 0.72, MIN_K = 0.58;     // secondary blocks on a sign are drawn at this fraction of the primary block (uniform scale)
 const _mcache = new Map();
 function measW(g, text) {
   const k = g.font + '|' + text;
@@ -48,6 +55,10 @@ function measW(g, text) {
   if (w === undefined) { w = g.measureText(text).width; _mcache.set(k, w); }
   return w;
 }
+
+const LOWER_KINDS = new Set(['floor', 'facility', 'toilet', 'locker', 'taxi', 'exit', 'platform', 'trip']);
+// v25: the maker's mark on the back of a sign that has nothing to say that way (never a blank slab)
+const WORDMARK = { parks: ['なんばパークス', 'Namba Parks'], metro: ['大阪メトロ', 'Osaka Metro'], nankai: ['南海電鉄', 'Nankai Electric Railway'], city: ['なんばCITY', 'Namba CITY'], walk: ['なんばウォーク', 'NAMBAWALK'], taka: ['高島屋', 'Takashimaya'] };
 
 // Operator sign families (different companies, different styles).
 const STYLES = {
@@ -93,7 +104,10 @@ const MANUAL_DESTS = [
   // the same gate seen from the free side (the nav field of the platform side does not enter through a gate)
   { id: 'nkgate', kind: 'floor', ja: '南海線 中央改札口', en: 'Nankai Line · Central Gate', manual: true, tier: 1, ops: ['nankai'], level: '3F', lvlTarget: '3F', goals: [['3F', -42, -70], ['3F', -30, -70], ['3F', -16, -70], ['3F', 0, -70], ['3F', 8, -70]] },
   Object.assign({ id: 'daik', kind: 'shop', manual: true, tier: 1, ops: ['parks'], level: '6F' }, _bz('parks_6Fdw03') || { ja: '天ぷら 大吉', en: 'Tempura Daikichi', goals: [['6F', -4.8, 310]] }),
-  Object.assign({ id: 'mitsu', kind: 'shop', manual: true, escVia: true, escZones: ['city'], tier: 1, ops: ['city'], level: '1F' }, _bz('city_1e12') || { ja: 'カフェ', en: 'Café Mitsubachi', goals: [['1F', 3.8, 111]] }),
+  // v25: the coffee stand of the story (STRATA Coffee, slot parks_cyn01 in the open-air canyon on Parks 2F) and the canyon itself. The
+  // route passes the Parks escalator cascade: `escVia` puts the stand first on the Parks escalator signs whose ride it leads down.
+  Object.assign({ id: 'strata', kind: 'shop', manual: true, escVia: true, escZones: ['parks'], tier: 1, ops: ['parks'], level: '2F', lvlTarget: '2F' }, _bz(STAND.slot) || { ja: STAND.ja, en: STAND.en, goals: [['2F', 33, 226]] }),
+  { id: 'canyon', kind: 'area', manual: true, tier: 1, ops: ['parks'], level: '2F', lvlTarget: '2F', ja: 'キャニオン（屋外）', en: 'Canyon · outdoors', goals: [['2F', 33, 222]] },
 ];
 // the list: platform signs are generated (all four islands); the rest are placed by hand. n = the direction the face-1 reader
 // comes from (the sign's normal points at the reader): (0,1) = read walking north (-z), (0,-1) south, (-1,0) east, (1,0) west.
@@ -101,34 +115,53 @@ const MANUAL_DESTS = [
 const _NKG = ['nankai', { ja: '南海線 中央改札口', en: 'Nankai Line · Central Gate', key: 'gate', kind: 'floor' }];
 const _plat = [];
 for (const xc of [-42.5, -25.5, -8.5, 8.5]) for (const z of [60, 46, 12, -2, -14, -32, -44]) {
-  _plat.push({ level: '3F', x: xc, z, nx: 0, nz: 1, op: 'nankai', h: 0.9, maxW: 5.6, dests: ['gatex'], note: { ja: '出口は反対方向', en: 'Exit: the other way' }, lm: 'the exit sign' });
+  _plat.push({ level: '3F', x: xc, z, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 5.6, dests: ['gatex'], note: { ja: '出口は反対方向', en: 'Exit: the other way' }, lm: 'the exit sign' });
 }
 // at the train doors: a sign over the platform edge facing across the platform ("← 出口 Exit"), read by whoever steps out
 // of a train on either side (face 1 reads east-looking passengers, the back face west-looking ones)
-for (const xc of [-42.5, -25.5, -8.5, 8.5]) _plat.push({ level: '3F', x: xc + 2.7, z: 22, nx: -1, nz: 0, op: 'nankai', h: 0.8, maxW: 4.2, dests: ['gatex'], back: ['gatex'], lm: 'the exit sign' });
+for (const xc of [-42.5, -25.5, -8.5, 8.5]) _plat.push({ level: '3F', x: xc + 2.7, z: 22, nx: -1, nz: 0, op: 'nankai', h: 0.9, maxW: 4.6, dests: ['gatex'], back: ['gatex'], lm: 'the exit sign' });
 const _corr = [];
-for (const z of [-34, -4, 26, 56, 86, 116, 146, 176, 198]) {
-  _corr.push({ level: '2F', x: 0, z, nx: 0, nz: -1, op: 'metro', h: 1.05, maxW: 6.8, dests: z >= 150 ? ['parks', 'dining'] : ['parks'], back: [_NKG], lm: 'the overhead signs' });
+for (const z of [-34, -5, 24, 53, 82, 111, 140, 169, 198]) {      // v25: 29 m apart (was 30), so the route never goes 30 m without a sign
+  // v25: 1.05 -> 1.3 m tall; the back face (read walking north) leads with the Midosuji Line (leg 2: Parks -> Namba CITY -> the subway)
+  _corr.push({ level: '2F', x: 0, z, nx: 0, nz: -1, op: 'metro', h: 1.3, maxW: 6.8, dests: z >= 150 ? ['parks', 'dining'] : ['parks'], back: ['midosuji', _NKG], lm: 'the overhead signs' });
 }
 const WAY_SIGNS = [
   ..._plat, ..._corr,
   // 3F concourse after the Central Gate: towards the escalator down (and the way back to the gate)
-  { level: '3F', x: -9, z: -75, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['city', 'parks', 'takashimaya', 'midosuji', 'sennichimae'], back: [_NKG], lm: 'the big overhead sign' },
-  { level: '3F', x: 2.5, z: -80.8, nx: -1, nz: 0, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['city', 'parks', 'takashimaya'], back: [_NKG], lm: 'the big overhead sign' },
-  { level: '3F', x: 10, z: -77.5, nx: 0, nz: -1, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['city', 'parks', 'takashimaya'], lm: 'the big overhead sign' },
+  { level: '3F', x: -9, z: -75, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['parks', 'city', 'takashimaya', 'midosuji', 'sennichimae'], back: [_NKG], lm: 'the big overhead sign' },
+  // v25: the Central Gate gap (leg 1): one sign over the walkway between the islands before the gate, one past the gate on the line to the escalator
+  { level: '3F', x: -8.5, z: -56, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 5.6, dests: ['gatex'], lm: 'the exit sign' },
+  { level: '3F', x: -2, z: -71, nx: 0, nz: 1, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['parks', 'city', 'takashimaya', 'midosuji'], back: [_NKG], lm: 'the big overhead sign' },
+  { level: '3F', x: 2.5, z: -80.8, nx: -1, nz: 0, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['parks', 'city', 'takashimaya'], back: [_NKG], lm: 'the big overhead sign' },
+  { level: '3F', x: 10, z: -77.5, nx: 0, nz: -1, op: 'nankai', h: 1.1, maxW: 6.8, dests: ['parks', 'city', 'takashimaya'], lm: 'the big overhead sign' },
   // Nankai 2F hall: towards the corridor
-  { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, op: 'metro', h: 1.1, maxW: 6.8, dests: ['city', 'parks', 'takashimaya'], back: [_NKG], lm: 'the big overhead sign' },
+  { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, op: 'metro', h: 1.3, maxW: 6.8, dests: ['parks', 'city', 'takashimaya'], back: [_NKG], lm: 'the big overhead sign' },
   // Parks: 2F entrance approach, landings (up signs read walking south->north, down signs the other way), 6F arrival
-  { level: '2F', x: -3, z: 214, nx: 0, nz: -1, op: 'parks', h: 0.85, maxW: 4.4, dests: ['dining', 'parks'], back: [_NKG, 'city'], lm: 'the Parks sign' },
-  { level: '3F', x: -3, z: 241.5, nx: 0, nz: -1, op: 'parks', h: 0.85, maxW: 3.8, dests: ['dining'], lm: 'the restaurants sign' },
-  { level: '4F', x: -3, z: 259.5, nx: 0, nz: -1, op: 'parks', h: 0.85, maxW: 3.8, dests: ['dining'], lm: 'the restaurants sign' },
-  { level: '5F', x: -3, z: 277.5, nx: 0, nz: -1, op: 'parks', h: 0.85, maxW: 3.8, dests: ['dining'], lm: 'the restaurants sign' },
-  { level: '3F', x: -1, z: 237.5, nx: 0, nz: 1, op: 'parks', h: 0.85, maxW: 3.8, dests: [_NKG, 'city'], lm: 'the Nankai sign' },
-  { level: '4F', x: -1, z: 255.5, nx: 0, nz: 1, op: 'parks', h: 0.85, maxW: 3.8, dests: [_NKG, 'city'], lm: 'the Nankai sign' },
-  { level: '5F', x: -1, z: 273.5, nx: 0, nz: 1, op: 'parks', h: 0.85, maxW: 3.8, dests: [_NKG, 'city'], lm: 'the Nankai sign' },
-  { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 0.85, maxW: 4.4, dests: [_NKG, 'city'], lm: 'the Nankai sign' },
-  { level: '6F', x: -1, z: 296, nx: 0, nz: -1, op: 'parks', h: 0.95, maxW: 6.8, dests: ['daik', 'toilet'], lm: 'the restaurant sign' },
-  { level: '6F', x: -3, z: 304, nx: 0, nz: -1, op: 'parks', h: 0.95, maxW: 4.6, dests: ['daik'], back: [_NKG], lm: 'the restaurant sign' },
+  { level: '2F', x: -3, z: 214, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['dining', 'parks'], back: ['strata', 'midosuji', 'canyon', _NKG], lm: 'the Parks sign' },
+  // v25 leg 2: the Parks hall (canyon mouth to the bridge) and the canyon posts
+  // (the stand is on the canyon's east wall, z 247..257; the way in is the canyon-view passage on 2F at z 236..242 and the way out of it the same)
+  { level: '2F', x: 2, z: 229.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.6, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the coffee sign' },
+  { level: '2F', x: 14, z: 239, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the passage sign' },
+  { level: '2F', x: 31, z: 244.5, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the canyon post' },
+  // the way back crosses the canyon floor diagonally to its north end and the hall (z 204..214): one post at each end of the diagonal, one in the hall
+  { level: '2F', x: 27, z: 223, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['strata', 'canyon'], lm: 'the canyon post' },
+  { level: '2F', x: 12, z: 209, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 7, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the hall sign' },
+  { level: '3F', x: -3, z: 241.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
+  { level: '4F', x: -3, z: 259.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
+  { level: '5F', x: -3, z: 277.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
+  { level: '3F', x: -1, z: 237.5, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
+  { level: '4F', x: -1, z: 255.5, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
+  { level: '5F', x: -1, z: 273.5, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
+  { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
+  { level: '6F', x: -1, z: 296, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.8, dests: ['daik', 'toilet'], back: ['strata', 'canyon'], lm: 'the restaurant sign' },
+  { level: '6F', x: -3, z: 304, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['daik'], back: ['strata', 'canyon', _NKG], lm: 'the restaurant sign' },
+  // v25 leg 2, part two: B1 from the escalator foot to the Midosuji south gate (the 1F / 2F signs are the existing ones plus the corridor signs above)
+  { level: 'B1', x: -12, z: -50, nx: 0, nz: 1, op: 'metro', h: 1.2, maxW: 6.8, dests: ['midosuji', 'sennichimae'], back: ['city'], lm: 'the Midosuji sign' },
+  { level: 'B1', x: 0, z: 8, nx: 0, nz: 1, op: 'city', h: 1.1, maxW: 6.8, dests: ['midosuji', 'sennichimae'], lm: 'the Midosuji sign' },
+  { level: 'B1', x: -46, z: -53, nx: 1, nz: 0, op: 'metro', h: 0.7, maxW: 6.8, dests: ['midosuji', 'sennichimae'], lm: 'the passage sign' },
+  { level: 'B1', x: -72, z: -53, nx: 1, nz: 0, op: 'metro', h: 0.7, maxW: 6.8, dests: ['midosuji', 'sennichimae'], lm: 'the passage sign' },
+  { level: 'B1', x: -91, z: -54, nx: 1, nz: 0, op: 'metro', h: 0.7, maxW: 6.8, dests: ['midosuji', 'sennichimae', 'yotsubashi'], lm: 'the passage sign' },
+  { level: 'B1', x: -106, z: -67, nx: 0, nz: 1, op: 'metro', h: 1.1, maxW: 6.8, dests: ['midosuji', 'sennichimae'], lm: 'the gate sign' },
 ];
 
 const PRIORITY = { gate: 10, esc: 8, exitHang: 7, end: 5, side: 4, hall: 3, interval: 2, column: 1 };
@@ -167,19 +200,21 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() =
 // Atlas: shelf-packed canvas pages
 // ---------------------------------------------------------------------------
 class Atlas {
-  constructor(size) { this.size = size; this.pages = []; }
+  // v25: `later` = the size of the pages after the second (the third page of the sign atlas is a 1536 px page, not 2048)
+  constructor(size, later) { this.size = size; this.later = later || size; this.pages = []; }
   _page() {
-    const c = lcanvas(this.size, this.size, 'sign');     // v11.1: fewer real px on mobile (drawing space unchanged)
+    const size = this.pages.length < 2 ? this.size : this.later;
+    const c = lcanvas(size, size, 'sign');     // v11.1: fewer real px on mobile (drawing space unchanged)
     const g = c.getContext('2d');
-    const p = { canvas: c, g, shelves: [], top: 0 };
+    const p = { canvas: c, g, shelves: [], top: 0, size };
     this.pages.push(p); return p;
   }
   alloc(w, h) {
     w = Math.ceil(w) + 4; h = Math.ceil(h) + 4;
     if (w > this.size) w = this.size;
     for (const p of this.pages) {
-      for (const s of p.shelves) if (h <= s.h && s.h <= h * 1.35 && s.x + w <= this.size) { const r = { page: p, x: s.x + 2, y: s.y + 2, w: w - 4, h: h - 4 }; s.x += w; return r; }
-      if (p.top + h <= this.size) { const s = { y: p.top, h, x: w }; p.shelves.push(s); p.top += h; return { page: p, x: 2, y: s.y + 2, w: w - 4, h: h - 4 }; }
+      for (const s of p.shelves) if (h <= s.h && s.h <= h * 1.35 && s.x + w <= p.size) { const r = { page: p, x: s.x + 2, y: s.y + 2, w: w - 4, h: h - 4 }; s.x += w; return r; }
+      if (p.top + h <= p.size) { const s = { y: p.top, h, x: w }; p.shelves.push(s); p.top += h; return { page: p, x: 2, y: s.y + 2, w: w - 4, h: h - 4 }; }
     }
     const p = this._page();
     const s = { y: 0, h, x: w }; p.shelves.push(s); p.top = h;
@@ -283,7 +318,7 @@ export class Signage {
   async init() {
     const { world, params } = this.ctx;
     this.lowQ = (this.ctx.engine && this.ctx.engine.qualityName === 'low');
-    this.PPM = this.lowQ ? 96 : 136;      // pixels per metre on sign faces
+    this.PPM = this.lowQ ? 92 : 136;      // pixels per metre on sign faces
     this.GPPM = this.lowQ ? 170 : 260;    // legacy floor guide boards (NAMBAWALK, Metro, Takashimaya); v23: 170 so 12 fit one 1024 page on phones
     // v23: the floor guide boards of Namba CITY / Namba Parks / Nankai live in world/floorguide.js (shared textures, own atlas)
     this.fg = new FloorGuides(this, { Atlas, JA, EN, measW, fitFont, picto, rr, drawArrow, lcanvas });
@@ -342,7 +377,7 @@ export class Signage {
     const L = LAYOUT;
     const R = rng(hash('signage'));
     const cand = [];
-    const hang = (o) => cand.push(Object.assign({ kind: 'hang', h: 0.42 }, o));
+    const hang = (o) => cand.push(Object.assign({ kind: 'hang', h: 0.62 }, o));      // v25: 0.42 -> 0.62 so the English row is readable from 7 m
 
     // ---- A. openings between non-room spaces -------------------------------
     const open = new Map();
@@ -442,13 +477,13 @@ export class Signage {
         const x = cxm + E.dx * 1.4, z = czm + E.dz * 1.4;
         if (!isOpenCell(world, lv, x, z)) continue;
         const bw = r.axis === 'z' ? x1 - x0 : z1 - z0;
-        cand.push({ kind: 'esc', h: 0.42, level: lv, x, z, nx: E.dx, nz: E.dz, cat: 'esc', major: true, bank: bk, rampIds: rs.map(q => L.ramps.indexOf(q)), end, maxW: Math.min(6.5, bw + 1.2), mouth: [cxm, czm] });
+        cand.push({ kind: 'esc', h: 0.62, level: lv, x, z, nx: E.dx, nz: E.dz, cat: 'esc', major: true, bank: bk, rampIds: rs.map(q => L.ramps.indexOf(q)), end, maxW: Math.min(6.5, bw + 1.2), mouth: [cxm, czm] });
       }
     }
     // ---- D. gates -----------------------------------------------------------
     for (const gt of L.gates) {
       const x = gt.axis === 'x' ? (gt.from + gt.to) / 2 : gt.at, z = gt.axis === 'x' ? gt.at : (gt.from + gt.to) / 2;
-      cand.push({ kind: 'gate', h: 0.78, level: gt.level, x, z, nx: gt.axis === 'x' ? 0 : 1, nz: gt.axis === 'x' ? 1 : 0, cat: 'gate', major: true, gate: gt, maxW: Math.min(9, (gt.to - gt.from) * 0.55) });
+      cand.push({ kind: 'gate', h: 1.05, level: gt.level, x, z, nx: gt.axis === 'x' ? 0 : 1, nz: gt.axis === 'x' ? 1 : 0, cat: 'gate', major: true, gate: gt, maxW: Math.min(9, (gt.to - gt.from) * 0.55) });
     }
     // ---- E. exits: yellow hanging sign before the stairs; street box on top --
     for (const ex of L.exits) {
@@ -494,10 +529,12 @@ export class Signage {
       const above = LEVEL_ORDER[LEVEL_ORDER.indexOf(c.level) + 1];
       const ga = above && world.grids[above];
       if (ga) { const t = ga.typeAt(c.x, c.z); if (t === CELL.VOID || t === CELL.RAMP) c.ceil = Math.min(4.6, LEVELS[above].y - LEVELS[c.level].y - 0.3); }
+      // v25: the board is as tall as the ceiling allows (its lower edge stays above 2.1 m), never below the old 0.42 m
+      const hMaxC = c.ceil - 0.12 - 2.1 - 0.08;
+      if (c.h > hMaxC) c.h = Math.max(0.42, hMaxC);
       const hTot = c.h + 0.08;
       c.yc = Math.min(2.62 + c.h / 2 - 0.21, c.ceil - 0.12 - hTot / 2);
-      if (c.yc - hTot / 2 < 2.08) { if (c.h > 0.5) { c.h = 0.42; c.yc = Math.min(2.62, c.ceil - 0.12 - 0.25); } }
-      if (c.yc - (c.h + 0.08) / 2 < 2.0) continue;
+      if (c.yc - hTot / 2 < 2.0) continue;
       this._add(c);
     }
 
@@ -538,17 +575,20 @@ export class Signage {
     if (typeof location !== 'undefined' && /[?&]nowayfind/.test(location.search)) return;
     const world = this.ctx.world, placed = [];
     for (const w of WAY_SIGNS) {
-      const ceil = this._ceilAt(w.level, w.x, w.z);
-      if (ceil == null || !isOpenCell(world, w.level, w.x, w.z)) { console.warn('[signage] way sign not placed', w.level, w.x, w.z); continue; }
-      const h = w.h || 0.8, hTot = h + 0.08;
-      const yc = ceil >= 6 ? 3.15 : Math.min(2.62 + h / 2 - 0.21, ceil - 0.12 - hTot / 2);
+      const ceil = w.post ? 99 : this._ceilAt(w.level, w.x, w.z);
+      if (ceil == null || (!w.post && !isOpenCell(world, w.level, w.x, w.z)) || (w.post && !world.isWalkable(w.level, w.x, w.z))) { console.warn('[signage] way sign not placed', w.level, w.x, w.z); continue; }
+      // v25: as tall as the ceiling allows (lower edge above 2.1 m); a post sign (outdoors) stands on two poles at a fixed height
+      const h = Math.min(w.h || 0.8, ceil >= 6 ? 1.7 : ceil - 0.12 - 2.1 - 0.08), hTot = h + 0.08;
+      const yc = w.post ? 2.55 : ceil >= 6 ? 3.15 : Math.min(2.62 + h / 2 - 0.21, ceil - 0.12 - hTot / 2);
       let top = ceil;
       const above = LEVEL_ORDER[LEVEL_ORDER.indexOf(w.level) + 1], ga = above && world.grids[above];
       if (ga) { const t = ga.typeAt(w.x, w.z); if (t === CELL.VOID || t === CELL.RAMP) top = Math.min(4.6, LEVELS[above].y - LEVELS[w.level].y - 0.3); }
-      const [a, b] = this._span(w.level, w.x, w.z, w.nz, -w.nx, 10);
+      const [a, b] = w.post ? [4, 4] : this._span(w.level, w.x, w.z, w.nz, -w.nx, 10);
       const maxW = Math.min(w.maxW || 6.5, a + b - 0.8);
       if (maxW < 1.6) { console.warn('[signage] way sign too narrow', w.level, w.x, w.z); continue; }
-      placed.push(this._add(Object.assign({ kind: 'way', cat: 'way', major: true }, w, { h, yc, ceil: top, maxW })));
+      const ws = this._add(Object.assign({ kind: 'way', cat: 'way', major: true }, w, { h, yc, ceil: top, maxW }));
+      placed.push(ws);
+      if (w.post) for (const o of [-0.4, 0.4]) world.addBox(w.level, w.x + w.nz * maxW * o, w.z - w.nx * maxW * o, 0.08, 0.08, 0);
     }
     this.signs = this.signs.filter(q => !(q.kind === 'hang' && placed.some(wy => wy.level === q.level && Math.hypot(wy.x - q.x, wy.z - q.z) < 7)));
   }
@@ -816,6 +856,7 @@ export class Signage {
           if (d.kind === 'facility' && r.dist > 110) continue;
           let score = (d.tier === 1 ? 3 : d.tier === 2 ? 2 : 1.5) + (d.ops.includes(s.op) ? 1.3 : 0) - r.dist / 450 + R() * 0.7;
           if (d.kind === 'facility') score -= 0.8;
+          if (d.id === 'midosuji') score += 1.2;      // v25: the story ends at the Midosuji gates: the line leads where it competes (hanging signs keep one or two destinations now)
           if (d.offmap && !s.major) score -= 0.6;
           // level change soon on this route?
           let lvl = null;
@@ -844,6 +885,19 @@ export class Signage {
         const lvl = r.ramp >= 0 && r.rampAt < (s.lvlWithin || 45) ? { dir: r.dir, label: d.lvlTarget || LEVEL_ORDER[r.toLevel] } : null;
         cands.push({ d, r, ang, lvl, score: 20 - cands.length });
       }
+      // v25: a face with nothing listed (or nothing ahead of the reader) reads the route destinations that ARE ahead of it from here
+      // (true first bearing of the nav route, as the listed ones); still none = the finished back (wordmark) drawn by _drawBack
+      if (!cands.length) {
+        for (const id of [...new Set(['strata', 'midosuji', 'canyon', ...(s.dests || []), 'parks', 'city', 'gatex'])]) {
+          const di = this._dests.findIndex(d => d.id === id); if (di < 0) continue;
+          const r = this._r(fi, di); if (!r) continue;
+          const ang = this._bearing(face, r); if (ang === null) continue;
+          const d = D[di];
+          cands.push({ d, r, ang, lvl: r.ramp >= 0 && r.rampAt < (s.lvlWithin || 45) ? { dir: r.dir, label: d.lvlTarget || LEVEL_ORDER[r.toLevel] } : null, score: 10 - cands.length });
+          if (cands.length >= 2) break;
+        }
+        if (cands.length) s.backFill = (s.backFill || 0) + 1;
+      }
       s.faces.push({ side: k === 0 ? 1 : -1, fi, cands, note: k === 0 ? null : s.note, sideIdx: k });
     }
   }
@@ -855,17 +909,18 @@ export class Signage {
     }
     if (!blocks.length && f.note) blocks.push({ type: 'note', ja: f.note.ja, en: f.note.en, label: f.note.ja, ang: null, score: 1 });
     // destinations that share an arrow and a level tag stack in ONE block ("▼2F  なんばCITY / なんばパークス / 高島屋"), as real signs do
-    const stacked = [];
-    for (const b of blocks) {
+    // v25: the FIRST listed destination (the route's) is its own block, drawn big; the rest of that arrow stack beside it
+    const stacked = [], prim = blocks.shift(), rest = blocks.slice();
+    for (const b of rest) {
       const k = b.type === 'dir' ? b.ang + '|' + (b.lvl ? b.lvl.dir + b.lvl.label : '') : null;
       const m = k && stacked.find(q => q.k === k);
-      if (m) { m.b.items.push(b.d); m.b.score = Math.max(m.b.score, b.score); } else { if (k && blocks.some(o => o !== b && o.type === 'dir' && o.ang + '|' + (o.lvl ? o.lvl.dir + o.lvl.label : '') === k)) { b.type = 'list'; b.items = [b.d]; b.label = 'list'; stacked.push({ k, b }); } }
+      if (m) { m.b.items.push(b.d); m.b.score = Math.max(m.b.score, b.score); } else { if (k && rest.some(o => o !== b && o.type === 'dir' && o.ang + '|' + (o.lvl ? o.lvl.dir + o.lvl.label : '') === k)) { b.type = 'list'; b.items = [b.d]; b.label = 'list'; stacked.push({ k, b }); } }
     }
-    const merged = blocks.filter(b => !(b.type === 'dir' && stacked.some(q => q.k === b.ang + '|' + (b.lvl ? b.lvl.dir + b.lvl.label : ''))));
-    blocks.length = 0; blocks.push(...merged);
-    for (const b of blocks) b.w = this._measureBlock(g, b, H, st);
-    blocks.sort((a, b) => b.score - a.score);
-    while (blocks.length > 1 && blocks.reduce((a, b) => a + b.w, 0) > maxPx) blocks.pop();
+    const merged = rest.filter(b => !(b.type === 'dir' && stacked.some(q => q.k === b.ang + '|' + (b.lvl ? b.lvl.dir + b.lvl.label : ''))));
+    blocks.length = 0; if (prim) blocks.push(prim); blocks.push(...merged);
+    const ty = this._ty(s);
+    for (const b of blocks) b.w = this._measureBlock(g, b, H, st, ty);
+    this._fitBlocks(blocks, maxPx, st.accentPos === 'left' ? H * 1.25 : 0);
     const key = b => (b.ang < 0 ? 0 : !b.ang ? 1 : 2) * 10 + (b.ang < 0 ? b.ang / 90 : -b.ang / 90);
     blocks.sort((a, b) => key(a) - key(b));
     return blocks;
@@ -873,8 +928,8 @@ export class Signage {
 
   // Turn candidates into drawable blocks, fitting the sign width.
   _blocks(s, face, maxPx, g) {
-    const H = (s.kind === 'gate' ? s.h * 0.48 - 0.01 : s.h) * this.PPM;
-    const maxDir = s.kind === 'gate' ? 3 : s.major ? 4 : 2;
+    const H = (s.kind === 'gate' ? s.h * 0.30 - 0.01 : s.h) * this.PPM;
+    const maxDir = s.kind === 'gate' ? 3 : s.kind === 'hang' || s.kind === 'esc' ? 2 : s.major ? 4 : 2;      // v25: two destinations on a hanging sign (the route's and one more)
     const blocks = [];
     let nDir = 0, nFac = 0;
     const exitGroups = new Map();
@@ -899,49 +954,69 @@ export class Signage {
       blocks.push(e);
     }
     // measure
-    const st = STYLES[s.op] || STYLES.metro;
-    for (const b of blocks) b.w = this._measureBlock(g, b, H, st);
-    blocks.sort((a, b) => b.score - a.score);
-    const total = () => blocks.reduce((a, b) => a + b.w, 0) + (st.accentPos === 'left' ? H * 1.25 : 0);
-    while (blocks.length > 1 && total() > maxPx) blocks.pop();
+    const st = STYLES[s.op] || STYLES.metro, ty = this._ty(s);
+    for (const b of blocks) b.w = this._measureBlock(g, b, H, st, ty);
+    this._fitBlocks(blocks, maxPx, st.accentPos === 'left' ? H * 1.25 : 0);
     // order: left-pointing, ahead, right-pointing
     const key = b => (b.ang < 0 ? 0 : b.ang === 0 ? 1 : 2) * 10 + (b.ang < 0 ? b.ang / 90 : -b.ang / 90) + (b.type === 'exit' ? (b.ang <= 0 ? -5 : 5) : 0);
     blocks.sort((a, b) => key(a) - key(b));
     return blocks;
   }
 
-  _measureBlock(g, b, H, st) {
-    const pad = H * 0.22, arrow = H * 0.78, lvl = b.lvl ? H * 0.72 : 0;
+  _ty(s) { return s && s.kind === 'column' ? TY_OLD : TY; }
+  _measureBlock(g, b, H, st, ty = TY) {
+    const pad = H * 0.22, arrow = H * 0.78, lvl = b.lvl ? H * 0.9 : 0;
     if (b.type === 'exit') {
       g.font = EN(H * 0.62, 800); const nw = measW(g, b.label);
-      g.font = JA(H * 0.32, 900); const jw = measW(g, '出口');
-      return pad * 2 + arrow + lvl + H * 0.12 + jw + H * 0.14 + nw + pad * 0.5;
+      g.font = JA(H * ty.ja * 0.85, 900); const jw = measW(g, '出口');
+      g.font = EN(H * ty.en * 0.8, 800); const ew = measW(g, 'Exit');
+      return pad * 2 + arrow + lvl + H * 0.12 + Math.max(jw, ew) + H * 0.14 + nw + pad * 0.5;
     }
     if (b.type === 'gatex') {
-      g.font = JA(H * 0.34, 900); const jw = measW(g, b.d.ja); g.font = EN(H * 0.22, 700); const ew = measW(g, b.d.en);
+      g.font = JA(H * 0.36, 900); const jw = measW(g, b.d.ja); g.font = EN(H * ty.en * 0.85, 800); const ew = measW(g, b.d.en);
       return pad * 2 + arrow + lvl + H * 0.7 + Math.max(jw, ew) + pad * 0.5;
     }
     if (b.type === 'list') {
-      const n = b.items.length, jp = Math.min(H * 0.36, H / n * 0.6); let mw = 0;
-      for (const d of b.items) { g.font = JA(jp, 700); const jw = measW(g, this._ja(d)); g.font = EN(jp * 0.58, 600); mw = Math.max(mw, jw + jp * 0.4 + measW(g, this._en(d, st))); }
+      const n = b.items.length, jp = Math.min(H * ty.ja * 0.82, H / n * 0.62); let mw = 0;
+      for (const d of b.items) { g.font = JA(jp, 700); const jw = measW(g, this._ja(d)); g.font = EN(jp * (ty === TY ? 0.82 : 0.58), 700); mw = Math.max(mw, jw + jp * 0.4 + measW(g, this._en(d, st))); }
       return pad * 2 + arrow + lvl + mw + pad * 0.3;
     }
     if (b.type === 'note') {
-      g.font = JA(H * 0.3, 900); const jw = measW(g, b.ja); g.font = EN(H * 0.2, 600); const ew = measW(g, b.en);
+      g.font = JA(H * ty.ja * 0.8, 900); const jw = measW(g, b.ja); g.font = EN(H * ty.en * 0.8, 700); const ew = measW(g, b.en);
       return pad * 2 + Math.max(jw, ew);
     }
     if (b.type === 'fac') {
       const fi = FACILITY_INFO[b.d.fac];
-      g.font = JA(H * 0.3, 700); const jw = measW(g, fi.ja);
-      g.font = EN(H * 0.2, 600); const ew = measW(g, fi.en);
+      g.font = JA(H * ty.ja * 0.9, 700); const jw = measW(g, fi.ja);
+      g.font = EN(H * ty.en * 0.9, 700); const ew = measW(g, fi.en);
       return pad * 2 + arrow + lvl + H * 0.8 + Math.max(jw, ew) + pad * 0.3;
     }
     const d = b.d;
     const ja = this._ja(d), en = this._en(d, st);
-    g.font = JA(H * 0.36, 700); const jw = measW(g, ja);
-    g.font = EN(H * 0.2, 600); const ew = measW(g, en);
+    g.font = JA(H * ty.ja, 700); const jw = measW(g, ja);
+    g.font = EN(H * ty.en, 700); const ew = measW(g, en);
     const badges = this._badges(d).length;
     return pad * 2 + arrow + lvl + badges * H * 0.62 + H * 0.08 + Math.max(jw, ew);
+  }
+  // v25: choose which blocks stay and how big each is. The first block (highest score: the route's destination on a way sign) is full
+  // size; the others are drawn smaller (uniform scale SECOND_K, then MIN_K) and the lowest scoring ones leave until the row fits.
+  // A lone block that is still too wide is shrunk (down to 0.6) so that it never needs a horizontal squeeze.
+  _fitBlocks(blocks, maxPx, extra = 0) {
+    for (const b of blocks) { b.w0 = b.w; b.k = 1; }
+    if (!blocks.length) return blocks;
+    blocks.sort((a, b) => b.score - a.score);
+    const tot = () => blocks.reduce((a, b) => a + b.w0 * b.k, 0) + extra;
+    for (let i = 1; i < blocks.length; i++) blocks[i].k = SECOND_K;
+    while (blocks.length > 1 && tot() > maxPx) {
+      // first shrink the secondary blocks to the minimum, then drop the lowest scoring one
+      const big = blocks.slice(1).find(b => b.k > MIN_K + 1e-6);
+      if (big) { for (const b of blocks.slice(1)) b.k = MIN_K; if (tot() <= maxPx) break; }
+      blocks.pop();
+      for (let i = 1; i < blocks.length; i++) blocks[i].k = SECOND_K;
+    }
+    if (blocks.length === 1 && tot() > maxPx) blocks[0].k = Math.max(0.6, (maxPx - extra) / blocks[0].w0);
+    for (const b of blocks) b.w = b.w0 * b.k;
+    return blocks;
   }
   _badges(d) {
     if (d.kind === 'line') return d.lines || [d.line];
@@ -955,14 +1030,15 @@ export class Signage {
   _en(d, st) {
     let t = d.en;
     if (d.kind === 'line' && d.line === 'nankai') t = 'Nankai Line';
-    return st && st.lower ? t.toLowerCase().replace(/(\d)f\b/g, '$1F') : t;      // v23: floors keep their capital F
+    // v25: only generic words follow the lower-case style; proper names (shops, lines, stations, gates, areas) keep their capitals
+    return st && st.lower && LOWER_KINDS.has(d.kind) ? t.toLowerCase().replace(/(\d)f\b/g, '$1F') : t;      // v23: floors keep their capital F
   }
 
   // ===========================================================================
   // DRAWING
   // ===========================================================================
   async _draw(yieldNow) {
-    const atlas = this.atlas = new Atlas(2048);
+    const atlas = this.atlas = new Atlas(2048, 1536);
     let tSlice = performance.now();
     const gAtlas = this.guideAtlas = new Atlas(this.lowQ ? 1024 : 2048);
     this.fg.drawAll();      // v23: the floor guide textures (private atlas), once each
@@ -988,14 +1064,14 @@ export class Signage {
         if (!s.w) {
           let need = 0;
           for (const f of s.faces) need = Math.max(need, f.blocks.reduce((a, b) => a + b.w, 0) + (st.accentPos === 'left' ? H * 1.25 : 0));
-          if (s.kind === 'gate') { meas.font = JA(s.h * P * 0.36, 900); need = Math.max(need, measW(meas, s.gate.ja + ' ' + s.gate.name) + s.h * P * 1.6); }
+          if (s.kind === 'gate') need = Math.max(need, this._gateNeed(meas, s));
           s.w = Math.max(s.kind === 'esc' ? 2.2 : 1.6, Math.min(s.maxW || 6, need / P + 0.1));
         }
       }
       // draw each face
       for (const f of s.faces) {
         // v23: a way sign's face with nothing to say is not drawn at all (the back of a light box), never a blank panel
-        if (s.kind === 'way' && !(f.blocks || []).length) { f.rect = null; continue; }
+        if (s.kind === 'way' && !(f.blocks || []).length) f.back = true;      // v25: drawn as the finished back (wordmark), never an empty slab
         const isGuide = s.kind === 'guide';
         const ppm = isGuide ? this.GPPM : P;
         const wpx = s.kind === 'totem' ? s.w * ppm : Math.round(s.w * ppm), hpx = Math.round(s.h * ppm);
@@ -1019,7 +1095,7 @@ export class Signage {
     const mk = (p) => {
       const t = new THREE.CanvasTexture(p.canvas);
       t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = (this.ctx.engine && this.ctx.engine.quality.anisotropy) || 4;
+      t.anisotropy = Math.max(4, (this.ctx.engine && this.ctx.engine.quality && this.ctx.engine.quality.anisotropy) || 4);      // v25: 4 on the low tier too (it was 1): a sign seen at 45 degrees stays sharp
       t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
       return t;
     };
@@ -1072,7 +1148,17 @@ export class Signage {
     if (st.accentPos === 'bottom') { g.fillStyle = st.accent; g.fillRect(0, H - Math.max(3, H * 0.08), W, Math.max(3, H * 0.08)); }
   }
 
+  _drawBack(g, W, H, st, s) {
+    this._bg(g, W, H, st, s);
+    const wm = WORDMARK[s.op] || WORDMARK.metro;
+    g.fillStyle = st.div; g.fillRect(0, H * 0.12, W, Math.max(2, H * 0.025)); g.fillRect(0, H * 0.865, W, Math.max(2, H * 0.025));
+    g.fillStyle = st.arrow; g.fillRect(W * 0.5 - H * 0.5, H * 0.5 - H * 0.02, H, Math.max(2, H * 0.04));
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = st.fg; g.font = JA(H * 0.3, 700); g.fillText(wm[0], W / 2, H * 0.31);
+    g.fillStyle = st.fg2; g.font = EN(H * 0.2, 600); g.fillText(wm[1], W / 2, H * 0.7);
+  }
   _drawDir(g, s, f, W, H, st) {
+    if (!(f.blocks || []).length && (s.kind === 'way' || s.kind === 'hang' || s.kind === 'esc')) return this._drawBack(g, W, H, st, s);
     this._bg(g, W, H, st, s);
     let x0 = 0;
     if (st.accentPos === 'left') {
@@ -1092,7 +1178,7 @@ export class Signage {
       if (z) {
         g.fillStyle = st.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
         fitFont(g, z.ja, p => JA(p, 700), H * 0.36, W - x0 - 10); g.fillText(z.ja, x0 + (W - x0) / 2, H * 0.4);
-        g.fillStyle = st.fg2; fitFont(g, z.name, p => EN(p, 600), H * 0.2, W - x0 - 10); g.fillText(st.lower ? z.name.toLowerCase() : z.name, x0 + (W - x0) / 2, H * 0.75);
+        g.fillStyle = st.fg2; fitFont(g, z.name, p => EN(p, 600), H * 0.3, W - x0 - 10); g.fillText(st.lower ? z.name.toLowerCase() : z.name, x0 + (W - x0) / 2, H * 0.75);
       }
       return;
     }
@@ -1116,8 +1202,9 @@ export class Signage {
     let lastEnd = null;
     for (const [b, bx] of pos) {
       if (lastEnd != null && bx > 2 && Math.abs(bx - lastEnd) < 2) { g.fillStyle = st.div; g.fillRect(bx - 1, H * 0.12, 2, H * 0.76); }
-      g.save(); g.translate(bx, 0); g.scale(scale, 1);
-      this._drawBlock(g, s, b, b.w, H, st);
+      const k = b.k || 1;
+      g.save(); g.translate(bx, H * (1 - k) / 2); g.scale(scale * k, k);
+      this._drawBlock(g, s, b, b.w0 || b.w, H, st);
       g.restore();
       lastEnd = bx + b.w * scale;
     }
@@ -1125,22 +1212,25 @@ export class Signage {
   }
 
   _drawBlock(g, s, b, w, H, st) {
-    const pad = H * 0.22, A = H * 0.78;
+    const pad = H * 0.22, A = H * 0.78, ty = this._ty(s), pri = !(b.k < 1);
     const right = b.ang > 0;
     const hasArrow = b.ang != null;
     let x = pad;
     if (b.type === 'lvlBig') {
+      // v25: the floor is the big thing ("2F" at 0.56 H), with のぼり / UP (or くだり / DOWN) stacked beside it, both readable
       picto(g, 'escalator', pad + H * 0.38, H / 2, H * 0.76, st.bg, st.fg);
       drawArrow(g, pad + H * 0.98, H * 0.5, H * 0.5, b.dir > 0 ? 0 : 180, st.arrow);
       g.fillStyle = st.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.font = EN(H * 0.48, 800); g.fillText(b.label, pad + H * 1.26, H * 0.4);
-      g.font = JA(H * 0.16, 700); g.fillStyle = st.fg2; g.fillText(b.dir > 0 ? 'のぼり Up' : 'くだり Down', pad + H * 1.26, H * 0.82);
+      g.font = EN(H * 0.56, 800); g.fillText(b.label, pad + H * 1.26, H * 0.5);
+      const lw = measW(g, b.label), tx = pad + H * 1.26 + lw + H * 0.14;
+      g.font = JA(H * 0.28, 800); g.fillStyle = st.fg2; g.fillText(b.dir > 0 ? 'のぼり' : 'くだり', tx, H * 0.3);
+      g.font = EN(H * 0.34, 800); g.fillStyle = st.fg; g.fillText(b.dir > 0 ? 'UP' : 'DOWN', tx, H * 0.72);
       return;
     }
     if (b.type === 'area') {
       g.fillStyle = st.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.font = JA(H * 0.36, 700); g.fillText(b.ja, pad, H * 0.38);
-      g.fillStyle = st.fg2; g.font = EN(H * 0.2, 600); g.fillText(st.lower ? b.en.toLowerCase() : b.en, pad, H * 0.76);
+      g.font = JA(H * ty.ja, 700); g.fillText(b.ja, pad, H * ty.jaY);
+      g.fillStyle = st.fg; g.font = EN(H * ty.en, 700); g.fillText(b.en, pad, H * ty.enY);
       return;
     }
     if (b.type === 'exitBig') {
@@ -1166,8 +1256,8 @@ export class Signage {
     }
     if (b.type === 'note') {
       g.fillStyle = st.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.font = JA(H * 0.3, 900); g.fillText(b.ja, pad, H * 0.38);
-      g.fillStyle = st.fg2; g.font = EN(H * 0.2, 600); g.fillText(b.en, pad, H * 0.74);
+      g.font = JA(H * ty.ja * 0.8, 900); g.fillText(b.ja, pad, H * ty.jaY);
+      g.fillStyle = st.fg; g.font = EN(H * ty.en * 0.8, 700); g.fillText(b.en, pad, H * ty.enY);
       return;
     }
     if (b.type === 'gatex') {
@@ -1176,15 +1266,15 @@ export class Signage {
       const gax = right ? w - pad - A / 2 : pad + A / 2;
       if (hasArrow) drawArrow(g, gax, H / 2, A * 0.86, b.ang, st.exitFg);
       let gx = right ? pad * 0.6 : hasArrow ? pad + A + H * 0.08 : pad;
-      if (b.lvl) { this._lvlTag(g, right ? w - pad - A - H * 0.7 : gx, H, b.lvl, st.exitFg, st.exitBg); if (!right) gx += H * 0.72; }
+      if (b.lvl) { this._lvlTag(g, right ? w - pad - A - H * 0.92 : gx, H, b.lvl, st.exitFg, st.exitBg); if (!right) gx += H * 0.92; }
       g.fillStyle = st.exitFg; rr(g, gx, H * 0.2, H * 0.6, H * 0.6, H * 0.08); g.fill();
       g.fillStyle = st.exitBg; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.font = JA(H * 0.28, 900); g.fillText('出口', gx + H * 0.3, H * 0.4);
       g.font = EN(H * 0.17, 800); g.fillText('EXIT', gx + H * 0.3, H * 0.66);
       gx += H * 0.7;
       g.fillStyle = st.exitFg; g.textAlign = 'left';
-      g.font = JA(H * 0.34, 900); g.fillText(b.d.ja, gx, H * 0.38);
-      g.font = EN(H * 0.22, 700); g.fillText(b.d.en, gx, H * 0.76);
+      g.font = JA(H * 0.36, 900); g.fillText(b.d.ja, gx, H * ty.jaY);
+      g.font = EN(H * ty.en * 0.85, 800); g.fillText(b.d.en, gx, H * ty.enY);
       return;
     }
     if (b.type === 'exit') {
@@ -1192,12 +1282,12 @@ export class Signage {
       const ax = right ? w - pad - A / 2 : pad + A / 2;
       if (hasArrow) drawArrow(g, ax, H / 2, A * 0.86, b.ang, st.exitFg);
       x = right ? pad * 0.6 : hasArrow ? pad + A + H * 0.08 : pad;
-      if (b.lvl) { this._lvlTag(g, right ? w - pad - A - H * 0.7 : x, H, b.lvl, st.exitFg, st.exitBg); if (!right) x += H * 0.72; }
+      if (b.lvl) { this._lvlTag(g, right ? w - pad - A - H * 0.92 : x, H, b.lvl, st.exitFg, st.exitBg); if (!right) x += H * 0.92; }
       g.fillStyle = st.exitFg; g.textBaseline = 'middle'; g.textAlign = 'left';
-      g.font = JA(H * 0.32, 900); g.fillText('出口', x, H * 0.36);
-      g.font = EN(H * 0.2, 700); g.fillText('Exit', x + H * 0.02, H * 0.72);
-      g.font = JA(H * 0.32, 900); const jw = measW(g, '出口');
-      g.font = EN(H * 0.62, 800); g.fillText(b.label, x + jw + H * 0.14, H * 0.54);
+      g.font = JA(H * ty.ja * 0.85, 900); g.fillText('出口', x, H * ty.jaY);
+      g.font = EN(H * ty.en * 0.8, 800); g.fillText('Exit', x + H * 0.02, H * ty.enY);
+      g.font = JA(H * ty.ja * 0.85, 900); const jw = measW(g, '出口'); g.font = EN(H * ty.en * 0.8, 800); const ew = measW(g, 'Exit');
+      g.font = EN(H * 0.62, 800); g.fillText(b.label, x + Math.max(jw, ew) + H * 0.14, H * 0.54);
       return;
     }
     // arrow
@@ -1208,27 +1298,27 @@ export class Signage {
     }
     x = right ? pad * 0.5 : hasArrow ? pad + A + H * 0.1 : pad;
     if (b.lvl) {
-      const lx = right ? w - pad - A - H * 0.72 : x;
+      const lx = right ? w - pad - A - H * 0.92 : x;
       this._lvlTag(g, lx, H, b.lvl, st.fg, st.bg);
-      if (!right) x += H * 0.72;
+      if (!right) x += H * 0.92;
     }
     if (b.type === 'fac') {
       const fi = FACILITY_INFO[b.d.fac];
       picto(g, fi.picto, x + H * 0.36, H / 2, H * 0.66, st.bg, st.fg);
       x += H * 0.8;
       g.fillStyle = st.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.font = JA(H * 0.3, 700); g.fillText(fi.ja, x, H * 0.38);
-      g.fillStyle = st.fg2; g.font = EN(H * 0.2, 600); g.fillText(st.lower ? fi.en.toLowerCase() : fi.en, x, H * 0.72);
+      g.font = JA(H * ty.ja * 0.9, 700); g.fillText(fi.ja, x, H * ty.jaY);
+      g.fillStyle = st.fg; g.font = EN(H * ty.en * 0.9, 700); g.fillText(st.lower ? fi.en.toLowerCase() : fi.en, x, H * ty.enY);
       return;
     }
     if (b.type === 'list') {
-      const n = b.items.length, jp = Math.min(H * 0.36, H / n * 0.6);
+      const n = b.items.length, jp = Math.min(H * ty.ja * 0.82, H / n * 0.62), q = ty === TY ? 0.82 : 0.58;
       g.textAlign = 'left'; g.textBaseline = 'middle';
       b.items.forEach((d, i) => {
         const yy = H * (i + 0.5) / n;
         g.fillStyle = st.fg; g.font = JA(jp, 700); g.fillText(this._ja(d), x, yy);
         const jw = measW(g, this._ja(d));
-        g.fillStyle = st.fg2; g.font = EN(jp * 0.58, 600); g.fillText(this._en(d, st), x + jw + jp * 0.4, yy + jp * 0.04);
+        g.fillStyle = st.fg2; g.font = EN(jp * q, 700); g.fillText(this._en(d, st), x + jw + jp * 0.4, yy + jp * 0.04);
       });
       return;
     }
@@ -1237,22 +1327,22 @@ export class Signage {
     for (const ln of this._badges(d)) { lineBadge(g, ln, x + H * 0.27, H / 2, H * 0.26); x += H * 0.62; }
     if (this._badges(d).length) x += H * 0.04;
     g.fillStyle = st.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.font = JA(H * 0.36, 700); g.fillText(this._ja(d), x, H * 0.38);
-    g.fillStyle = st.fg2; g.font = EN(H * 0.2, 600); g.fillText(this._en(d, st), x, H * 0.76);
+    g.font = JA(H * ty.ja, 700); g.fillText(this._ja(d), x, H * ty.jaY);
+    g.fillStyle = pri || ty === TY_OLD ? st.fg : st.fg2; g.font = EN(H * ty.en, ty === TY ? 700 : 600); g.fillText(this._en(d, st), x, H * ty.enY);
   }
   _lvlTag(g, x, H, lvl, fg, bg) {
-    const w = H * 0.68, h = H * 0.5, y = (H - h) / 2;
-    g.strokeStyle = fg; g.lineWidth = Math.max(1.5, H * 0.035);
+    // v25: 0.86 H x 0.62 H (was 0.68 x 0.5), the floor label 0.40 H (was 0.26 H)
+    const w = H * 0.86, h = H * 0.62, y = (H - h) / 2;
+    g.strokeStyle = fg; g.lineWidth = Math.max(1.5, H * 0.04);
     rr(g, x, y, w, h, h * 0.18); g.stroke();
     g.fillStyle = fg;
-    // small up/down triangle + floor
-    const tx = x + w * 0.2, ty = H / 2;
+    const tx = x + w * 0.19, ty = H / 2;
     g.beginPath();
-    if (lvl.dir > 0) { g.moveTo(tx, ty - h * 0.2); g.lineTo(tx + h * 0.16, ty + h * 0.12); g.lineTo(tx - h * 0.16, ty + h * 0.12); }
-    else { g.moveTo(tx, ty + h * 0.2); g.lineTo(tx + h * 0.16, ty - h * 0.12); g.lineTo(tx - h * 0.16, ty - h * 0.12); }
+    if (lvl.dir > 0) { g.moveTo(tx, ty - h * 0.22); g.lineTo(tx + h * 0.17, ty + h * 0.12); g.lineTo(tx - h * 0.17, ty + h * 0.12); }
+    else { g.moveTo(tx, ty + h * 0.22); g.lineTo(tx + h * 0.17, ty - h * 0.12); g.lineTo(tx - h * 0.17, ty - h * 0.12); }
     g.closePath(); g.fill();
-    g.font = EN(h * 0.52, 800); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(lvl.label, x + w * 0.64, ty + 1);
+    g.font = EN(H * 0.40, 800); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(lvl.label, x + w * 0.63, ty + 1);
   }
 
   // escalator mouth: [▲ 2F | via destinations]
@@ -1290,12 +1380,15 @@ export class Signage {
       blocks.push({ type: 'area', ja: z ? z.ja : other, en: z ? z.name : '', ang: null, score: 1 });
     }
     for (const b of blocks) {
-      if (b.type === 'lvlBig') { g.font = EN(H * 0.48, 800); const lw = measW(g, b.label); g.font = JA(H * 0.16, 700); b.w = H * 1.42 + Math.max(lw, measW(g, b.dir > 0 ? 'のぼり Up' : 'くだり Down')) + H * 0.25; }
-      else if (b.type === 'area') { g.font = JA(H * 0.36, 700); b.w = H * 0.5 + Math.max(measW(g, b.ja), (g.font = EN(H * 0.2, 600), measW(g, b.en))); }
-      else b.w = this._measureBlock(g, b, H, st) - H * 0.78;
+      if (b.type === 'lvlBig') { g.font = EN(H * 0.56, 800); const lw = measW(g, b.label); g.font = JA(H * 0.28, 800); const jw = measW(g, 'のぼり'); g.font = EN(H * 0.34, 800); b.w = H * 1.26 + lw + H * 0.14 + Math.max(jw, measW(g, 'DOWN')) + H * 0.3; }
+      else if (b.type === 'area') { g.font = JA(H * TY.ja, 700); b.w = H * 0.5 + Math.max(measW(g, b.ja), (g.font = EN(H * TY.en, 700), measW(g, b.en))); }
+      else b.w = this._measureBlock(g, b, H, st, TY) - H * 0.78;
     }
     const maxPx = (s.maxW || 4) * this.PPM;
-    while (blocks.length > 2 && blocks.reduce((a, b) => a + b.w, 0) > maxPx) blocks.pop();
+    // v25: the floor block (first) stays; the via blocks shrink, then leave, until the row fits
+    const first = blocks.shift();
+    this._fitBlocks(blocks, maxPx - first.w);
+    first.w0 = first.w; first.k = 1; blocks.unshift(first);
     f.esc = true;
     return blocks;
   }
@@ -1312,34 +1405,43 @@ export class Signage {
   // override for esc/exit faces inside _drawDir
   _drawSpecialBlock(g, s, b, w, H, st) {}
 
-  _drawGate(g, s, f, W, H, st) {
-    const gt = s.gate;
-    const line = LINES[gt.line];
-    // top band: gate name
-    const th = H * 0.52;
-    g.fillStyle = st.bg; g.fillRect(0, 0, W, H);
-    if (gt.line === 'nankai') { g.fillStyle = '#F08300'; g.fillRect(0, 0, W, th * 0.1); }
-    g.fillStyle = '#2b2e33'; g.fillRect(0, th, W, 2);
-    let x = th * 0.3;
-    lineBadge(g, gt.line, x + th * 0.3, th / 2 + th * 0.04, th * 0.3); x += th * 0.75;
-    g.fillStyle = st.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
-    const label = gt.line === 'nankai' ? '南海なんば駅' : gt.line === 'sennichimae' ? '千日前線' : '御堂筋線';
-    g.font = JA(th * 0.26, 700); g.fillStyle = st.fg2; g.fillText(label, x, th * 0.3);
-    g.fillStyle = st.fg; g.font = JA(th * 0.46, 900);
+  // v25: what a gate says: the BIG row is the thing a passenger looks for (the line: 御堂筋線 Midosuji Line; at Nankai the Central Gate), the
+  // small row the rest (the gate name / the station)
+  _gateText(gt) {
     const ja = gt.ja.replace(/^千日前線\s*/, '');
-    g.fillText(ja, x, th * 0.66);
-    const jw = measW(g, ja);
-    g.font = EN(th * 0.3, 700); g.fillStyle = st.fg2; g.fillText(gt.name, x + jw + th * 0.25, th * 0.68);
-    // paid/free side hint (right side of the title band)
+    if (gt.line === 'nankai') return { bigJa: ja, bigEn: gt.name, smJa: '南海なんば駅', smEn: 'Nankai Namba Station' };
+    return { bigJa: LINES[gt.line].ja, bigEn: LINES[gt.line].en, smJa: ja, smEn: gt.name };
+  }
+  _gateNeed(g, s) {
+    const H = s.h * this.PPM, th = H * 0.70, T = this._gateText(s.gate);
+    g.font = JA(th * 0.58, 900); const a = measW(g, T.bigJa); g.font = EN(th * 0.58, 800); const b = measW(g, T.bigEn);
+    g.font = JA(th * 0.25, 700); const c = measW(g, T.smJa); g.font = EN(th * 0.25, 700); const d = measW(g, T.smEn);
+    return Math.max(th * 0.12 + th * 0.8 + th * 0.2 + a + th * 0.3 + b + th * 0.3, th * 0.12 + th * 0.8 + th * 0.2 + c + th * 0.2 + d + th * 0.2 + th * 2.6);
+  }
+  _drawGate(g, s, f, W, H, st) {
+    const gt = s.gate, T = this._gateText(gt);
+    const th = H * 0.70;     // the title band is most of the sign (was 0.52)
+    g.fillStyle = st.bg; g.fillRect(0, 0, W, H);
+    if (gt.line === 'nankai') { g.fillStyle = '#F08300'; g.fillRect(0, 0, W, th * 0.07); }
+    g.fillStyle = '#2b2e33'; g.fillRect(0, th, W, 2);
+    let x = th * 0.12;
+    lineBadge(g, gt.line, x + th * 0.4, th * 0.46, th * 0.38); x += th * 1.0;
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    // big row: Japanese + English side by side, each 0.58 of the band
+    g.fillStyle = st.fg; g.font = JA(th * 0.58, 900); g.fillText(T.bigJa, x, th * 0.40);
+    const jw = measW(g, T.bigJa);
+    g.font = EN(th * 0.58, 800); g.fillText(T.bigEn, x + jw + th * 0.3, th * 0.42);
+    // small row: the gate name and the station, and the paid / free side hint at the right
+    g.fillStyle = st.fg2; g.font = JA(th * 0.25, 700); g.fillText(T.smJa, x, th * 0.86);
+    const sw = measW(g, T.smJa);
+    g.font = EN(th * 0.25, 700); g.fillText(T.smEn, x + sw + th * 0.2, th * 0.87);
     const paid = this._paidSide(s, f);
-    g.textAlign = 'right';
-    g.font = JA(th * 0.26, 700); g.fillStyle = st.fg;
-    g.fillText(paid ? '出場 Way out' : 'のりば Platforms', W - th * 0.3, th * 0.52);
-    // lower band: directions from this side
+    g.textAlign = 'right'; g.fillStyle = st.fg; g.font = JA(th * 0.25, 800);
+    g.fillText(paid ? '出場 Way out' : 'のりば Platforms', W - th * 0.2, th * 0.86);
+    // lower band: directions from this side (secondary: read from close)
     const lh = H - th - 2;
     g.save(); g.translate(0, th + 2);
-    const sub = { ...s, h: lh / this.PPM };
-    this._drawDir(g, sub, f, W, lh, st);
+    this._drawDir(g, s, f, W, lh, st);
     g.restore();
   }
   _paidSide(s, f) {
@@ -1371,7 +1473,7 @@ export class Signage {
       const en = b.type === 'exit' ? `Exit ${b.label}` : b.type === 'fac' ? FACILITY_INFO[b.d.fac].en : this._en(b.d, st);
       if (b.type === 'dir' && this._badges(b.d).length) { lineBadge(g, this._badges(b.d)[0], x + rh * 0.16, y + rh * 0.36, rh * 0.15); x += rh * 0.38; }
       fitFont(g, ja, p => JA(p, 700), rh * 0.3, W - x - W * 0.05); g.fillText(ja, x, y + rh * 0.38);
-      g.fillStyle = st.fg2; fitFont(g, en, p => EN(p, 600), rh * 0.19, W - x - W * 0.05); g.fillText(st.lower ? en.toLowerCase() : en, x, y + rh * 0.72);
+      g.fillStyle = st.fg2; fitFont(g, en, p => EN(p, 600), rh * 0.19, W - x - W * 0.05); g.fillText(st.lower && b.type !== 'dir' ? en.toLowerCase() : en, x, y + rh * 0.72);
       if (b.lvl) { g.font = EN(rh * 0.2, 800); g.fillStyle = st.arrow; g.textAlign = 'center'; g.fillText((b.lvl.dir > 0 ? '▲' : '▼') + b.lvl.label, W * 0.14, y + rh * 0.92); }
       g.fillStyle = st.div; g.fillRect(W * 0.06, y + rh - 1, W * 0.88, 2);
       y += rh;
@@ -1638,6 +1740,12 @@ export class Signage {
       const dep = s.kind === 'gate' ? 0.22 : 0.16;
       b.box(housing, s.x, y, s.z, s.w + 0.07, s.h + 0.07, dep, rotY);
       for (const f of s.faces) quadFace(b, f, s, s.x + s.nx * f.side * (dep / 2 + 0.003), y, s.z + s.nz * f.side * (dep / 2 + 0.003), s.nx * f.side, s.nz * f.side, s.w, s.h);
+      if (s.post) {
+        // v25: a post sign (outdoors, no ceiling): two poles from the floor
+        const rx = s.nz, rz = -s.nx, ph = y - s.h / 2 - 0.035 - s.y0;
+        for (const o of [-0.4, 0.4]) b.box(housing, s.x + rx * s.w * o, s.y0 + ph / 2, s.z + rz * s.w * o, 0.1, ph, 0.1, 0);
+        continue;
+      }
       // suspension rods to the ceiling
       const top = s.y0 + (s.ceil || 3.2);
       const rodH = top - (y + s.h / 2 + 0.035);
