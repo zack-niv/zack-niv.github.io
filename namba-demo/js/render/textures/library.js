@@ -270,26 +270,34 @@ export const TEX = {
       o.r = clamp(c * 0.98); o.g = clamp(c * 0.975); o.b = clamp(c * 0.96); o.h = h; o.rough = 0.78 + g * 0.12;
     }, { normal: 2.5 });
   } },
-  // Namba Parks strata: layered, undulating horizontal bands, sandstone canyon
-  strata: { size: [6, 6], res: 'hi', make: N => {
+  // Namba Parks strata: layered, undulating horizontal bands, sandstone canyon.
+  // v25: 3 m tile (was 6 m at the same pixels = double the texel density: 512 px / 3 m = 170 px/m on phones), the band
+  // thickness stays 12-72 cm physical. The old grain was a 32:1 horizontal smear (aniso 6 x 192) which read as motion blur
+  // at 1-3 m; now: 4:1 grain, a fine isotropic grain, thin layer lines (2-3 cm grooves + a pale lip) and slightly broken
+  // hairlines inside the bands. Same size / memory, no extra map.
+  strata: { size: [3, 3], res: 'hi', make: N => {
     const pal = [0xd9b98c, 0xc89150, 0xa9583a, 0xbc6e48, 0xe7d5b5, 0x8a5a3c, 0xd8c3a0, 0x96503a, 0xcfa070, 0xb5774f].map(rgb);
-    // bands: thickness 0.12–0.7 m
     const bands = []; let p = 0, i = 0;
-    while (p < N) { const t = Math.round(N * (0.02 + 0.1 * Math.pow(hash3(i, 0, 161), 1.6))); bands.push({ y0: p, t, c: pal[Math.floor(hash3(i, 1, 161) * pal.length)], d: hash3(i, 2, 161), a: hash3(i, 3, 161) }); p += t; i++; }
+    while (p < N) { const t = Math.max(3, Math.round(N * (0.04 + 0.2 * Math.pow(hash3(i, 0, 161), 1.6)))); bands.push({ y0: p, t, c: pal[Math.floor(hash3(i, 1, 161) * pal.length)], d: hash3(i, 2, 161), a: hash3(i, 3, 161) }); p += t; i++; }
     const last = bands[bands.length - 1]; last.t -= p - N;
-    const W = fbm(N, 2, 4, 162), F = fbm(N, 8, 5, 163), S = aniso(N, 6, 192, 164), G = fbm(N, 64, 2, 165);
+    const W = fbm(N, 2, 4, 162), F = fbm(N, 8, 5, 163), S = aniso(N, 48, 192, 164), G = fbm(N, 64, 2, 165), H = fbm(N, 12, 3, 166);
     const bandAt = (yy) => { yy = ((yy % N) + N) % N; let lo = 0, hi = bands.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (bands[m].y0 <= yy) lo = m; else hi = m - 1; } return bands[lo]; };
     return build(N, (x, y, o) => {
       // undulation: smooth wave along x, periodic
-      const wv = (at(W, N, x, 0) - 0.5) * N * 0.06 + Math.sin(TAU * x / N + 1.3) * N * 0.015 + Math.sin(TAU * 3 * x / N) * N * 0.004;
+      const wv = (at(W, N, x, 0) - 0.5) * N * 0.1 + Math.sin(TAU * x / N + 1.3) * N * 0.03 + Math.sin(TAU * 3 * x / N) * N * 0.008;
       const yy = y + wv;
-      const b = bandAt(Math.floor(yy));
+      const bi = Math.floor(yy), b = bandAt(bi);
       const ly = (((yy % N) + N) % N - b.y0) / b.t;
-      const s = at(S, N, x, y), f = at(F, N, x, y), g = at(G, N, x, y);
-      const edge = Math.min(ly, 1 - ly) * b.t;
-      const k = 0.88 + (s - 0.5) * 0.18 + (f - 0.5) * 0.12 + (g - 0.5) * 0.05 - (ly - 0.5) * 0.06;
+      const s = at(S, N, x, y), f = at(F, N, x, y), g = at(G, N, x, y), h = at(H, N, x, y);
+      const edge = Math.min(ly, 1 - ly) * b.t;                         // px from the nearest band edge
+      let k = 0.9 + (s - 0.5) * 0.2 + (f - 0.5) * 0.16 + (g - 0.5) * 0.08 + (hash3(x, y, 167) - 0.5) * 0.06 - (ly - 0.5) * 0.08;
+      let hv = b.d * 0.6 + (s - 0.5) * 0.12 + (g - 0.5) * 0.06;
+      if (ly * b.t < 2.2) { k *= 0.8; hv -= 0.25; }                   // groove at the foot of each layer
+      else if ((1 - ly) * b.t < 1.4) { k *= 1.07; hv += 0.12; }       // pale lip at its top
+      // broken hairlines inside a layer (a few cm apart)
+      if (h > 0.5 && hash3(Math.floor(yy), 3, 168) < 0.045) { k *= 0.9; hv -= 0.08; }
       o.r = clamp(b.c[0] * k); o.g = clamp(b.c[1] * k); o.b = clamp(b.c[2] * k);
-      o.h = b.d * 0.6 + Math.min(1, edge / (N * 0.006)) * 0.2 + (s - 0.5) * 0.15 + (g - 0.5) * 0.05;
+      o.h = hv + Math.min(1, edge / (N * 0.006)) * 0.2;
       o.rough = 0.72 + s * 0.15;
     }, { normal: 3 });
   } },
