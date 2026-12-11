@@ -48,7 +48,9 @@ export const DEMO = {
   // v22: the mission (mission.js): leg 1 = seats held seatsS s from Aya's "meet me" text; leg 2 = the Midosuji train for the Shinkansen leaves trainS s after the lunch beat (v25; was the Koya express)
   // v25: trainS 420 -> 600: leg 2 is Daikichi -> STRATA Coffee in the Parks canyon -> the Midosuji South Gate (~505 m, 86 m of it on escalators). A walker who never runs, orders (20 s)
   // and walks on the escalators needs ~448 s (nav metres x 1.08 at 1.5 m/s, escalators at 1.325 m/s) = 25 % of the clock to spare; with no coffee ~344 s. The old 420 s gave 27 % on the no-coffee Nankai route.
-  seatsS: 480, trainS: 600,
+  // v25 final QA: a walker on rails measured 467.5 s with coffee (22 % to spare), too thin for a first-time player who reads signs, and a missed train scores 0. 600 -> 720: a player 1.5x slower than
+  // the rails walker still makes it with coffee; the clock still costs 10 points a second, so pace matters for the board. The score service accepts legs up to 720 s (tools/scores/api/_lib.js TRAIN_T).
+  seatsS: 480, trainS: 720,
   gatesPlace: 't:tp_m_sgate',      // v25: leg 2's finish in the phone's list: Midosuji Line, South Gate (a transit place in Maps). v22-v24: 't:tp_nk_gate'
   helpGap: 60, photoGap: 15,         // v22: Aya's "want me to look?" at most once per helpGap s; the 📸 button's cooldown
   // v23: the stall ladder (story.js _ladderTick). Progress = the smallest nav distance to the CURRENT target seen so far (route metres,

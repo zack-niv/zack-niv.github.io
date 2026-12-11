@@ -8,7 +8,7 @@ const ORIGINS = new Set(['https://zack-niv.github.io', 'http://localhost:8765'])
 // per tenth of a second over both legs, +1,000 for the counter seats (leg 1 within SEATS_T), +1,500 for the coffee, floor
 // 500. Only runs that made the train (leg 2 within TRAIN_T) are posted. The SERVER computes the score from the two leg
 // times and the coffee flag; a score sent by the browser is ignored.
-const SEATS_T = 4800, TRAIN_T = 6000;   // tenths of a second (DEMO.seatsS 480, DEMO.trainS 600 since v25; v22-v24 sent at most 4200, still accepted)
+const SEATS_T = 4800, TRAIN_T = 7200;   // tenths of a second (DEMO.seatsS 480, DEMO.trainS 720 since v25; v22-v24 sent at most 4200, still accepted)
 const MIN_T1 = 600, MIN_T2 = 400;       // nobody walks leg 1 in under a minute or leg 2 in under 40 s
 const MAX_T1 = 36000;                   // an hour: past that it is not a run any more
 export const scoreOf = (t1, t2, coffee) => Math.max(500, 10000 - t1 - t2 + (t1 <= SEATS_T ? 1000 : 0) + (coffee ? 1500 : 0));
