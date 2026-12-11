@@ -137,21 +137,26 @@ const WAY_SIGNS = [
   // Nankai 2F hall: towards the corridor
   { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, op: 'metro', h: 1.3, maxW: 6.8, dests: ['parks', 'city', 'takashimaya'], back: [_NKG], lm: 'the big overhead sign' },
   // Parks: 2F entrance approach, landings (up signs read walking south->north, down signs the other way), 6F arrival
-  { level: '2F', x: -3, z: 214, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['dining', 'parks'], back: ['strata', 'midosuji', 'canyon', _NKG], lm: 'the Parks sign' },
+  { level: '2F', x: -3, z: 216.5, nx: 0, nz: -1, op: 'parks', behind: true, h: 1.1, maxW: 6.4, dests: ['dining', 'parks'], back: ['strata', 'midosuji', 'canyon', _NKG], lm: 'the Parks sign' },
   // v25 leg 2: the Parks hall (canyon mouth to the bridge) and the canyon posts
   // (the stand is on the canyon's east wall, z 247..257; the way in is the canyon-view passage on 2F at z 236..242 and the way out of it the same)
-  { level: '2F', x: 2, z: 229.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.6, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the coffee sign' },
+  { level: '2F', x: 2, z: 230.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.6, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the coffee sign' },
   { level: '2F', x: 14, z: 239, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the passage sign' },
   { level: '2F', x: 31, z: 244.5, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the canyon post' },
   // the way back crosses the canyon floor diagonally to its north end and the hall (z 204..214): one post at each end of the diagonal, one in the hall
   { level: '2F', x: 27, z: 223, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['strata', 'canyon'], lm: 'the canyon post' },
+  // v25 fix: leaving the stand the red line is signed within 8 m of the order point (the opening is at x 44, z 248..256)
+  { level: '2F', x: 39.5, z: 250, nx: 1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['strata', 'canyon'], lm: 'the stand exit post' },
+  // v25 fix round (QA): a STRATA sign readable ahead at the passage mouth corner and at the passage's east end, and one in the hall for the way back
+  { level: '2F', x: 2.5, z: 240.5, nx: 0, nz: -1, op: 'parks', h: 1.0, maxW: 4.0, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the corner sign' },
+  { level: '2F', x: 21, z: 239.3, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 5.2, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the passage sign' },
+  { level: '2F', x: 2.5, z: 207, nx: 1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['midosuji', _NKG], back: ['strata', 'canyon'], lm: 'the hall sign' },
   { level: '2F', x: 12, z: 209, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 7, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the hall sign' },
   { level: '3F', x: -3, z: 241.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
   { level: '4F', x: -3, z: 259.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
   { level: '5F', x: -3, z: 277.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
-  { level: '3F', x: -1, z: 237.5, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
-  { level: '4F', x: -1, z: 255.5, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
-  { level: '5F', x: -1, z: 273.5, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
+  // v25 fix: the 3F-5F landing way signs are gone (they hung 2-3 m ahead of the step-off point, cut off at the top of the frame and stacked behind the escalator's own STRATA sign);
+  // the escalator signs (escVia) carry the stand on those landings
   { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
   { level: '6F', x: -1, z: 296, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.8, dests: ['daik', 'toilet'], back: ['strata', 'canyon'], lm: 'the restaurant sign' },
   { level: '6F', x: -3, z: 304, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['daik'], back: ['strata', 'canyon', _NKG], lm: 'the restaurant sign' },
@@ -318,7 +323,7 @@ export class Signage {
   async init() {
     const { world, params } = this.ctx;
     this.lowQ = (this.ctx.engine && this.ctx.engine.qualityName === 'low');
-    this.PPM = this.lowQ ? 92 : 136;      // pixels per metre on sign faces
+    this.PPM = this.lowQ ? 90 : 136;      // pixels per metre on sign faces
     this.GPPM = this.lowQ ? 170 : 260;    // legacy floor guide boards (NAMBAWALK, Metro, Takashimaya); v23: 170 so 12 fit one 1024 page on phones
     // v23: the floor guide boards of Namba CITY / Namba Parks / Nankai live in world/floorguide.js (shared textures, own atlas)
     this.fg = new FloorGuides(this, { Atlas, JA, EN, measW, fitFont, picto, rr, drawArrow, lcanvas });
@@ -788,7 +793,7 @@ export class Signage {
     return { dist: a[o], ex: a[o + 1], ez: a[o + 2], ramp: a[o + 3], rampAt: a[o + 4], dir: a[o + 5], toLevel: a[o + 6] };
   }
   // relative bearing in degrees (+ = right) quantised to signage arrows
-  _bearing(face, r) {
+  _bearing(face, r, behind) {
     const dx = r.ex - face.x, dz = r.ez - face.z;
     if (Math.hypot(dx, dz) < 1.2) return 0;
     const f = [face.fx, face.fz], right = [-face.fz, face.fx];
@@ -797,6 +802,7 @@ export class Signage {
     if (m < 24) return 0;
     if (m < 62) return 45 * s;
     if (m < 122) return 90 * s;
+    if (behind) return m < 158 ? 135 * s : 180;      // v25: a sign at an escalator exit may say "turn back" (only signs flagged `behind`: the route really does turn round there)
     return null; // behind you: belongs on the other face
   }
   // v23: the station-area board's rows: for each destination the TRUE first bearing of the nav route from the board
@@ -880,7 +886,7 @@ export class Signage {
         const id = Array.isArray(ent) ? ent[0] : ent, ov = Array.isArray(ent) ? ent[1] : null;
         const di = this._dests.findIndex(d => d.id === id); if (di < 0) continue;
         const r = this._r(fi, di); if (!r) continue;
-        const ang = this._bearing(face, r); if (ang === null) continue;
+        const ang = this._bearing(face, r, s.behind && k === 1); if (ang === null) continue;
         let d = D[di]; if (ov) d = Object.assign({}, d, ov, { id: id + ':' + (ov.key || ov.en) });
         const lvl = r.ramp >= 0 && r.rampAt < (s.lvlWithin || 45) ? { dir: r.dir, label: d.lvlTarget || LEVEL_ORDER[r.toLevel] } : null;
         cands.push({ d, r, ang, lvl, score: 20 - cands.length });
@@ -1073,7 +1079,9 @@ export class Signage {
         // v23: a way sign's face with nothing to say is not drawn at all (the back of a light box), never a blank panel
         if (s.kind === 'way' && !(f.blocks || []).length) f.back = true;      // v25: drawn as the finished back (wordmark), never an empty slab
         const isGuide = s.kind === 'guide';
-        const ppm = isGuide ? this.GPPM : P;
+        // v25: the finished back (wordmark only, large type) is drawn at half density: a quarter of the atlas area
+        const bare = !(f.blocks || []).length && (s.kind === 'way' || s.kind === 'hang' || s.kind === 'esc');
+        const ppm = isGuide ? this.GPPM : bare ? P * 0.5 : P;
         const wpx = s.kind === 'totem' ? s.w * ppm : Math.round(s.w * ppm), hpx = Math.round(s.h * ppm);
         const sig = this._sig(s, f);
         let rect = sig && cache.get(sig);
