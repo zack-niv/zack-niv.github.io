@@ -20,12 +20,12 @@
 // player:zone (see js/core/events.js).
 // =============================================================================
 import * as THREE from 'three';
-import { LAYOUT, LEVELS } from '../world/layout.js?v=0fc69ff';
-import { params } from '../core/params.js?v=0fc69ff';
-import { HeadCam } from './headcam.js?v=0fc69ff';
-import { Look, InteractableSet } from './look.js?v=0fc69ff';
-import { surfaceOf } from './surface.js?v=0fc69ff';
-import { rampAlong, stairSurfaceY, stairTread, rampSlope } from './stairs.js?v=0fc69ff';
+import { LAYOUT, LEVELS } from '../world/layout.js?v=9829112';
+import { params } from '../core/params.js?v=9829112';
+import { HeadCam } from './headcam.js?v=9829112';
+import { Look, InteractableSet } from './look.js?v=9829112';
+import { surfaceOf } from './surface.js?v=9829112';
+import { rampAlong, stairSurfaceY, stairTread, rampSlope } from './stairs.js?v=9829112';
 
 // ---- tuning -------------------------------------------------------------------
 export const MOVE = {

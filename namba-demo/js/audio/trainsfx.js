@@ -8,8 +8,8 @@
 //     same physics run with a falling speed profile.
 //   roll(): wheel/rail roar loop; brakeSqueal(); airRelease(); doors().
 // =============================================================================
-import { TAU, rng, Biquad, white, pink, brown, smoothRandom, foldLoop, filt, normalize, addMode, clamp } from './dsp.js?v=0fc69ff';
-import { LINES } from '../world/transit/timetable.js?v=0fc69ff';   // v25: per-line kinematics (vIn, decel, accel, vMax, door times) drive the new whine / door recipes
+import { TAU, rng, Biquad, white, pink, brown, smoothRandom, foldLoop, filt, normalize, addMode, clamp } from './dsp.js?v=9829112';
+import { LINES } from '../world/transit/timetable.js?v=9829112';   // v25: per-line kinematics (vIn, decel, accel, vMax, door times) drive the new whine / door recipes
 
 // speed profile → per-sample motor electrical frequency fm (Hz)
 function inverterTone(sr, dur, fmAt, torqueAt, variant = 0) {

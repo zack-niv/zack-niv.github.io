@@ -9,7 +9,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GeoBatch } from '../../render/geobatch.js?v=0fc69ff';
+import { GeoBatch } from '../../render/geobatch.js?v=9829112';
 
 // ---- colours -----------------------------------------------------------------
 export function rgb(hex, k = 1) {

@@ -7,8 +7,8 @@
 // after ours) and nobody has to opt in.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=0fc69ff';
-import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=0fc69ff';
+import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=9829112';
+import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=9829112';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
 export const NB_DYN = 4; // real specular fixtures per fragment (8 unrolled GGX evaluations made every lit program slow to compile)

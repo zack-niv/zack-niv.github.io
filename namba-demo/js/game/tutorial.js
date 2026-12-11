@@ -18,8 +18,8 @@
 //   ?notutorial   no hints at all (the conversation still plays)
 // Events: 'tutorial:step' {id, done, t}, 'tutorial:done' {t, skipped}.
 // =============================================================================
-import { params } from '../core/params.js?v=0fc69ff';
-import { TUTORIAL } from './script.js?v=0fc69ff';
+import { params } from '../core/params.js?v=9829112';
+import { TUTORIAL } from './script.js?v=9829112';
 
 const KEY = 'namba.tutorial.v3';
 // v24 (R7): never more than two nudges for one step inside a minute (was 12 / 26 / 42: three in 30 s). The idle clock also holds while Aya is typing or has
