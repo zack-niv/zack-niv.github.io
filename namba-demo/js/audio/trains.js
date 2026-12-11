@@ -60,6 +60,10 @@ const REAL = { name: 'train_arrival_midosuji', stop: 22.85, gain: 0.78, lines: [
 // DEP.dur s long (the last 2 s are faded out here on top of the file's own fade); giveUp = seconds after the start of the departure after which a clip that is
 // still not ready is given up for that train (the synthesized accel whine then enters).
 const DEP = { name: 'train_departure_tokyo', gain: { nankai: 0.55, midosuji: 0.89 }, dur: 25, fadeOut: 2, giveUp: 10 };
+// v25: the sim keeps the doors shut for (closeLead - closeDur) s before the train moves (timetable.js door.closeLead: Nankai 6.0 s, Midosuji 4.4 s, Sennichimae 3.9 s);
+// a real train lets its brakes off with a short hiss just before it moves. One tw:air at tr.dep - 0.1 s = 0.73 s before the first movement (the train moves from 0.63 s after its departure time, speed = accel x (tau - 0.6); tr.dep is known ahead), on the
+// recorded departure and on the synthesized one alike (HISS_HOLD keeps the fx emitter open for its tail when the recording starts).
+const REL_LEAD = 0.1, REL_GAIN = 0.32, REL_HOLD = 1.6;
 const SQ_GAIN = 1.2;       // offline scene (350-1500 Hz): squeal power 3 to 6 dB above the roar, line contrast 23 dB (the real Morinomiya approach: 21 dB)
 const OLD_NAMES = { decel: 'tr:vvvf:decel:0', accel: 'tr:vvvf:accel:0', roll: 'tr:roll', squeal: 'tr:squeal:0', air: 'tr:air:0', dopen: 'tr:doors:open', dclose: 'tr:doors:close', clacks: ['tr:joint:0'] };
 export function trainNames(line, old = false) {
@@ -444,6 +448,7 @@ export class Trains {
     if (tr.line === 'nankai' && !s.melodyDone) this._melody(s);
     s.phase = 'closing'; s.head = s.g.stop; s.v = 0;
     s.tMove = this.ac.currentTime + (e.moveIn != null ? +e.moveIn : 0.3);
+    if (!this.old) { this._fx(s, s.nm.air, REL_GAIN, 0); s.hissUntil = this.ac.currentTime + REL_HOLD; }   // (no list of trains in this mode: the hiss goes with the departure event)
   }
   onAnnounce(e) {
     if (!e || !this.sys.announcer) return;
@@ -581,6 +586,11 @@ export class Trains {
       s.seen = now;
       const prev = s.phase;
       s.phase = t.state || 'stopped';
+      if (!this.old && s.phase === 'closing' && !s.relDone && t.dep != null && this.ctx.transit && this.ctx.transit.now) {   // brake-release hiss: REL_LEAD s before its departure time (0.73 s before it moves)
+        const tn = this.ctx.transit, rem = (t.dep - tn.now()) * (tn.RS || 1);
+        if (rem <= REL_LEAD && rem > -0.1) { if (this._fx(s, s.nm.air, REL_GAIN, 0)) { s.relDone = true; s.hissUntil = now + REL_HOLD; if (this.log) this.log.push({ t: +now.toFixed(2), name: 'brake-release', train: s.key, inS: +rem.toFixed(2) }); } }
+        else if (rem <= -0.1) s.relDone = true;
+      }
       s.v = Math.abs(+t.speed || 0);
       if (this.log && s.realOn && !s.stopLogged && (s.v < 0.02 || s.phase === 'stopped' || s.phase === 'doors')) { s.stopLogged = true; this.log.push({ t: +now.toFixed(3), name: 'real-stop-seen', train: s.key, clipStopAc: +(s.realClipStopAc || 0).toFixed(3), errMs: Math.round((now - (s.realClipStopAc || 0)) * 1000), v: +s.v.toFixed(3), phase: s.phase }); }
       if (t.front != null) s.head = t.front;
@@ -632,7 +642,7 @@ export class Trains {
           if (wOk) { this._attempt(s, 'accel', { offset: +off.toFixed(2) }); if (this._motor(s, 'accel', off)) s.accelOn = true; }
         }
       }
-      if (s.phase === 'approach' && prev !== 'approach') { s.vvvfOn = s.squealOn = s.airOn = s.accelOn = false; s.realOn = s.realSkip = s.realDone = s.stopLogged = s.depOn = s.depSkip = s.depDone = s.realBail = s.depBail = s.realWait = s.depWait = false; s._g0 = null; s.realOut = s.depOut = 0; }
+      if (s.phase === 'approach' && prev !== 'approach') { s.vvvfOn = s.squealOn = s.airOn = s.accelOn = false; s.realOn = s.realSkip = s.realDone = s.stopLogged = s.depOn = s.depSkip = s.depDone = s.realBail = s.depBail = s.realWait = s.depWait = false; s._g0 = null; s.realOut = s.depOut = 0; s.relDone = false; s.hissUntil = 0; }
     }
     // trains that vanished from the list (gone out of the tunnel)
     for (const s of this.trains.values()) if (s.ems && now - s.seen > 1.5) s.phase = 'gone';
@@ -678,7 +688,7 @@ export class Trains {
     const hear = this._hears(s);
     for (const k of ['roll', 'motor', 'fx', 'real', 'dep']) if (s.ems[k]) s.ems[k].setPos(pos.x, pos.y, pos.z);
     const realMute = !!(s.realOn || s.depOn);   // the recorded arrival replaces roll + joints (the synthesized ones fade out over 0.25 s when it starts)
-    const synthMute = (!!s.realOn && now < (s.realStopAt || 0) + 0.3) || !!s.depOn;   // and the synthesized squeal (fx emitter) and decel whine (motor emitter) until the stop
+    const synthMute = (!!s.realOn && now < (s.realStopAt || 0) + 0.3) || !!s.depOn, fxMute = (!!s.realOn && now < (s.realStopAt || 0) + 0.3) || (!!s.depOn && now >= (s.hissUntil || 0));   // and the synthesized squeal (fx emitter) and decel whine (motor emitter) until the stop
     const sp = Math.min(1.3, s.v / V0);
     // in the tunnel (beyond the platform ends) the train is a dark rumble; it brightens as it bursts in
     const dist = Math.hypot(pos.x - L.x, pos.z - L.z);
@@ -706,7 +716,7 @@ export class Trains {
     s.ems.motor.setLP(Math.max(250, (muffled ? 400 : 700 + 5300 * open) * (0.3 + 0.7 * lpK)), 0.3);
     s.ems.motor.fade(synthMute ? 0 : lvl, synthMute ? 0.08 : (!this.old && s.motorIn && now - s.motorIn < 0.6 ? 0.05 : 0.3));
     s.ems.fx.setLP(muffled ? 500 + 3000 * lpK : 18000, 0.3);
-    s.ems.fx.fade(synthMute ? 0 : lvl, synthMute || (s.fxIn && now - s.fxIn < 0.6) ? 0.08 : 0.3);
+    s.ems.fx.fade(fxMute ? 0 : lvl, fxMute || (s.fxIn && now - s.fxIn < 0.6) ? 0.08 : 0.3);   // (a recorded departure mutes the fx emitter once the brake-release hiss has run out)
     // tunnel wind push ahead of an arriving subway train
     if (!g.terminal) {
       const mouth = g.dirIn > 0 ? g.lo : g.hi;

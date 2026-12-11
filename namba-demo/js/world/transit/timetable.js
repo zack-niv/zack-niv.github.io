@@ -71,19 +71,19 @@ export const LINES = {
     id: 'midosuji', ja: '御堂筋線', en: 'Midosuji Line', color: '#E5171F', code: 'M', station: 'M20', stationJa: 'なんば', stationEn: 'Namba',
     level: 'B2', operator: 'metro', psd: true, gauge: 1.435, thirdRail: true,
     kin: { vIn: 16.7, decel: 0.92, approachDist: 340, accel: 0.86, vMax: 20, departDist: 340 },
-    door: { openDelay: 2.0, openDur: 2.0, closeLead: 7.0, closeDur: 2.6, psdLag: 0.4 },
+    door: { openDelay: 2.0, openDur: 2.0, closeLead: 3.5, closeDur: 2.6, psdLag: 0.4 },
   },
   sennichimae: {
     id: 'sennichimae', ja: '千日前線', en: 'Sennichimae Line', color: '#E44D93', code: 'S', station: 'S16', stationJa: 'なんば', stationEn: 'Namba',
     level: 'B2', operator: 'metro', psd: true, gauge: 1.435, thirdRail: true,
     kin: { vIn: 15, decel: 0.9, approachDist: 300, accel: 0.85, vMax: 18, departDist: 300 },
-    door: { openDelay: 2.0, openDur: 2.0, closeLead: 6.5, closeDur: 2.6, psdLag: 0.4 },
+    door: { openDelay: 2.0, openDur: 2.0, closeLead: 3.5, closeDur: 2.6, psdLag: 0.4 },
   },
   nankai: {
     id: 'nankai', ja: '南海線', en: 'Nankai Line', color: '#F08300', code: 'NK', station: 'NK01', stationJa: 'なんば', stationEn: 'Namba',
     level: '3F', operator: 'nankai', psd: false, gauge: 1.067, catenary: true, terminal: true,
     kin: { vIn: 11.5, decel: 0.62, approachDist: 330, accel: 0.72, vMax: 19, departDist: 330 },
-    door: { openDelay: 3.0, openDur: 2.2, closeLead: 9.0, closeDur: 3.0, psdLag: 0 },
+    door: { openDelay: 3.0, openDur: 2.2, closeLead: 3.9, closeDur: 3.0, psdLag: 0 },
   },
 };
 

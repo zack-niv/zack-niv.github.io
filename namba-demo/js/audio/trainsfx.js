@@ -300,21 +300,32 @@ export function air2(sr, seconds = 2.4) {
 }
 // doors: 8 independent doors. `anim` = the visual door animation length (LINES[..].door.openDur / closeDur): every slide starts inside the first
 // third of it and every end-stop thunk lands by its end, so the sound is over when the animation is.
+// v25 (owner: "suddenly loud at its end"): the 8 thunks used to land together in the last 12 % of `anim` at 0.28..0.58 and, since the global peak sat on them, the slide
+// body was scaled down around them: the last 0.5 s was up to 8 dB louder than the body and rose by 10..17 dB in 50 ms. Now each door stops anywhere between 0.5 and
+// 1.0 x anim (the last thunk still lands by the end of the animation), the thunks are 0.16..0.30 (3 to 6 dB under the slide peaks), and the buffer is levelled on the
+// slide body (loudest 50 ms -18 to -20 dBFS before the game's gain; was -16..-21 depending on the variant). A shared low rumble (door engines / seals) runs under the
+// last end-stops so the final thunk lands on it and not on silence (largest 50 ms rise in the last 0.5 s: 1 to 4 dB; was 7 to 17 dB).
+const HOLD = 0.5, BED = 1.0;
 export function doors2(sr, open, anim) {
   const r = rng(6000 + (open ? 0 : 1) + Math.round(anim * 10)), seconds = anim + 1.6, n = Math.floor(seconds * sr), out = new Float32Array(n);
+  let endMax = 0;
   for (let d = 0; d < 8; d++) {
-    const t0 = anim * (0.08 + 0.3 * r()), travel = Math.max(0.5, anim * (0.88 + 0.12 * r()) - t0), f0 = 500 + r() * 900, g = 0.35 + 0.4 * r();
+    const t0 = anim * (0.08 + 0.3 * r()), travel = Math.max(0.5, anim * (0.5 + 0.5 * r()) - t0), f0 = 500 + r() * 900, g = 0.35 + 0.4 * r();
     const s0 = Math.floor(t0 * sr), len = Math.floor(travel * sr);
     const nz = white(len, r), lp = new Biquad('lowpass', f0, 0.7, 0, sr), bp = new Biquad('bandpass', 1700 + r() * 1400, 1.2, 0, sr), rat = smoothRandom(len, sr, 22, r);
     for (let i = 0; i < len && s0 + i < n; i++) {
-      const u = i / len, mv = Math.sin(Math.PI * Math.pow(u, open ? 0.8 : 1.25));
+      const u = i / len, mv = Math.max(Math.sin(Math.PI * Math.pow(u, open ? 0.8 : 1.25)), HOLD * u * u);   // (the slide runs on until the door meets its stop: the thunk then lands on it instead of on silence)
       out[s0 + i] += (lp.tick(nz[i]) * 0.8 + bp.tick(nz[i]) * 0.12 * (0.5 + 0.5 * rat[i])) * mv * g * 0.9;
     }
-    const se = s0 + len, amp = 0.28 + 0.3 * r();
+    const se = s0 + len, amp = 0.16 + 0.14 * r(); endMax = Math.max(endMax, se);
     addMode(out, sr, se, (open ? 120 : 95) + r() * 90, 0.045 + r() * 0.03, amp); addMode(out, sr, se, 620 + r() * 500, 0.012, amp * 0.4);
     if (!open) addMode(out, sr, se + Math.floor(0.045 * sr), 240 + r() * 120, 0.03, amp * 0.5);
     const hs = filt(white(Math.floor(0.22 * sr), r), sr, ['highpass', 2200 + r() * 800, 0.7]);
     for (let i = 0; i < hs.length && s0 + i < n; i++) out[s0 + i] += hs[i] * 0.12 * Math.exp(-i / (0.07 * sr));
   }
-  return normalize(out, 0.6);
+  {   // the shared low rumble of the door engines / seals: it runs from the first slides to just past the last end-stop, so that thunk lands on it and not on silence
+    const bs = Math.floor(anim * 0.12 * sr), be = Math.min(n, endMax + Math.floor(0.12 * sr)), bn = filt(white(be - bs, r), sr, ['lowpass', 420, 0.7]);
+    for (let i = 0; i < be - bs; i++) out[bs + i] += bn[i] * BED * Math.min(1, i / (0.35 * sr)) * (bs + i < endMax ? 1 : Math.exp(-(bs + i - endMax) / (0.05 * sr)));
+  }
+  return normalize(out, 0.36);
 }
