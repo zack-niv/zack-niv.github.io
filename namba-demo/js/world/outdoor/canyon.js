@@ -9,10 +9,10 @@
 // Openings: canyon-view doorways, the garden stairs, bridges and skywalks.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=bdb557c';
-import { LEVELS } from '../layout.js?v=bdb557c';
-import { rng } from '../../core/rng.js?v=bdb557c';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=bdb557c';
+import { CELL } from '../world.js?v=91eb6d6';
+import { LEVELS } from '../layout.js?v=91eb6d6';
+import { rng } from '../../core/rng.js?v=91eb6d6';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=91eb6d6';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),

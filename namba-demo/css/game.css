@@ -809,3 +809,33 @@ body:has(.g-end.on) .h-cup, body:has(.g-pause:not([hidden])) .h-cup { visibility
 
 /* v23 final: on desktop the "cursor is on your phone" banner sat on top of the mission clock; it goes under the clock while the clock shows */
 body:has(.h-mission:not([hidden])) .g-mouse.phone { top: 92px; }
+
+/* v24 lunch */
+/* the lunch scene (js/game/lunch.js): a time-lapse readout top centre, the seats bonus under it, a quiet skip hint bottom left. All pointer-transparent. */
+.lu { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.lu-clock { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translate(-50%, -6px); opacity: 0; display: grid; justify-items: center; gap: 3px; padding: 6px 16px 7px; border-radius: 12px; background: rgba(8, 8, 10, .46); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .08); transition: opacity .8s ease, transform 1s var(--g-ease); }
+.lu-clock.on { opacity: 1; transform: translate(-50%, 0); }
+.lu-clock-k { font: 600 9px/1 var(--g-sans); letter-spacing: .22em; color: var(--g-dim); }
+.lu-clock-t { font: 600 26px/1 var(--g-sans); letter-spacing: .04em; color: var(--g-ink); font-variant-numeric: tabular-nums; }
+.lu-pop { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 62px); transform: translate(-50%, -4px); opacity: 0; white-space: nowrap; font: 700 15px/1 var(--g-sans); color: var(--g-accent); text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+.lu-pop.on { animation: h-m-pop 2.6s ease-out 1; }
+.lu-skip { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); opacity: 0; font: 500 11px/1 var(--g-sans); letter-spacing: .08em; color: var(--g-dim); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); transition: opacity 1s ease; }
+.lu-skip.on { opacity: .8; }
+/* the card fallback (no seated shot possible): the shop's name over black; the subtitles ride above the black */
+.lu-card { text-align: center; display: grid; gap: 8px; }
+.lu-card-ja { font: 700 34px/1.2 var(--g-ja); letter-spacing: .1em; }
+.lu-card-en { font: 500 15px/1.3 var(--g-sans); letter-spacing: .14em; color: var(--g-dim); text-transform: uppercase; }
+.lu-card-sub { font: 400 13px/1.3 var(--g-sans); color: var(--g-dim); }
+.lu-carding .h-captions { z-index: 8; }
+/* the scene's three lines appear at once (no fade-in: on a slow frame loop a transition could still be at opacity 0 for seconds) and leave with a short fade */
+.h-cap.lu-now { transition: none; }
+.h-cap.lu-now.on { opacity: 1; transform: none; }
+.h-cap.lu-now:not(.on) { transition: opacity .3s; }
+/* the phone is put away for the scene (its lowered frame, the 'texted you' cue, the peek): it is back when control returns */
+body:has(.lu) .ph-peek, body:has(.lu) .ph-wrap, body:has(.lu) .ph-cue { visibility: hidden !important; }
+@media (max-height: 420px) {
+  .lu-clock { top: max(8px, env(safe-area-inset-top)); padding: 4px 13px 5px; gap: 2px; }
+  .lu-clock-t { font-size: 21px; }
+  .lu-pop { top: calc(max(8px, env(safe-area-inset-top)) + 50px); font-size: 13px; }
+  .lu-card-ja { font-size: 26px; }
+}

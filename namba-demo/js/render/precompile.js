@@ -15,7 +15,7 @@
 // (no re-parenting, nothing in the scene graph changes).
 // =============================================================================
 import * as THREE from 'three';
-import { LEVEL_ORDER } from '../world/layout.js?v=bdb557c';
+import { LEVEL_ORDER } from '../world/layout.js?v=91eb6d6';
 
 function proxy(list) { const g = new THREE.Group(); g.children = list; return g; }
 
@@ -38,6 +38,18 @@ function chunkGroups(engine, onlyVisible) {
     }
   }
   return out;
+}
+
+// v24: the crowd's far / fade instanced meshes are hidden while they have no instances, and compile() skips hidden objects, so their programs
+// (the blended twin above all: first used when somebody spawns or leaves) were compiled in the middle of play. Show them for the synchronous
+// part of a compile call, then put them back.
+function crowdShown(ctx) {
+  const rows = [];
+  try {
+    const cr = ctx.crowd && ctx.crowd.renderer;
+    for (const v of (cr && cr.variants) || []) for (const set of [v.far && v.far[1], v.far && v.far[2], v.fade && v.fade[1], v.fade && v.fade[2]]) if (set && set.mesh && !set.mesh.visible) { rows.push(set.mesh); set.mesh.visible = true; }
+  } catch (e) { /* warm-up only */ }
+  return () => { for (const m of rows) m.visible = false; };
 }
 
 function withTarget(ctx, fn) {
@@ -64,6 +76,7 @@ export async function precompileVisible(ctx, onProgress, capMs = 15000) {
   for (let i = 0; i < list.length; i += per) batches.push(proxy(list.slice(i, i + per)));
   let done = 0;
   const promises = [];
+  const restoreCrowd = crowdShown(ctx);
   withTarget(ctx, () => {
     for (const b of batches) {
       try {
@@ -72,6 +85,7 @@ export async function precompileVisible(ctx, onProgress, capMs = 15000) {
       } catch (e) { done++; console.warn('[render] precompile batch failed', e); }
     }
   });
+  restoreCrowd();
   if (ctx.post && ctx.post.precompile) promises.push(...ctx.post.precompile());
   const syncMs = performance.now() - t0;
   const timeout = new Promise(res => setTimeout(() => res('timeout'), Math.max(0, capMs - syncMs)));

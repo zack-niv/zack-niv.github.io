@@ -12,43 +12,52 @@
 //   materials, player, and every system by name (ctx.crowd, ctx.audio, ...)
 // =============================================================================
 import * as THREE from 'three';
-import { Engine } from './core/engine.js?v=bdb557c';
-import { Events } from './core/events.js?v=bdb557c';
-import { Clock } from './core/clock.js?v=bdb557c';
-import { Input } from './core/input.js?v=bdb557c';
-import { params } from './core/params.js?v=bdb557c';
-import { World } from './world/world.js?v=bdb557c';
-import { Nav } from './world/nav.js?v=bdb557c';
-import { LAYOUT } from './world/layout.js?v=bdb557c';
-import { Loader } from './core/loader.js?v=bdb557c';
-import { precompileVisible, precompileRest } from './render/precompile.js?v=bdb557c';
-import { bootTouch, TouchUI } from './ui/touch.js?v=bdb557c';
-import { setCanvasRes } from './render/canvasres.js?v=bdb557c';
-import { readRecovery, armRecovery } from './core/resilience.js?v=bdb557c';
-import { setGeoCompact } from './render/geobatch.js?v=bdb557c';
+import { Engine } from './core/engine.js?v=91eb6d6';
+import { Events } from './core/events.js?v=91eb6d6';
+import { Clock } from './core/clock.js?v=91eb6d6';
+import { Input } from './core/input.js?v=91eb6d6';
+import { params } from './core/params.js?v=91eb6d6';
+import { World } from './world/world.js?v=91eb6d6';
+import { Nav } from './world/nav.js?v=91eb6d6';
+import { LAYOUT } from './world/layout.js?v=91eb6d6';
+import { Loader } from './core/loader.js?v=91eb6d6';
+import { precompileVisible, precompileRest } from './render/precompile.js?v=91eb6d6';
+import { bootTouch, TouchUI } from './ui/touch.js?v=91eb6d6';
+import { setCanvasRes } from './render/canvasres.js?v=91eb6d6';
+import { readRecovery, armRecovery } from './core/resilience.js?v=91eb6d6';
+import { setGeoCompact } from './render/geobatch.js?v=91eb6d6';
+
+// v24 (the empty station, owner's iPhone 30 Nov 2026): one module request of the first uncached load failed, import('./npc/crowd.js')
+// rejected, load() swallowed it and the game ran with no people and no counter staff (namba_beat crowd: null all session). A part
+// that did not arrive is now retried in place, and if it is still missing the page reloads ONCE (the cache then holds what did
+// arrive). The flag below makes that at most one automatic reload per tab and stamp; it expires after two minutes.
+const STAMP = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev'; } catch (e) { return 'dev'; } })();
+const BOOT_KEY = 'namba_bootretry';
+const bootRetried = (() => { try { const [s, t] = (sessionStorage.getItem(BOOT_KEY) || '').split('|'); return s === STAMP && Date.now() - (+t || 0) < 120000; } catch (e) { return false; } })();
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // [name, module path, export name, phase]
 // phase 'build' systems run before the nav graph (they may register obstacles);
 // phase 'live' systems run after.
 const SYSTEMS = [
-  ['materials',    './render/materials.js?v=bdb557c',   'Materials',    'build'],
-  ['lighting',     './render/lighting.js?v=bdb557c',    'Lighting',     'build'],
-  ['architecture', './world/architecture.js?v=bdb557c', 'Architecture', 'build'],
-  ['props',        './world/props.js?v=bdb557c',        'Props',        'build'],
-  ['shops',        './world/shops.js?v=bdb557c',        'Shops',        'build'],
-  ['exterior',     './world/exterior.js?v=bdb557c',     'Exterior',     'build'],
-  ['parks',        './world/parks.js?v=bdb557c',        'Parks',        'build'],
-  ['transit',      './world/transit.js?v=bdb557c',      'Transit',      'build'],
-  ['signage',      './world/signage.js?v=bdb557c',      'Signage',      'build'],
-  ['player',       './player/player.js?v=bdb557c',      'Player',       'live'],
-  ['crowd',        './npc/crowd.js?v=bdb557c',          'Crowd',        'live'],
-  ['audio',        './audio/audio.js?v=bdb557c',        'Audio',        'live'],
-  ['phone',        './ui/phone.js?v=bdb557c',           'Phone',        'live'],
-  ['hud',          './ui/hud.js?v=bdb557c',             'Hud',          'live'],
-  ['game',         './game/game.js?v=bdb557c',          'Game',         'live'],
-  ['visibility',   './render/visibility.js?v=bdb557c',  'Visibility',   'live'],
-  ['post',         './render/post.js?v=bdb557c',        'Post',         'live'],
-  ['memdiet',      './render/memdiet.js?v=bdb557c',     'MemDiet',      'live'],   // v15: phones drop static geometry's CPU copy
+  ['materials',    './render/materials.js?v=91eb6d6',   'Materials',    'build'],
+  ['lighting',     './render/lighting.js?v=91eb6d6',    'Lighting',     'build'],
+  ['architecture', './world/architecture.js?v=91eb6d6', 'Architecture', 'build'],
+  ['props',        './world/props.js?v=91eb6d6',        'Props',        'build'],
+  ['shops',        './world/shops.js?v=91eb6d6',        'Shops',        'build'],
+  ['exterior',     './world/exterior.js?v=91eb6d6',     'Exterior',     'build'],
+  ['parks',        './world/parks.js?v=91eb6d6',        'Parks',        'build'],
+  ['transit',      './world/transit.js?v=91eb6d6',      'Transit',      'build'],
+  ['signage',      './world/signage.js?v=91eb6d6',      'Signage',      'build'],
+  ['player',       './player/player.js?v=91eb6d6',      'Player',       'live'],
+  ['crowd',        './npc/crowd.js?v=91eb6d6',          'Crowd',        'live'],
+  ['audio',        './audio/audio.js?v=91eb6d6',        'Audio',        'live'],
+  ['phone',        './ui/phone.js?v=91eb6d6',           'Phone',        'live'],
+  ['hud',          './ui/hud.js?v=91eb6d6',             'Hud',          'live'],
+  ['game',         './game/game.js?v=91eb6d6',          'Game',         'live'],
+  ['visibility',   './render/visibility.js?v=91eb6d6',  'Visibility',   'live'],
+  ['post',         './render/post.js?v=91eb6d6',        'Post',         'live'],
+  ['memdiet',      './render/memdiet.js?v=91eb6d6',     'MemDiet',      'live'],   // v15: phones drop static geometry's CPU copy
 ];
 
 // Fetch every system's module graph in parallel right away (no evaluation): the sequential
@@ -131,6 +140,8 @@ async function boot() {
     THREE, engine, scene: engine.scene, camera: engine.camera, events, params, layout: LAYOUT,
     clock: new Clock(events), input: new Input(canvas),
     errors: [], systems: [], started: false, ready: false,
+    // v24: what the boot lost and what it did about it (read by analytics.js: namba_start boot_*, namba_beat boot_missing)
+    boot: { missing: [], retry: bootRetried ? 1 : 0, importRetries: 0, willReload: false },
     ui: { root: document.getElementById('ui'), hud: document.getElementById('hud'), phone: document.getElementById('phone-root'), overlay: document.getElementById('overlay'), title: document.getElementById('title') },
   };
   window.__namba = ctx;
@@ -161,13 +172,28 @@ async function boot() {
   progress('survey', 1);
   ctx.loadTimes = {};
 
+  // v24: import with up to 2 retries (600 ms, then 1500 ms), each under a different specifier (`&retry=N` on the entry path) so
+  // the browser fetches the entry module again. Honest limit: this only helps when the ENTRY module itself failed to load. When one
+  // of its dependencies failed, browsers may keep that failure in the module map for the life of the page and the retry fails the
+  // same way; that case is what the one automatic reload (healBoot) is for.
+  const importRetry = async (path) => {
+    let first = null;
+    for (let i = 0; i < 3; i++) {
+      try {
+        if (i) await sleep(i === 1 ? 600 : 1500);
+        const mod = await import(i ? path + (path.includes('?') ? '&' : '?') + 'retry=' + i : path);
+        if (i) ctx.boot.importRetries++;
+        return mod;
+      } catch (e) { if (!first) first = e; if (i === 2) { first.retried = true; throw first; } }
+    }
+  };
   const load = async ([name, path, exp]) => {
     progress(name, 0);
     const tf = performance.now();
     await frame();
     const tl = performance.now(), waited = tl - tf;
     try {
-      const mod = await import(path);
+      const mod = await importRetry(path);
       const tImp = performance.now() - tl;
       const Cls = mod[exp] || mod.default;
       if (!Cls) throw new Error(`${path} has no export ${exp}`);
@@ -179,12 +205,38 @@ async function boot() {
       console.log(`[load] ${name} init ${(performance.now() - t0).toFixed(0)}ms, import ${tImp.toFixed(0)}ms, frame-wait ${waited.toFixed(0)}ms (at ${(performance.now() / 1000).toFixed(1)}s)`);
     } catch (e) {
       console.error(`[system ${name}] failed`, e);
-      ctx.errors.push(`${name}: ${e.message}`);
+      ctx.errors.push(`${name}: ${e.message}${e.retried ? ' [after 2 retries]' : ''}`);
+      ctx.boot.missing.push(name);      // v24: not imported, or init() threw
     }
     ctx.loadTimes[name] = Math.round(performance.now() - tl);
     loader.finish(name);
   };
+  // v24: analytics is imported once and shared: the end of boot as before, or earlier when a boot has to report that it is reloading
+  let analyticsP = null;
+  const startAnalytics = () => analyticsP || (analyticsP = import('./analytics.js?v=91eb6d6').then((m) => m.setupAnalytics(ctx)));
+  // v24: a system is missing and this page has not reloaded for that yet: say so calmly, report it, reload once. Never resolves
+  // when it reloads (the rest of boot must not run). Without a working sessionStorage there is no loop guard, so no reload.
+  const healBoot = async () => {
+    if (!ctx.boot.missing.length || ctx.boot.retry) return;
+    try { sessionStorage.setItem(BOOT_KEY, STAMP + '|' + Date.now()); if (!sessionStorage.getItem(BOOT_KEY)) return; } catch (e) { return; }
+    ctx.boot.willReload = true;
+    console.warn('[boot] missing ' + ctx.boot.missing.join(',') + ': reloading once');
+    loader.notice('One part didn’t arrive. Reloading…', '一部が届きませんでした。もう一度読み込みます。');
+    try { ctx.bootReload && ctx.bootReload(); } catch (e) { /* optional */ }
+    const t0 = performance.now();
+    await new Promise((res) => {
+      let done = false; const go = () => { if (!done) { done = true; res(); } };
+      setTimeout(go, 1500);      // the report never delays the reload by more than this
+      startAnalytics().then((api) => { let sent = false; try { sent = !!(api && api.bootFail && api.bootFail({ missing: ctx.boot.missing.join(','), errors: ctx.errors.join(' | ').slice(0, 300) || null, will_reload: true })); } catch (e) { /* optional */ } setTimeout(go, sent ? 450 : 0); }).catch(() => go());
+    });
+    const rest = 900 - (performance.now() - t0);      // the line stays readable for at least ~0.9 s
+    if (rest > 0) await sleep(rest);
+    try { ctx.bootReload && ctx.bootReload(); } catch (e) { /* optional */ }      // again: the carry now knows what analytics already reported
+    try { location.reload(); } catch (e) { return; }
+    await new Promise(() => {});
+  };
   for (const s of SYSTEMS.filter(s => s[3] === 'build')) await load(s);
+  await healBoot();      // v24: a build system missing: reload now instead of building the rest of a broken world
   // post-build passes (lighting bakes, batching, etc.)
   progress('bake', 0);
   await frame();
@@ -199,14 +251,16 @@ async function boot() {
   ctx.nav = new Nav(ctx.world);
   loader.finish('nav');
   for (const s of SYSTEMS.filter(s => s[3] === 'live')) await load(s);
+  await healBoot();      // v24: a live system (crowd, audio, phone, game…) missing
+  if (!ctx.boot.missing.length) { try { sessionStorage.removeItem(BOOT_KEY); } catch (e) { /* ignore */ } }      // a complete boot leaves no flag behind
   // v11: phones & tablets (on-screen controls, rotate card, fullscreen). Not a loader stage: it builds no world.
   try { const t = new TouchUI(ctx); ctx.touch = t; t.init(); ctx.systems.push({ name: 'touch', sys: t }); }
   catch (e) { console.error('[system touch] failed', e); ctx.errors.push(`touch: ${e.message}`); }
   if (params.debug) setupDebug(ctx);
   // v21: a phone starts at drs 0.8 (not 1) so the first seconds are gentle, and the late-fraction governor (render/visibility.js) climbs from there. Not after a crash (safe tier).
   if (touchOnly && !engine.qualityForced && !recovery) engine.setDRS(0.8);
-  import('./ui/perf.js?v=bdb557c').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
-  import('./analytics.js?v=bdb557c').then((m) => m.setupAnalytics(ctx)).catch((e) => console.warn('[analytics]', e.message));   // v7.4 journey funnel (PostHog; off locally / in tests)
+  import('./ui/perf.js?v=91eb6d6').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
+  startAnalytics().catch((e) => console.warn('[analytics]', e.message));   // v7.4 journey funnel (PostHog; off locally / in tests)
 
   ctx.start = () => {
     if (ctx.started) return;

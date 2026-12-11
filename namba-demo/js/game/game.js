@@ -6,19 +6,19 @@
 // demo.js; the words in script.js; the closing card in endcard.js.
 // See notes/game.md and notes/demo-flow.md for the API other systems can use.
 // =============================================================================
-import { params } from '../core/params.js?v=bdb557c';
-import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=bdb557c';
-import { BUSINESSES } from '../world/directory.js?v=bdb557c';
-import { Interactions } from './interact.js?v=bdb557c';
-import { Panels, yen, esc } from './panel.js?v=bdb557c';
-import { Journal } from './journal.js?v=bdb557c';
-import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=bdb557c';
-import { Title } from '../ui/title.js?v=bdb557c';
-import { Demo } from './demo.js?v=bdb557c';
-import * as V from './vignettes.js?v=bdb557c';
-import { QUESTS, DEMO, ENDCARD } from './script.js?v=bdb557c';
-import { orderItem, hasCounter } from './order.js?v=bdb557c';
-import { contactLinks, hasContact } from './endcard.js?v=bdb557c';
+import { params } from '../core/params.js?v=91eb6d6';
+import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=91eb6d6';
+import { BUSINESSES } from '../world/directory.js?v=91eb6d6';
+import { Interactions } from './interact.js?v=91eb6d6';
+import { Panels, yen, esc } from './panel.js?v=91eb6d6';
+import { Journal } from './journal.js?v=91eb6d6';
+import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=91eb6d6';
+import { Title } from '../ui/title.js?v=91eb6d6';
+import { Demo } from './demo.js?v=91eb6d6';
+import * as V from './vignettes.js?v=91eb6d6';
+import { QUESTS, DEMO, ENDCARD } from './script.js?v=91eb6d6';
+import { orderItem, hasCounter } from './order.js?v=91eb6d6';
+import { contactLinks, hasContact } from './endcard.js?v=91eb6d6';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -207,6 +207,7 @@ export class Game {
           <button type="button" data-a="controls">Controls <small>操作</small></button>
           <button type="button" data-a="restart" class="p-restart">Restart <small>最初から</small></button>
         </nav>
+        <p class="p-bars" aria-live="polite">Swipe up to hide Safari's bars&nbsp;<span aria-hidden="true">↑</span></p>
         <p class="p-esc"><b>Esc</b> frees your mouse and opens this menu. <b>Click Resume</b>, or anywhere outside the menu, and the mouse steers your view again.</p>
       </div>
       <div class="p-body"></div>`;

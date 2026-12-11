@@ -21,15 +21,17 @@
 // Events: emits 'shop:shutter' { slot, closed } when a shutter opens/closes.
 // =============================================================================
 import * as THREE from 'three';
-import { BUSINESSES, isOpen } from './directory.js?v=bdb557c';
-import { LAYOUT, LEVELS } from './layout.js?v=bdb557c';
-import { GeoBatch } from '../render/geobatch.js?v=bdb557c';
-import { Atlas } from './env/atlas.js?v=bdb557c';
-import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=bdb557c';
-import { ShopCtx } from './env/shopctx.js?v=bdb557c';
-import { POSTER_TEXT } from './env/posters.js?v=bdb557c';
-import { buildShop, regions } from './env/shopbuild.js?v=bdb557c';
-import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=bdb557c';
+import { BUSINESSES, isOpen } from './directory.js?v=91eb6d6';
+import { LAYOUT, LEVELS } from './layout.js?v=91eb6d6';
+import { GeoBatch } from '../render/geobatch.js?v=91eb6d6';
+import { interiorVariant } from '../render/lighting/inject.js?v=91eb6d6';
+import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=91eb6d6';
+import { Atlas } from './env/atlas.js?v=91eb6d6';
+import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=91eb6d6';
+import { ShopCtx } from './env/shopctx.js?v=91eb6d6';
+import { POSTER_TEXT } from './env/posters.js?v=91eb6d6';
+import { buildShop, regions } from './env/shopbuild.js?v=91eb6d6';
+import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=91eb6d6';
 
 // v2 counters contract: business category -> counter kind / staff role
 const COUNTER_KIND = {
@@ -108,6 +110,10 @@ export class Shops {
     this._t = 0; this._q = 0;
     this._shutterReady = false;
     this.released = { fronts: 0, halls: 0 };      // v16: counts (debug / tests)
+    // v24: interiors dissolve over TIME (never over distance): 4 shared fade slots (render/fade.js), see _wantInterior
+    this._slotBusy = new Array(INT_SLOTS).fill(null); this._fades = new Set(); this._pend = new Set(); this._tpT = 0; this._instant = false; this._simT = 0;
+    this.fadeStats = { started: 0, finished: 0, noFade: 0, instant: 0 };   // test hook: counts; fadeLog (only with ?intdbg) holds one row per fade
+    this.fadeLog = ctx.params && ctx.params.has && ctx.params.has('intdbg') ? [] : null;
   }
   // v16: build / release radii for this device (see MOBILE_R)
   get radii() {
@@ -166,7 +172,7 @@ export class Shops {
     this._buildShutters();
     // props' merged chunks + every declared light (before lighting bakes)
     this.afterBuild();
-    ctx.events.on('player:teleport', () => this._forceNear());
+    ctx.events.on('player:teleport', () => { this._tpT = 1.5; this._forceNear(); });   // v24: interiors shown within 1.5 s of a teleport appear at once (the screen is black or just cut)
     this.stats = { initMs: Math.round(performance.now() - t0), shops: this.recs.size, units: this.units.length };
   }
 
@@ -256,12 +262,14 @@ export class Shops {
       const group = new THREE.Group();
       group.name = 'shop:' + S.slot.id;
       group.userData.chunk = { level: rec.level, x: S.cx, z: S.cz, r: Math.hypot(S.W, S.D) / 2 + 1 };
-      for (const m of gb.build(ctx.materials, { name: 'shop' })) { m.receiveShadow = false; group.add(m); }
-      // visible straight away when in range (the 0.2 s distance pass would otherwise leave it empty for a few frames)
-      { const b = ctx.player && ctx.player.body, cam = b ? { x: b.x, y: (b.y || 0) + 1.6, z: b.z } : ctx.engine.camera.position, far = ctx.engine.qualityName === 'low' ? 30 : 46;
-        const dx = rec.cx - cam.x, dy = (rec.y - cam.y) * 3, dz = rec.cz - cam.z; group.visible = dx * dx + dy * dy + dz * dz < far * far; }
+      // v24: interiors use their own dissolve class (render/fade.js 'i'): they are hidden at a fixed distance below, so they must be gone before it
+      for (const m of gb.build(ctx.materials, { name: 'shop' })) { m.receiveShadow = false; m.userData.nbBase = m.material; m.material = interiorVariant(m.material, null); group.add(m); }
+      // in range: shown at once (v23) or, with the interior fade, dissolved in over 0.7 s (see _wantInterior); a teleport / forced build shows it at once
+      group.visible = false; rec.want = false; rec.fd = null;
       ctx.engine.levelRoot(rec.level).add(group);
       rec.group = group;
+      { const b = ctx.player && ctx.player.body, cam = b ? { x: b.x, y: (b.y || 0) + 1.6, z: b.z } : ctx.engine.camera.position, far = ctx.engine.qualityName === 'low' ? 30 : 46;
+        const dx = rec.cx - cam.x, dy = (rec.y - cam.y) * 3, dz = rec.cz - cam.z; this._wantInterior(rec, dx * dx + dy * dy + dz * dz < far * far, this._instant); }
       // v17 memdiet: measure the seats now (npc/places.js _scanSeat reads this interior's vertices), then the geometry diet may drop them
       try {
         const cr = ctx.crowd, pl = cr && cr.sim && cr.sim.places;
@@ -270,8 +278,72 @@ export class Shops {
       } catch (e) { /* leave it unset: the diet skips this interior */ }
     } catch (e) { S.replay = false; console.error('[shops] interior', S.slot.id, e); ctx.errors.push(`shops: interior ${S.slot.id}: ${e.message}`); rec.intBusy = true; }
   }
+  // ---- v24: interior dissolve over time ------------------------------------------------------------------------------------
+  // A shown interior is solid at any distance (class 'n'); it only fades while it appears (0.7 s) or vanishes (0.5 s). Each fade owns one of
+  // INT_SLOTS shared slots: its meshes use that slot's material variants, the slot value runs 0 -> 1 (or 1 -> 0), then the meshes go back to the
+  // solid variants and the slot is free. No slot free: a show waits (retried every frame for up to 1.5 s, then shown without a fade), a hide is at once.
+  _swapMats(rec, slot) {
+    rec.group.traverse(o => { if (o.isMesh && o.userData.nbBase) o.material = interiorVariant(o.userData.nbBase, slot); });
+  }
+  _startFade(rec, dir, a0) {
+    const k = this._slotBusy.indexOf(null);
+    if (k < 0) return false;
+    this._slotBusy[k] = rec; setSlot(k, a0);
+    this._swapMats(rec, k);
+    rec.fd = { slot: k, a: a0, dir, t0: this._simT, a0 };
+    this._fades.add(rec);
+    if (dir > 0) rec.group.visible = true;
+    this.fadeStats.started++;
+    if (this.fadeLog) this.fadeLog.push({ id: rec.S.slot.id, dir, slot: k, a0, t0: rec.fd.t0, firstVisible: dir > 0 ? a0 : null, t1: null });
+    return true;
+  }
+  _endFade(rec, hide) {
+    const st = rec.fd; if (!st) return;
+    this._fades.delete(rec); this._slotBusy[st.slot] = null; rec.fd = null;
+    if (rec.group) { this._swapMats(rec, null); if (hide) rec.group.visible = false; }
+    this.fadeStats.finished++;
+    if (this.fadeLog) for (let i = this.fadeLog.length - 1; i >= 0; i--) if (this.fadeLog[i].id === rec.S.slot.id && this.fadeLog[i].t1 === null) { this.fadeLog[i].t1 = this._simT; break; }
+  }
+  _wantInterior(rec, v, instant) {
+    const g = rec.group; if (!g) return;
+    if (!FADE_ON || !INT_ON) { if (g.visible !== v) g.visible = v; return; }
+    if (v === rec.want && !this._pend.has(rec)) return;
+    rec.want = v;
+    if (v) {
+      const st = rec.fd;
+      if (st) { st.dir = 1; return; }
+      if (g.visible) return;
+      if (instant || !this._startFade(rec, 1, 0)) {
+        if (instant) { g.visible = true; this.fadeStats.instant++; } else { rec.pendT = this._simT; this._pend.add(rec); }
+      }
+    } else {
+      this._pend.delete(rec);
+      const st = rec.fd;
+      if (st) { st.dir = -1; return; }
+      if (!g.visible) return;
+      if (instant || !this._startFade(rec, -1, 1)) g.visible = false;
+    }
+  }
+  _stepFades(dt) {
+    for (const rec of this._fades) {
+      const st = rec.fd; if (!st) continue;
+      st.a = Math.max(0, Math.min(1, st.a + st.dir * dt / (st.dir > 0 ? 0.7 : 0.5)));
+      setSlot(st.slot, st.a);
+      if (st.dir > 0 && st.a >= 1) this._endFade(rec, false);
+      else if (st.dir < 0 && st.a <= 0) this._endFade(rec, true);
+    }
+    if (this._pend.size) {
+      const now = this._simT;
+      for (const rec of this._pend) {
+        if (!rec.group || !rec.want) { this._pend.delete(rec); continue; }
+        if (this._startFade(rec, 1, 0)) this._pend.delete(rec);
+        else if (now - rec.pendT > 1.5) { rec.group.visible = true; this.fadeStats.noFade++; this._pend.delete(rec); }
+      }
+    }
+  }
   _releaseInterior(rec) {
     const g = rec.group; if (!g) return;
+    this._pend.delete(rec); if (rec.fd) this._endFade(rec, true);
     g.parent && g.parent.remove(g);
     g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
     rec.group = null;
@@ -319,11 +391,13 @@ export class Shops {
       if (u.kind === 'hall') { if (!u.built && this._dist2(u, p) < this.radii.hall * this.radii.hall) this._buildHall(u); continue; }
       if (!u.frontBuilt && this._dist2(u, p) < r * r) this._buildFront(u);
     }
-    for (const rec of this.recs.values()) if (!rec.group && this._recDist2(rec, p) < ri * ri) this._buildInterior(rec);
+    this._instant = true;
+    try { for (const rec of this.recs.values()) if (!rec.group && this._recDist2(rec, p) < ri * ri) this._buildInterior(rec); } finally { this._instant = false; }
   }
   buildAll() {
     for (const u of this.units) this._buildUnit(u);
-    for (const rec of this.recs.values()) this._buildInterior(rec);
+    this._instant = true;
+    try { for (const rec of this.recs.values()) this._buildInterior(rec); } finally { this._instant = false; }
   }
 
   // ---- shutters ---------------------------------------------------------------
@@ -424,6 +498,9 @@ export class Shops {
     if (!this._shutterReady && this.ctx.nav) this._applyShutters(this.ctx.clock.minutes, true);
     if (!this._spotsValid && this.ctx.nav) { this._validateSpots(); this._forceNear(); }
     const cam = this.ctx.engine.camera.position;
+    this._simT += dt;
+    if (this._tpT > 0) this._tpT -= dt;
+    if (this._fades.size || this._pend.size) this._stepFades(dt);
     if (this._pendingForce && this.env.fontsReady) this._forceNear();
     // lazy build queue: nearest work first, ~8 ms per frame
     this._q -= dt;
@@ -462,8 +539,7 @@ export class Shops {
       const dx = rec.cx - cam.x, dy = (rec.y - cam.y) * 3, dz = rec.cz - cam.z;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > this.radii.intFree * this.radii.intFree) { this._releaseInterior(rec); continue; }
-      const v = d2 < f2;
-      if (rec.group.visible !== v) rec.group.visible = v;
+      this._wantInterior(rec, d2 < f2, this._tpT > 0);
     }
     // v16: release fronts and halls far behind you (phones; Infinity elsewhere)
     const R = this.radii;

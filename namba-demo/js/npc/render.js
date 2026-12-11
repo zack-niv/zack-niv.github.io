@@ -18,13 +18,15 @@
 // (measured from the planted foot), so feet do not slide.
 // =============================================================================
 import * as THREE from 'three';
-import { buildBlob } from './humanGeo.js?v=bdb557c';
-import { makeBlobMaterial } from './humanMat.js?v=bdb557c';
-import { POSE } from './sim.js?v=bdb557c';
-import { BIT } from './looks.js?v=bdb557c';
-import { variantFor, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=bdb557c';
+import { buildBlob } from './humanGeo.js?v=91eb6d6';
+import { makeBlobMaterial } from './humanMat.js?v=91eb6d6';
+import { POSE } from './sim.js?v=91eb6d6';
+import { BIT } from './looks.js?v=91eb6d6';
+import { setFade, FADE_ON, markFade } from '../render/fade.js?v=91eb6d6';
+import { variantFor, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=91eb6d6';
 
 const FAR_CAP = 320, FADE_CAP = 64;
+const CROWD_FADE_FROM = 0.72;   // v24: far people start to dissolve at this fraction of the crowd draw distance (70 m on a phone: 50 to 70 m)
 const TIERS = {
   low: { near: 8, nearD: 9, lod1D: 18 },
   medium: { near: 18, nearD: 13, lod1D: 26 },
@@ -98,6 +100,8 @@ export class CrowdRenderer {
     g.instanceCount = 0;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const mesh = new THREE.Mesh(g, makeFarMaterial(v, blend));
+    // v24: far people dissolve towards the crowd draw distance (render/fade.js, class p) instead of popping off at it
+    markFade(mesh.material, 'P');
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true;
     if (blend) mesh.renderOrder = 2;
     mesh.name = `crowd_${v.name}_lod${lod}${blend ? '_fade' : ''}`;
@@ -144,7 +148,9 @@ export class CrowdRenderer {
     const planes = this._frustum.planes;
     const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
     const drawD = (engine.quality && engine.quality.drawDist) || 200;
-    const dd2 = drawD * drawD;
+    // v24: the dissolve runs from CROWD_FADE_FROM x drawD to drawD; a person is only dropped 2 m beyond it (their centre is 0.9 m up and they are 0.6 m wide)
+    if (FADE_ON) setFade('p', drawD * CROWD_FADE_FROM, drawD);
+    const dd2 = FADE_ON ? (drawD + 2) * (drawD + 2) : drawD * drawD;
     const levels = engine.levels || {};
     const S = this.sim, A = S.agents, simT = S.time;
     const ramps = S.places.ramps;

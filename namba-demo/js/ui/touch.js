@@ -21,8 +21,8 @@
 // Layout: the right-hand cluster sits above the lowered phone, and steps left of the raised phone, so a raised phone
 // never covers a control and the controls never cover the phone.
 // =============================================================================
-import { applyTouchCopy, TOUCH_TEXT, COACH_TEXT } from './touchcopy.js?v=bdb557c';
-import { params } from '../core/params.js?v=bdb557c';
+import { applyTouchCopy, TOUCH_TEXT, COACH_TEXT } from './touchcopy.js?v=91eb6d6';
+import { params } from '../core/params.js?v=91eb6d6';
 
 // v23: ?nofs turns every full-screen / browser-bar trick in this file off (Begin's requestFullscreen + orientation lock,
 // the iPhone swipe-up title page, both title lines, the visualViewport nudge)
@@ -57,7 +57,7 @@ export function iphoneSafari() {
 }
 const fullLandscapeH = () => Math.min(screen.width || 9999, screen.height || 9999);   // iOS reports portrait dims: the short side is the landscape height
 export const iosSwipe = {
-  on: false, base: 0, begun: false,
+  on: false, base: 0, begun: false, unlock: false,
   init() {
     if (NOFS || !iphoneSafari()) return;
     const html = document.documentElement;
@@ -74,18 +74,99 @@ export const iosSwipe = {
     this.sync();
   },
   begin() { this.begun = true; this.sync(); },            // the game started: lock, whatever the bars are doing
+  // v24: paused with Safari's bars back up: scroll again, as on the title, so a swipe can collapse them (viewportBars below)
+  setUnlock(on) { on = !!on; if (!this.on || on === this.unlock) return; this.unlock = on; this.sync(); },
   sync() {
     if (!this.on) return;
     const html = document.documentElement, h = innerHeight, full = fullLandscapeH();
     if (innerHeight > innerWidth * 1.05) return;           // portrait: the rotate card is up; nothing to do
     if (!this.base || h < this.base) this.base = h;        // the smallest visible height seen = "bars showing"
-    const barsGone = h >= full - BARS_SLACK || h >= this.base + BARS_SLACK;
+    const un = this.begun && this.unlock;                   // v24: the paused game with the bars back
+    // v24: while paused with the bars up, viewportBars has already decided the bars are showing (against the largest height this
+    // orientation has had), so this block's own "gone" guess (screen size, smallest height) must not lock the page again
+    const barsGone = !un && (h >= full - BARS_SLACK || h >= this.base + BARS_SLACK);
     const swipe = !this.begun && !barsGone && h < full - BARS_SLACK;
-    html.classList.toggle('ios-swipe', !this.begun || barsGone);   // scrollable until locked for good
-    html.classList.toggle('ios-lock', this.begun || barsGone);
+    html.classList.toggle('ios-swipe', !this.begun || barsGone || un);   // scrollable until locked for good
+    html.classList.toggle('ios-lock', (this.begun && !un) || barsGone);
     html.classList.toggle('ios-cue', swipe);
     if (this.begun) { html.classList.remove('ios-cue'); }
   },
+};
+
+// ---- v24: Safari's bars come back mid-run, and this gets them away again -------------------------------------------
+// Evidence (the owner's iPhone, v23): after any app switch, call, notification or rotation Safari brings its URL and tab
+// bars back (visible height 393 -> 283 for the whole rest of the run) and nothing in play could dismiss them again: the
+// swipe-up trick above existed only on the title. Here:
+//   · watch the visible height (visualViewport.height x scale, else innerHeight) against the largest height seen in this
+//     orientation (and, on iPhone Safari, the screen's short side, which is what "no bars" gives). Under 0.9 of it = bars up.
+//     That is `html.bars-up` and `viewportBars.up`, and ctx.events 'viewport:bars' {up,h,max,paused} on every change.
+//   · PAUSED + iPhone Safari + bars up: scrolling is unlocked exactly as on the title (iosSwipe.setUnlock) and the pause menu
+//     shows "Swipe up to hide Safari's bars" (html.bars-pause). It locks again when the bars collapse, on Resume, and
+//     on anything else that changes the state. The unlock never applies while the game runs, so look / walk touches
+//     (which call preventDefault on the canvas) are never competing with a scrolling document.
+//   · bars appear WITHOUT a pause (rotation, a tap on the status bar): a small chip for 6 s, "Browser bars are back ·
+//     pause and swipe up"; tapping it pauses. Never auto-pauses.
+//   · in-app browsers (ios-inapp) and standalone: iphoneSafari() is false, nothing is shown (the bars cannot be hidden).
+//   · ?nofs: none of it runs.
+const BARS_RATIO = 0.9;
+export const viewportBars = {
+  up: false, h: 0, ctx: null, on: false, max: { l: 0, p: 0 }, _t: 0, _chip: null, _chipT: 0, _guard: 0,
+  read() { const v = window.visualViewport; return v && v.height ? v.height * (v.scale || 1) : innerHeight; },
+  land() { return innerWidth > innerHeight; },
+  init(ctx) {
+    if (NOFS || this.ctx) return;
+    this.ctx = ctx; this.on = iphoneSafari(); ctx.viewportBars = this;   // (also reachable for tests / telemetry)
+    const re = () => { clearTimeout(this._t); this._t = setTimeout(() => this.measure(), 140); };
+    addEventListener('resize', re);
+    if (window.visualViewport) visualViewport.addEventListener('resize', re);
+    // rotation: heights are transient for a moment, so look again once it settles
+    addEventListener('orientationchange', () => { this._guard = performance.now() + 450; setTimeout(() => this.measure(), 480); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => this.measure(), 300); });
+    if (ctx.events && ctx.events.on) { ctx.events.on('game:pause', () => this.sync()); ctx.events.on('game:resume', () => this.sync()); }
+    // some iOS builds move the bars without a resize event reaching the page until the next touch: a slow, cheap re-check as well
+    setInterval(() => { if (!document.hidden) this.measure(); }, 1500);
+    this.measure(true);
+  },
+  measure(first) {
+    if (performance.now() < this._guard) return;
+    const h = this.read(), k = this.land() ? 'l' : 'p';
+    this.h = h;
+    if (h > this.max[k]) this.max[k] = h;
+    // the screen's short side is the landscape height with no bars at all (iOS reports portrait dims); only on iPhone Safari
+    const ref = Math.max(this.max[k], this.on && k === 'l' ? Math.min(screen.width || 0, screen.height || 0) : 0);
+    const up = k === 'l' && h < ref * BARS_RATIO;
+    this._ref = ref;
+    if (up !== this.up) {
+      this.up = up;
+      document.documentElement.classList.toggle('bars-up', up);
+      const g = this.ctx && this.ctx.game, paused = !!(g && g.paused);
+      try { this.ctx.events.emit('viewport:bars', { up, h: Math.round(h), max: Math.round(ref), paused }); } catch (e) { /* telemetry is optional */ }
+      if (up && !first && this.on && g && g.started && !g.paused && !g._endCard && !g.ended && !g.titleUp) this.chip();
+      if (!up) this.chipOff();
+    }
+    this.sync();
+  },
+  // unlock scrolling only while paused with the bars up
+  sync() {
+    const g = this.ctx && this.ctx.game, de = document.documentElement;
+    const un = !!(this.on && this.up && g && g.started && g.paused);
+    iosSwipe.setUnlock(un);
+    de.classList.toggle('bars-pause', un);
+    if (un) this.chipOff();
+  },
+  chip() {
+    let c = this._chip;
+    if (!c) {
+      c = this._chip = document.createElement('button');
+      c.type = 'button'; c.className = 'vp-chip'; c.hidden = true;
+      c.innerHTML = '<span>Browser bars are back</span><i aria-hidden="true">\u00b7</i><span>tap to pause</span>';
+      c.addEventListener('click', (e) => { e.stopPropagation(); this.chipOff(); const g = this.ctx.game; if (g && g.pause) g.pause(); });
+      (this.ctx.ui && this.ctx.ui.overlay || document.body).appendChild(c);
+    }
+    c.hidden = false; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
+    clearTimeout(this._chipT); this._chipT = setTimeout(() => this.chipOff(), 6000);
+  },
+  chipOff() { clearTimeout(this._chipT); if (this._chip) { this._chip.hidden = true; this._chip.classList.remove('in'); } },
 };
 
 export function bootTouch() {
@@ -192,6 +273,11 @@ export class TouchUI {
       const g = ctx.game;
       if (document.hidden && g && g.started && !g.paused && !g._endCard && !g.ended) g.pause();
     });
+    // v24: Safari's bars coming back mid-run (the pause menu line, the 6 s chip), and the 'tap your phone' cue retiring once the
+    // player has raised the phone twice (it said so next to a card that already says 'tap read', 3.5 min in on the owner's iPhone)
+    viewportBars.init(ctx);
+    let raised = 0;
+    if (ctx.events && ctx.events.on) ctx.events.on('phone:open', () => { if (++raised >= 2) document.documentElement.classList.add('ph-cue-done'); });
     // the pause menu's Esc / mouse explainer, in touch words
     const esc = document.querySelector('.g-pause .p-esc'); if (esc) esc.innerHTML = TOUCH_TEXT.pause;
     // the phone re-lays itself out for touch (js/ui/phone.js reads input.touch)
@@ -324,7 +410,8 @@ export class TouchUI {
         if (r.width > 4 && r.height > 4 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
           // a small control: its centre; a wide card or chip: towards its right end, so the thumb does not hide the words
           // v23: on the Use card the ring sits on its hand icon, not on the price (QA M2); elsewhere towards the right end
-          const x = e.classList && e.classList.contains('tu-use') ? r.left + 28 : r.width > 90 ? r.right - Math.min(34, r.width * 0.18) : r.left + r.width / 2;
+          const ic = e.classList && e.classList.contains('tu-use') ? e.querySelector('.tu-use-ic') : null, icr = ic ? ic.getBoundingClientRect() : null;
+          const x = icr && icr.width ? icr.left + icr.width / 2 : e.classList && e.classList.contains('tu-use') ? r.left + 28 : r.width > 90 ? r.right - Math.min(34, r.width * 0.18) : r.left + r.width / 2;
           pt = [Math.round(x), Math.round(r.top + r.height / 2)];
         }
       }

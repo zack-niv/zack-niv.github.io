@@ -155,6 +155,13 @@ export class Loader {
     p += s[0] * Math.max(0, Math.min(1, frac));
     this.set(p / TOTAL, msg || s[2], s[1]);
   }
+  // v24: a calm line in place of the stage text and the tips (a part did not arrive and the page is reloading itself)
+  notice(en, ja) {
+    if (!this.el) return;
+    clearInterval(this._tipTimer);
+    this.el.msg.textContent = en;
+    const t = this.el.tip; if (t) { t.textContent = ja; t.setAttribute('lang', 'ja'); t.classList.add('on'); }
+  }
   // mark a stage finished without making it current
   finish(key) { this._done.add(key); }
 

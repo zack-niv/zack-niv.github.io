@@ -7,7 +7,8 @@
 // after ours) and nobody has to opt in.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=bdb557c';
+import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=91eb6d6';
+import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=91eb6d6';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
 export const NB_DYN = 4; // real specular fixtures per fragment (8 unrolled GGX evaluations made every lit program slow to compile)
@@ -212,10 +213,32 @@ function fixVertex(shader) {
   shader.vertexShader = head + vs.slice(decl);
 }
 
+// v24: per-material variants for shop interiors (same shared env_* material, own dissolve class). One cached clone per source material.
+// The clone shares maps and, through the copied user hook and cache key, the same shader program: no new programs, no new draw calls.
+const userHooks = new WeakMap();
+const intVariants = new Map();
+// slot null = the SOLID interior variant (class 'n', never fades; it is not the base material, which other users may have marked); slot 0..3 = the
+// variant that follows time-fade slot k (world/shops.js runs the slot's value 0 -> 1 on show, 1 -> 0 on hide). With ?noint everything is solid.
+export function interiorVariant(m, slot) {
+  if (!m || Array.isArray(m) || !m.isMaterial || !m.isMeshStandardMaterial && !m.isMeshBasicMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial) return m;
+  if (!FADE_ON) return m;
+  if (m.userData && m.userData.nbIntOf) return m;
+  const k = !INT_ON || slot == null ? 'n' : 'i' + slot, key = m.uuid + '#' + k;
+  let v = intVariants.get(key);
+  if (!v) {
+    v = m.clone();
+    v.name = m.name;
+    const h = userHooks.get(m); if (h) userHooks.set(v, h);
+    if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) v.customProgramCacheKey = m.customProgramCacheKey;
+    v.userData = Object.assign({}, m.userData, { nbIntOf: m.name || true, nbFlags: 0, nbFixed: false, nbFade: undefined });
+    fixFade(v, k);
+    intVariants.set(key, v);
+  }
+  return v;
+}
 let installed = false;
 export function installMaterialHook() {
   if (installed) return; installed = true;
-  const userHooks = new WeakMap();
   const P = THREE.Material.prototype;
   function nbHook(shader, renderer) {
     // re-entrancy guard: a builder hook that chains to the "previous"
@@ -224,6 +247,8 @@ export function installMaterialHook() {
     this.__nbInHook = true;
     try {
       try { patch(this, shader); } catch (e) { console.error('[render] material patch failed', e); }
+      // v24: distance dissolve for materials the visibility governor / crowd marked (render/fade.js); before the builder's own hook, which only touches its own tokens
+      try { fadePatch(this, shader); } catch (e) { console.error('[render] fade patch failed', e); }
       const u = userHooks.get(this);
       if (u) {
         u.call(this, shader, renderer);
@@ -238,6 +263,6 @@ export function installMaterialHook() {
   });
   P.customProgramCacheKey = function () {
     const u = userHooks.get(this);
-    return 'nb4|' + (u ? (this.name || '') : '') + '|' + (this.userData && this.userData.nbUnlit ? 'u' : '') + (isHDRBasic(this) ? 'h' : '') + '|' + (u ? u.toString() : '');
+    return 'nb4|' + (u ? (this.name || '') : '') + '|' + (this.userData && this.userData.nbUnlit ? 'u' : '') + (isHDRBasic(this) ? 'h' : '') + '|' + (u ? u.toString() : '') + fadeKey(this);
   };
 }
