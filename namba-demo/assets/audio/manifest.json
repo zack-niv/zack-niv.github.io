@@ -141,6 +141,7 @@
     "crowd_food": {"st":"crowd/food_st.mp3","mono":"crowd/food_mono.mp3","d":20,"pad":0.25},
     "crowd_arcade": {"st":"crowd/arcade_st.mp3","mono":"crowd/arcade_mono.mp3","d":20,"pad":0.25},
     "crowd_station": {"st":"crowd/station_st.mp3","mono":"crowd/station_mono.mp3","d":20,"pad":0.25},
-    "train_arrival_midosuji": { "mono": "train/morinomiya_arrival_mono.mp3", "d": 25.05, "pad": 0.25, "rate": 24000 }
+    "train_arrival_midosuji": { "mono": "train/morinomiya_arrival_mono.mp3", "d": 25.05, "pad": 0.25, "rate": 24000 },
+    "train_departure_tokyo": { "mono": "train/tokyo_departure_mono.mp3", "d": 25.0, "pad": 0, "rate": 24000 }
   }
 }

@@ -18,7 +18,7 @@ Licence, as recorded in the project's source notes: "Public Domain Mark 1.0 (the
 archive.org)". Caveat from the same notes: the Public Domain Mark is an assertion that the work is already free of
 known copyright; it is not a waiver by the creator, and the uploader (radio aporee) did not state CC0.
 
-## Train arrival recording (`train/morinomiya_arrival_mono.mp3`, played only with `?realtrain`)
+## Train arrival recording (`train/morinomiya_arrival_mono.mp3`, played by default on the Nankai and Midosuji lines; `?synthtrains` turns it off)
 
 A 25 s excerpt (original timeline 155.3 s to 180.35 s, with 0.4 s fades) of a field recording by **maciej janasik (via radio aporee)**: a train
 arriving and stopping at the platform of Morinomiya station, Osaka Metro, Osaka. The licence is **Public Domain Mark 1.0**
@@ -32,6 +32,14 @@ downmixed to mono, resampled to 24 kHz and re-encoded as MP3 (the same chain as 
 
 Licence, as recorded in the project's source notes: "Public Domain Mark 1.0 (the item's licenseurl field on archive.org)". The same caveat applies as for the crowd
 recordings above (an assertion that the work is free of known copyright, not a waiver by the creator).
+
+## Train departure recording (`train/tokyo_departure_mono.mp3`, played by default on the Nankai and Midosuji lines; `?synthtrains` turns it off)
+
+A 25 s excerpt (original timeline 0 s to 25 s) of **"Japan_Tokyo_Train_Station_Platform_Train_Departing_Into_Tunnel.wav"** by **RutgerMuller** on Freesound
+(sound 364875, <https://freesound.org/people/RutgerMuller/sounds/364875/>): a train leaving a Tokyo station platform into a tunnel. The licence is
+**Creative Commons 0** (<https://creativecommons.org/publicdomain/zero/1.0/>), as shown on the Freesound page; attribution is not required and is given as a courtesy.
+The excerpt was cut from the page's MP3 preview, downmixed to mono, resampled to 24 kHz, given a 0.15 s fade-in and a 2 s fade-out, and re-encoded as MP3 at 64 kbps.
+No announcement, chime or beep is in the window (the uploader's tags mention them; they sit after 35 s, outside the cut).
 
 ## Announcement and other voices (`voice/*.mp3`)
 

@@ -33,7 +33,13 @@ const SQUEAL_DUR = 11.5;
 const SQ_END = [4.5, 5.5, 3.5, 6.0, 5.0, 4.0];
 // ?realtrain: a real Midosuji arrival (Morinomiya, assets/audio/train/, CREDITS.md) replaces the synthesized decel whine, squeal, roll, joints and air for that
 // arrival. `stop` = seconds of content before the stop instant (the roll ends, the release clunk follows at +0.15 s); `gain` = level match to the synthesized arrival.
-const REAL = { name: 'train_arrival_midosuji', stop: 22.8, gain: 0.78, lines: ['nankai', 'midosuji'], giveUp: 7 };   // gain: offline level match to the synthesized arrival (phone profile, stop-18 s .. stop+1.5 s)
+const REAL = { name: 'train_arrival_midosuji', stop: 22.85, gain: 0.78, lines: ['nankai', 'midosuji'], giveUp: 7 };   // gain: offline level match to the synthesized arrival (phone profile, stop-18 s .. stop+1.5 s)
+// REAL.stop: seconds into the clip CONTENT (the file has a 0.25 s pad: file time = content + 0.25) at which the train comes to rest = the broadband clunk of the stop. In the cleaned file the clunk onset is at file 23.00 s and its peak 23.05 to 23.10 s, so 22.85 (file 23.10); the owner's ear mark "stopped" is file 23.24 s.
+// v25 recorded DEPARTURE (Tokyo platform, Freesound 364875, CC0; assets/audio/train/, CREDITS.md): replaces the synthesized accel whine, roll and joints of the owner train
+// from the moment it starts to move. gain per line = offline level match to the synthesized departure at the platform (phone profile, dep .. dep+20 s). The clip is
+// DEP.dur s long (the last 2 s are faded out here on top of the file's own fade); giveUp = seconds after the start of the departure after which a clip that is
+// still not ready is given up for that train (the synthesized accel whine then enters).
+const DEP = { name: 'train_departure_tokyo', gain: { nankai: 0.55, midosuji: 0.89 }, dur: 25, fadeOut: 2, giveUp: 10 };
 const SQ_GAIN = 1.2;       // offline scene (350-1500 Hz): squeal power 3 to 6 dB above the roar, line contrast 23 dB (the real Morinomiya approach: 21 dB)
 const OLD_NAMES = { decel: 'tr:vvvf:decel:0', accel: 'tr:vvvf:accel:0', roll: 'tr:roll', squeal: 'tr:squeal:0', air: 'tr:air:0', dopen: 'tr:doors:open', dclose: 'tr:doors:close', clacks: ['tr:joint:0'] };
 export function trainNames(line, old = false) {
@@ -47,9 +53,12 @@ const doorOf = (line) => (LINES[LINES[line] ? line : 'midosuji']).door;
 export class Trains {
   constructor(sys) {
     this.old = params.has('oldtrains');
-    this.real = !this.old && params.has('realtrain');
-    // ?realtrain (both lines) | ?realtrain=midosuji | ?realtrain=nankai | ?realtrain=nankai,midosuji
-    const rv = this.real ? String(params.get('realtrain') || '').split(',').map((x) => x.trim()).filter((x) => REAL.lines.includes(x)) : [];
+    // v25: the recorded arrival is the DEFAULT on the REAL lines; ?synthtrains = the refit synthesis only; ?oldtrains = v24. ?realtrain is accepted (no-op), and
+    // ?realtrain=midosuji | =nankai | =nankai,midosuji restricts the lines. When the clip cannot be had (no manifest, ?noclips, missing file, decode error) `real` turns
+    // itself off (see update()) and every arrival is the refit synthesis.
+    this.realWant = !this.old && !params.has('synthtrains');
+    this._realDead = false; this._depDead = false;
+    const rv = this.realWant ? String(params.get('realtrain') || '').split(',').map((x) => x.trim()).filter((x) => REAL.lines.includes(x)) : [];
     this.realLines = rv.length ? rv : REAL.lines;
     this.log = params.has('trainlog') ? [] : null;   // test hook: ?trainlog keeps every train one-shot from the very first frame in sys.trains.log
     this.sys = sys; this.mixer = sys.mixer; this.bank = sys.bank; this.ac = sys.mixer.ac; this.ctx = sys.ctx;
@@ -63,6 +72,8 @@ export class Trains {
       ev.on('announce', (e) => this.onAnnounce(e)),
     ];
   }
+  get real() { return this.realWant && !this._realDead; }
+  get depReal() { return this.real && !this._depDead; }
   _isReal(line) { return this.real && this.realLines.includes(line); }
   get live() { const t = this.ctx.transit; return !!(t && Array.isArray(t.trains)); }
   dispose() { for (const f of this.offs) f(); }
@@ -71,15 +82,16 @@ export class Trains {
   prefetch(tr) {
     if (this.old) { this.bank.want(['tr:roll', 'tr:vvvf:decel:0', 'tr:vvvf:accel:0', 'tr:squeal:0', 'tr:air:0', 'tr:doors:open', 'tr:doors:close', 'chime:door', 'tr:joint:0', 'bed:tunnel', 'chime:pa'], 6); return; }
     const n = trainNames(tr && tr.line);
-    this.bank.want([n.roll, ...(this.real ? [] : [n.squeal, n.air]), ...n.clacks, 'chime:door', ...(this.real && !this._nearPlatform(tr) ? [] : ['bed:tunnel']), 'chime:pa'], 6);   // ?realtrain: the 2.9 MB tunnel bed only for a platform that is heard, and no squeal or air buffer until an audible train that is not on the recording asks for it (_fx)
+    this.bank.want([n.roll, ...(this.real ? [] : [n.squeal]), n.air, ...n.clacks, 'chime:door', ...(this.real && !this._nearPlatform(tr) ? [] : ['bed:tunnel']), 'chime:pa'], 6);   // ?realtrain: the 2.9 MB tunnel bed only for a platform that is heard, and no squeal buffer until an audible train that is not on the recording asks for it (_fx)
     if (!this.live && tr && this._nearPlatform(tr)) this._claimLine(tr.line);   // fallback mode: no list of trains to rank
   }
-  _lineSet(line) { if (!line) return []; const n = trainNames(line); return this._isReal(line) ? [n.accel, n.dopen, n.dclose] : [n.decel, n.accel, n.dopen, n.dclose]; }
+  _fullSet(line) { if (!line) return []; const n = trainNames(line); return [n.decel, n.accel, n.dopen, n.dclose]; }
+  _lineSet(line) { if (!line) return []; const n = trainNames(line); return this._isReal(line) ? [...(this.depReal ? [] : [n.accel]), n.dopen, n.dclose] : [n.decel, n.accel, n.dopen, n.dclose]; }
   // hold the whine + door buffers of exactly one line; release the previous line's at once (names shared between lines, e.g. the 2.0 s door, stay)
   _claimLine(line) {
     if (this.old || this.whineLine === line) return;
     const keep = new Set(this._lineSet(line));
-    for (const k of this._lineSet(this.whineLine)) if (!keep.has(k)) this.bank.drop(k);
+    for (const k of this._fullSet(this.whineLine)) if (!keep.has(k)) this.bank.drop(k);   // (the full set: an on-demand fallback buffer is released with the line too)
     if (this.log) this.log.push({ t: +this.ac.currentTime.toFixed(2), name: 'whine-line', from: this.whineLine || null, to: line || null });
     this.whineLine = line;
     if (line) this.bank.want([...keep], 3);
@@ -149,7 +161,7 @@ export class Trains {
     const wind = this.mixer.emitter({ bus: 'ambience', pos: p, ref: 8, rolloff: 0.8, send: 0.6, lp: 200 });
     roll.fade(0, 0.01); motor.fade(0, 0.01); fx.fade(0, 0.01); wind.fade(0, 0.01);
     s.ems = { roll, motor, fx, wind };
-    if (this._isReal(s.tr.line)) { s.ems.real = this.mixer.emitter({ bus: 'sfx', pos: p, ref: 6, rolloff: 0, send: 0.45 }); s.ems.real.fade(0, 0.01); }
+    if (this._isReal(s.tr.line)) { s.ems.real = this.mixer.emitter({ bus: 'sfx', pos: p, ref: 6, rolloff: 0, send: 0.45 }); s.ems.real.fade(0, 0.01); s.ems.dep = this.mixer.emitter({ bus: 'sfx', pos: p, ref: 5, rolloff: 0, send: 0.5 }); s.ems.dep.fade(0, 0.01); }
     this.prefetch(s.tr);
     return s.ems;
   }
@@ -168,22 +180,50 @@ export class Trains {
   // decel whine of this train are faded out over 0.25 s (see _render).
   _realArrival(s, K, now) {
     const clips = this.sys.clips; if (!clips) return;
-    if (s.realOn || s.realSkip || this.realOwner !== s.key) return;
+    if (s.realOn || s.realSkip) return;
+    if (this.realOwner !== s.key) {   // another train owns the recording: this one stays on the refit synthesis for its whole arrival (no swap in the middle)
+      if (this.realOwner && s.inR && this._tStop(s, K) <= REAL.stop / (1 + (s.var.slot - 2.5) * 0.012) + 0.05) { s.realSkip = true; if (this.log) this.log.push({ t: +now.toFixed(2), name: 'real-skip', train: s.key, why: 'non-owner', owner: this.realOwner }); }
+      return;
+    }
     clips.wantLoop(REAL.name); this._realAsk = now;
     const tStop = this._tStop(s, K), rate = 1 + (s.var.slot - 2.5) * 0.012, T = REAL.stop / rate;
     if (tStop > T + 0.05) return;
     const L = clips.peekLoop(REAL.name), inRange = s.inR && this._hears(s) > 0.5;
     if (!L || !inRange) {
       this._attempt(s, 'real', { tStop: +tStop.toFixed(2), ready: !!L, inRange: !!inRange, loop: clips.loopState(REAL.name) });
-      if (tStop <= REAL.giveUp) { s.realSkip = true; if (this.log) this.log.push({ t: +now.toFixed(2), name: 'real-skip', train: s.key, tStop: +tStop.toFixed(2), ready: !!L, inRange: !!inRange }); }
+      if (tStop <= REAL.giveUp) { s.realSkip = true; s.vvvfOn = false;   // the refit synthesis takes over (decel whine enters at its matching point)
+        if (this.log) this.log.push({ t: +now.toFixed(2), name: 'real-skip', train: s.key, tStop: +tStop.toFixed(2), ready: !!L, inRange: !!inRange }); }
       return;
     }
     const dly = Math.max(0, T - tStop), off = dly * rate, em = s.ems.real;
     if (dly > 0.3) { em.fade(0, 0.004); s.realIn = now; }
-    em.oneShot(L.buf, { gain: 1, rate, offset: L.pad + off, when: now + (dly > 0.3 ? 0.04 : 0) });
+    const lag = dly > 0.3 ? 0.04 : 0;   // the fade-in start is 40 ms after this frame: enter 40 ms later in the clip so the stop instant still lands on the game's stop
+    const wait = Math.max(0, tStop - T);   // the start gate is 50 ms wide: wait out the rest of it
+    em.oneShot(L.buf, { gain: 1, rate, offset: L.pad + off + lag * rate, when: now + lag + wait });
     s.realOn = true; s.realRate = rate; s.realG = Math.pow(10, ((s.var.slot * 5 % 6) - 2.5) * 0.6 / 20);   // +-1.5 dB per variant
+    s.realClipStopAc = now + lag + wait + (REAL.stop - off - lag * rate) / rate;   // audio-clock time at which the clip's stop instant plays
     s.realStopAt = now + Math.max(0, tStop); s.realEndAt = now + (L.d + 0.5 - off) / rate + 1;
-    if (this.log) this.log.push({ t: +now.toFixed(2), name: REAL.name, offset: +off.toFixed(2), tStop: +tStop.toFixed(2), rate: +rate.toFixed(3), gainDb: +(20 * Math.log10(s.realG)).toFixed(2), train: s.key, slot: s.var.slot, line: s.tr.line, bus: 'real', fadeIn: dly > 0.3, muteSynth: true });
+    if (this.log) this.log.push({ t: +now.toFixed(2), name: REAL.name, offset: +off.toFixed(2), tStop: +tStop.toFixed(2), rate: +rate.toFixed(3), gainDb: +(20 * Math.log10(s.realG)).toFixed(2), train: s.key, slot: s.var.slot, line: s.tr.line, bus: 'real', fadeIn: dly > 0.3, muteSynth: true, clipStopAc: +s.realClipStopAc.toFixed(3), predStopAc: +(now + Math.max(0, tStop)).toFixed(3) });
+  }
+  // the recorded departure: starts when the train starts to move (offset = seconds since then when it is late: departSpeed = accel * (tau - 0.6)), 0.3 s fade-in,
+  // one owner (the nearest in-range train of a REAL line that is departing); a clip that is not ready within DEP.giveUp s of the start is given up for this train.
+  _depStart(s, K, now) {
+    const clips = this.sys.clips; if (!clips) return;
+    if (s.depOn || s.depSkip || this.depOwner !== s.key) return;
+    clips.wantLoop(DEP.name);
+    const tau = s.v > 0.1 ? s.v / K.accel + 0.6 : 0, rate = 1 + (s.var.slot - 2.5) * 0.012, L = clips.peekLoop(DEP.name), inRange = s.inR && this._hears(s) > 0.5;
+    if (!L || !inRange || tau * rate >= DEP.dur - DEP.fadeOut - 0.5) {
+      this._attempt(s, 'dep', { tau: +tau.toFixed(2), ready: !!L, inRange: !!inRange, loop: clips.loopState(DEP.name) });
+      if (tau * rate >= DEP.dur - DEP.fadeOut - 0.5) { s.depSkip = true; s.accelOn = true; if (this.log) this.log.push({ t: +now.toFixed(2), name: 'dep-skip', train: s.key, why: 'too late', tau: +tau.toFixed(2) }); return; }   // nothing of the clip is left to play; the accel whine of a train that long gone is not loaded for it
+      if (tau > DEP.giveUp) { s.depSkip = true; s.accelOn = false; if (this.log) this.log.push({ t: +now.toFixed(2), name: 'dep-skip', train: s.key, tau: +tau.toFixed(2), ready: !!L, inRange: !!inRange }); }
+      return;
+    }
+    const off = tau * rate, em = s.ems.dep;
+    em.fade(0, 0.004); s.depIn = now;   // 0.3 s fade-in (see _render)
+    em.oneShot(L.buf, { gain: 1, rate, offset: L.pad + off, when: now + 0.04 });
+    s.depOn = true; s.depRate = rate; s.depG = Math.pow(10, (((s.var.slot * 5 + 2) % 6 - 2.5) * 0.6) / 20);
+    const left = (L.d - off) / rate; s.depEndAt = now + left + 0.5; s.depFadeAt = now + left - DEP.fadeOut;
+    if (this.log) this.log.push({ t: +now.toFixed(2), name: DEP.name, offset: +off.toFixed(2), tau: +tau.toFixed(2), rate: +rate.toFixed(3), gainDb: +(20 * Math.log10(s.depG)).toFixed(2), train: s.key, slot: s.var.slot, line: s.tr.line, bus: 'dep', fadeIn: true, muteSynth: true, v: +s.v.toFixed(2) });
   }
   // seconds before the stop at which this train's squeal starts (never before the braking itself has started)
   _sqStart(s) { const K = kinOf(s.tr.line); return Math.min(SQ_END[s.var.slot % 6] + SQUEAL_DUR, K.vIn / K.decel - 0.3); }
@@ -194,6 +234,14 @@ export class Trains {
     if (!this._fx(s, s.nm.air, g, 0.3)) return false;
     if (s.var.slot % 3 === 0) for (const [d, gg] of [[1.6, 0.5], [2.8, 0.4], [4.0, 0.33]]) this._fx(s, s.nm.air, gg, d, 'sfx', null, 0, 1.0);
     return true;
+  }
+  // train audio in the bank (tw, tr, tunnel bed, door chime) + the decoded recording, MB; cached for half a second
+  _trainMB() {
+    const t = this.ac.currentTime; if (this._mbAt !== undefined && t - this._mbAt < 0.5) return this._mb;
+    let b = 0;
+    for (const [k, v] of this.bank.cache) if (v && v.length && (k.startsWith('tw:') || k.startsWith('tr:') || k === 'bed:tunnel' || k === 'chime:door')) b += v.length * v.numberOfChannels * 4;
+    for (const nm of [REAL.name, DEP.name]) { const c = this.sys.clips && this.sys.clips.peekLoop(nm); if (c && c.buf) b += c.buf.length * c.buf.numberOfChannels * 4; }
+    this._mbAt = t; this._mb = b / 1048576; return this._mb;
   }
   _hears(s) {
     const L = this.sys.L; if (!L) return 0;
@@ -222,12 +270,18 @@ export class Trains {
   _plat(tr) { return LAYOUT.spaces.find(x => x.id === tr.platform) || null; }
   _fx(s, name, gain, delay = 0, bus = 'sfx', at = null, rate = 0, offset = 0) {
     if (!this.old && name.startsWith('tw:doors:') && s.tr.line !== this.whineLine) return true;   // door buffers belong to the held line only
-    if (this.real && (name === s.nm.squeal || name === s.nm.air) && this._hears(s) < 0.1) return true;   // ?realtrain: an inaudible train's squeal / hiss is not worth a 0.5 MB buffer
-    const buf = this.bank.peek(name);
+    let buf = this.bank.peek(name);
+    if (!buf && this.real && (name === s.nm.squeal || name === s.nm.air)) {
+      // recorded-arrival mode keeps the squeal / hiss buffers out of memory until an AUDIBLE train that is not on the recording needs one; an inaudible train
+      // just retries (the caller enters at the matching offset once it is audible), and the squeal (0.53 MB) is only fetched while train audio stays <= v24's 12.46 MB
+      if (this._hears(s) < 0.1) return false;
+      if (name === s.nm.squeal && this._trainMB() + 0.53 > 12.46) { if (this.log && !s._sqCap) this.log.push({ t: +this.ac.currentTime.toFixed(2), name: 'squeal-capped', train: s.key, mb: +this._trainMB().toFixed(2) }); s._sqCap = true; return false; }
+    }
     if (!buf) { this.bank.get(name, 2); return false; }
     const em = this._ensureEms(s).fx;
-    const when = this.ac.currentTime + delay;
-    if (this.log) this.log.push({ t: +this.ac.currentTime.toFixed(2), name, gain: +(gain * this._hears(s)).toFixed(2), delay, train: s.key, slot: s.var && s.var.slot, rate: +(rate || 1).toFixed(3), bus: at || bus === 'voice' ? bus : 'sfx-em' });
+    let when = this.ac.currentTime + delay;
+    if (this.real && offset > 0.3 && name === s.nm.squeal) { em.fade(0, 0.004); s.fxIn = this.ac.currentTime; when += 0.04; }   // late squeal: short fade-in, no click
+    if (this.log) this.log.push({ t: +this.ac.currentTime.toFixed(2), name, offset: +offset.toFixed(2), gain: +(gain * this._hears(s)).toFixed(2), delay, train: s.key, slot: s.var && s.var.slot, rate: +(rate || 1).toFixed(3), bus: at || bus === 'voice' ? bus : 'sfx-em' });
     const rr = rate && !this.old ? { rate } : {};
     if (bus === 'voice' || at) this.mixer.play(buf, Object.assign({ bus, pos: at || em.pos || { x: 0, y: s.g.y, z: 0 }, gain: gain * (bus === 'voice' ? 1.2 : 1) * this._hears(s), send: 0.6, ref: 4, when, lp: this._hears(s) < 0.9 ? 500 : undefined }, rr));
     else em.oneShot(buf, Object.assign({ gain: gain * this._hears(s), when }, rr, offset > 0 ? { offset } : {}));
@@ -379,22 +433,44 @@ export class Trains {
       if (!s.ems) { if (s.phase === 'gone' || (this.live && now - s.seen > 5)) this.trains.delete(key); continue; }
       this._render(s, L, dt, now);
     }
+    // the recording cannot be had (manifest failed, ?noclips, no such clip, fetch or decode error): switch to the refit synthesis for good, silently
+    if (this.realWant && !this._realDead && now - (this._deadChk || -9) > 0.25) {
+      this._deadChk = now;
+      const c = this.sys.clips, st = c ? c.loopState(REAL.name) : 'missing';
+      if (st === 'missing' || st === 'error') {
+        this._realDead = true; this.realOwner = null; this.depOwner = null; if (c) c.dropLoop(DEP.name);   // the departure clip goes with it
+        if (this.log) this.log.push({ t: +now.toFixed(2), name: 'real-off', why: st });
+        const wl = this.whineLine; this.whineLine = null; if (wl) this._claimLine(wl);   // the decel whine buffer is held again
+      }
+    }
+    // the departure recording alone cannot be had: the arrival stays on its recording, the departure is the synthesized accel whine (its buffer is held again)
+    if (this.real && !this._depDead && now - (this._deadChk2 || -9) > 0.25) {
+      this._deadChk2 = now;
+      const c = this.sys.clips, st = c ? c.loopState(DEP.name) : 'missing';
+      if (st === 'missing' || st === 'error') {
+        this._depDead = true; this.depOwner = null;
+        if (this.log) this.log.push({ t: +now.toFixed(2), name: 'dep-off', why: st });
+        const wl = this.whineLine; this.whineLine = null; if (wl) this._claimLine(wl);
+      }
+    }
     // ?realtrain: preload the recording while the listener hears any platform of a REAL line (platformGain > 0.05), release it once nothing is playing or due and
     // the listener has been out of that range for 6 s (a 24 kHz decode is about 2.4 MB)
     if (this.real && this.sys.clips && now - (this._realChk || 0) > 0.25) {
       this._realChk = now;
       if (!this._realTracks) this._realTracks = LAYOUT.tracks.filter((t) => this._isReal(t.line));
       let near = false; for (const t of this._realTracks) if (this._pgTr(t) > 0.05) { near = true; break; }
-      if (near) { this._realNear = now; this.sys.clips.wantLoop(REAL.name); }
+      if (near) { this._realNear = now; this.sys.clips.wantLoop(REAL.name); if (this.depReal) this.sys.clips.wantLoop(DEP.name); }
       let busy = !!this.realOwner; for (const s of this.trains.values()) if (s.realOn && now < (s.realEndAt || 0)) busy = true;
       if (!busy && now - (this._realNear || 0) > 6 && this.sys.clips.loopState(REAL.name) === 'ready') { this.sys.clips.dropLoop(REAL.name); if (this.log) this.log.push({ t: +now.toFixed(2), name: 'real-drop' }); }
+      let busyD = !!this.depOwner; for (const s of this.trains.values()) if (s.depOn && now < (s.depEndAt || 0)) busyD = true;
+      if (!busyD && now - (this._realNear || 0) > 6 && this.sys.clips.loopState(DEP.name) === 'ready') { this.sys.clips.dropLoop(DEP.name); if (this.log) this.log.push({ t: +now.toFixed(2), name: 'dep-drop' }); }
     }
   }
   _syncLive(now) {
     const list = this.ctx.transit.trains;
     if (!this.old && this.sys.L) {
       // v25: rank the trains that are inside whine range; the nearest one's line owns the whine buffers
-      let best = null, bd = 1e9, cur = null, cd = 1e9, rbest = null, rd = 1e9;
+      let best = null, bd = 1e9, cur = null, cd = 1e9, rbest = null, rd = 1e9, dbest = null, dd = 1e9;
       for (const t of list) {
         const tr = this.track({ track: t.track, line: t.line, trackNo: t.trackNo, platform: t.platform }); if (!tr) continue;
         const s = this.state(t.id || t.track, tr);
@@ -402,6 +478,7 @@ export class Trains {
         const d = this._distToTrain(s, this.sys.L);
         s.inR = this._whineRange(s, d);
         if (s.inR) { if (d < bd) { bd = d; best = s; } if (tr.line === this.whineLine && d < cd) { cd = d; cur = s; } }
+        if (this.depReal && this._isReal(tr.line) && s.inR && t.state === 'departing' && !s.depSkip && !s.depDone && d < dd) { dd = d; dbest = s; }
         if (this.real && this._isReal(tr.line) && s.inR && (t.state === 'approach' || t.state === 'arriving') && !s.realSkip && !s.realDone && d < rd) { rd = d; rbest = s; }
       }
       if (this.real) {   // ONE train at a time plays the recording: the one that already has it, else the nearest in-range train of a REAL line
@@ -411,6 +488,12 @@ export class Trains {
         const nxt = keep ? own.key : (rbest ? rbest.key : null);
         if (this.log && nxt !== this.realOwner) this.log.push({ t: +now.toFixed(2), name: 'real-owner', train: nxt, from: this.realOwner });
         this.realOwner = nxt;
+        // the departure owner is chosen the same way; it is a different emitter and a different recording, so an arrival owner and a departure owner may play together
+        const dwn = this.depOwner && this.trains.get(this.depOwner);
+        const dkeep = dwn && dwn.ems && !dwn.depDone && !dwn.depSkip && dwn.inR && dwn.phase === 'departing' && !(dwn.depOn && now > dwn.depEndAt);
+        const dnx = dkeep ? dwn.key : (dbest ? dbest.key : null);
+        if (this.log && dnx !== this.depOwner) this.log.push({ t: +now.toFixed(2), name: 'dep-owner', train: dnx, from: this.depOwner || null });
+        this.depOwner = dnx;
       }
       if (best) { this._noR = 0; if (!(cur && cd <= bd + 15)) this._claimLine(best.tr.line); }
       else { this._noR = (this._noR || 0) + 1; if (this._noR > 240 && this.whineLine) this._claimLine(null); }   // about 4 s with nothing in range at 60 fps
@@ -424,6 +507,7 @@ export class Trains {
       const prev = s.phase;
       s.phase = t.state || 'stopped';
       s.v = Math.abs(+t.speed || 0);
+      if (this.log && s.realOn && !s.stopLogged && (s.v < 0.02 || s.phase === 'stopped' || s.phase === 'doors')) { s.stopLogged = true; this.log.push({ t: +now.toFixed(3), name: 'real-stop-seen', train: s.key, clipStopAc: +(s.realClipStopAc || 0).toFixed(3), errMs: Math.round((now - (s.realClipStopAc || 0)) * 1000), v: +s.v.toFixed(3), phase: s.phase }); }
       if (t.front != null) s.head = t.front;
       if (t.cars) s.g.len = Math.min(s.g.len + 60, t.cars * s.g.carLen);
       // only make noise for trains within earshot of the listener's track area
@@ -450,7 +534,8 @@ export class Trains {
         const wOk = s.inR && s.tr.line === this.whineLine;   // whines: only the nearest in-range train's line
         const realLine = this._isReal(s.tr.line);
         if (realLine && (s.phase === 'approach' || s.phase === 'arriving') && s.v > 0.3) this._realArrival(s, K, now);
-        if (realLine) { s.vvvfOn = true; if (s.realOn) { s.squealOn = true; s.airOn = true; } }   // no synthesized decel whine ever on this line in ?realtrain
+        if (realLine && this.depReal && s.phase === 'departing' && s.v > 0.02) this._depStart(s, K, now);
+        if (realLine && !s.realSkip) { s.vvvfOn = true; if (s.realOn) { s.squealOn = true; s.airOn = true; } }   // no synthesized decel whine ever on this line in ?realtrain
         // rule: a train in range that is braking and has no decel whine gets it as soon as the buffer is ready, at the matching point of the profile
         if (braking && !s.vvvfOn) {
           const off = (K.vIn - s.v) / K.decel;
@@ -465,12 +550,13 @@ export class Trains {
         if (s.phase === 'departing' && prev !== 'departing') { s.vvvfOn = s.squealOn = s.airOn = false; s.accelOn = false; s.realOn = false; s.realDone = true; }
         // accel whine: from the departing transition, or as soon as the train is in range with the buffer ready; offset = time since departure
         // (departSpeed = accel * (tau - 0.6), so tau = v / accel + 0.6)
+        if (realLine && this.depReal && s.phase === 'departing' && !s.depSkip) s.accelOn = true;   // no synthesized accel whine on the recorded departure
         if (s.phase === 'departing' && !s.accelOn) {
           const off = s.v > 0.1 ? s.v / K.accel + 0.6 : 0;
           if (wOk) { this._attempt(s, 'accel', { offset: +off.toFixed(2) }); if (this._motor(s, 'accel', off)) s.accelOn = true; }
         }
       }
-      if (s.phase === 'approach' && prev !== 'approach') { s.vvvfOn = s.squealOn = s.airOn = s.accelOn = false; s.realOn = s.realSkip = s.realDone = false; }
+      if (s.phase === 'approach' && prev !== 'approach') { s.vvvfOn = s.squealOn = s.airOn = s.accelOn = false; s.realOn = s.realSkip = s.realDone = s.stopLogged = s.depOn = s.depSkip = s.depDone = false; }
     }
     // trains that vanished from the list (gone out of the tunnel)
     for (const s of this.trains.values()) if (s.ems && now - s.seen > 1.5) s.phase = 'gone';
@@ -514,9 +600,9 @@ export class Trains {
     const along = Math.max(a0, Math.min(a1, la));
     const pos = g.ax === 'z' ? { x: g.c, y: g.y, z: along } : { x: along, y: g.y, z: g.c };
     const hear = this._hears(s);
-    for (const k of ['roll', 'motor', 'fx', 'real']) if (s.ems[k]) s.ems[k].setPos(pos.x, pos.y, pos.z);
-    const realMute = !!s.realOn;   // the recorded arrival replaces roll + joints (the synthesized ones fade out over 0.25 s when it starts)
-    const synthMute = !!s.realOn && now < (s.realStopAt || 0) + 0.3;   // and the synthesized squeal (fx emitter) and decel whine (motor emitter) until the stop
+    for (const k of ['roll', 'motor', 'fx', 'real', 'dep']) if (s.ems[k]) s.ems[k].setPos(pos.x, pos.y, pos.z);
+    const realMute = !!(s.realOn || s.depOn);   // the recorded arrival replaces roll + joints (the synthesized ones fade out over 0.25 s when it starts)
+    const synthMute = (!!s.realOn && now < (s.realStopAt || 0) + 0.3) || !!s.depOn;   // and the synthesized squeal (fx emitter) and decel whine (motor emitter) until the stop
     const sp = Math.min(1.3, s.v / V0);
     // in the tunnel (beyond the platform ends) the train is a dark rumble; it brightens as it bursts in
     const dist = Math.hypot(pos.x - L.x, pos.z - L.z);
@@ -532,6 +618,11 @@ export class Trains {
     const muffled = hear < 0.9, lpK = (0.3 + 0.7 * hear) * (0.45 + 0.55 * psd);
     if (sp > 0.01 && !s.ems.roll.src) { const b = this.bank.peek(s.nm.roll); if (b) s.ems.roll.setLoop(b, this.old ? {} : { offset: s.var.rollOff }); }
     s.ems.roll.fade(realMute ? 0 : 2.6 * Math.pow(sp, !this.old && (s.phase === 'approach' || s.phase === 'arriving') ? 0.7 : 1.1) * lvl, 0.25);   // v25: the real approach holds its roar until about 9 s before the stop (sp^0.7), then steps down
+    if (s.ems.dep) {   // the recorded departure: distance law x platform gate x PSD x tunnel (lvl), per-line gain, per-train +-1.5 dB; the last DEP.fadeOut s of the clip fade out
+      const on = s.depOn && now < s.depEndAt, ending = now > s.depFadeAt;
+      s.ems.dep.setLP(muffled ? 500 + 3000 * lpK : 18000, 0.3);
+      s.ems.dep.fade(on && !ending ? lvl * (DEP.gain[s.tr.line] || 0.7) * (s.depG || 1) : 0, s.depIn && now - s.depIn < 0.6 ? 0.1 : (ending ? 0.6 : 0.3));
+    }
     if (s.ems.real) s.ems.real.fade(s.realOn ? this._hears(s) * REAL.gain * (s.realG || 1) : 0, s.realIn && now - s.realIn < 0.6 ? 0.08 : 0.3);
     const vr = this.old ? 1 : s.var.rollRate, vl = this.old ? 1 : s.var.lpK;   // v25: per-train roll pitch and brightness
     s.ems.roll.setRate((0.65 + 0.45 * sp) * vr, 0.25);
@@ -539,7 +630,7 @@ export class Trains {
     s.ems.motor.setLP(Math.max(250, (muffled ? 400 : 700 + 5300 * open) * (0.3 + 0.7 * lpK)), 0.3);
     s.ems.motor.fade(synthMute ? 0 : lvl, synthMute ? 0.08 : (!this.old && s.motorIn && now - s.motorIn < 0.6 ? 0.05 : 0.3));
     s.ems.fx.setLP(muffled ? 500 + 3000 * lpK : 18000, 0.3);
-    s.ems.fx.fade(synthMute ? 0 : lvl, synthMute ? 0.08 : 0.3);
+    s.ems.fx.fade(synthMute ? 0 : lvl, synthMute || (s.fxIn && now - s.fxIn < 0.6) ? 0.08 : 0.3);
     // tunnel wind push ahead of an arriving subway train
     if (!g.terminal) {
       const mouth = g.dirIn > 0 ? g.lo : g.hi;
@@ -549,7 +640,7 @@ export class Trains {
       const arriving = s.phase === 'approach' || s.phase === 'arriving';
       if (arriving) { const out = g.dirIn > 0 ? mouth - s.head : s.head - mouth; wg = out > 0 ? Math.max(0, 1 - out / 220) : Math.max(0, 1 + out / 60); }
       if (s.phase === 'departing') { const out = g.dirOut > 0 ? tail - g.hi : g.lo - tail; wg = out > -40 && out < 120 ? 0.5 : 0; }
-      if (wg > 0 && !s.ems.wind.src) { const b = this.bank.peek('bed:tunnel'); if (b) s.ems.wind.setLoop(b); else if (this.real && wg > 0.06) this.bank.get('bed:tunnel', 6); }
+      if (wg > 0 && !s.ems.wind.src) { const b = this.bank.peek('bed:tunnel'); if (b) s.ems.wind.setLoop(b); else if (!this.old && wg > 0.06) this.bank.get('bed:tunnel', 6); }
       s.ems.wind.fade(wg * 0.75 * hear * (0.5 + 0.5 * psd), 1.2);
       s.ems.wind.setLP(160 + wg * 700, 1);
     }
@@ -574,7 +665,7 @@ export class Trains {
         }
       }
     }
-    if (s.phase === 'gone') { for (const k in s.ems) s.ems[k].dispose(0.5); s.ems = null; s.vvvfOn = s.squealOn = s.airOn = false; s.realOn = false; }
+    if (s.phase === 'gone') { for (const k in s.ems) s.ems[k].dispose(0.5); s.ems = null; s.vvvfOn = s.squealOn = s.airOn = false; s.realOn = false; s.depOn = false; s.depDone = true; }
   }
 }
 
