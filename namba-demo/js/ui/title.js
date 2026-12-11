@@ -3,8 +3,8 @@
 // Nankai platform while the type sits quietly in the corner.
 //   new Title(ctx, { onBegin }) · show() · hide() · update(dt)
 // =============================================================================
-import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=91eb6d6';
-import { LAYOUT } from '../world/layout.js?v=91eb6d6';
+import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=0fc69ff';
+import { LAYOUT } from '../world/layout.js?v=0fc69ff';
 
 export class Title {
   constructor(ctx, { onBegin } = {}) {

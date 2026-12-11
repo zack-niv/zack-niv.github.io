@@ -21,17 +21,17 @@
 // Events: emits 'shop:shutter' { slot, closed } when a shutter opens/closes.
 // =============================================================================
 import * as THREE from 'three';
-import { BUSINESSES, isOpen, canyonText } from './directory.js?v=91eb6d6';
-import { LAYOUT, LEVELS } from './layout.js?v=91eb6d6';
-import { GeoBatch } from '../render/geobatch.js?v=91eb6d6';
-import { interiorVariant } from '../render/lighting/inject.js?v=91eb6d6';
-import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=91eb6d6';
-import { Atlas } from './env/atlas.js?v=91eb6d6';
-import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=91eb6d6';
-import { ShopCtx } from './env/shopctx.js?v=91eb6d6';
-import { POSTER_TEXT } from './env/posters.js?v=91eb6d6';
-import { buildShop, regions } from './env/shopbuild.js?v=91eb6d6';
-import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=91eb6d6';
+import { BUSINESSES, isOpen, canyonText } from './directory.js?v=0fc69ff';
+import { LAYOUT, LEVELS } from './layout.js?v=0fc69ff';
+import { GeoBatch } from '../render/geobatch.js?v=0fc69ff';
+import { interiorVariant } from '../render/lighting/inject.js?v=0fc69ff';
+import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=0fc69ff';
+import { Atlas } from './env/atlas.js?v=0fc69ff';
+import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=0fc69ff';
+import { ShopCtx } from './env/shopctx.js?v=0fc69ff';
+import { POSTER_TEXT } from './env/posters.js?v=0fc69ff';
+import { buildShop, regions } from './env/shopbuild.js?v=0fc69ff';
+import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=0fc69ff';
 
 // v2 counters contract: business category -> counter kind / staff role
 const COUNTER_KIND = {

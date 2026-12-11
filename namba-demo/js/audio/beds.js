@@ -3,8 +3,8 @@
 // tunnels, traffic, distant city, leaves, water, crowd footstep texture) and
 // one-shot nature/street calls (birds, crows, crossing signals, horns).
 // =============================================================================
-import { TAU, rng, Biquad, white, pink, brown, smoothRandom, foldLoop, filt, normalize, addMode, clamp, onePoleLP } from './dsp.js?v=91eb6d6';
-import { footstep } from './foley.js?v=91eb6d6';
+import { TAU, rng, Biquad, white, pink, brown, smoothRandom, foldLoop, filt, normalize, addMode, clamp, onePoleLP } from './dsp.js?v=0fc69ff';
+import { footstep } from './foley.js?v=0fc69ff';
 
 const XF = 0.5; // loop crossfade seconds
 function loopStereo(sr, seconds, gen) {
