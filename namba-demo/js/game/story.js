@@ -407,7 +407,7 @@ export class Story {
       this.game.setQuest('coffee', 'done', `${e.item} from ${E.name}, to go`, true);
       this._mine(AYA.mission.mine);
       this._suggest(DEMO.gatesPlace);
-      this.aya.say(AYA.mission.gotCoffee, { wait: 2.0 });
+      this.aya.say({ text: AYA.mission.gotCoffee, place: DEMO.gatesPlace }, { wait: 2.0, stale: () => this.demo.over });      // v25: the thread's pinned card moves to the gates; no reply after the finish
       this.ctx.events.emit('story:errand', { state: 'done', t: +this.t.toFixed(1) });
       return;
     }
@@ -1078,7 +1078,7 @@ export class Story {
     } else {
       const S = m.seats, T = m.train; T.seconds = this.t - this._t2; T.left = Math.max(0, T.limit - T.seconds); m.seconds = S.seconds + T.seconds;
       m.liveScore = START_PTS - m.t1 - Math.round(T.seconds * 10) + (S.made ? SEATS_PTS : 0) + (m.coffee ? COFFEE_PTS : 0);      // ticks 10 times a second; frozen while paused / in the lunch beat (the tick does not run)
-      if (T.left > 0 && T.left <= 120) this._fire('tw', M.trainWarn);
+      if (T.left > 0 && T.left <= 120) this._fire('tw', { text: M.trainWarn, place: DEMO.gatesPlace });      // v25: the pinned card is the gates again
       if (T.left <= 0) { this._fire('tl', null, 'mission:train_lost'); d.finish('timeout'); }
     }
   }
@@ -1112,7 +1112,7 @@ export class Story {
           this.game.setQuest('coffee', 'active', null, true); this._orderStep();
         },
         onReply: (r) => {
-          if (r === 'no') { E.state = 'declined'; this.game.setQuest('coffee', 'hidden', null, true); this._suggest(DEMO.gatesPlace); aya.say(M.coffeeNo, { wait: 0.6 }); }
+          if (r === 'no') { E.state = 'declined'; this.game.setQuest('coffee', 'hidden', null, true); this._suggest(DEMO.gatesPlace); aya.say({ text: M.coffeeNo, place: DEMO.gatesPlace }, { wait: 0.6 }); }      // v25: place = the pinned card moves to the gates
           else { this._coffeeYes = true; aya.say(M.coffeeYes, { wait: 0.6 }); }      // v23: only an explicit yes sends the ladder to the café
         } });
     } else this._suggest(DEMO.gatesPlace);

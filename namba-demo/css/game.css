@@ -809,6 +809,9 @@ body:has(.g-end.on) .h-cup, body:has(.g-pause:not([hidden])) .h-cup { visibility
 
 /* v23 final: on desktop the "cursor is on your phone" banner sat on top of the mission clock; it goes under the clock while the clock shows */
 body:has(.h-mission:not([hidden])) .g-mouse.phone { top: 92px; }
+/* v25: toasts sit under the mission clock instead of on top of it */
+body:has(.h-mission:not([hidden])) .h-toasts { top: 88px; }
+@media (pointer: coarse) and (max-height: 500px) { body:has(.h-mission:not([hidden])) .h-toasts { top: 64px; } }
 
 /* v24 lunch */
 /* the lunch scene (js/game/lunch.js): a time-lapse readout top centre, the seats bonus under it, a quiet skip hint bottom left. All pointer-transparent. */
