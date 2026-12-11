@@ -331,7 +331,8 @@ export class Trains {
       // recorded-arrival mode keeps the squeal / hiss buffers out of memory until an AUDIBLE train that is not on the recording needs one; an inaudible train
       // just retries (the caller enters at the matching offset once it is audible), and the squeal (0.53 MB) is only fetched while train audio stays <= v24's 12.46 MB
       if (this._hears(s) < 0.1) return false;
-      if (name === s.nm.squeal && this._trainMB() + 0.53 > 12.46) { if (this.log && !s._sqCap) this.log.push({ t: +this.ac.currentTime.toFixed(2), name: 'squeal-capped', train: s.key, mb: +this._trainMB().toFixed(2) }); s._sqCap = true; return false; }
+      if (name === s.nm.squeal && !s.realSkip && !s.realBail && this._trainMB() + 0.53 > 12.46) {   // (a train whose recording was skipped / bailed / is not its owner always gets its squeal: that is the fallback)
+         if (this.log && !s._sqCap) this.log.push({ t: +this.ac.currentTime.toFixed(2), name: 'squeal-capped', train: s.key, mb: +this._trainMB().toFixed(2) }); s._sqCap = true; return false; }
     }
     if (!buf) { this.bank.get(name, 2); return false; }
     const em = this._ensureEms(s).fx;
@@ -622,7 +623,7 @@ export class Trains {
           if (rem <= T0 + 0.05) { const off = Math.max(0, T0 - rem); if (off > SQUEAL_DUR - 1) s.squealOn = true; else if (this._fx(s, s.nm.squeal, SQ_GAIN, 0, 'sfx', null, s.var.rate, off)) s.squealOn = true; }
         }
         if ((s.phase === 'stopped' || s.phase === 'doors') && (prev === 'arriving' || prev === 'approach') && !s.airOn) { if (this._air(s)) s.airOn = true; }
-        if (s.phase === 'departing' && prev !== 'departing') { s.vvvfOn = s.squealOn = s.airOn = false; s.accelOn = false; s.realOn = false; s.realDone = true; }
+        if (s.phase === 'departing' && prev !== 'departing') { s.vvvfOn = s.squealOn = s.airOn = false; s.accelOn = !!(s.depSkip && s.accelOn); s.realOn = false; s.realDone = true; }   // (a departure given up this very frame - too late / slow frames - stays silent: it must not fetch the 2.8 MB accel whine)
         // accel whine: from the departing transition, or as soon as the train is in range with the buffer ready; offset = time since departure
         // (departSpeed = accel * (tau - 0.6), so tau = v / accel + 0.6)
         if (realLine && this.depReal && s.phase === 'departing' && !s.depSkip) s.accelOn = true;   // no synthesized accel whine on the recorded departure
