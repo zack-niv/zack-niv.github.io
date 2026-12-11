@@ -150,7 +150,7 @@ const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ?
 const BRAG = 'https://zack-niv.github.io/namba-demo/?ref=brag';
 const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
-const initialsOf = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+const initialsOf = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);      // v25: 3 to 5 characters (v7-v24: exactly 3); a stored 3-letter name still loads and is still valid
 const runId = () => { try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } };
 const NAP = 'Scoreboard is taking a nap. Your score still counts for bragging.';
 
@@ -233,7 +233,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
       <section class="e-right e-board" aria-label="Top scores">
         <div class="e-head"><span>Top scores</span></div>
         <div class="e-post" hidden>
-          <label class="e-fld"><span>Your initials</span><input class="e-ini" type="text" maxlength="3" size="3" placeholder="ABC" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your initials, 3 letters or numbers"></label>
+          <label class="e-fld"><span>Your name</span><input class="e-ini" type="text" maxlength="5" size="5" placeholder="NAMBA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your name, 3 to 5 letters or numbers"></label>
           <button type="button" class="e-mini e-go">Post my score</button>
         </div>
         <p class="e-msg" role="status" aria-live="polite"></p>
@@ -287,12 +287,12 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const submit = async () => {
     if (!eligible || posted || posting || closed || refused) return;
     const name = initialsOf(ini.value);
-    if (name.length !== 3) { msg.textContent = 'Enter 3 letters or numbers.'; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return; }
+    if (name.length < 3 || name.length > 5) { msg.textContent = 'Enter 3 to 5 letters or numbers.'; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return; }
     posting = true; ini.value = name; ini.disabled = true; go.disabled = true; go.classList.add('wait'); go.textContent = 'Posting\u2026'; msg.textContent = '';
     lsSet('namba.initials', name);
     const r = await postScore({ name, score, t1: M.t1, t2: M.t2, coffee, hints, m: metersOn || 0, id });
     posting = false;
-    try { ctx.events.emit('score:post', { ok: !!r.ok, score, tier, rank: r.ok ? r.rank : null, total: r.ok ? r.total : null, error: r.ok ? null : r.error }); } catch (e) { /* analytics only */ }
+    try { ctx.events.emit('score:post', { ok: !!r.ok, score, tier, rank: r.ok ? r.rank : null, total: r.ok ? r.total : null, error: r.ok ? null : r.error, reason: r.ok ? null : (r.reason || null) }); } catch (e) { /* analytics only */ }
     if (closed) return;
     if (r.ok) {
       posted = true; board = { ok: true, top: r.top, total: r.total }; nap = false;
@@ -308,8 +308,11 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
         ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score';
         msg.textContent = 'Could not reach the board. Tap Post to try again.';
       } else {
-        post.hidden = true; refused = true;
-        msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.';
+        // v25: the service's reason decides: a refused NAME (bad-name, name-taken) keeps the form so the player can try another; any other refusal is final
+        if (/^(bad-name|name-taken)$/.test(String(r.reason || ''))) {
+          ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score'; msg.textContent = 'The board would not take that name. Try another one.';
+          try { ini.focus(); ini.select(); } catch (e) { /* ignore */ }
+        } else { post.hidden = true; refused = true; msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.'; }
       }
     }
   };

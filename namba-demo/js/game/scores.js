@@ -17,7 +17,7 @@ const base = () => SCORES.url.trim().replace(/\/+$/, '');
 // (the server derives seats and score from t1, t2 and coffee: its number is the one stored, and `you` is that row)
 // keep only well-formed rows, with a safe short name (the card escapes it again when it draws it)
 const clean = (list) => (Array.isArray(list) ? list : []).filter(r => r && isFinite(r.score) && r.score >= 0).slice(0, 10)
-  .map(r => ({ name: String(r.name == null ? '' : r.name).replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || '???', score: Math.round(+r.score), seats: !!r.seats, coffee: !!r.coffee, at: r.at }));
+  .map(r => ({ name: String(r.name == null ? '' : r.name).replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toUpperCase() || '???', score: Math.round(+r.score), seats: !!r.seats, coffee: !!r.coffee, at: r.at }));
 
 async function call(path, init) {
   if (!hasScores()) return { ok: false, error: 'no_url' };
@@ -28,7 +28,7 @@ async function call(path, init) {
   const run = (async () => {
     try {
       const r = await fetch(base() + path, { ...init, mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac ? ac.signal : undefined });
-      if (!r.ok) return { ok: false, error: 'http_' + r.status };
+      if (!r.ok) { let reason = ''; try { const e = await r.json(); reason = String(e && e.error || '').slice(0, 40); } catch (x) { /* not JSON: no reason */ } return { ok: false, error: 'http_' + r.status, reason }; }      // v25: keep the service's reason (bad-name, name-taken, bad-time ...)
       const j = await r.json();
       return j && typeof j === 'object' ? j : { ok: false, error: 'bad_response' };
     } catch (e) { return { ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'network' }; }
@@ -49,7 +49,7 @@ export async function postScore(run) {
   try {
     const body = { name: run.name, score: run.score | 0, t1: run.t1 | 0, t2: run.t2 | 0, coffee: !!run.coffee, hints: run.hints | 0, m: run.m | 0, v: STAMP, id: run.id };
     const j = await call('/api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (j.ok !== true) return { ok: false, error: String(j.error || 'failed').slice(0, 60) };
+    if (j.ok !== true) return { ok: false, error: String(j.error || 'failed').slice(0, 60), reason: String(j.reason || '').slice(0, 40) };
     if (!isFinite(j.rank) || !isFinite(j.total) || !Array.isArray(j.top)) return { ok: false, error: 'bad_response' };
     return { ok: true, rank: +j.rank, total: +j.total, top: clean(j.top), you: clean([j.you])[0] || null };
   } catch (e) { return { ok: false, error: 'failed' }; }

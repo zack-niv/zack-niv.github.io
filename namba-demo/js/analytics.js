@@ -15,7 +15,7 @@
 //   namba_coffee_ordered · namba_arrived {stats} · namba_endcard · namba_choice {roam|replay}
 //   namba_recovered {last_stage, reason, ago_s, safe, since_stage_s, tex_mb, canvas_mb, heap_mb, gl_contexts, ld_mode}
 //   namba_run_hidden {last_stage, ago_s, …same memory props} (v12.1: last tab hidden and never back)
-//   v22: namba_score {ok, score, tier, rank, total, error} (a finish-screen scoreboard post succeeded or failed; no initials)
+//   v22: namba_score {ok, score, tier, rank, total, error, reason} (a finish-screen scoreboard post succeeded or failed; no initials)
 //   namba_contact {kind: agent|call, where: endcard|pause} · namba_pause · namba_restart · namba_perf {fps, p95Ms, …}
 //   namba_reply {msg, reply, lost} (v9: every reply chip the player picks)
 //   v24: namba_lunch {skipped, seconds, t} · namba_bars {up, h, max, paused, t} (at most 12 per page)
@@ -194,7 +194,7 @@ export function setupAnalytics(ctx) {
   E.on('mission:done', (m) => { if (!m) return; send('namba_finished', { score: m.score, tier: m.tier, seats_made: !!m.seats.made, coffee: !!m.coffee, train_left: n0(m.train.left), t1: m.t1, t2: m.t2, hints: m.hints, total_s: n0(m.seconds), t: t() }); });
   E.on('demo:end', () => { reach('endcard'); send('namba_endcard', { t: t() }); });
   E.on('demo:choice', (e) => send('namba_choice', { choice: e && e.choice }));
-  E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null }); });
+  E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null, reason: e.reason || null }); });
   E.on('game:pause', () => send('namba_pause', { t: t(), stage: STAGES[stage] || null }));
   E.on('game:restart', () => send('namba_restart', { t: t(), stage: STAGES[stage] || null }));
   // the contact cards (end card and pause menu): one delegated listener, capture phase (the cards stop propagation)
