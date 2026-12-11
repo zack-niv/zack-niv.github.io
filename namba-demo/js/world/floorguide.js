@@ -16,7 +16,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LAYOUT, LEVELS, LEVEL_ORDER, rampEnds } from './layout.js?v=9829112';
-import { BUSINESSES, CATEGORIES, businessBySlot, STAND } from './directory.js?v=9829112';
+import { BUSINESSES, CATEGORIES, businessBySlot } from './directory.js?v=9829112';
 import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=9829112';
 import { FACILITY_INFO, DESTINATIONS, EXIT_INFO } from '../ui/phone/places.js?v=9829112';
 
@@ -25,7 +25,7 @@ import { FACILITY_INFO, DESTINATIONS, EXIT_INFO } from '../ui/phone/places.js?v=
 export const BW = 3.0, BH = 2.2, LW = 1.85, PW = 1.05;
 // texture density (logical px per metre): lists carry small tenant text, plans are shapes
 // v23 signs2: 270 / 190 so that two lists (499 px) fit a 1024 page side by side and five plans fill the shelf under them (3 pages)
-const LD = 270, PD = 190;
+const LD = 230, PD = 190;      // v25 round 5: 270 -> 230 so four per-floor lists (426 x 506) share one 1024 page
 const LPX = [Math.round(LW * LD), Math.round(BH * LD)], PPX = [Math.round(PW * PD), Math.round(BH * PD)];
 
 // ---- buildings -------------------------------------------------------------
@@ -53,49 +53,37 @@ const groupOf = (cat) => {
   if (cat === 'books') return 'books'; if (cat === 'electronics') return 'electronics';
   return 'other';
 };
-// the data of a building's list (cached): rows top floor first
+// the data of one board's list (cached per building + floor): every OTHER floor is one line (tag + categories); the floor you stand on
+// lists its tenants by name (JA + EN, from world/directory.js), grouped by category. Every tenant is treated alike (v25 round 5: no star,
+// no highlight, no colour for any shop).
 const _data = {};
-export function buildingData(key) {
-  if (_data[key]) return _data[key];
+const floorLine = (arr) => {
+  const cnt = {}; for (const b of arr) { const g = groupOf(b.cat); cnt[g] = (cnt[g] || 0) + 1; }
+  const order = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  let ja, en;
+  if (order.length && cnt[order[0]] / arr.length >= 0.6) { ja = GROUPS[order[0]][0]; en = GROUPS[order[0]][1]; }
+  else { const t = order.slice(0, 2); ja = t.map(g => GROUPS[g][0]).join('・'); en = t.map(g => GROUPS[g][1]).join(' & '); }
+  return { ja, en };
+};
+export function buildingData(key, level) {
+  const ck = key + '|' + level;
+  if (_data[ck]) return _data[ck];
   const B = BLD[key], rows = [];
+  let here = null;
   for (const lv of B.levels) {
     if (key === 'nankai') { const r = NANKAI_ROWS[lv]; rows.push({ level: lv, tag: LEVELS[lv].label, ja: r.ja, en: r.en, jaL: r.jaL, enL: r.enL }); continue; }
     const arr = BUSINESSES.filter(b => b.zone === B.zones[0] && b.level === lv && b.cat !== 'closed' && b.en);
-    const cnt = {}; for (const b of arr) { const g = groupOf(b.cat); cnt[g] = (cnt[g] || 0) + 1; }
-    const order = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
-    let ja, en;
-    if (order.length && cnt[order[0]] / arr.length >= 0.6) { ja = GROUPS[order[0]][0]; en = GROUPS[order[0]][1]; }
-    else { const t = order.slice(0, 2); ja = t.map(g => GROUPS[g][0]).join('・'); en = t.map(g => GROUPS[g][1]).join(' & '); }
-    // tenants: the shops the story names first, then short names from different categories (best rated first)
-    const used = {}, pick = [];
-    const sorted = arr.slice().sort((a, b) => (b.key ? 1 : 0) - (a.key ? 1 : 0) || (a.ja.length > 10) - (b.ja.length > 10) || b.rating - a.rating);
-    for (const b of sorted) {
-      const g = b.cat; if (used[g] && !b.key) continue;
-      if (b.key && !isStory(b)) continue;
-      used[g] = 1; pick.push(b); if (pick.length >= 3) break;
+    const row = { level: lv, tag: LEVELS[lv].label, ...floorLine(arr) };
+    if (lv === level) {
+      // tenants grouped by category group (largest group first), each group sorted by English name
+      const by = {}; for (const b of arr) (by[groupOf(b.cat)] = by[groupOf(b.cat)] || []).push(b);
+      row.groups = Object.keys(by).sort((a, b) => by[b].length - by[a].length || (a < b ? -1 : 1)).map(g => ({ ja: GROUPS[g][0], en: GROUPS[g][1], items: by[g].slice().sort((p, q) => p.en.localeCompare(q.en)).map(b => ({ ja: b.ja, en: b.en })) }));
+      row.count = arr.length; here = row;
     }
-    // the café Aya sends you to is on its floor even if not rated highest
-    const cafe = arr.find(b => b.key === STAND.key); if (cafe && !pick.includes(cafe)) { pick.pop(); pick.unshift(cafe); }
-    const star = (b) => isStory(b) ? '★' : '';
-    // v23 signs2: names small enough to need a nose against the board were noise. Only the floor that holds a shop the story
-    // names (Daikichi, Mitsubachi) keeps ONE tenant line, big; every other floor is its category alone.
-    const st = pick.filter(b => star(b));
-    rows.push({ level: lv, tag: LEVELS[lv].label, ja, en, star: st.length > 0, jaL: st.map(b => '★' + b.ja).join('・'), enL: st.map(b => '★' + b.en).join(' · ') });
+    rows.push(row);
   }
-  return (_data[key] = { key, ...B, rows });
+  return (_data[ck] = { key, level, ...B, rows, here });
 }
-// vertical layout of the list rows inside the list texture (px): rows holding a starred shop are taller (they carry the one
-// tenant line); the block of rows is centred when the building has few floors.
-export function rowLayout(bd) {
-  const top = Math.round(LPX[1] * 0.14) + 6, bot = LPX[1] - 54, n = bd.rows.length;
-  const w = bd.rows.map(r => (r.star || bd.key === 'nankai') ? 1.9 : 1), tot = w.reduce((a, b) => a + b, 0);
-  const unit = Math.min(88, (bot - top) / tot);
-  let y = top + ((bot - top) - unit * tot) / 2;
-  return bd.rows.map((r, i) => { const h = unit * w[i], o = { y, h }; y += h; return o; });
-}
-
-// v25: the shops the story names (lunch, then the canyon coffee stand): starred in the list and on the plan
-const isStory = (b) => b.key === 'tempura_great' || b.key === STAND.key;
 
 // ---- footprint of a building's floor (m) -------------------------------------
 function footprint(bkey, level) {
@@ -171,13 +159,13 @@ export class FloorGuides {
   // lists first (they are the tall ones), plans after: called by Signage once, before it draws anything else
   drawAll() {
     const at = this._atlas();
-    for (const s of this.boards) if (!s.area && !this.rects.has('list|' + s.bld)) {
-      const r = at.alloc(LPX[0], LPX[1]); this.rects.set('list|' + s.bld, r);
-      this._paint(r, (g, W, H) => this._drawList(g, W, H, buildingData(s.bld)));
+    for (const s of this.boards) if (!s.area && !this.rects.has('list|' + s.bld + '|' + s.level)) {
+      const r = at.alloc(LPX[0], LPX[1]); this.rects.set('list|' + s.bld + '|' + s.level, r);
+      this._paint(r, (g, W, H) => this._drawList(g, W, H, buildingData(s.bld, s.level), s));
     }
     for (const s of this.boards) {
       if (s.area) { s.listRect = at.alloc(LPX[0], LPX[1]); this._paint(s.listRect, (g, W, H) => this._drawArea(g, W, H, s)); }
-      else s.listRect = this.rects.get('list|' + s.bld);
+      else s.listRect = this.rects.get('list|' + s.bld + '|' + s.level);
     }
     for (const s of this.boards) {
       const f = [-s.nx, -s.nz];
@@ -220,56 +208,132 @@ export class FloorGuides {
   }
 
   // ---- list texture ----------------------------------------------------------
-  _drawList(g, W, H, bld) {
+  // header, the floors above the current one (one line each), the CURRENT floor with its tenants by name grouped by category,
+  // the floors below (one line each), the legend. Text sizes: the tenant block is fitted to the room that is left (see _fitTenants).
+  _drawList(g, W, H, bld, board) {
     const { JA, EN, fitFont, measW } = this.K;
     g.fillStyle = '#f8f6ef'; g.fillRect(0, 0, W, H);
-    const hh = Math.round(H * 0.14);
-    g.fillStyle = '#24272c'; g.fillRect(0, 0, W, hh); g.fillStyle = bld.color; g.fillRect(0, hh - 6, W, 6);
+    const hh = Math.round(H * 0.095);
+    g.fillStyle = '#24272c'; g.fillRect(0, 0, W, hh); g.fillStyle = bld.color; g.fillRect(0, hh - 4, W, 4);
     g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffffff';
-    fitFont(g, bld.ja, p => JA(p, 900), 42, W * 0.6); g.fillText(bld.ja, 14, hh * 0.35);
-    g.fillStyle = '#d3d7dd'; fitFont(g, bld.en, p => EN(p, 700), 23, W * 0.6); g.fillText(bld.en, 14, hh * 0.76);
-    g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = JA(26, 900); g.fillText('フロアガイド', W - 12, hh * 0.38);
-    g.fillStyle = '#d3d7dd'; g.font = EN(18, 800); g.fillText('FLOOR GUIDE', W - 12, hh * 0.72);
-    const lay = rowLayout(bld);
-    bld.rows.forEach((r, i) => {
-      const { y, h: rh } = lay[i];
-      g.fillStyle = i % 2 ? '#f8f6ef' : '#ece9df'; g.fillRect(0, y, W, rh);
-      g.fillStyle = '#cfcabd'; g.fillRect(0, y + rh - 1.5, W, 1.5);
-      // floor tile (big: reads from 6 m)
-      const tw = 78;
-      g.fillStyle = bld.color; this.K.rr(g, 5, y + 3, tw, rh - 6, 8); g.fill();
-      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = EN(Math.min(rh * 0.5, 44), 900); g.fillText(r.tag, 5 + tw / 2, y + rh * 0.52);
-      const x0 = tw + 16, mw = W - x0 - 8;
-      g.textAlign = 'left';
-      if (r.jaL) {
-        // a floor with a named shop: category on top (smaller), the shop below (big, red star)
-        g.fillStyle = '#16191d'; fitFont(g, r.ja, p => JA(p, 900), rh * 0.22, mw); g.fillText(r.ja, x0, y + rh * 0.17);
-        g.fillStyle = '#5c616a'; fitFont(g, r.en, p => EN(p, 700), rh * 0.14, mw); g.fillText(r.en, x0, y + rh * 0.34);
-        g.fillStyle = r.star ? '#b3121a' : '#1f2328'; fitFont(g, r.jaL, p => JA(p, 900), rh * 0.25, mw); g.fillText(r.jaL, x0, y + rh * 0.58);
-        g.fillStyle = r.star ? '#8e1017' : '#4b5058'; fitFont(g, r.enL, p => EN(p, 800), rh * 0.16, mw); g.fillText(r.enL, x0, y + rh * 0.84);
-      } else {
-        // category alone: JA big, EN under it
-        g.fillStyle = '#16191d'; fitFont(g, r.ja, p => JA(p, 900), rh * 0.46, mw); g.fillText(r.ja, x0, y + rh * 0.36);
-        g.fillStyle = '#4b5058'; fitFont(g, r.en, p => EN(p, 700), rh * 0.27, mw); g.fillText(r.en, x0, y + rh * 0.75);
-      }
-    });
+    fitFont(g, bld.ja, p => JA(p, 900), 22, W * 0.58); g.fillText(bld.ja, 12, hh * 0.32);
+    g.fillStyle = '#d3d7dd'; fitFont(g, bld.en, p => EN(p, 700), 14, W * 0.58); g.fillText(bld.en, 12, hh * 0.76);
+    g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = JA(17, 900); g.fillText('フロアガイド', W - 10, hh * 0.32);
+    g.fillStyle = '#d3d7dd'; g.font = EN(12, 800); g.fillText('FLOOR GUIDE', W - 10, hh * 0.76);
+    const legH = 44, ROW = 20, top = hh + 3, bot = H - legH;
+    const iHere = bld.rows.findIndex(r => r.level === bld.level);
+    const nOther = bld.rows.length - 1;
+    // one-line floor row
+    const oneLine = (r, y, h) => {
+      g.fillStyle = '#ece9df'; g.fillRect(0, y, W, h); g.fillStyle = '#cfcabd'; g.fillRect(0, y + h - 1, W, 1);
+      g.fillStyle = bld.color; this.K.rr(g, 4, y + 2, 44, h - 4, 5); g.fill();
+      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = EN(Math.min(h * 0.62, 18), 900); g.fillText(r.tag, 26, y + h * 0.54);
+      g.textAlign = 'left'; g.fillStyle = '#16191d';
+      const x0 = 56, mw = W - x0 - 6, ja = r.ja, en = r.en;
+      const jp = Math.min(h * 0.6, 15); g.font = JA(jp, 900); const jw = measW(g, ja);
+      g.font = EN(jp * 0.8, 700); const ew = measW(g, en);
+      const k = Math.min(1, mw / (jw + 10 + ew));
+      g.font = JA(jp * k, 900); g.fillText(ja, x0, y + h * 0.52); g.fillStyle = '#4b5058'; g.font = EN(jp * 0.8 * k, 700); g.fillText(en, x0 + jw * k + 10 * k, y + h * 0.52);
+    };
+    // the floors above / the current floor block / the floors below
+    let y = top;
+    const rowsAbove = bld.rows.slice(0, iHere), rowsBelow = bld.rows.slice(iHere + 1);
+    for (const r of rowsAbove) { oneLine(r, y, ROW); y += ROW; }
+    const hereTop = y, hereH = bot - y - rowsBelow.length * ROW;
+    const r = bld.rows[iHere];
+    // the current floor: tag tile + 現在地 tab (painted), then the tenants
+    g.fillStyle = '#fff6c9'; g.fillRect(0, hereTop, W, hereH);
+    g.fillStyle = '#e0b800'; g.fillRect(0, hereTop, W, 2); g.fillRect(0, hereTop + hereH - 2, W, 2);
+    const th = 26;
+    g.fillStyle = bld.color; this.K.rr(g, 4, hereTop + 4, 60, th - 2, 6); g.fill();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = EN(24, 900); g.fillText(r.tag, 34, hereTop + 4 + (th - 2) / 2 + 1);
+    g.textAlign = 'left'; g.fillStyle = '#16191d';
+    if (r.groups) {
+      fitFont(g, r.ja, p => JA(p, 900), 15, W - 70 - 154); g.fillText(r.ja, 72, hereTop + 11);
+      g.fillStyle = '#5c616a'; fitFont(g, r.en, p => EN(p, 700), 11, W - 70 - 154); g.fillText(r.en, 72, hereTop + 24);
+    } else {
+      fitFont(g, r.ja, p => JA(p, 900), 15, W - 70 - 96); g.fillText(r.ja, 72, hereTop + 11);
+      g.fillStyle = '#5c616a'; fitFont(g, r.en, p => EN(p, 700), 11, W - 70 - 96); g.fillText(r.en, 72, hereTop + 26);
+    }
+    const tx = W - 150; g.fillStyle = '#d7191f'; this.K.rr(g, tx, hereTop + 4, 146, th - 2, 6); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = JA(15, 900); g.fillText('現在地', tx + 32, hereTop + 4 + (th - 2) / 2 + 1); g.font = EN(11, 800); g.fillText('YOU ARE HERE', tx + 96, hereTop + 4 + (th - 2) / 2 + 1);
+    g.textAlign = 'left';
+    const area = [4, hereTop + th + 6, W - 8, hereH - th - 10];
+    if (r.groups) { (this.fits = this.fits || {})[bld.key + ' ' + bld.level] = this._tenants(g, r.groups, area); }
+    else {
+      // Nankai: what the floor holds, two lines
+      g.fillStyle = '#16191d'; fitFont(g, r.jaL, p => JA(p, 900), 22, area[2] - 6); g.fillText(r.jaL, 8, area[1] + 24);
+      g.fillStyle = '#4b5058'; fitFont(g, r.enL, p => EN(p, 700), 16, area[2] - 6); g.fillText(r.enL, 8, area[1] + 54);
+    }
+    y = hereTop + hereH;
+    for (const q of rowsBelow) { oneLine(q, y, ROW); y += ROW; }
     this._legend(g, W, H, bld);
   }
+  // fit ALL tenants of the floor into the area [x, y, w, h]: groups flow into 1-3 columns, each tenant one line (JA + EN beside it)
+  // or two (JA over EN); the largest JA size that fits every name wins. Returns { cols, mode, em, rows } for the report.
+  _tenants(g, groups, [ax, ay, aw, ah]) {
+    const { JA, EN, measW } = this.K;
+    const items = []; // flat list: header / tenant
+    for (const gr of groups) { items.push({ h: true, ja: gr.ja, en: gr.en }); for (const t of gr.items) items.push(t); }
+    const count = items.filter(i => !i.h).length;
+    const GAP = 8;
+    const attempt = (cols, mode, em) => {
+      const cw = (aw - GAP * (cols - 1)) / cols, enEm = em * (mode === 'one' ? 0.78 : 0.7);
+      const rowH = mode === 'one' ? em * 1.3 : em * 1.3 + enEm * 1.12, hdrH = em * 1.05;
+      // widths
+      for (const it of items) {
+        if (it.h) continue;
+        g.font = JA(em, 700); const jw = measW(g, it.ja); g.font = EN(enEm, 600); const ew = measW(g, it.en);
+        if (mode === 'one' ? jw + em * 0.5 + ew > cw - 3 : Math.max(jw, ew) > cw - 3) return null;
+      }
+      // flow into columns (a header never ends a column)
+      const colsOut = [[]]; let used = 0, c = 0;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i], hgt = it.h ? hdrH : rowH, need = hgt + (it.h ? rowH : 0);
+        if (used + need > ah + 0.01 && used > 0) { c++; if (c >= cols) return null; colsOut.push([]); used = 0; }
+        colsOut[c].push([it, used, hgt]); used += hgt;
+      }
+      return { cols, mode, em, enEm, cw, colsOut };
+    };
+    let best = null;
+    for (const mode of ['one', 'two']) for (let cols = 1; cols <= 3; cols++) {
+      for (let em = 30; em >= 7; em -= 0.25) { const a = attempt(cols, mode, em); if (a) { if (!best || a.em > best.em + 0.01 || (Math.abs(a.em - best.em) <= 0.01 && a.cols < best.cols)) best = a; break; } }
+    }
+    if (!best) { const a = attempt(3, 'one', 7); best = a || attempt(3, 'one', 5); }
+    const out = { count, em: best.em, cols: best.cols, mode: best.mode };
+    g.textBaseline = 'middle';
+    best.colsOut.forEach((col, ci) => {
+      const x0 = ax + ci * (best.cw + GAP);
+      for (const [it, y0, hgt] of col) {
+        const y = ay + y0;
+        if (it.h) {
+          g.fillStyle = '#e8e2cc'; g.fillRect(x0, y, best.cw, hgt - 1);
+          g.fillStyle = '#6b4a00'; g.textAlign = 'left'; g.font = JA(best.em * 0.8, 900); g.fillText(it.ja, x0 + 3, y + hgt * 0.5);
+          const jw = measW(g, it.ja); g.font = EN(best.em * 0.66, 700); g.fillText(it.en, x0 + 3 + jw + 6, y + hgt * 0.52);
+        } else {
+          g.textAlign = 'left'; g.fillStyle = '#16191d'; g.font = JA(best.em, 700);
+          if (best.mode === 'one') { g.fillText(it.ja, x0 + 3, y + hgt * 0.52); const jw = measW(g, it.ja); g.fillStyle = '#4b5058'; g.font = EN(best.enEm, 600); g.fillText(it.en, x0 + 3 + jw + best.em * 0.5, y + hgt * 0.54); }
+          else { g.fillText(it.ja, x0 + 3, y + best.em * 0.7); g.fillStyle = '#4b5058'; g.font = EN(best.enEm, 600); g.fillText(it.en, x0 + 3, y + best.em * 1.3 + best.enEm * 0.5); }
+        }
+      }
+    });
+    return out;
+  }
   _legend(g, W, H, bld) {
-    const { JA, EN, picto } = this.K, y = H - 54;
-    g.fillStyle = '#e4e0d4'; g.fillRect(0, y, W, 54);
+    const { JA, EN, picto } = this.K, y = H - 44;
+    g.fillStyle = '#e4e0d4'; g.fillRect(0, y, W, 44);
     const items = [['escalator', '#3b6fb6', 'エスカレーター', 'Escalator'], ['toilet', '#2b6cb0', 'トイレ', 'Toilets'], ['locker', '#4a5568', 'ロッカー', 'Lockers'], ['star', '#d7191f', '現在地', 'You are here']];
     // v25: on the CITY and Parks boards the Midosuji line (the way to the subway, B1 of Namba CITY) replaces the lockers
     if (bld && (bld.key === 'city' || bld.key === 'parks')) items[2] = ['midosuji', '#E5171F', '御堂筋線', 'Midosuji · B1'];
     const cw = W / items.length;
     items.forEach(([kind, col, ja, en], i) => {
-      const cx = i * cw + 22, cy = y + 27;
+      const cx = i * cw + 20, cy = y + 22;
       if (kind === 'midosuji') { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, 15, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = EN(18, 900); g.fillText('M', cx, cy + 1); }
       else if (kind === 'star') { g.fillStyle = '#d7191f'; g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 5.5, 0, Math.PI * 2); g.fill(); }
-      else picto(g, kind, cx, cy, 34, '#ffffff', col);
+      else picto(g, kind, cx, cy, 30, '#ffffff', col);
       g.fillStyle = '#1f2328'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.font = JA(14, 900); g.fillText(ja, cx + 24, cy - 8);
-      g.fillStyle = '#5c616a'; g.font = EN(11.5, 700); g.fillText(en, cx + 24, cy + 10);
+      this.K.fitFont(g, ja, p => JA(p, 900), 12, cw - 28); g.fillText(ja, cx + 22, cy - 7);
+      g.fillStyle = '#5c616a'; this.K.fitFont(g, en, p => EN(p, 700), 10, cw - 28); g.fillText(en, cx + 22, cy + 9);
     });
   }
 
@@ -355,21 +419,6 @@ export class FloorGuides {
       g.fillStyle = '#24272c'; rr(g, px - 40, py - 12, 80, 24, 5); g.fill();
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = JA(12, 900); g.fillText(gt.ja, px, py - 3); g.font = EN(7.5, 800); g.fillText('CENTRAL GATE', px, py + 7.5);
     }
-    // the shops the story sends you to
-    for (const sl of LAYOUT.shopSlots) {
-      if (sl.level !== s.level) continue;
-      const b = businessBySlot[sl.id]; if (!b || !isStory(b)) continue;
-      const [px, py] = proj(b.x, b.z);
-      if (!inMap(px, py, 4)) continue;
-      g.fillStyle = '#d7191f'; g.strokeStyle = '#fff'; g.lineWidth = 2;
-      g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr_ = i % 2 ? 6 : 14; g.lineTo(px + Math.cos(a) * rr_, py + Math.sin(a) * rr_); } g.closePath(); g.fill(); g.stroke();
-      const lab = b.ja, ew = b.en.replace('Café ', '');
-      g.font = JA(12, 900); const wl = g.measureText(lab).width + 12;
-      let bx = px - wl / 2; bx = Math.max(mx + 2, Math.min(mx + mw - wl - 2, bx));
-      const ly = b.key === STAND.key ? py - 42 : py + 16;      // v25: the stand's label sits above its star (the 'you are here' callout is usually below)
-      g.fillStyle = '#fff'; g.strokeStyle = '#d7191f'; g.lineWidth = 1.5; rr(g, bx, ly, wl, 24, 5); g.fill(); g.stroke();
-      g.fillStyle = '#16191d'; g.textAlign = 'center'; g.fillText(lab, bx + wl / 2, ly + 8); g.font = EN(8.5, 800); g.fillText(ew, bx + wl / 2, ly + 18);
-    }
     g.restore();
     // north mark
     g.save(); g.translate(W - 20, hh * 0.52); g.rotate(th);
@@ -409,16 +458,6 @@ export class FloorGuides {
       let cv = v + dotS * 0.5 + cH / 2 + 0.01; if (cv + cH / 2 > BH / 2 - 0.27) cv = v - dotS * 0.5 - cH / 2 - 0.01;       // v23: never over the plan's header
       p = at(cu, cv, F * 1.5); sig._quadRect(b, reg(PIN.callout), p[0], p[1], p[2], nx, nz, cW, cH, pm);
     }
-    // row highlight + tab on the list
-    if (!s.area && s.listRect) {
-      const bd = buildingData(s.bld), i = bd.rows.findIndex(r => r.level === s.level);
-      if (i >= 0) {
-        const lay = rowLayout(bd)[i], pxm = 1 / LD;
-        const v = BH / 2 - (lay.y + lay.h / 2) * pxm, h = lay.h * pxm;
-        let p = at(lu, v, F); sig._quadRect(b, reg(PIN.hl), p[0], p[1], p[2], nx, nz, LW, h, pm);
-        const tw = Math.min(0.36, h * 3), th = tw * 56 / 170;
-        p = at(lu + LW / 2 - tw / 2 - 0.02, v + h / 2 - th / 2 - 0.004, F * 1.5); sig._quadRect(b, reg(PIN.tab), p[0], p[1], p[2], nx, nz, tw, th, pm);
-      }
-    }
+    // (v25 round 5: the current floor's block, its 現在地 tab included, is painted into the list texture itself)
   }
 }

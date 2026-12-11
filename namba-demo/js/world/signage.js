@@ -88,7 +88,7 @@ const FLOOR_GUIDE_SPECS = [
 // A sign-only destination, shown on Parks signs: same words as the floor guide ("Restaurants レストラン 6F–8F").
 const EXTRA_DESTS = [
   { id: 'dining', kind: 'floor', ja: 'レストラン 6F–8F', en: 'Restaurants 6F–8F', tier: 1, ops: ['parks'], only: ['parks'],
-    goals: [['6F', -1, 300], ['6F', -1, 340]], level: '6F', lvlTarget: '6F' },
+    goals: [['6F', -1, 312], ['6F', -1, 340]], level: '6F', lvlTarget: '6F' },
 ];
 
 
@@ -103,11 +103,16 @@ const MANUAL_DESTS = [
   { id: 'nkgate', kind: 'floor', ja: '南海線 中央改札口', en: 'Nankai Line · Central Gate', manual: true, tier: 1, ops: ['nankai'], level: '3F', goals: [['3F', -42, -64], ['3F', -30, -64], ['3F', -16, -64], ['3F', 0, -64], ['3F', 8, -64]] },
   // the same gate seen from the free side (the nav field of the platform side does not enter through a gate)
   { id: 'nkgate', kind: 'floor', ja: '南海線 中央改札口', en: 'Nankai Line · Central Gate', manual: true, tier: 1, ops: ['nankai'], level: '3F', lvlTarget: '3F', goals: [['3F', -42, -70], ['3F', -30, -70], ['3F', -16, -70], ['3F', 0, -70], ['3F', 8, -70]] },
-  Object.assign({ id: 'daik', kind: 'shop', manual: true, tier: 1, ops: ['parks'], level: '6F' }, _bz('parks_6Fdw03') || { ja: '天ぷら 大吉', en: 'Tempura Daikichi', goals: [['6F', -4.8, 310]] }),
-  // v25: the coffee stand of the story (STRATA Coffee, slot parks_cyn01 in the open-air canyon on Parks 2F) and the canyon itself. The
-  // route passes the Parks escalator cascade: `escVia` puts the stand first on the Parks escalator signs whose ride it leads down.
-  Object.assign({ id: 'strata', kind: 'shop', manual: true, escVia: true, escZones: ['parks'], tier: 1, ops: ['parks'], level: '2F', lvlTarget: '2F' }, _bz(STAND.slot) || { ja: STAND.ja, en: STAND.en, goals: [['2F', 33, 226]] }),
-  { id: 'canyon', kind: 'area', manual: true, tier: 1, ops: ['parks'], level: '2F', lvlTarget: '2F', ja: 'キャニオン（屋外）', en: 'Canyon · outdoors', goals: [['2F', 33, 222]] },
+  // v25 round 5: operator boards never name a single shop (MLIT guideline: exits, gates, platforms, transfers, facilities and ADJACENT
+  // LARGE BUILDINGS only). The Parks boards lead to the real 2F street names instead: Canyon Street (the stand and the canyon
+  // shopfronts stand on it; same goal as the stand's door so every arrow is the route's true first bearing), Parks Garden (the roof
+  // garden, reached by the canyon stairs) and Nankai Namba Station (2F connects to it). `escVia` puts them first on the Parks
+  // escalator boards whose ride leads down to them.
+  Object.assign({ id: 'nkstn', kind: 'area', manual: true, escVia: true, escZones: ['parks'], tier: 1, ops: ['parks'], level: '3F',
+    ja: '南海なんば駅', en: 'Nankai Namba Station', lvlTarget: '2F', goals: [['3F', -42, -70], ['3F', -30, -70], ['3F', -16, -70], ['3F', 0, -70], ['3F', 8, -70]] }),
+  Object.assign({ id: 'canyon', kind: 'area', manual: true, escVia: true, escZones: ['parks'], tier: 1, ops: ['parks'], level: '2F', lvlTarget: '2F' },
+    _bz(STAND.slot) || { goals: [['2F', 33, 226]] }, { ja: 'キャニオンストリート', en: 'Canyon Street' }),
+  { id: 'garden', kind: 'area', manual: true, tier: 1, ops: ['parks'], level: '3F', lvlTarget: '3F', ja: 'パークスガーデン', en: 'Parks Garden', goals: [['3F', 62, 222]] },
 ];
 // the list: platform signs are generated (all four islands); the rest are placed by hand. n = the direction the face-1 reader
 // comes from (the sign's normal points at the reader): (0,1) = read walking north (-z), (0,-1) south, (-1,0) east, (1,0) west.
@@ -138,30 +143,31 @@ const WAY_SIGNS = [
   // Nankai 2F hall: towards the corridor
   { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, op: 'metro', h: 1.3, maxW: 6.8, dests: ['parks', 'city', 'takashimaya'], back: [_NKG], lm: 'the big overhead sign' },
   // Parks: 2F entrance approach, landings (up signs read walking south->north, down signs the other way), 6F arrival
-  { level: '2F', x: -3, z: 216.5, nx: 0, nz: -1, op: 'parks', behind: true, h: 1.1, maxW: 6.4, dests: ['dining', 'parks'], back: ['strata', 'midosuji', 'canyon', _NKG], lm: 'the Parks sign' },
+  { level: '2F', x: -3, z: 216.5, nx: 0, nz: -1, op: 'parks', behind: true, h: 1.1, maxW: 6.4, dests: ['dining', 'parks'], back: ['canyon', 'garden', 'nkstn', 'midosuji'], lm: 'the Parks sign' },
   // v25 leg 2: the Parks hall (canyon mouth to the bridge) and the canyon posts
   // (the stand is on the canyon's east wall, z 247..257; the way in is the canyon-view passage on 2F at z 236..242 and the way out of it the same)
-  { level: '2F', x: 2, z: 230.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.6, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the coffee sign' },
-  { level: '2F', x: 14, z: 239, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the passage sign' },
-  { level: '2F', x: 31, z: 244.5, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the canyon post' },
+  { level: '2F', x: 2, z: 230.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.6, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the Canyon Street sign' },
+  { level: '2F', x: 14, z: 239, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the passage sign' },
+  { level: '2F', x: 31, z: 244.5, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['canyon', 'garden'], back: ['midosuji'], lm: 'the canyon post' },
   // the way back crosses the canyon floor diagonally to its north end and the hall (z 204..214): one post at each end of the diagonal, one in the hall
-  { level: '2F', x: 27, z: 223, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['strata', 'canyon'], lm: 'the canyon post' },
-  // v25 fix: leaving the stand the red line is signed within 8 m of the order point (the opening is at x 44, z 248..256)
-  { level: '2F', x: 39.5, z: 250, nx: 1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['strata', 'canyon'], lm: 'the stand exit post' },
-  // v25 fix round (QA): a STRATA sign readable ahead at the passage mouth corner and at the passage's east end, and one in the hall for the way back
-  { level: '2F', x: 2.5, z: 240.5, nx: 0, nz: -1, op: 'parks', h: 1.0, maxW: 4.0, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the corner sign' },
-  { level: '2F', x: 21, z: 239.3, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 5.2, dests: ['strata', 'canyon'], back: ['midosuji'], lm: 'the passage sign' },
-  { level: '2F', x: 2.5, z: 207, nx: 1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['midosuji', _NKG], back: ['strata', 'canyon'], lm: 'the hall sign' },
-  { level: '2F', x: 12, z: 209, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 7, dests: ['strata', 'canyon'], back: ['midosuji', _NKG], lm: 'the hall sign' },
-  { level: '3F', x: -3, z: 241.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
-  { level: '4F', x: -3, z: 259.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
-  { level: '5F', x: -3, z: 277.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], lm: 'the restaurants sign' },
+  { level: '2F', x: 27, z: 223, nx: 0, nz: 1, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['canyon', 'garden'], lm: 'the canyon post' },
+  // v25 fix: leaving the stand the red line is signed within 8 m of the order point (the opening is at x 44, z 248..256);
+  // round 5: z 250 -> 245.5 so the post no longer stands between the approach and the stand's own front (it hid the fascia from 5 m)
+  { level: '2F', x: 39.5, z: 245.5, nx: 1, nz: 0, op: 'parks', h: 1.1, maxW: 4.4, post: true, dests: ['midosuji', 'canyon'], back: ['canyon', 'garden'], lm: 'the canyon post' },
+  // v25 fix round (QA): a Canyon Street sign readable ahead at the passage mouth corner and at the passage's east end (kept in round 5 although two pairs are 7-10 m apart: dropping either one leaves the turn left 50 or the turn right 45 unsigned for 10+ m), and one in the hall for the way back
+  { level: '2F', x: 2.5, z: 240.5, nx: 0, nz: -1, op: 'parks', h: 1.0, maxW: 4.0, dests: ['canyon', 'garden'], back: ['midosuji'], lm: 'the corner sign' },
+  { level: '2F', x: 21, z: 239.3, nx: -1, nz: 0, op: 'parks', h: 1.1, maxW: 5.2, dests: ['canyon', 'garden'], back: ['midosuji'], lm: 'the passage sign' },
+  { level: '2F', x: 2.5, z: 207, nx: 1, nz: 0, op: 'parks', h: 1.2, maxW: 5.2, dests: ['midosuji', _NKG], back: ['canyon', 'garden'], lm: 'the hall sign' },
+  { level: '2F', x: 12, z: 209, nx: -1, nz: 0, op: 'parks', h: 1.2, maxW: 7, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the hall sign' },
+  { level: '3F', x: -3, z: 241.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], back: ['canyon', 'nkstn'], lm: 'the restaurants sign' },
+  { level: '4F', x: -3, z: 259.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], back: ['canyon', 'nkstn'], lm: 'the restaurants sign' },
+  { level: '5F', x: -3, z: 277.5, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 5.2, dests: ['dining'], back: ['canyon', 'nkstn'], lm: 'the restaurants sign' },
   // v25 fix: the 3F-5F landing way signs are gone (they hung 2-3 m ahead of the step-off point, cut off at the top of the frame and stacked behind the escalator's own STRATA sign);
-  // the escalator signs (escVia) carry the stand on those landings
-  { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 1.1, drop: 0.5, maxW: 6.4, dests: ['strata', 'canyon', _NKG, 'city'], lm: 'the coffee sign' },
-// v25 QA: dropped the (-1,296) restaurant-sign duplicate; it stacked under the (-3,304) board on the Daikichi sightline
-//   { level: '6F', x: -1, z: 296, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.8, dests: ['daik', 'toilet'], back: ['strata', 'canyon'], lm: 'the restaurant sign' },
-  { level: '6F', x: -3, z: 304, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: ['daik'], back: ['strata', 'canyon', _NKG], lm: 'the restaurant sign' },
+  // the escalator signs (escVia) carry Canyon Street / Nankai Namba Station on those landings
+  { level: '6F', x: -1, z: 292, nx: 0, nz: 1, op: 'parks', h: 1.1, drop: 0.5, maxW: 6.4, dests: ['canyon', 'nkstn', 'city'], lm: 'the Canyon Street sign' },
+// v25 QA: dropped the (-1,296) restaurant sign: it stacked under the (-3,304) board on the door sightline
+//   (the (-1, 296) restaurant sign was dropped in QA: it stacked under the (-3, 304) board)
+  { level: '6F', x: -3, z: 304, nx: 0, nz: -1, op: 'parks', h: 1.1, maxW: 6.4, dests: [['dining', { ja: 'レストラン 6F', en: 'Restaurants 6F', key: 'din6' }]], back: ['canyon', 'nkstn'], lm: 'the restaurants sign' },
   // v25 leg 2, part two: B1 from the escalator foot to the Midosuji south gate (the 1F / 2F signs are the existing ones plus the corridor signs above)
   { level: 'B1', x: -12, z: -50, nx: 0, nz: 1, op: 'metro', h: 1.2, maxW: 6.8, dests: ['midosuji', 'sennichimae'], back: ['city'], lm: 'the Midosuji sign' },
   { level: 'B1', x: 0, z: 8, nx: 0, nz: 1, op: 'city', h: 1.1, maxW: 6.8, dests: ['midosuji', 'sennichimae'], lm: 'the Midosuji sign' },
@@ -896,7 +902,7 @@ export class Signage {
       // v25: a face with nothing listed (or nothing ahead of the reader) reads the route destinations that ARE ahead of it from here
       // (true first bearing of the nav route, as the listed ones); still none = the finished back (wordmark) drawn by _drawBack
       if (!cands.length) {
-        for (const id of [...new Set(['strata', 'midosuji', 'canyon', ...(s.dests || []), 'parks', 'city', 'gatex'])]) {
+        for (const id of [...new Set(['canyon', 'parks', 'nankai', 'midosuji', ...(s.dests || []), 'city', 'gatex'])]) {
           const di = this._dests.findIndex(d => d.id === id); if (di < 0) continue;
           const r = this._r(fi, di); if (!r) continue;
           const ang = this._bearing(face, r); if (ang === null) continue;
@@ -1382,6 +1388,13 @@ export class Signage {
       if (seen.has(c.d.id) || blocks.length > 3) continue; seen.add(c.d.id);
       if (c.d.kind === 'exit') blocks.push({ type: 'exit', ang: null, nos: [EXIT_INFO[c.d.exit].no], label: EXIT_INFO[c.d.exit].no, score: c.score });
       else blocks.push({ type: 'dir', ang: null, d: c.d, score: c.score });
+    }
+    // v25 round 5: the via destinations stack in ONE block (two rows, JA + EN), as the way signs stack theirs: the same set on every Parks landing
+    const vd = blocks.filter(b => b.type === 'dir' && b.d);
+    if (vd.length > 1 && s.zone === 'parks') {
+      const keep = vd.slice(0, 2), at = blocks.indexOf(keep[0]);
+      for (const b of vd) blocks.splice(blocks.indexOf(b), 1);
+      blocks.splice(at, 0, { type: 'list', ang: null, items: keep.map(b => b.d), label: 'list', score: keep[0].score });
     }
     if (blocks.length === 1) {
       // nothing on the route list: name the floor's area
