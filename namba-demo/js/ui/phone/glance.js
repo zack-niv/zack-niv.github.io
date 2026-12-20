@@ -74,7 +74,7 @@ export class Glance {
     // v23 integration: the strip always states the CURRENT GOAL, read from the mission (not from one-off flags that nothing clears):
     //   before Aya's "meet me" text   the quiet pill (below)        lunch beat     "You've arrived"
     //   leg 1, nothing picked         "Open Aya's link in Maps"      leg 1, picked  "Tempura Daikichi · Namba Parks 6F" + the last-known line
-    //   leg 2 (train)                 "Train · Nankai Central Gate, 3F" (+ the café line while the coffee is wanted and not ordered)
+    //   leg 2 (train)                 "Train · Midosuji gates, B1" (v25; v22-v24: the Nankai gates, 3F) (+ the café line while the coffee is wanted and not ordered)
     //   after the run / free roam     the quiet pill (the clock and the unread dot are all that is left)
     const G = this.ctx.game, dm = G && G.demo, S0 = G && G.story;
     if (dm && S0 && !S0.classic) {
@@ -90,7 +90,7 @@ export class Glance {
           return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: `${d.name} · ${place(d.slotId)}`, sub: pin, warn: '' };
         }
         const E = S0.errand, cafe = E && E.state === 'asked' && E.slot ? `☕ ${place(E.slot).replace(/^Namba /, '')} · ${E.name}` : '';
-        return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: 'Train · Nankai gates, 3F', sub: cafe || pin, warn: '' };
+        return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: 'Train · Midosuji gates, B1', sub: cafe || pin, warn: '' };
       }
     }
     if (this.finale) return { kind: 'arr', cls: ph.upgradeStage === 'ready' ? 'gl-ld' : 'gl-mp', icon: 'check', title: 'You’ve arrived', sub: this.finale };

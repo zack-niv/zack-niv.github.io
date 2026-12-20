@@ -973,8 +973,8 @@ export class MapApp {
     if (this.sheet !== 'home' || !this.list) return;
     const D = this.phone.dest, sug = D ? D.suggested : null, cur = D && D.current;
     const ids = defaultIds(sug && !(cur && cur.arrived && cur.id === sug) ? sug : null, cur && cur.arrived ? cur.id : null);
-    // v23: the Nankai ticket gates are always one tap away (the way back to the train), whoever suggested what
-    const gate = this.phone.dest && 't:tp_nk_gate';
+    // v25: the Midosuji South Gate is always one tap away (the way back to the train), whoever suggested what. v23-v24: the Nankai gates
+    const gate = this.phone.dest && 't:tp_m_sgate';
     if (gate && !ids.includes(gate) && !(cur && !cur.arrived && cur.id === gate)) ids.splice(Math.min(2, ids.length), 0, gate);
     const items = ids.map(id => this._itemFor(id, id === sug ? (cur && cur.arrived ? 'Next · from Aya' : 'From Aya') : null)).filter(Boolean);
     this.list.render(items);
