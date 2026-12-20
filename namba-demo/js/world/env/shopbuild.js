@@ -7,14 +7,14 @@
 // and merchandise inside goes to a per-shop batch (S.inner) that the Shops
 // system hides beyond ~45 m.
 // =============================================================================
-import { rgb, mix, WHITE, protoUV } from './kit.js?v=6dc72d8';
-import * as D from './draw.js?v=6dc72d8';
-import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=6dc72d8';
-import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=6dc72d8';
-import { rng, hash } from '../../core/rng.js?v=6dc72d8';
-import { cafeInterior } from './cafe.js?v=6dc72d8';
-import { diningInterior } from './dining.js?v=6dc72d8';
-import { Cells, scatter } from './seating.js?v=6dc72d8';
+import { rgb, mix, WHITE, protoUV } from './kit.js?v=b232531';
+import * as D from './draw.js?v=b232531';
+import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=b232531';
+import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=b232531';
+import { rng, hash } from '../../core/rng.js?v=b232531';
+import { cafeInterior } from './cafe.js?v=b232531';
+import { diningInterior } from './dining.js?v=b232531';
+import { Cells, scatter } from './seating.js?v=b232531';
 
 const K = (hex, k = 1) => rgb(hex, k);
 const GLOW = 2.0;   // lit atlas multiplier (keep band colours in step)
