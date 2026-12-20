@@ -15,10 +15,10 @@
 // Driven by Signage (world/signage.js): place() in _place, drawBoard() in _draw, mesh() in _buildMeshes.
 // =============================================================================
 import * as THREE from 'three';
-import { LAYOUT, LEVELS, LEVEL_ORDER, rampEnds } from './layout.js?v=9829112';
-import { BUSINESSES, CATEGORIES, businessBySlot } from './directory.js?v=9829112';
-import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=9829112';
-import { FACILITY_INFO, DESTINATIONS, EXIT_INFO } from '../ui/phone/places.js?v=9829112';
+import { LAYOUT, LEVELS, LEVEL_ORDER, rampEnds } from './layout.js?v=6dc72d8';
+import { BUSINESSES, CATEGORIES, businessBySlot } from './directory.js?v=6dc72d8';
+import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=6dc72d8';
+import { FACILITY_INFO, DESTINATIONS, EXIT_INFO } from '../ui/phone/places.js?v=6dc72d8';
 
 // board geometry (metres)
 // v23 signs2: 3.0 x 2.2 m (was 2.72 x 1.9) so the list type can be read from 3 m

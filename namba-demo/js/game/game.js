@@ -6,19 +6,19 @@
 // demo.js; the words in script.js; the closing card in endcard.js.
 // See notes/game.md and notes/demo-flow.md for the API other systems can use.
 // =============================================================================
-import { params } from '../core/params.js?v=9829112';
-import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=9829112';
-import { BUSINESSES } from '../world/directory.js?v=9829112';
-import { Interactions } from './interact.js?v=9829112';
-import { Panels, yen, esc } from './panel.js?v=9829112';
-import { Journal } from './journal.js?v=9829112';
-import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=9829112';
-import { Title } from '../ui/title.js?v=9829112';
-import { Demo } from './demo.js?v=9829112';
-import * as V from './vignettes.js?v=9829112';
-import { QUESTS, DEMO, ENDCARD } from './script.js?v=9829112';
-import { orderItem, hasCounter } from './order.js?v=9829112';
-import { contactLinks, hasContact } from './endcard.js?v=9829112';
+import { params } from '../core/params.js?v=6dc72d8';
+import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=6dc72d8';
+import { BUSINESSES } from '../world/directory.js?v=6dc72d8';
+import { Interactions } from './interact.js?v=6dc72d8';
+import { Panels, yen, esc } from './panel.js?v=6dc72d8';
+import { Journal } from './journal.js?v=6dc72d8';
+import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=6dc72d8';
+import { Title } from '../ui/title.js?v=6dc72d8';
+import { Demo } from './demo.js?v=6dc72d8';
+import * as V from './vignettes.js?v=6dc72d8';
+import { QUESTS, DEMO, ENDCARD } from './script.js?v=6dc72d8';
+import { orderItem, hasCounter } from './order.js?v=6dc72d8';
+import { contactLinks, hasContact } from './endcard.js?v=6dc72d8';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };

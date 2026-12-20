@@ -4,10 +4,10 @@
 // steel columns, and the lintel over the canyon's north entrance.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS } from '../layout.js?v=9829112';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=9829112';
-import { PALETTE, TERRACE_Z } from './canyon.js?v=9829112';
-import { strataFace } from './terraces.js?v=9829112';
+import { LEVELS } from '../layout.js?v=6dc72d8';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=6dc72d8';
+import { PALETTE, TERRACE_Z } from './canyon.js?v=6dc72d8';
+import { strataFace } from './terraces.js?v=6dc72d8';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
