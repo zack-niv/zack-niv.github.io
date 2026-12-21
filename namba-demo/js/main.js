@@ -334,7 +334,9 @@ async function boot() {
     // v18: phone frame cap; a skipped frame does not touch `last` or tick
     if (fpsCap > 0 && now - last < 1000 / fpsCap - 3) { rafId = requestAnimationFrame(loop); return; }
     const gapMs = now - last;
-    const dt = Math.min(0.05, gapMs / 1000);
+    // v25.1: the first frame's timestamp can be earlier than `last` (a frame queued before the loop started, or before
+    // a visibility change). A negative step turned a standing player's velocity into NaN and froze the tab.
+    const dt = Math.max(0, Math.min(0.05, gapMs / 1000));
     last = now;
     acc += dt; frames++;
     if (acc >= 0.5) { engine.stats.fps = frames / acc; engine.stats.ms = (acc / frames) * 1000; acc = 0; frames = 0; }

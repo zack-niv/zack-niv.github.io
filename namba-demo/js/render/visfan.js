@@ -26,7 +26,7 @@ export function castFan(g, m, ox, oz, maxD, out) {
   const W = g.w, H = g.h, T = g.type, bx = m.bx, bz = m.bz;
   const px = ox - g.x0, pz = oz - g.z0;
   const cx0 = Math.floor(px), cz0 = Math.floor(pz);
-  if (cx0 < 0 || cz0 < 0 || cx0 >= W || cz0 >= H) return false;
+  if (!(cx0 >= 0 && cz0 >= 0 && cx0 < W && cz0 < H)) return false;   // v25.1: written so a NaN origin is refused too (it used to loop forever)
   if (T[cz0 * W + cx0] === CELL.SOLID) return false;
   for (let k = 0; k < FAN; k++) {
     const dx = COS[k], dz = SIN[k];
