@@ -22,13 +22,13 @@
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
 import * as THREE from 'three';
-import { envFor } from './shops.js?v=91eb6d6';
-import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=91eb6d6';
-import * as D from './env/draw.js?v=91eb6d6';
-import { CELL } from './world.js?v=91eb6d6';
-import { LAYOUT, LEVELS } from './layout.js?v=91eb6d6';
-import { GeoBatch } from '../render/geobatch.js?v=91eb6d6';
-import { rng, hash } from '../core/rng.js?v=91eb6d6';
+import { envFor } from './shops.js?v=b232531';
+import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=b232531';
+import * as D from './env/draw.js?v=b232531';
+import { CELL } from './world.js?v=b232531';
+import { LAYOUT, LEVELS } from './layout.js?v=b232531';
+import { GeoBatch } from '../render/geobatch.js?v=b232531';
+import { rng, hash } from '../core/rng.js?v=b232531';
 
 const CHUNK = 32;
 const BUILD_R = 90;

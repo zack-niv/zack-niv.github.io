@@ -14,16 +14,16 @@
 //   * PERFORMANCE: one visible canvas (box size x dpr, e.g. 600 x 510 px), floor-plan caches of 1-4 floors (ppm 2 on phones,
 //     3 on desktop), redrawn only when something changed (a gesture, the floor, the dot, the heading in 2-degree steps).
 // =============================================================================
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../../world/layout.js?v=91eb6d6';
-import { BUSINESSES, searchBusinesses, isOpen, CATEGORIES, FEATURED } from '../../world/directory.js?v=91eb6d6';
-import { businessBySlot } from '../../world/directory.js?v=91eb6d6';
-import { drawFloor, drawRoads, THEMES, catGroup, ROADS } from './maprender.js?v=91eb6d6';
-import { TRANSIT_PLACES, LINES, EXIT_INFO, FACILITIES, FACILITY_INFO, FLOOR_NAMES, areaOf } from './places.js?v=91eb6d6';
-import { routeLegs, simplify, fieldNoEntry } from './routes.js?v=91eb6d6';
-import { buildSteps, routeFloors } from './mapsteps.js?v=91eb6d6';
-import { hash } from '../../core/rng.js?v=91eb6d6';
-import { placeArt, reviewsFor, popularTimes } from './art.js?v=91eb6d6';
-import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml, levelLabel } from './destinations.js?v=91eb6d6';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../../world/layout.js?v=b232531';
+import { BUSINESSES, searchBusinesses, isOpen, CATEGORIES, FEATURED } from '../../world/directory.js?v=b232531';
+import { businessBySlot } from '../../world/directory.js?v=b232531';
+import { drawFloor, drawRoads, THEMES, catGroup, ROADS } from './maprender.js?v=b232531';
+import { TRANSIT_PLACES, LINES, EXIT_INFO, FACILITIES, FACILITY_INFO, FLOOR_NAMES, areaOf } from './places.js?v=b232531';
+import { routeLegs, simplify, fieldNoEntry } from './routes.js?v=b232531';
+import { buildSteps, routeFloors } from './mapsteps.js?v=b232531';
+import { hash } from '../../core/rng.js?v=b232531';
+import { placeArt, reviewsFor, popularTimes } from './art.js?v=b232531';
+import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml, levelLabel } from './destinations.js?v=b232531';
 
 const ZOOM_MIN = 0.5, ZOOM_MAX = 12;
 const MAX_BASE = 4;                  // floor-plan caches kept at once
@@ -973,8 +973,8 @@ export class MapApp {
     if (this.sheet !== 'home' || !this.list) return;
     const D = this.phone.dest, sug = D ? D.suggested : null, cur = D && D.current;
     const ids = defaultIds(sug && !(cur && cur.arrived && cur.id === sug) ? sug : null, cur && cur.arrived ? cur.id : null);
-    // v23: the Nankai ticket gates are always one tap away (the way back to the train), whoever suggested what
-    const gate = this.phone.dest && 't:tp_nk_gate';
+    // v25: the Midosuji South Gate is always one tap away (the way back to the train), whoever suggested what. v23-v24: the Nankai gates
+    const gate = this.phone.dest && 't:tp_m_sgate';
     if (gate && !ids.includes(gate) && !(cur && !cur.arrived && cur.id === gate)) ids.splice(Math.min(2, ids.length), 0, gate);
     const items = ids.map(id => this._itemFor(id, id === sug ? (cur && cur.arrived ? 'Next · from Aya' : 'From Aya') : null)).filter(Boolean);
     this.list.render(items);

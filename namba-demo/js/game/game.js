@@ -6,19 +6,19 @@
 // demo.js; the words in script.js; the closing card in endcard.js.
 // See notes/game.md and notes/demo-flow.md for the API other systems can use.
 // =============================================================================
-import { params } from '../core/params.js?v=91eb6d6';
-import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=91eb6d6';
-import { BUSINESSES } from '../world/directory.js?v=91eb6d6';
-import { Interactions } from './interact.js?v=91eb6d6';
-import { Panels, yen, esc } from './panel.js?v=91eb6d6';
-import { Journal } from './journal.js?v=91eb6d6';
-import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=91eb6d6';
-import { Title } from '../ui/title.js?v=91eb6d6';
-import { Demo } from './demo.js?v=91eb6d6';
-import * as V from './vignettes.js?v=91eb6d6';
-import { QUESTS, DEMO, ENDCARD } from './script.js?v=91eb6d6';
-import { orderItem, hasCounter } from './order.js?v=91eb6d6';
-import { contactLinks, hasContact } from './endcard.js?v=91eb6d6';
+import { params } from '../core/params.js?v=b232531';
+import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=b232531';
+import { BUSINESSES } from '../world/directory.js?v=b232531';
+import { Interactions } from './interact.js?v=b232531';
+import { Panels, yen, esc } from './panel.js?v=b232531';
+import { Journal } from './journal.js?v=b232531';
+import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=b232531';
+import { Title } from '../ui/title.js?v=b232531';
+import { Demo } from './demo.js?v=b232531';
+import * as V from './vignettes.js?v=b232531';
+import { QUESTS, DEMO, ENDCARD } from './script.js?v=b232531';
+import { orderItem, hasCounter } from './order.js?v=b232531';
+import { contactLinks, hasContact } from './endcard.js?v=b232531';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -495,8 +495,8 @@ export class Game {
   }
   _gateView() {
     const T = this._gateTgt; if (!T) return null;
-    // v22: the run's last tap (Aya has the tickets) is never a low-balance tap: see _tapGate
-    const gt = T.g.gt, last = !!(T.entering && gt.line === 'nankai' && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
+    // v22: the run's last tap (Aya has the tickets) is never a low-balance tap: see _tapGate (v25: a Midosuji gate, or a Nankai one by mistake)
+    const gt = T.g.gt, last = !!(T.entering && (gt.line === 'midosuji' || gt.line === 'nankai') && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
     // v23: after the finished run (free roam) the gates are ordinary gates: the card balance is never a blocker
     const over = !!(this.demo && this.demo.finished);
     const low = T.entering && !last && !over && this.ic.balance < MIN_FARE;
@@ -521,9 +521,9 @@ export class Game {
       if (gt.line === 'nankai' && !this._rapitDone) { fare = FARES.nankai.amount; note = FARES.nankai.note; }
       else if ((gt.line === 'midosuji' || gt.line === 'sennichimae') && this._tapInLine === gt.line) { fare = Math.min(FARES.metro.amount, this.ic.balance); metro = true; }
     }
-    // v22: the run's last act is tapping in at the Nankai gates for the train. Aya has the tickets, so a card the player has
-    // spent down (coffee, snacks) can never refuse that tap and strand a finished run outside the gate.
-    const lastTap = !!(entering && gt.line === 'nankai' && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
+    // v22: the run's last act is tapping in at the gates for the train (v25: the Midosuji gates; the Nankai ones too, so the wrong-line text can come out).
+    // Aya has the tickets, so a card the player has spent down (coffee, snacks) can never refuse that tap and strand a finished run outside the gate.
+    const lastTap = !!(entering && (gt.line === 'midosuji' || gt.line === 'nankai') && this.story && !this.story.classic && this.story.mission && this.story.mission.leg === 2);
     if (entering && !again && !lastTap && !(this.demo && this.demo.finished) && this.ic.balance < MIN_FARE) {
       // not enough on the card to get in: the reader refuses it
       this.hud?.ic({ balance: this.ic.balance, ok: false, reason: 'Charge at a machine · チャージしてください' });

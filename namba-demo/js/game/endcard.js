@@ -10,8 +10,8 @@
 // v22: the game is a race to Aya; with summary.mission the card shows the player's score, its breakdown and the public board (showMission below).
 //   Without summary.mission (the old ?lodestone arc) the original card below is untouched.
 // =============================================================================
-import { ENDCARD } from './script.js?v=91eb6d6';
-import { fetchScores, postScore, hasScores } from './scores.js?v=91eb6d6';
+import { ENDCARD } from './script.js?v=b232531';
+import { fetchScores, postScore, hasScores } from './scores.js?v=b232531';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -146,15 +146,46 @@ export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
 // =============================================================================
 // v22: the race card. Left: how it ended, the score and its breakdown, the buttons, the contact cards. Right: "Top scores" (scores.js).
 // =============================================================================
-const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The Koya left <span>without you.</span>');
+const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The train left <span>without you.</span>');
 const BRAG = 'https://zack-niv.github.io/namba-demo/?ref=brag';
 const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
-const initialsOf = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+const initialsOf = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);      // v25: 3 to 5 characters (v7-v24: exactly 3); a stored 3-letter name still loads and is still valid
 const runId = () => { try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } };
 const NAP = 'Scoreboard is taking a nap. Your score still counts for bragging.';
 
+
+// v25: the finish card on a short landscape phone (852 x 283, 667 x 265, 852 x 393). The v23/v24 rules stacked score, chips, buttons and two link cards
+// in one column: 349 px tall on a 283 px screen (374 on 265), so "Chat with Mate" sat under the fold and nothing said it scrolled. Here the left column
+// is a two-column grid: headline, then score beside the breakdown chips, then the two buttons in one row, then the two links in one row.
+// Every tap target stays >= 44 px high (the old size) and no text is under 11 px. Lives here (not css/game.css) because endcard.js is the file this change may touch; move it into game.css when convenient.
+const COMPACT_CSS = (() => {
+  const P = ':is(#overlay, body) .g-end.e-race';
+  return `@media (max-height: 420px) and (min-width: 561px) {
+  ${P} .e-left { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; row-gap: 6px; align-content: start; }
+  ${P} .e-line { grid-column: 1 / -1; font-size: 20px; line-height: 1.1; }
+  ${P} .e-time { grid-column: 1; margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; align-self: center; }
+  ${P} .e-time b { font-size: 34px; line-height: 1; } ${P} .e-time small { font-size: 11px; letter-spacing: .18em; }
+  ${P} .e-chips { grid-column: 2; margin: 0; align-self: stretch; }
+  ${P} .e-btns, ${P} .e-talk, ${P} .e-lines, ${P} .e-facts, ${P} .e-note { grid-column: 1 / -1; margin: 0; }
+  ${P} .e-btns { margin-top: 2px; }
+  ${P} .e-lines { columns: 2; column-gap: 14px; }
+  ${P} .e-lines li { break-inside: avoid; padding: 1px 0; } ${P} .e-lines .e-ll small { display: none; } ${P} .e-lines .e-ll b { white-space: nowrap; font-size: 12px; }
+  ${P}.e-open .e-facts, ${P}.e-open .e-note { display: none; }
+  ${P} .e-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  ${P} .e-link { min-height: 44px; padding: 4px 8px 4px 8px; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; }
+  ${P} .e-ic { width: 26px; height: 26px; } ${P} .e-ic svg { width: 14px; height: 14px; }
+  ${P} .e-tx b { font-size: 12px; line-height: 1.2; } ${P} .e-tx small, ${P} .e-link i { display: none; }
+  ${P} .e-facts { font-size: 11px; gap: 0 12px; } ${P} .e-note { font-size: 11px; line-height: 1.35; }
+}
+@media (max-height: 420px) and (min-width: 561px) and (max-width: 720px) { ${P} .e-ic { display: none; } ${P} .e-note { display: none; } ${P}.e-open .e-talk { display: none; } }`;
+})();
+const ensureCompactCss = () => {
+  try { if (document.getElementById('e-compact')) return; const st = document.createElement('style'); st.id = 'e-compact'; st.textContent = COMPACT_CSS; document.head.appendChild(st); } catch (e) { /* the old layout still works, it just scrolls */ }
+};
+
 function showMission(ctx, s, { onRoam, onReplay } = {}) {
+  ensureCompactCss();
   const M = s.mission, tier = ['full', 'train'].includes(M.tier) ? M.tier : 'missed';
   const eligible = tier !== 'missed', seats = tier === 'full', coffee = !!M.coffee;
   const score = isFinite(M.score) ? Math.max(0, Math.round(M.score)) : 0, secs = isFinite(M.seconds) ? Math.max(0, M.seconds) : 0;
@@ -191,7 +222,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
         ${lines.length ? `<button type="button" class="e-chips" aria-expanded="false" aria-label="Show how the score adds up">${chips.join('')}<u aria-hidden="true">\u25BE</u></button>` : ''}
         ${lines.length ? `<ul class="e-lines${eligible ? '' : ' void'}">${lineHtml}<li class="e-sum"><span class="e-li"></span><span class="e-ll"><b>Total</b></span><span class="e-lp">${num(score)}</span></li></ul>${eligible ? '' : '<p class="e-lcap">not counted: the train left</p>'}` : ''}
         <p class="e-facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</p>
-        <p class="e-where">${esc(ENDCARD.kicker)}</p>
+        <p class="e-where">${esc(ENDCARD.kickerMission || ENDCARD.kicker)}</p>
         <p class="e-note">${esc(ENDCARD.note)}</p>
         <div class="e-btns">
           <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>
@@ -202,7 +233,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
       <section class="e-right e-board" aria-label="Top scores">
         <div class="e-head"><span>Top scores</span></div>
         <div class="e-post" hidden>
-          <label class="e-fld"><span>Your initials</span><input class="e-ini" type="text" maxlength="3" size="3" placeholder="ABC" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your initials, 3 letters or numbers"></label>
+          <label class="e-fld"><span>Your name</span><input class="e-ini" type="text" maxlength="5" size="5" placeholder="NAMBA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your name, 3 to 5 letters or numbers"></label>
           <button type="button" class="e-mini e-go">Post my score</button>
         </div>
         <p class="e-msg" role="status" aria-live="polite"></p>
@@ -256,12 +287,12 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const submit = async () => {
     if (!eligible || posted || posting || closed || refused) return;
     const name = initialsOf(ini.value);
-    if (name.length !== 3) { msg.textContent = 'Enter 3 letters or numbers.'; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return; }
+    if (name.length < 3 || name.length > 5) { msg.textContent = 'Enter 3 to 5 letters or numbers.'; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return; }
     posting = true; ini.value = name; ini.disabled = true; go.disabled = true; go.classList.add('wait'); go.textContent = 'Posting\u2026'; msg.textContent = '';
     lsSet('namba.initials', name);
     const r = await postScore({ name, score, t1: M.t1, t2: M.t2, coffee, hints, m: metersOn || 0, id });
     posting = false;
-    try { ctx.events.emit('score:post', { ok: !!r.ok, score, tier, rank: r.ok ? r.rank : null, total: r.ok ? r.total : null, error: r.ok ? null : r.error }); } catch (e) { /* analytics only */ }
+    try { ctx.events.emit('score:post', { ok: !!r.ok, score, tier, rank: r.ok ? r.rank : null, total: r.ok ? r.total : null, error: r.ok ? null : r.error, reason: r.ok ? null : (r.reason || null) }); } catch (e) { /* analytics only */ }
     if (closed) return;
     if (r.ok) {
       posted = true; board = { ok: true, top: r.top, total: r.total }; nap = false;
@@ -277,8 +308,11 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
         ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score';
         msg.textContent = 'Could not reach the board. Tap Post to try again.';
       } else {
-        post.hidden = true; refused = true;
-        msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.';
+        // v25: the service's reason decides: a refused NAME (bad-name, name-taken) keeps the form so the player can try another; any other refusal is final
+        if (/^(bad-name|name-taken)$/.test(String(r.reason || ''))) {
+          ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score'; msg.textContent = 'The board would not take that name. Try another one.';
+          try { ini.focus(); ini.select(); } catch (e) { /* ignore */ }
+        } else { post.hidden = true; refused = true; msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.'; }
       }
     }
   };

@@ -9,17 +9,17 @@
 //
 // Brand: our own. Graphite + magnetite amber, electric-blue dot.
 // =============================================================================
-import { LEVELS, LEVEL_ORDER, ZONES } from '../../world/layout.js?v=91eb6d6';
-import { Stack3D } from './stack3d.js?v=91eb6d6';
+import { LEVELS, LEVEL_ORDER, ZONES } from '../../world/layout.js?v=b232531';
+import { Stack3D } from './stack3d.js?v=b232531';
 const HERO_S = 4.6;                   // v8 critic: the reveal's 3D fly-in (2.4 s) + a hold, then the map
-import { Guidance, destinationFromSlot, ZONE_SHORT } from './guidance.js?v=91eb6d6';
-import { Tracker } from './track.js?v=91eb6d6';
-import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml } from './destinations.js?v=91eb6d6';
-import { businessBySlot } from '../../world/directory.js?v=91eb6d6';
-import { milestoneOf, milestoneText, PassCue, NEAR_M } from './milestone.js?v=91eb6d6';
-import { placeArt } from './art.js?v=91eb6d6';
-import { LdMap, CAL_DONE } from './ldmap.js?v=91eb6d6';
-import { NavHeader } from './glance.js?v=91eb6d6';
+import { Guidance, destinationFromSlot, ZONE_SHORT } from './guidance.js?v=b232531';
+import { Tracker } from './track.js?v=b232531';
+import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml } from './destinations.js?v=b232531';
+import { businessBySlot } from '../../world/directory.js?v=b232531';
+import { milestoneOf, milestoneText, PassCue, NEAR_M } from './milestone.js?v=b232531';
+import { placeArt } from './art.js?v=b232531';
+import { LdMap, CAL_DONE } from './ldmap.js?v=b232531';
+import { NavHeader } from './glance.js?v=b232531';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lvl = (l) => LEVELS[l].label.replace('B1F', 'B1').replace('B2F', 'B2');

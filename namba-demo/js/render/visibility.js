@@ -26,13 +26,13 @@
 //  ?novis disables chunk culling (for comparisons); ?visdbg logs culling stats.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=91eb6d6';
-import { CELL } from '../world/world.js?v=91eb6d6';
-import { params } from '../core/params.js?v=91eb6d6';
-import { QUALITY_ORDER } from '../core/engine.js?v=91eb6d6';
-import * as visFan from './visfan.js?v=91eb6d6';
-import { clipIntrusions } from './intrusions.js?v=91eb6d6';
-import { FADE_ON, markFade, setFade } from './fade.js?v=91eb6d6';
+import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=b232531';
+import { CELL } from '../world/world.js?v=b232531';
+import { params } from '../core/params.js?v=b232531';
+import { QUALITY_ORDER } from '../core/engine.js?v=b232531';
+import * as visFan from './visfan.js?v=b232531';
+import { clipIntrusions } from './intrusions.js?v=b232531';
+import { FADE_ON, markFade, setFade } from './fade.js?v=b232531';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)
@@ -111,7 +111,7 @@ const HIDDEN = 0, SHELL = 1, FULL = 2;
 // v23: tactile_*, inlay_* and esc_comb (platform-edge dot line, floor inlays: opaque and coplanar with the floor, a handful of
 // triangles each) join the shell, so the yellow edge line and floor patterns run out to the shell distance with the floor they sit on
 // instead of stopping at the detail distance with the floor still drawn beyond them.
-const SHELL_RE = /^(?:floor_|wall_|ceiling_|concrete_|light_|tactile_|inlay_|esc_comb$|arch_slab$|arch_vault$|arch_daylight$|roof_deck$)/;
+const SHELL_RE = /^(?:floor_|wall_|ceiling_|concrete_|light_|tactile_|inlay_|esc_comb$|sign_face$|arch_slab$|arch_vault$|arch_daylight$|roof_deck$)/;
 const SHELL_RE_V22 = /^(?:floor_|wall_|ceiling_|concrete_|light_|arch_slab$|arch_vault$|arch_daylight$|roof_deck$)/;   // ?noshellx: the v22 list, for before / after checks
 
 export class Visibility {
@@ -222,7 +222,7 @@ export class Visibility {
             for (const mat of ms) if (mat) markFade(mat, this.shell && !mat.transparent && re.test(mat.name || '') ? 'S' : big ? 'B' : 'D');
           });
         }
-        if (this.shell && rec.nk !== o.children.length && typeof o.name === 'string' && (o.name.startsWith('arch') || (this.fade && o.name.startsWith('transit')))) {
+        if (this.shell && rec.nk !== o.children.length && typeof o.name === 'string' && (o.name.startsWith('arch') || o.name.startsWith('signage') || (this.fade && o.name.startsWith('transit')))) {
           rec.nk = o.children.length;
           for (const m of o.children) {
             if (!m.isMesh || m.userData.nbShell !== undefined) continue;

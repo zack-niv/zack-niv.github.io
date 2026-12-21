@@ -502,9 +502,22 @@ pois.push(
 );
 
 // =============================================================================
+// v25: the coffee stand in the canyon (slot parks_cyn01, business key canyon_coffee, see directory.js STAND).
+// A room recessed into the EAST wall of the canyon floor (2F, z 247..257, x 44..51, under the 3F garden terrace), the
+// whole 8 m between its two 1 m pilasters open to the paving (no door to push). It is the LAST space on purpose: the
+// room overrides the one or two columns of canyon cells it replaces, and no earlier space moves in the list.
+// 'w' front = the open side faces west, into the canyon, straight across from the canyon-view mouth at (24, 238).
+// =============================================================================
+{
+  const rect = [44, 247, 51, 257], door = [44, 248, 44, 256];
+  space({ id: 'parks_cyn01', level: '2F', zone: 'parks', kind: 'room', rect, style: 'shop', ceil: 3.6, doors: [door], front: 'w', shop: true });
+  shopSlots.push({ id: 'parks_cyn01', level: '2F', zone: 'parks', rect, front: 'w', door, width: 10, depth: 7 });
+}
+
+// =============================================================================
 // Derived lookups
 // =============================================================================
-export const LAYOUT = { LEVELS, LEVEL_ORDER, ZONES, spaces, ramps, voids, gates, tracks, shopSlots, pois, spawns, exits, cores, tactile };
+export const LAYOUT ={ LEVELS, LEVEL_ORDER, ZONES, spaces, ramps, voids, gates, tracks, shopSlots, pois, spawns, exits, cores, tactile };
 
 export const spaceById = Object.fromEntries(spaces.map(s => [s.id, s]));
 export const rampById = Object.fromEntries(ramps.map(r => [r.id, r]));

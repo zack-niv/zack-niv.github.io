@@ -86,6 +86,21 @@ export class ClipBank {
     });
   }
 
+  // decode at a LOW rate (manifest `rate`) so a 24 kHz recording is not held at the context rate (half the bytes at 48 kHz); an OfflineAudioContext
+  // decodes to its own rate. Any failure falls back to the normal decode.
+  async _decodeAt(ab, rate, secs) {
+    try {
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC || !rate || rate >= this.ac.sampleRate) return await this._decode(ab);
+      const oac = new OAC(1, Math.max(1, Math.ceil(secs * rate)), rate);
+      const buf = await new Promise((res, rej) => {
+        try { const p = oac.decodeAudioData(ab.slice(0), res, (e) => rej(e || new Error('decode'))); if (p && typeof p.then === 'function') p.then(() => {}, () => {}); } catch (e) { rej(e); }
+      });
+      if (buf && buf.sampleRate === rate && buf.length > 0) return buf;
+    } catch (e) { /* fall through to the normal decode */ }
+    return this._decode(ab);
+  }
+
   // ---- voice --------------------------------------------------------------------------------------------------------
   has(key) { return !!(this.m && this.m.voice[key]); }
   // number of recorded variants of a line (0 when it is not in the manifest)
@@ -153,7 +168,7 @@ export class ClipBank {
     const mono = this.profile === 'phone' ? !!d.mono || !d.st : !d.st && !!d.mono;
     const file = mono ? d.mono : d.st;
     if (!file) { this.s.miss++; return 'missing'; }
-    L = { name, state: 'loading', buf: null, pad: +d.pad || 0, d: +d.d || 0, mono, err: null, errAt: 0, file, dropped: false };
+    L = { name, state: 'loading', buf: null, rate: +d.rate || 0, pad: +d.pad || 0, d: +d.d || 0, mono, err: null, errAt: 0, file, dropped: false };
     this.loops.set(name, L);
     this.queue.push({ kind: 'loop', id: name, ref: L });
     this._pump();
@@ -179,7 +194,7 @@ export class ClipBank {
     try {
       const ab = await this._fetch(rec.file, 'buf');
       if (this.disposed) return;
-      const buf = await this._decode(ab);
+      const buf = kind === 'loop' && rec.rate ? await this._decodeAt(ab, rec.rate, rec.pad + rec.d + 1) : await this._decode(ab);
       if (this.disposed) return;
       if (kind === 'loop' && rec.dropped) return;
       if (kind === 'voice' && this.ent.get(rec.id) !== rec) return;

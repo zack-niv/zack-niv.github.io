@@ -9,9 +9,9 @@
 // Without a 3D shot possible (no interior / no seat) it degrades to a card over black with the same clock and lines.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=91eb6d6';
-import { params } from '../core/params.js?v=91eb6d6';
-import { LEVELS } from '../world/layout.js?v=91eb6d6';
+import { GeoBatch } from '../render/geobatch.js?v=b232531';
+import { params } from '../core/params.js?v=b232531';
+import { LEVELS } from '../world/layout.js?v=b232531';
 
 const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
@@ -21,13 +21,13 @@ const fmt = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${Strin
 export const LUNCH_LINES = {
   made: [
     { en: 'You made it! I ordered for us.' },
-    { en: '…and that is why you never take the Midosuji exit.' },
-    { en: 'Okay. Your train. Go, I\'ll get this.' },
+    { en: '…and that is why you never take the first exit you see.' },
+    { en: 'Okay. The red line. Go, I\'ll get this.' },
   ],
   standing: [
     { en: 'You made it! They gave our seats away, so this is us.' },
-    { en: '…and that is why you never take the Midosuji exit.' },
-    { en: 'Okay. Your train. Go, I\'ll get this.' },
+    { en: '…and that is why you never take the first exit you see.' },
+    { en: 'Okay. The red line. Go, I\'ll get this.' },
   ],
 };
 

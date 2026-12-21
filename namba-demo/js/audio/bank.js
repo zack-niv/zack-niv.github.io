@@ -3,7 +3,7 @@
 // back to main-thread synthesis, yielding between jobs). Cached by recipe name.
 // Priority queue so what the player hears first is rendered first.
 // =============================================================================
-import { params } from '../core/params.js?v=91eb6d6';
+import { params } from '../core/params.js?v=b232531';
 
 export class Bank {
   constructor(ac, { useWorker = true, events = null } = {}) {
@@ -21,7 +21,7 @@ export class Bank {
     this.worker = null;
     if (useWorker && typeof Worker !== 'undefined') {
       try {
-        this.worker = new Worker(new URL('./worker.js?v=91eb6d6', import.meta.url), { type: 'module' });
+        this.worker = new Worker(new URL('./worker.js?v=b232531', import.meta.url), { type: 'module' });
         this.worker.onmessage = (e) => this._onResult(e.data);
         this.worker.onerror = (e) => { console.warn('[audio] synthesis worker failed, using main thread', e.message || e); this.worker = null; this.inflight = 0; this._pump(); };
       } catch (e) { this.worker = null; }
@@ -39,6 +39,7 @@ export class Bank {
       if (!this._refused) { this._refused = Promise.reject(new Error('nomusic')); this._refused.catch(() => {}); }
       return this._refused;
     }
+    if (this._dropped) this._dropped.delete(name);
     const c = this.cache.get(name);
     if (c) return Promise.resolve(c);
     let p = this.pending.get(name);
@@ -74,7 +75,7 @@ export class Bank {
   async _runLocal(name) {
     let ms = 0;
     try {
-      if (!this._recipes) this._recipes = await import('./recipes.js?v=91eb6d6');
+      if (!this._recipes) this._recipes = await import('./recipes.js?v=b232531');
       const t0 = performance.now();
       const res = this._recipes.synthesize(name, this.ac.sampleRate);
       ms = performance.now() - t0;
@@ -101,6 +102,7 @@ export class Bank {
   _finish(name, channels, sampleRate, ms) {
     const p = this.pending.get(name);
     this.pending.delete(name);
+    if (this._dropped && this._dropped.delete(name)) { try { p && p.reject(new Error('dropped')); } catch (e) { /* settled */ } return; }
     try {
       const buf = this.ac.createBuffer(channels.length, channels[0].length, sampleRate);
       channels.forEach((c, i) => buf.copyToChannel(c, i));
@@ -115,7 +117,16 @@ export class Bank {
     console.warn('[audio] synthesis failed', name, e.message);
     if (p) p.reject(e);
   }
-  drop(name) { this.cache.delete(name); }
+  // v25: release a buffer. A job still waiting is cancelled; one already rendering is discarded when it finishes (a later get() re-wants it).
+  drop(name) {
+    this.cache.delete(name);
+    const p = this.pending.get(name);
+    if (!p) return;
+    if (this.running.has(name)) { (this._dropped || (this._dropped = new Set())).add(name); return; }
+    this.pending.delete(name);
+    const i = this.queue.indexOf(name); if (i >= 0) this.queue.splice(i, 1);
+    try { p.reject(new Error('dropped')); } catch (e) { /* settled */ }
+  }
   // v20: the page is being left: stop the synthesis worker, drop every buffer and every waiting job (idempotent, never throws)
   dispose() {
     if (this.disposed) return;
