@@ -12,10 +12,10 @@
 // Also draws the calibration visual (the floor plan appearing, guesses
 // converging onto you). Pure canvas; the app (lodestone.js) owns the DOM.
 // =============================================================================
-import { LEVELS, LEVEL_ORDER, LAYOUT } from '../../world/layout.js?v=b232531';
-import { CELL } from '../../world/world.js?v=b232531';
-import { BUSINESSES } from '../../world/directory.js?v=b232531';
-import { drawFloor, THEMES } from './maprender.js?v=b232531';
+import { LEVELS, LEVEL_ORDER, LAYOUT } from '../../world/layout.js?v=a764b33';
+import { CELL } from '../../world/world.js?v=a764b33';
+import { BUSINESSES } from '../../world/directory.js?v=a764b33';
+import { drawFloor, THEMES } from './maprender.js?v=a764b33';
 
 const TH = THEMES.lodestone;
 const TAU = Math.PI * 2;

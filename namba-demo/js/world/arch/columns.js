@@ -6,9 +6,9 @@
 // Clearance: never within reach of ramps (and their run-off), gate lines,
 // shop doors, tactile routes, spawns, POIs, exits, voids or platform edges.
 // =============================================================================
-import { CELL } from '../world.js?v=b232531';
-import { styleOf, LINE_BAND } from './styles.js?v=b232531';
-import { face } from './surfaces.js?v=b232531';
+import { CELL } from '../world.js?v=a764b33';
+import { styleOf, LINE_BAND } from './styles.js?v=a764b33';
+import { face } from './surfaces.js?v=a764b33';
 
 const TYPES = {
   metro:    { size: 0.9, pitch: 8, clad: 'wall_tile_metro', guard: 1.8, band: true, sign: true, skirt: 'rubber_dark' },

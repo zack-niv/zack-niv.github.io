@@ -19,8 +19,8 @@
 // ?nopost or quality.post=false → renderer tone mapping only (exposure still adapts).
 // =============================================================================
 import * as THREE from 'three';
-import { params } from '../core/params.js?v=b232531';
-import { VERT, DOWN, UP, SSAO, AOBLUR, SSR, SSRBLUR, TEMPORAL, TAA, SHARPEN, COMPOSITE, FXAA } from './shaders/post.glsl.js?v=b232531';
+import { params } from '../core/params.js?v=a764b33';
+import { VERT, DOWN, UP, SSAO, AOBLUR, SSR, SSRBLUR, TEMPORAL, TAA, SHARPEN, COMPOSITE, FXAA } from './shaders/post.glsl.js?v=a764b33';
 
 // subtle per-district looks: gain = white balance, lift = shadow tint
 const GRADES = {

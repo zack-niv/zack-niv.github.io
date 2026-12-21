@@ -10,10 +10,10 @@
 // All of it is merged into the per-chunk GeoBatches (three extra materials in
 // total: arch_kit, arch_exit, arch_wear).
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=b232531';
-import { styleOf } from './styles.js?v=b232531';
-import { rng, hash } from '../../core/rng.js?v=b232531';
-import { cellUV, KIT, WEAR } from '../../render/textures/kitatlas.js?v=b232531';
+import { CELL, EDGE } from '../world.js?v=a764b33';
+import { styleOf } from './styles.js?v=a764b33';
+import { rng, hash } from '../../core/rng.js?v=a764b33';
+import { cellUV, KIT, WEAR } from '../../render/textures/kitatlas.js?v=a764b33';
 
 const UV = (i) => { const [u0, v0, u1, v1] = cellUV(i); return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 

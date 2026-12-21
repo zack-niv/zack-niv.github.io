@@ -25,16 +25,16 @@
 //      ctx.signage.facilities (toilets/lockers built here, for the phone).
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=b232531';
-import { CELL } from './world.js?v=b232531';
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from './layout.js?v=b232531';
-import { rng, hash } from '../core/rng.js?v=b232531';
-import { businessBySlot, STAND } from './directory.js?v=b232531';
-import { LINES, DESTINATIONS, EXIT_INFO, FACILITIES, FACILITY_INFO, PLATFORM_BOARDS, NANKAI_TRACKS, ZONE_OPERATOR, walkStreet } from '../ui/phone/places.js?v=b232531';
-import { computeDirections, STRIDE } from '../ui/phone/routes.js?v=b232531';
-import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=b232531';
-import { lcanvas } from '../render/canvasres.js?v=b232531';
-import { FloorGuides } from './floorguide.js?v=b232531';
+import { GeoBatch } from '../render/geobatch.js?v=a764b33';
+import { CELL } from './world.js?v=a764b33';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from './layout.js?v=a764b33';
+import { rng, hash } from '../core/rng.js?v=a764b33';
+import { businessBySlot, STAND } from './directory.js?v=a764b33';
+import { LINES, DESTINATIONS, EXIT_INFO, FACILITIES, FACILITY_INFO, PLATFORM_BOARDS, NANKAI_TRACKS, ZONE_OPERATOR, walkStreet } from '../ui/phone/places.js?v=a764b33';
+import { computeDirections, STRIDE } from '../ui/phone/routes.js?v=a764b33';
+import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=a764b33';
+import { lcanvas } from '../render/canvasres.js?v=a764b33';
+import { FloorGuides } from './floorguide.js?v=a764b33';
 
 const CHUNK = 48;
 // font sizes are quantised (2 px steps above 14 px) so the glyph cache is reused
