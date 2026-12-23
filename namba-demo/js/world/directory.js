@@ -124,17 +124,26 @@ export const CANYON = {
     iced: [['Iced Coffee', 'アイスコーヒー', 480], ['Iced Latte', 'アイスラテ', 580], ['Cold Brew', '水出しコーヒー', 550], ['Tonic Espresso', 'エスプレッソトニック', 620]],
     bake: ['Pastries', 'ペストリー', 380],
   },
-  // nearest-first order is decided by distance in canyon.js; the trade decides the plaque colours
+  // v26: all twelve canyon shops (canyonshops.js). The first four go to the shops nearest the stand, nearest first; the
+  // others along the wall. Invented names. The trade decides the window; mark = the hanging sign; items = the menu board.
   shops: [
-    { trade: 'florist', en: 'Komorebi Florist', ja: 'こもれび 花店', bg: '#3f5a3a', fg: '#f4efe2' },
-    { trade: 'ceramics', en: 'Tsuchi Ceramics', ja: '土ものや 陶器', bg: '#5a3a2a', fg: '#f1e3cf' },
-    { trade: 'bakery', en: 'Kogane Bakery', ja: 'パン工房 こがね', bg: '#c9923a', fg: '#2a1a0c' },
-    { trade: 'gear', en: 'Peak Provisions', ja: 'ピーク アウトドア', bg: '#27384a', fg: '#f2f0e6' },
+    { trade: 'florist', en: 'Komorebi Florist', ja: 'こもれび 花店', mark: '花', bg: '#3f5a3a', fg: '#f4efe2' },
+    { trade: 'ceramics', en: 'Tsuchi Ceramics', ja: '土ものや 陶器', mark: '器', bg: '#5a3a2a', fg: '#f1e3cf' },
+    { trade: 'bakery', en: 'Kogane Bakery', ja: 'パン工房 こがね', mark: 'パン', bg: '#c9923a', fg: '#2a1a0c', items: [['塩パン', 'Salted roll', 180], ['クロワッサン', 'Croissant', 260], ['食パン', 'White loaf', 420]] },
+    { trade: 'gear', en: 'Peak Provisions', ja: 'ピーク アウトドア', mark: '山', bg: '#27384a', fg: '#f2f0e6' },
+    { trade: 'books', en: 'Tobarido Books', ja: '本と文具 とばり堂', mark: '本', bg: '#2f4238', fg: '#f3e7c9', items: [['新刊', 'New titles', 1800], ['文庫', 'Paperbacks', 720], ['手帳', 'Diaries', 1500]] },
+    { trade: 'tea', en: 'Aominen Tea', ja: '日本茶 あおみね園', mark: '茶', bg: '#50622f', fg: '#f5f0d8' },
+    { trade: 'linen', en: 'Hibiori Linen', ja: '麻の服 ひびおり', mark: '服', bg: '#d8bd8e', fg: '#3b3026' },
+    { trade: 'gelato', en: 'Fuyuzora Gelato', ja: 'ジェラート ふゆぞら', mark: '氷', bg: '#2f7f80', fg: '#fdf8ec', items: [['ミルク', 'Milk', 450], ['抹茶', 'Matcha', 480], ['ゆず', 'Yuzu', 480]] },
+    { trade: 'bags', en: 'Kawasumi Bags', ja: '革かばん かわすみ', mark: '鞄', bg: '#6a3d24', fg: '#f3dfbb' },
+    { trade: 'eyewear', en: 'Tsukimido Eyewear', ja: '眼鏡 つきみ堂', mark: '眼鏡', bg: '#e9ecea', fg: '#20303c' },
+    { trade: 'toys', en: 'Pokorito Toys', ja: '木のおもちゃ ぽこりと', mark: '玩', bg: '#b5442c', fg: '#fff3d6' },
+    { trade: 'lamps', en: 'Yoizuki Lamps', ja: '灯りの店 宵づき', mark: '灯', bg: '#33291f', fg: '#ffdf9a', items: [['行灯', 'Paper lamp', 6800], ['卓上灯', 'Desk lamp', 9200], ['修理', 'Repairs', 1200]] },
   ],
 };
 export function canyonText() {
   const M = CANYON.menu;
-  return [...M.hot, ...M.iced, M.bake].map(r => r[0] + r[1]).join('') + CANYON.shops.map(x => x.en + x.ja).join('') + 'ホットアイス';
+  return [...M.hot, ...M.iced, M.bake].map(r => r[0] + r[1]).join('') + CANYON.shops.map(x => x.en + x.ja + x.mark + (x.items || []).map(i => i[0] + i[1]).join('')).join('') + 'ホットアイス';
 }
 
 // ---- hand-placed businesses (the quest targets and their decoys) ----------

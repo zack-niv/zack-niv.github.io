@@ -14,8 +14,8 @@ import { LEVELS, rampFlat } from '../layout.js?v=a764b33';
 import { rng } from '../../core/rng.js?v=a764b33';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
 import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
-import { STAND, CANYON } from '../directory.js?v=a764b33';
-import { envFor } from '../shops.js?v=a764b33';
+import { STAND } from '../directory.js?v=a764b33';
+import { buildCanyonShops } from './canyonshops.js?v=a764b33';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
@@ -362,6 +362,12 @@ export function buildCanyon(ctx, parks) {
         face([[xa, GROUND, ze], [xb, GROUND, ze], [xb, top(xb), ze], [xa, top(xa), ze]], n, [[xa / 4, GROUND / 4], [xb / 4, GROUND / 4], [xb / 4, top(xb) / 4], [xa / 4, top(xa) / 4]], col);
       }
     }
+    // v26: the treads stop 0.12 m short of the side wall (seen edge-on you looked down that slit): a sloping strip under them
+    {
+      const len = stairs.rect[2] - stairs.rect[0], fl = rampFlat(stairs), yL = (q) => GROUND - 0.06 + 6 * Math.min(1, Math.max(0, (q - fl) / (len - 2 * fl)));
+      const zb = ze + (north ? 0.16 : -0.16), qs = [0, fl, len - fl, len];
+      for (let q = 0; dir > 0 && q < 3; q++) face([[x0 + qs[q], yL(qs[q]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), zb], [x0 + qs[q], yL(qs[q]), zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(PALETTE.brown, 0.7));
+    }
     const cap = (xa, xb, za, zb, y) => face([[xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], PALETTE.cream);
     cap(f.x, f.x + dir * 0.3, f.z, ze, f.H - ZF);
     parks.stairFill = (parks.stairFill || []).concat([{ x: f.x, z: f.z, ze, gap, H: f.H }]);
@@ -388,11 +394,11 @@ export function buildCanyon(ctx, parks) {
   }
 
   // ---- shopfronts --------------------------------------------------------------
-  buildShopfronts(ctx, parks, F, shops);
+  const shopLetters = buildCanyonShops(ctx, parks, F, shops, stand);   // v26: canyonshops.js
 
   parks.canyon = { F, bands, shops, ups, boxes, gOpen, shopAt, stand };
   try { bridgeUndersides(ctx, parks, F, ups); } catch (e) { console.warn('[canyon] bridge undersides', e); }
-  parks.canyon.update = nameShopfronts(ctx, parks, F, shops, stand);
+  parks.canyon.update = shopLetters;
   return parks.canyon;
 }
 
@@ -427,89 +433,6 @@ function floorApron(ctx, parks, g, regionSet) {
   for (const m of gb.build(ctx.materials, { name: 'parks:apron' })) parks.root.add(m);
 }
 
-// ---------------------------------------------------------------------------
-// Glazed shopfronts recessed into the strata at canyon level.
-function shopInteriorTexture(ctx) {
-  return ctx.materials.texture('parks_shopint', () => {
-    const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d');
-    const R = rng(808);
-    for (let k = 0; k < 4; k++) {
-      const x0 = k * 256;
-      const warm = [[244, 226, 200], [236, 232, 224], [250, 220, 180], [228, 236, 240]][k];
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, `rgb(${warm.map(v => v * 0.95 | 0)})`); grd.addColorStop(0.75, `rgb(${warm.map(v => v * 0.7 | 0)})`); grd.addColorStop(1, `rgb(${warm.map(v => v * 0.45 | 0)})`);
-      g.fillStyle = grd; g.fillRect(x0, 0, 256, H);
-      // ceiling lights
-      for (let j = 0; j < 5; j++) { g.fillStyle = 'rgba(255,250,235,0.95)'; g.fillRect(x0 + 18 + j * 48, 8, 26, 5); }
-      // shelves / racks / tables with products
-      for (let j = 0; j < 7; j++) {
-        const x = x0 + 10 + j * 35 + R.range(-4, 4), y = R.range(70, 120), w = R.range(18, 30), h = H - y - 30;
-        if (k === 2 && j % 2) { g.fillStyle = 'rgba(80,60,40,0.85)'; g.fillRect(x, H - 70, w + 10, 6); g.fillRect(x + 4, H - 64, 3, 40); continue; } // cafe tables
-        g.fillStyle = 'rgba(70,58,48,0.75)'; g.fillRect(x, y, 2, h);
-        for (let r = 0; r < 4; r++) {
-          const yy = y + r * h / 4;
-          g.fillStyle = 'rgba(90,80,70,0.8)'; g.fillRect(x, yy, w, 2);
-          for (let q = 0; q < 5; q++) { g.fillStyle = `hsl(${R.range(0, 360)},${R.range(20, 60)}%,${R.range(35, 75)}%)`; g.fillRect(x + 2 + q * w / 5, yy - R.range(8, 18), w / 5 - 2, R.range(8, 16)); }
-        }
-      }
-      // floor
-      g.fillStyle = 'rgba(60,45,35,0.5)'; g.fillRect(x0, H - 24, 256, 24);
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  });
-}
-
-const FASCIA_O = -0.12;   // v26: depth of the shops' fascia / pier plane behind the wall face (m)
-function buildShopfronts(ctx, parks, F, shops) {
-  const M = ctx.materials;
-  if (!M.factories.has('parks_shop_interior')) M.define('parks_shop_interior', () => new THREE.MeshBasicMaterial({ map: shopInteriorTexture(ctx), color: new THREE.Color(1.15, 1.1, 1.05) }));
-  const glass = new MeshAcc(), frame = new MeshAcc(), inter = new MeshAcc();
-  const V = (f, o, y) => [f.x + f.nx * o, y, f.z + f.nz * o];
-  const R = rng(55);
-  shops.forEach((sh, k) => {
-    if (sh.dead) return;
-    const variant = k % 4;
-    const fa = F[sh.i0], fb = F[sh.i1];
-    // interior backdrop (curved with the wall), floor & ceiling glow
-    for (let i = sh.i0; i < sh.i1; i++) {
-      const a = F[i], b = F[i + 1];
-      const u0 = (variant + (i - sh.i0) / (sh.i1 - sh.i0)) / 4, u1 = (variant + (i + 1 - sh.i0) / (sh.i1 - sh.i0)) / 4;
-      inter.quadAuto(V(b, -0.6, 6.0), V(a, -0.6, 6.0), V(a, -0.6, 9.7), V(b, -0.6, 9.7), [[u1, 0], [u0, 0], [u0, 1], [u1, 1]]);
-      glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
-      frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
-      // v26: the ceiling starts at the fascia (it used to run out to the wall face and cut a dark line across the name plaque)
-      frame.quadAuto(V(a, FASCIA_O, 9.7), V(b, FASCIA_O, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
-      // transom / sign band
-      // v26: up to the soffit. The strata opening is GROUND_TOP (10.2) high but the shop stopped at 9.7: sky and city showed over it
-      frame.quadAuto(V(b, FASCIA_O, 9.2), V(a, FASCIA_O, 9.2), V(a, FASCIA_O, GROUND_TOP + ZF), V(b, FASCIA_O, GROUND_TOP + ZF), null, lin(0x34302b));
-      if ((i - sh.i0) % 3 === 0) {
-        // mullion
-        const m = V(a, -0.14, 0);
-        frame.geometry(BOX, new THREE.Matrix4().makeTranslation(m[0], 7.6, m[2]).multiply(new THREE.Matrix4().makeScale(0.07, 3.2, 0.07)), lin(0x3c3a36));
-      }
-    }
-    // v26: the opening is one sample (0.5 m) wider than the glazing on both sides (segOpen): close those slots with solid piers
-    for (const [i, side] of [[sh.i0 - 1, 1], [sh.i1, 0]]) {
-      const a = F[i], b = F[i + 1], e = side ? b : a;     // e: the edge against the glazing
-      frame.quadAuto(V(b, FASCIA_O, GROUND), V(a, FASCIA_O, GROUND), V(a, FASCIA_O, GROUND_TOP + ZF), V(b, FASCIA_O, GROUND_TOP + ZF), null, lin(0x4a443c));
-      frame.quadAuto(V(a, FASCIA_O, 6.01), V(b, FASCIA_O, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
-      // reveal: the pier's side seen through the glass
-      const p = V(e, -0.6, GROUND), q = V(e, FASCIA_O, GROUND), up = (v) => [v[0], 9.7, v[2]];
-      if (side) frame.quadAuto(p, q, up(q), up(p), null, lin(0x6a6256)); else frame.quadAuto(q, p, up(p), up(q), null, lin(0x6a6256));
-    }
-    // jamb mullion at the end
-    const e = V(fb, -0.14, 0);
-    frame.geometry(BOX, new THREE.Matrix4().makeTranslation(e[0], 7.6, e[2]).multiply(new THREE.Matrix4().makeScale(0.08, 3.2, 0.08)), lin(0x3c3a36));
-    // lights for the lighting system (warm spill from the shop)
-    const mid = F[(sh.i0 + sh.i1) >> 1];
-    if (ctx.lighting) ctx.lighting.addLight({ level: '2F', x: mid.x - mid.nx * 0.3, y: 9, z: mid.z - mid.nz * 0.3, color: 0xffd9a8, intensity: 1.2, range: 8, kind: 'spot' });
-  });
-  parks.root.add(glass.mesh(M.get('parks_glass'), { cast: false, receive: false, name: 'parks:shopglass' }));
-  parks.root.add(frame.mesh(vcolMat(ctx, 'parks_shopframe', 0xffffff, 0.6), { cast: false, name: 'parks:shopframe' }));
-  parks.root.add(inter.mesh(M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
-}
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 // v25: the canyon bridges (structures.js: grey flat soffit 'parks_slab_under', cream fascia boxes, steel ribs every 3 m)
@@ -546,51 +469,6 @@ function bridgeUndersides(ctx, parks, F, ups) {
   }
   parks.root.add(panel.mesh(reg.atlas.mat(reg), { cast: false, name: 'parks:bridge_soffit' }));
   parks.root.add(clad.mesh(vcolMat(ctx, 'parks_bridge_clad', 0xffffff, 0.8), { cast: false, name: 'parks:bridge_clad' }));
-}
-
-// v25: name fascias (JA + EN, invented, one trade each) on the four fake shopfronts nearest the stand. Drawn with the
-// same fascia painter the real shops use, on the shared daylight 'print' atlas (no new texture page): the plaque is a
-// strip of curved quads in the transom band, 0.95 m tall (English capitals ~0.36 m). Built once, after the web fonts
-// are ready (the region width is measured with them); `update` is a no-op afterwards.
-const PLAQUE = { y0: 9.2, y1: 10.15, o: -0.1 };
-function nameShopfronts(ctx, parks, F, shops, stand) {
-  let done = false;
-  const ref = stand ? { x: stand.cx, z: stand.cz } : { x: 44, z: 252 };
-  const live = shops.map((sh, k) => ({ sh, k })).filter(o => !o.sh.dead);
-  const d2 = (o) => { const f = F[(o.sh.i0 + o.sh.i1) >> 1]; return Math.hypot(f.x - ref.x, f.z - ref.z); };
-  const near = live.sort((a, b) => d2(a) - d2(b)).slice(0, CANYON.shops.length);
-  near.forEach((o, n) => { o.sh.name = CANYON.shops[n]; });
-  return function update() {
-    if (done) return;
-    const env = ctx._envDressing || envFor(ctx);
-    if (!env.fontsReady) return;
-    done = true;
-    const accs = new Map();       // material (atlas page) -> geometry
-    const V = (f, o, y) => [f.x + f.nx * o, y, f.z + f.nz * o];
-    for (const { sh } of near) {
-      const nm = sh.name; if (!nm) continue;
-      const st = { bg: nm.bg, fg: nm.fg, accent: nm.fg, mode: 'letters', primary: 'en', serif: false };
-      const reg = env.R.fasciaPrint({ en: nm.en, ja: nm.ja }, st);
-      const lenS = F[sh.i1].s - F[sh.i0].s, h = PLAQUE.y1 - PLAQUE.y0;
-      const pw = Math.min(lenS * 0.92, h * reg.w / reg.h), ph = pw * reg.h / reg.w;
-      const sMid = (F[sh.i0].s + F[sh.i1].s) / 2, sA = sMid - pw / 2, sB = sMid + pw / 2;
-      const yb = PLAQUE.y1 - ph, yt = PLAQUE.y1;
-      const mat = reg.atlas.mat(reg);
-      if (!accs.has(mat)) accs.set(mat, new MeshAcc());
-      const acc = accs.get(mat);
-      const uOf = (sv) => reg.u0 + (reg.u1 - reg.u0) * (1 - (Math.min(sB, Math.max(sA, sv)) - sA) / pw);
-      for (let i = sh.i0; i < sh.i1; i++) {
-        const a = F[i], b = F[i + 1];
-        if (b.s <= sA || a.s >= sB) continue;
-        const ua = uOf(a.s), ub = uOf(b.s);
-        const na = [a.nx, 0, a.nz], nb = [b.nx, 0, b.nz];
-        // viewer's left is the higher sample index (see the strata quads): a = F[i + 1] is bottom-left
-        acc.quad(V(b, PLAQUE.o, yb), V(a, PLAQUE.o, yb), V(a, PLAQUE.o, yt), V(b, PLAQUE.o, yt), [nb, na, na, nb],
-          [[ub, reg.v0], [ua, reg.v0], [ua, reg.v1], [ub, reg.v1]]);
-      }
-    }
-    for (const [mat, acc] of accs) if (!acc.empty) { const m = acc.mesh(mat, { cast: false, name: 'parks:shopnames' }); parks.root.add(m); (parks.shopNames || (parks.shopNames = [])).push(m); }
-  };
 }
 
 export function vcolMat(ctx, name, color = 0xffffff, rough = 0.7, metal = 0) {
