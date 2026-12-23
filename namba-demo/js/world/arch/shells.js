@@ -18,9 +18,9 @@
 //      partitions), from the soffit line up to the next slab.
 // Slab edges at wells (surfaces.js buildSlabEdges) and roof slabs complete it.
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=b232531';
-import { styleOf } from './styles.js?v=b232531';
-import { face } from './surfaces.js?v=b232531';
+import { CELL, EDGE } from '../world.js?v=a764b33';
+import { styleOf } from './styles.js?v=a764b33';
+import { face } from './surfaces.js?v=a764b33';
 
 const SOFFIT = 0.1;     // soffit line below a floor (m)
 const IN = 0.008;       // outer room faces sit this far inside the boundary (behind glass / facades)

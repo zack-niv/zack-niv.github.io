@@ -9,8 +9,8 @@
 // row per instance. Head/tail lamps switch per instance.
 // =============================================================================
 import * as THREE from 'three';
-import { MB, roundRectPath, ellipsePath } from './mesh.js?v=b232531';
-import { LIV, liv, swUV, iswUV, adRect, stripRect, eswUV, LED_BASE, ICON } from './textures.js?v=b232531';
+import { MB, roundRectPath, ellipsePath } from './mesh.js?v=a764b33';
+import { LIV, liv, swUV, iswUV, adRect, stripRect, eswUV, LED_BASE, ICON } from './textures.js?v=a764b33';
 
 export const M = { BODY: 0, GLASS: 1, INT: 2, EMIT: 3 };
 const RAIL_TOP = -0.925;

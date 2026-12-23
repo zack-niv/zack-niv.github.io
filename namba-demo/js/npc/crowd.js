@@ -24,12 +24,12 @@
 //                 'crowd:gate' {gate,lane,dir,level,x,z,near}       (an NPC passed a ticket gate lane)
 // Listens: 'train:arrive', 'train:depart', 'player:teleport'
 // =============================================================================
-import { CrowdSim, POSE, MODE } from './sim.js?v=b232531';
-import { Behave } from './behave.js?v=b232531';
-import { CrowdRenderer } from './render.js?v=b232531';
-import { CrowdRendererV1 } from './render_v1.js?v=b232531';
-import { loadHumanLibrary } from './humans.js?v=b232531';
-import { CounterStaff } from './counters.js?v=b232531';
+import { CrowdSim, POSE, MODE } from './sim.js?v=a764b33';
+import { Behave } from './behave.js?v=a764b33';
+import { CrowdRenderer } from './render.js?v=a764b33';
+import { CrowdRendererV1 } from './render_v1.js?v=a764b33';
+import { loadHumanLibrary } from './humans.js?v=a764b33';
+import { CounterStaff } from './counters.js?v=a764b33';
 
 const POSE_NAME = Object.fromEntries(Object.entries(POSE).map(([k, v]) => [v, k.toLowerCase()]));
 
