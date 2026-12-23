@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { rng } from '../../core/rng.js?v=a764b33';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
-import { facadeMat, facadeAcc, facadeQuad, facadeBox, FACADE_U } from './facade.js?v=a764b33';
+import { facadeMat, facadeAcc, facadeQuad, facadeBox, FACADE_U, DAY_FILL, dayFill } from './facade.js?v=a764b33';
 import { PALETTE } from './canyon.js?v=a764b33';
 import { strataFace } from './terraces.js?v=a764b33';
 
@@ -175,6 +175,7 @@ export function buildMassing(ctx, ex) {
     update(dt) {
       FACADE_U.uNight.value = ex.daylight.night;
       FACADE_U.uSkyCol.value.copy(ex.daylight.hor).multiplyScalar(1.4);
+      FACADE_U.uFill.value = DAY_FILL * dayFill(ex); FACADE_U.uSunDir.value.copy(ex.sun.direction);   // v26
       const t = performance.now() / 1000;
       av.visible = (t % 1.6) < 0.5;
       av.material.color.setRGB(8, 0.4, 0.2).multiplyScalar(0.3 + ex.daylight.night);

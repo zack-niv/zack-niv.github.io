@@ -166,6 +166,7 @@ export async function prepareStorefrontTextures() { await waitFont(); }
 
 // emissive-by-night standard materials (updated by street.js each frame)
 export const SF_U = { night: 0 };
+const SHOP_DAY = 0.75;   // v26: lit interior + street bounce on the shopfronts at midday
 export function storefrontMaterials(ctx) {
   const M = ctx.materials;
   if (!M.factories.has('out_shopfront')) {
@@ -175,9 +176,12 @@ export function storefrontMaterials(ctx) {
   }
   return { shop: M.get('out_shopfront'), sign: M.get('out_signs'), solid: M.get('out_frontage_solid') };
 }
-export function updateStorefronts(ctx, night) {
+export function updateStorefronts(ctx, night, day = 0) {
   const m = storefrontMaterials(ctx);
-  m.shop.emissiveIntensity = 0.1 + 1.25 * night;
+  // v26: shops keep their lights on by day; without this the shaded (south) side of Sennichimae-dori was as dark as night at noon.
+  // The diffuse part gives a little back so the sunlit side keeps its brightness.
+  m.shop.emissiveIntensity = 0.1 + 1.25 * night + SHOP_DAY * day;
+  m.shop.color.setScalar(1 - 0.14 * day);
   m.sign.emissiveIntensity = 0.28 + 2.4 * night;
 }
 
@@ -240,9 +244,16 @@ export class Frontages {
       // rooftop clutter / water tank
       if (R.chance(0.55)) { const q = P(lot.u0 + w * R.range(0.2, 0.8), R.range(3, depth - 4)); this._box(this.solid, q[0], H + 1.1, q[2], R.range(1.5, 3.5), R.range(1.5, 2.5), R.range(1.5, 3), lin(R.pick([0xbdbdbd, 0x9a9a98, 0x6f7377]))); }
       // overhang canopy over the shopfronts (pilotis-like shadow line)
-      const cano = this.solid;
-      cano.quad([a0x + nx * 0.7, 4.65, a0z + nz * 0.7], [b0x + nx * 0.7, 4.65, b0z + nz * 0.7], [b0x, 4.65, b0z], [a0x, 4.65, a0z], [0, -1, 0], null, lin(0x77746d));
-      cano.quad([a0x, 4.4, a0z], [b0x, 4.4, b0z], [b0x + nx * 0.7, 4.4, b0z + nz * 0.7], [a0x + nx * 0.7, 4.4, a0z + nz * 0.7], [0, 1, 0], null, lin(0x77746d));
+      // v26: a real thin slab (underside 4.4, top 4.65, front lip). The two faces had swapped heights and normals: from the
+      // pavement you saw either a black strip or a bright beam with nothing around it.
+      const e0 = [a0x + nx * 0.7, a0z + nz * 0.7], e1 = [b0x + nx * 0.7, b0z + nz * 0.7];
+      const lr = (-tz * nx + tx * nz) >= 0, cL = lr ? [a0x, a0z] : [b0x, b0z], cR = lr ? [b0x, b0z] : [a0x, a0z], eL = lr ? e0 : e1, eR = lr ? e1 : e0;
+      // (in the facade mesh, uv y = 0 = plain wall: it has the daytime fill; the 'solid' material does not)
+      const cc = lin(0x9a968d), F0 = [[0, 0], [0, 0], [0, 0], [0, 0]];
+      this.kind('office');
+      this.facade.quad([cL[0], 4.4, cL[1]], [cR[0], 4.4, cR[1]], [eR[0], 4.4, eR[1]], [eL[0], 4.4, eL[1]], [0, -1, 0], F0, cc);
+      this.facade.quad([eL[0], 4.65, eL[1]], [eR[0], 4.65, eR[1]], [cR[0], 4.65, cR[1]], [cL[0], 4.65, cL[1]], [0, 1, 0], F0, cc);
+      this.facade.quad([eL[0], 4.4, eL[1]], [eR[0], 4.4, eR[1]], [eR[0], 4.65, eR[1]], [eL[0], 4.65, eL[1]], [nx, 0, nz], F0, cc);
       // shopfronts (tiles of ~5.5 m)
       const ns = Math.max(1, Math.round(w / 5.6));
       for (let s = 0; s < ns; s++) {
@@ -252,11 +263,12 @@ export class Frontages {
         // quad facing the street: ensure winding
         const front = (-tz * nx + tx * nz) >= 0;
         const p0 = front ? A : B, p1 = front ? B : A;
-        const ua = front ? uu0 : uu1, ub = front ? uu1 : uu0;
-        this.shop.quad([p0[0] + nx * 0.02, 0, p0[2] + nz * 0.02], [p1[0] + nx * 0.02, 0, p1[2] + nz * 0.02], [p1[0] + nx * 0.02, 4.4, p1[2] + nz * 0.02], [p0[0] + nx * 0.02, 4.4, p0[2] + nz * 0.02], [nx, 0, nz], [[ua, vv0], [ub, vv0], [ub, vv1], [ua, vv1]]);
+        // v26: p0 is already the viewer's left end, so u always runs uu0 -> uu1. Swapping u as well mirrored the sign text on
+        // every run whose a -> b goes right to left as seen from the street.
+        this.shop.quad([p0[0] + nx * 0.02, 0, p0[2] + nz * 0.02], [p1[0] + nx * 0.02, 0, p1[2] + nz * 0.02], [p1[0] + nx * 0.02, 4.4, p1[2] + nz * 0.02], [p0[0] + nx * 0.02, 4.4, p0[2] + nz * 0.02], [nx, 0, nz], [[uu0, vv0], [uu1, vv0], [uu1, vv1], [uu0, vv1]]);
       }
       // dark band between shopfront and first floor
-      this.solid.quad(...this._orient([a0x + nx * 0.01, 4.4, a0z + nz * 0.01], [b0x + nx * 0.01, 4.4, b0z + nz * 0.01], 4.4, 4.62, nx, nz), [nx, 0, nz], null, lin(0x4a4843));
+      this.facade.quad(...this._orient([a0x + nx * 0.01, 4.4, a0z + nz * 0.01], [b0x + nx * 0.01, 4.4, b0z + nz * 0.01], 4.4, 4.62, nx, nz), [nx, 0, nz], F0, lin(0x4a4843));
       if (!hasNeon) continue;
       // blade signs (perpendicular to the facade), wall signs, rooftop boards
       const nBlade = R.int(0, Math.max(1, Math.round(w / 6)));
@@ -331,9 +343,8 @@ export class Frontages {
     const [u0, v0, u1, v1] = uv;
     const tx = B[0] - A[0], tz = B[2] - A[2];
     const front = (-tz * nx + tx * nz) >= 0;
-    const p0 = front ? A : B, p1 = front ? B : A;
-    const ua = front ? u0 : u1, ub = front ? u1 : u0;
-    this.sign.quad([p0[0] + nx * off, y0, p0[2] + nz * off], [p1[0] + nx * off, y0, p1[2] + nz * off], [p1[0] + nx * off, y1, p1[2] + nz * off], [p0[0] + nx * off, y1, p0[2] + nz * off], [nx, 0, nz], [[ua, v0], [ub, v0], [ub, v1], [ua, v1]]);
+    const p0 = front ? A : B, p1 = front ? B : A;     // v26: p0 = viewer's left, u is never swapped (see the shopfront quads)
+    this.sign.quad([p0[0] + nx * off, y0, p0[2] + nz * off], [p1[0] + nx * off, y0, p1[2] + nz * off], [p1[0] + nx * off, y1, p1[2] + nz * off], [p0[0] + nx * off, y1, p0[2] + nz * off], [nx, 0, nz], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
   }
   _box(acc, cx, cy, cz, sx, sy, sz, col) {
     const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
