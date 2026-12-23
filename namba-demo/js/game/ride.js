@@ -16,11 +16,11 @@ import * as THREE from 'three';
 import { AYA, DEMO } from './script.js?v=a764b33';
 import { spaceById, LEVELS } from '../world/layout.js?v=a764b33';
 import { BIT } from '../npc/looks.js?v=a764b33';
-import { serviceTime } from '../world/transit/timetable.js?v=a764b33';
+import { serviceTime, LINES } from '../world/transit/timetable.js?v=a764b33';
 
 const GLIDE = 1.5;            // s: from the platform to your place in the car
-const CUT_ABOVE = 7, CUT_TO = 6.2, CUT_MS = 380;      // a dwell longer than CUT_ABOVE s is cut to CUT_TO s before the doors close
-const CARD_MIN = 8, CARD_MAX = 13;                    // s after the train starts: the end card, once the windows are in the tunnel (at the latest at CARD_MAX)
+const CUT_ABOVE = 3.2, CUT_TO = 2.6, CUT_MS = 380;    // a dwell longer than CUT_ABOVE s is cut to CUT_TO s before the doors close
+const TUNNEL_S = 4, CARD_MAX = 13;                    // the end card: this long after the windows went into the tunnel (at the latest CARD_MAX s after the train starts)
 const LOOP_Z = -350, LOOP = 90;                       // behind the card the train runs on: from here the place wraps by three lamp-light spans of the tunnel (env.js)
 const INSIDE = 0.3;                                   // your place: this far past the car's centre line, away from the platform
 const WALK_IN = 0.62;                                 // walking into a doorway: this close to the platform edge
@@ -29,9 +29,9 @@ const SEAT_H = 0.44;
 const KINDS = ['commuter', 'shopper', 'student', 'commuter', 'elderly', 'shopper', 'commuter', 'tourist', 'student', 'commuter'];
 // people around a door: m = doors ahead (+) or behind (-) of it, n = the seat counted from that door, s = +1 the platform side, -1 the far side; `up` = standing at n m
 const PLACES = [
-  { m: 0, n: 2, s: 1 }, { m: 0, n: 1, s: -1 }, { m: 1, up: 0.1, s: 0.55, ph: 1 }, { m: -1, n: 2, s: 1 }, { m: 1, n: 2, s: -1 },
+  { m: 0, n: 2, s: 1 }, { m: 0, n: 1, s: -1 }, { m: 1, up: 0.1, s: 0.55, ph: 1 },
 ];
-const GROUPS = [3, 2];        // riders in the nearest car, and in the next (five and Aya: ~6.6k triangles each, close up)
+const GROUPS = [2, 1];        // riders in the nearest car, and in the next (three and Aya: ~8.3k triangles each, close up)
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
 
@@ -48,6 +48,8 @@ export class Ride {
   now() { return serviceTime(this.ctx.clock.minutes); }
   g(sec) { return sec / this.ctx.transit.RS; }
   since(clock) { return (this.now() - clock) * this.ctx.transit.RS; }
+  // the train the gate tap called has not shut its doors yet
+  sure() { const S = this.demo.story; return !!S.gate && this.since(S.gate.clock) < DEMO.cue.open + DEMO.cue.dwell + LINES.midosuji.door.closeDur; }
   cue(since) { const T = this.ctx.transit; if (T && T.cue) T.cue(DEMO.track, since, DEMO.cue); }
 
   // the prompt at an open doorway ("Board"); at Track 1 the same door says no
@@ -100,8 +102,7 @@ export class Ride {
     for (const track of [DEMO.track, DEMO.trackWrong]) {
       const cfg = T.cfg[track];
       if (Math.abs(b.x - cfg.edge) > WALK_IN + 0.3 || -wx * cfg.inward < 0.3) continue;
-      if (Math.abs(b.x - cfg.edge) > WALK_IN || !T.isBoardable(track, b)) continue;
-      const sp = T.boardingSpot(track, b); if (!sp || sp.dist > T.carInfo(track, T.trackState(track).svc, sp.door.car - 1).dw / 2 + 0.1) continue;
+      if (Math.abs(b.x - cfg.edge) > WALK_IN || !T.isBoardable(track, b)) continue;      // (as wide as the prompt: pushing at the jamb of an open door gets you in)
       this._tryT += dt;
       if (this._tryT < 0.12) return;
       this._tryT = 0;
@@ -169,10 +170,10 @@ export class Ride {
     // the film cut
     const left = (R.svc.doorsCloseAt - T.now()) * T.RS;
     if (R.phase === 'in' && R.t > GLIDE + 0.6) {
-      if (left > CUT_ABOVE) { R.phase = 'dip'; hud && hud.fade(1, CUT_MS); } else R.phase = 'wait';
+      if (left > CUT_ABOVE || R.car !== 0) { R.phase = 'dip'; hud && hud.fade(1, CUT_MS); } else R.phase = 'wait';
     } else if (R.phase === 'dip') {
       R.cutT += dt;
-      if (R.cutT > CUT_MS / 1000 + 0.06) { this._cut(left); R.phase = 'wait'; hud && hud.fade(0, CUT_MS + 80); }
+      if (R.cutT > CUT_MS / 1000 + 0.06) { this._cut(left); R.phase = 'wait'; hud && hud.fade(0, CUT_MS + 80); this._wave(2.4); }
     }
     // under way: a breath of sway, a small knock at every rail joint
     const v = at.speed / 20, calm = p._bobScale();
@@ -183,8 +184,10 @@ export class Ride {
     }
     this._place(at);
     this._soundTick(at, v);
-    if (at.sinceDep > 2.2 && !R.said) { R.said = true; hud && hud.caption({ en: AYA.mission.aboard, speaker: 'Aya', duration: 4 }); if (this._ours(R.aya)) R.aya.pose = STAND; }
-    if (!this.demo.ended && at.sinceDep >= CARD_MIN && (at.along + R.dz < R.mouth - 3 || at.sinceDep >= CARD_MAX)) this.demo._end();
+    // the windows go dark, her line, the card
+    if (at.sinceDep > 0 && at.along + R.dz < R.mouth) R.tun = (R.tun || 0) + dt;
+    if ((R.tun > 0.3 || at.sinceDep > CARD_MAX - 4) && !R.said) { R.said = true; hud && hud.caption({ en: AYA.mission.aboard, speaker: 'Aya', duration: 3.4 }); this._wave(1.8); }
+    if (!this.demo.ended && (R.tun >= TUNNEL_S || at.sinceDep >= CARD_MAX)) this.demo._end();
   }
   // under black: the clock runs on to shortly before the doors close, and you stand at one of the first car's two rear doors: most of the platform still goes by, and the tunnel comes ~6 s after the start
   _cut(left) {
@@ -293,10 +296,16 @@ export class Ride {
     const R = this.on, sim = this._sim(); if (!sim) return;
     const a = this.ctx.crowd.behave.director.makeAgent('shopper', { look: { female: true, bags: 0 } });
     a._ride = { ok: true, serial: a.serial }; a.legs = null; a.mode = MODE_STAND; a.spot = null; a.seatH = 1e-4; a.seatK = 1; a.fade = 1; a.fadeDir = 0; a.flags = 0;
-    this.demo._dressAya(a); a.pose = WAVE; a.faceSet = true;
+    this.demo._dressAya(a); a.pose = STAND; a.faceSet = true;
     R.aya = a; this._ayaPlace();
     const at = this.ctx.transit.carAt(DEMO.track, R.svc, R.car); this._put(a, at);
-    this.game.after(3.4, () => { if (R.aya === a && this._ours(a) && a.pose === WAVE) a.pose = STAND; });
+    this._wave(3.4);
+  }
+  // (the crowd's faces are one painted, neutral face: a wave is how she can look pleased)
+  _wave(s) {
+    const R = this.on, a = R && R.aya; if (!this._ours(a)) return;
+    a.pose = WAVE; const n = R.waves = (R.waves || 0) + 1;
+    this.game.after(s, () => { if (this.on === R && R.waves === n && this._ours(a)) a.pose = STAND; });
   }
   _ayaPlace() {
     const R = this.on, a = R.aya, q = a._ride; if (!this._ours(a)) return;

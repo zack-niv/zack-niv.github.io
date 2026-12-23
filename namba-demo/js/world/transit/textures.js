@@ -203,6 +203,7 @@ export const ICON = {
   noentry: [576 / 1024, 1 - 64 / 4096, 640 / 1024, 1],
   ic: [640 / 1024, 1 - 64 / 4096, 704 / 1024, 1],
   lcd: [704 / 1024, 1 - 128 / 4096, 1, 1],
+  next: 3968 / 4096,      // v26: how far below it the same screen for the next station sits (the atlas's last row; trains.js kind 5)
   lcd_nk: [512 / 1024, 1 - 128 / 4096, 704 / 1024, 1 - 64 / 4096],
 };
 
@@ -249,6 +250,7 @@ export function buildEmissiveAtlas(slots) {
     g.font = `600 ${Math.round(h * 0.15)}px ${EN}`; g.fillStyle = '#bfe3ff'; g.fillText(cEn, x + 12, y + h * 0.9);
   };
   lcd(704, 0, 320, 128, '#E5171F', 'つぎは  Next', 'なんば', 'Namba  M20');
+  if (slots.list.length < 31) lcd(704, 3968, 320, 128, '#E5171F', 'つぎは  Next', '心斎橋', 'Shinsaibashi  M19');      // v26: Track 2's next stop
   lcd(512, 64, 192, 64, '#F08300', 'つぎは', '新今宮', 'Shin-Imamiya');
   // LED destination cells
   slots.list.forEach((d, s) => {

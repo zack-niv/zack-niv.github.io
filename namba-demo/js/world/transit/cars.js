@@ -299,8 +299,8 @@ export function buildCar(key) {
         const ic = ICON.lcd; const x0 = xd - 0.3, x1 = xd + 0.3;
         const uv = [[ic[0], ic[1]], [ic[2], ic[1]], [ic[2], ic[3]], [ic[0], ic[3]]];
         const zt = zz - side * 0.2;      // v26: leans in with the cove panel, which hid its upper half
-        if (side > 0) mb.quad(M.EMIT, [x1, 1.93, zz], [x0, 1.93, zz], [x0, 2.15, zt], [x1, 2.15, zt], { uvs: uv, col: [1.3, 1.3, 1.3] });
-        else mb.quad(M.EMIT, [x0, 1.93, zz], [x1, 1.93, zz], [x1, 2.15, zt], [x0, 2.15, zt], { uvs: uv, col: [1.3, 1.3, 1.3] });
+        if (side > 0) mb.quad(M.EMIT, [x1, 1.93, zz], [x0, 1.93, zz], [x0, 2.15, zt], [x1, 2.15, zt], { uvs: uv, col: [1.3, 1.3, 1.3], kind: 5 });
+        else mb.quad(M.EMIT, [x0, 1.93, zz], [x1, 1.93, zz], [x1, 2.15, zt], [x0, 2.15, zt], { uvs: uv, col: [1.3, 1.3, 1.3], kind: 5 });
       } else {
         const r = stripRect('nankai'); const x0 = xd - 0.55, x1 = xd + 0.55;
         const uv = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];

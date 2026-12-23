@@ -90,7 +90,7 @@ export class Glance {
           return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: `${d.name} · ${place(d.slotId)}`, sub: pin, warn: '' };
         }
         const E = S0.errand, cafe = E && E.state === 'asked' && E.slot ? `☕ ${place(E.slot).replace(/^Namba /, '')} · ${E.name}` : '';
-        return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: 'Train · Midosuji, B1', sub: cafe || pin, warn: '' };
+        return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: S0.gate ? 'Train · Track 2, B2' : 'Train · Midosuji, B1', sub: cafe || pin, warn: '' };
       }
     }
     if (this.finale) return { kind: 'arr', cls: ph.upgradeStage === 'ready' ? 'gl-ld' : 'gl-mp', icon: 'check', title: 'You’ve arrived', sub: this.finale };
