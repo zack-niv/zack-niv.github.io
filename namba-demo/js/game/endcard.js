@@ -251,7 +251,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   if (!reduced && score > 0) {
     big.textContent = '0';
     const t0 = performance.now(), D = 900;
-    const tick = (now) => { if (closed) return; const k = Math.min(1, (now - t0) / D); big.textContent = num(score * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    const tick = (now) => { if (closed) return; const k = Math.max(0, Math.min(1, (now - t0) / D)); big.textContent = num(score * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
     setTimeout(() => { big.textContent = num(score); }, D + 400);
   }

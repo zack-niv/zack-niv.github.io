@@ -121,7 +121,7 @@ async function boot() {
   // v17: compact world geometry (Int8 normals, Uint8 colours) on phones; ?compact forces it on desktop, ?nocompact turns it off.
   setGeoCompact(!params.has('nocompact') && (touchOnly || params.has('compact')));
   // after a crash (or ?safe): fewer people, fewer pixels, smaller textures. Applies on any device, quality forced or not.
-  if (recovery) {
+  if (recovery && recovery.safe) {      // v26: safe 0 = a background context loss or a system error: the tier stays as it was
     const S = recovery.safe >= 2;
     Object.assign(engine.quality, { crowdMax: S ? 140 : 220, drawDist: S ? 55 : 62, callBudget: S ? 240 : 280, maxPR: S ? 0.85 : 1.0, distFloor: 0.45, shadows: false, shadowMap: 0 });
     engine.renderer.shadowMap.enabled = false;
@@ -132,6 +132,7 @@ async function boot() {
     engine.safe = recovery.safe;
     console.warn(`[resilience] recovered from ${recovery.reason} at ${recovery.lastStage} (t ${recovery.t}s): safe tier ${recovery.safe}`);
   }
+  if (recovery && !recovery.safe) console.warn(`[resilience] recovered from ${recovery.reason} (tier unchanged)`);
   const events = new Events();
   // v18: flight-recorder timings (read by core/resilience.js and analytics.js); one object, reused every frame
   const frameLog = { gapMax5: 0, tickMax5: 0, tickSys5: '', long: [], n: 0, stage: null };
@@ -258,7 +259,7 @@ async function boot() {
   catch (e) { console.error('[system touch] failed', e); ctx.errors.push(`touch: ${e.message}`); }
   if (params.debug) setupDebug(ctx);
   // v21: a phone starts at drs 0.8 (not 1) so the first seconds are gentle, and the late-fraction governor (render/visibility.js) climbs from there. Not after a crash (safe tier).
-  if (touchOnly && !engine.qualityForced && !recovery) engine.setDRS(0.8);
+  if (touchOnly && !engine.qualityForced && !(recovery && recovery.safe)) engine.setDRS(0.8);
   import('./ui/perf.js?v=a764b33').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
   startAnalytics().catch((e) => console.warn('[analytics]', e.message));   // v7.4 journey funnel (PostHog; off locally / in tests)
 
@@ -308,31 +309,50 @@ async function boot() {
   };
   // a backgrounded tab is not a stall: restart the gap clock whenever visibility changes
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  // v26: every call of a frame is contained. The first failure of a (name, phase) pair is logged and reported once; after 90
+  // failing frames in a row of player / game / visibility / render, core/resilience.js reloads (stored reason `syserr`).
+  // h[k] counts consecutive failures (only written when something throws, or to reset after it did).
+  const CRITICAL = ['player.update', 'game.update', 'visibility.update', 'render'];
+  const core = { input: 0, clock: 0, render: 0, endFrame: 0 };
+  const fail = (h, k, where, e) => {
+    const n = h[k] = (h[k] || 0) + 1;
+    if (!h[k + 'Told']) {
+      h[k + 'Told'] = true;
+      console.error(`[${where}]`, e);
+      const msg = String((e && e.message) || e);
+      ctx.errors.push(`${where}: ${msg}`);
+      if (ctx.tickError) ctx.tickError(where, msg);
+    }
+    if (n >= 90 && CRITICAL.includes(where) && ctx.sysRecover) ctx.sysRecover();
+  };
   ctx.tick = (dt) => {
     if (ctx.dead) return;
     const T0 = performance.now();
-    ctx.input.update();
-    if (!params.freeze) ctx.clock.update(dt);
+    try { ctx.input.update(); if (core.input) core.input = 0; } catch (e) { fail(core, 'input', 'input', e); }
+    if (!params.freeze) try { ctx.clock.update(dt); if (core.clock) core.clock = 0; } catch (e) { fail(core, 'clock', 'clock', e); }
     let tp = performance.now(), slow = 0, slowName = '';
     for (const { name, sys } of ctx.systems) {
       if (!sys.update) continue;
-      try { sys.update(dt); } catch (e) { if (!sys.__err) { console.error(`[${name}.update]`, e); ctx.errors.push(`${name}.update: ${e.message}`); } sys.__err = true; }
+      try { sys.update(dt); if (sys.__fu) sys.__fu = 0; } catch (e) { fail(sys, '__fu', `${name}.update`, e); }
       const t1 = performance.now();
       if (t1 - tp > slow) { slow = t1 - tp; slowName = name; }
       tp = t1;
     }
-    for (const { sys } of ctx.systems) if (sys.lateUpdate) try { sys.lateUpdate(dt); } catch (e) { /* logged once above */ }
+    for (const { name, sys } of ctx.systems) if (sys.lateUpdate) try { sys.lateUpdate(dt); if (sys.__fl) sys.__fl = 0; } catch (e) { fail(sys, '__fl', `${name}.late`, e); }
     { const t1 = performance.now(); if (t1 - tp > slow) { slow = t1 - tp; slowName = 'late'; } tp = t1; }
-    engine.render(dt);
+    try { engine.render(dt); if (core.render) core.render = 0; } catch (e) { fail(core, 'render', 'render', e); }
     { const t1 = performance.now(); if (t1 - tp > slow) { slow = t1 - tp; slowName = 'render'; } lastTickMs = t1 - T0; }
     lastTickSys = slowName;
     engine.stats.frame++;
-    ctx.input.endFrame();
+    try { ctx.input.endFrame(); if (core.endFrame) core.endFrame = 0; } catch (e) { fail(core, 'endFrame', 'endFrame', e); }
   };
   const loop = (now) => {
     if (ctx.dead) return;
+    try { frameStep(now); } finally { rafId = requestAnimationFrame(loop); }      // v26: whatever a frame throws, the next one is scheduled
+  };
+  const frameStep = (now) => {
     // v18: phone frame cap; a skipped frame does not touch `last` or tick
-    if (fpsCap > 0 && now - last < 1000 / fpsCap - 3) { rafId = requestAnimationFrame(loop); return; }
+    if (fpsCap > 0 && now - last < 1000 / fpsCap - 3) return;
     const gapMs = now - last;
     // v25.1: the first frame's timestamp can be earlier than `last` (a frame queued before the loop started, or before
     // a visibility change). A negative step turned a standing player's velocity into NaN and froze the tab.
@@ -342,7 +362,6 @@ async function boot() {
     if (acc >= 0.5) { engine.stats.fps = frames / acc; engine.stats.ms = (acc / frames) * 1000; acc = 0; frames = 0; }
     ctx.tick(dt);
     if (!document.hidden) { try { recordFrame(now, gapMs); } catch (e) { /* recorder only */ } }
-    rafId = requestAnimationFrame(loop);
   };
 
   // ---- go ---------------------------------------------------------------------
