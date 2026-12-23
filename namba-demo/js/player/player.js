@@ -133,7 +133,8 @@ export class Player {
     const b = this.body;
 
     // ---- look (raw, unaccelerated) --------------------------------------------
-    if (!this.frozen) {
+    // v26: `carry` (js/game/ride.js): the body belongs to a carriage. The view is free when the carrier says so; `frozen` keeps its meaning for everyone else
+    if (this.carry ? this.carry.look : !this.frozen) {
       const inv = S.invertY ? -1 : 1;
       this.yaw -= input.look.x * input.sensitivity + (input.lookRad ? input.lookRad.x : 0);
       this.pitch -= (input.look.y * input.sensitivity + (input.lookRad ? input.lookRad.y : 0)) * inv;
@@ -141,6 +142,8 @@ export class Player {
     }
     let dYaw = this.yaw - this._lastYaw; this._lastYaw = this.yaw;
     if (dYaw > Math.PI) dYaw -= Math.PI * 2; else if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+
+    if (this.carry) { this._carried(dt); return; }
 
     // ---- context ----------------------------------------------------------------
     const ramp = b.ramp >= 0 ? LAYOUT.ramps[b.ramp] : null;
@@ -332,6 +335,17 @@ export class Player {
     this.head.update(dt, st);
     this._camY = this.head.y;
     this._pvx = this.vel.x; this._pvz = this.vel.y;
+  }
+  // v26: aboard a train: the carrier's pose for this frame's clock (transit has already updated), no walking, no steps, no walk grid
+  _carried(dt) {
+    const b = this.body, q = this.carry.pose(dt);
+    if (q) { b.x = q.x; b.z = q.z; b.y = q.y; b.level = q.level; b.ramp = -1; }
+    this.vel.set(0, 0); this.acc.set(0, 0); this._pvx = this._pvz = 0;
+    this.speed = 0; this.walkSpeed = 0; this.riding = false; this.onStairs = false; this._stair = null; this._support = null;
+    this._locate(false);
+    this._lookUpdate();
+    this.head.update(dt, this._headState(dt));
+    this._camY = this.head.y;
   }
   _bobScale() {
     const S = this.ctx.input.settings || {};

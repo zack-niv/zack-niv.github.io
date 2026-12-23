@@ -298,8 +298,9 @@ export function buildCar(key) {
       if (s.lcd === 'metro') {
         const ic = ICON.lcd; const x0 = xd - 0.3, x1 = xd + 0.3;
         const uv = [[ic[0], ic[1]], [ic[2], ic[1]], [ic[2], ic[3]], [ic[0], ic[3]]];
-        if (side > 0) mb.quad(M.EMIT, [x1, 1.93, zz], [x0, 1.93, zz], [x0, 2.15, zz], [x1, 2.15, zz], { uvs: uv, col: [1.3, 1.3, 1.3] });
-        else mb.quad(M.EMIT, [x0, 1.93, zz], [x1, 1.93, zz], [x1, 2.15, zz], [x0, 2.15, zz], { uvs: uv, col: [1.3, 1.3, 1.3] });
+        const zt = zz - side * 0.2;      // v26: leans in with the cove panel, which hid its upper half
+        if (side > 0) mb.quad(M.EMIT, [x1, 1.93, zz], [x0, 1.93, zz], [x0, 2.15, zt], [x1, 2.15, zt], { uvs: uv, col: [1.3, 1.3, 1.3] });
+        else mb.quad(M.EMIT, [x0, 1.93, zz], [x1, 1.93, zz], [x1, 2.15, zt], [x0, 2.15, zt], { uvs: uv, col: [1.3, 1.3, 1.3] });
       } else {
         const r = stripRect('nankai'); const x0 = xd - 0.55, x1 = xd + 0.55;
         const uv = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
@@ -563,7 +564,7 @@ function longSeats(mb, s, doors, x0, x1, zi, I, blocks) {
       }
     }
   }
-  // hanging adverts (中吊り) along the centre, double-sided
+  // hanging adverts (中吊り) along the centre, double-sided (v26: each face on its own side: the material is double-sided too, so with the two swapped you saw both mirrored)
   const bays = []; const all = [x0, ...doors, x1];
   for (let i = 0; i < all.length - 1; i++) bays.push((all[i] + all[i + 1]) / 2);
   bays.forEach((xb, k) => {
@@ -571,7 +572,7 @@ function longSeats(mb, s, doors, x0, x1, zi, I, blocks) {
     const z0 = -0.38, z1 = 0.38, y0 = 1.72, y1 = 2.12;
     mb.quad(M.INT, [xb, y0, z1], [xb, y0, z0], [xb, y1, z0], [xb, y1, z1], { uvs: [[a[0], a[1]], [a[2], a[1]], [a[2], a[3]], [a[0], a[3]]], col: [0.95, 0.95, 0.95] });
     const b2 = adRect(k * 5 + 2 + Math.round(s.L));
-    mb.quad(M.INT, [xb + 0.002, y0, z0], [xb + 0.002, y0, z1], [xb + 0.002, y1, z1], [xb + 0.002, y1, z0], { uvs: [[b2[0], b2[1]], [b2[2], b2[1]], [b2[2], b2[3]], [b2[0], b2[3]]], col: [0.95, 0.95, 0.95] });
+    mb.quad(M.INT, [xb - 0.002, y0, z0], [xb - 0.002, y0, z1], [xb - 0.002, y1, z1], [xb - 0.002, y1, z0], { uvs: [[b2[0], b2[1]], [b2[2], b2[1]], [b2[2], b2[3]], [b2[0], b2[3]]], col: [0.95, 0.95, 0.95] });
   });
   void blocks;
 }

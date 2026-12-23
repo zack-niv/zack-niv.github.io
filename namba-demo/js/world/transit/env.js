@@ -193,6 +193,9 @@ export function buildTrackEnv(ctx, cfgs) {
           if (k % 3 === 0) { const [lx, lz] = T.xz(s, cw); lights.addLight({ level: t.level, x: lx, y: y + 2.9, z: lz, color: 0xffe2b0, intensity: 0.25, range: 6, kind: 'lamp' }); }
           // green/red signal before the platform on the approach side
         }
+        // v26: the ending rides out through here (game/ride.js), and people take their light from the baked field, which reaches 6 m past the platform end:
+        // two small lights there, or everyone in the car drops to black for a moment
+        if (t.id === 'm_track2' && ti === 0) for (const d of [2, 6]) { const [lx, lz] = T.xz(start + dir * d, centre); lights.addLight({ level: t.level, x: lx, y: y + 2.3, z: lz, color: 0xf4f7ff, intensity: 0.14, range: 6, kind: 'panel' }); }
         // end cap
         const e = ti === 0 ? v0 : v1;
         const b = bAt(e);

@@ -38,6 +38,49 @@ if (aKind > 3.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.0
   return mat;
 }
 
+// v26: the Midosuji cars' interior, lit instead of flat: the two ceiling strips as line lights, soft corners under the seats and along the walls,
+// and in the tunnels the wall lamps (every 10 m, env.js) sweeping past. Per pixel from the car-local position; no texture, no light, no draw call.
+export function shadeCabin(mat) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev && prev.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vCab;
+varying float vCabZ;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+vCab = transformed;
+#ifdef USE_INSTANCING
+vCabZ = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).z;
+#else
+vCabZ = 0.0;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vCab;
+varying float vCabZ;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 n = normalize( cross( dFdx( vCab ), dFdy( vCab ) ) );
+  float az = abs( vCab.z ), e = 0.0;
+  for ( int i = 0; i < 2; i ++ ) {
+    vec2 d = vec2( 2.17 - vCab.y, ( i == 0 ? 0.62 : -0.62 ) - vCab.z );
+    float r = max( length( d ), 0.3 );
+    e += max( dot( n.yz, d / r ), 0.0 ) / r;
+  }
+  float low = smoothstep( 0.0, 0.5, vCab.y );
+  float ao = mix( mix( 1.0, 0.42, smoothstep( 0.62, 1.12, az ) ), 1.0, low );
+  ao *= mix( 0.72, 1.0, smoothstep( 0.0, 0.2, 2.2 - vCab.y ) + step( 0.5, abs( n.y ) ) * 0.6 );
+  float k = ( 0.17 + 0.05 * n.y + 0.36 * e ) * ao;
+  float lamp = abs( fract( ( -206.0 - vCabZ ) * 0.1 + 0.5 ) - 0.5 ) * 10.0;
+  float sweep = step( vCabZ, -203.0 ) * exp( -lamp * lamp * 0.9 ) * smoothstep( 0.5, 1.3, vCab.y ) * smoothstep( 0.2, 1.2, az );
+  diffuseColor.rgb *= mix( vec3( 1.0, 0.965, 0.92 ), vec3( 0.97, 0.985, 1.0 ), smoothstep( 0.0, 1.9, vCab.y ) ) * k + vec3( 0.2, 0.17, 0.12 ) * sweep;
+}`);
+  };
+  mat.customProgramCacheKey = () => 'nb-train-cabin';
+  return mat;
+}
+
 const _v = new THREE.Vector3(), _m2 = new THREE.Matrix4(), _s2 = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
 
@@ -62,13 +105,15 @@ export class TrainRenderer {
     emit.name = 'transit_train_emit';
     emit.userData.nbUnlit = true;
     this.mats = [body, glass, int, emit];
+    const cabin = shadeCabin(patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms));      // v26
+    cabin.name = 'transit_train_cabin'; cabin.userData.nbUnlit = true;
     for (const [key, level] of Object.entries(modelLevels)) {
       const geo = buildCar(key);
       const cap = caps[key] || 48;
       const iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       iA.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('iA', iA);
-      const im = new THREE.InstancedMesh(geo, this.mats, cap);
+      const im = new THREE.InstancedMesh(geo, key[0] === 'm' ? [body, glass, cabin, emit] : this.mats, cap);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.count = 0;
       im.name = 'transit_cars:' + key;
