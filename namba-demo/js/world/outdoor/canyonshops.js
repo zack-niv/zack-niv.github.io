@@ -45,7 +45,7 @@ const LOOK = {
 // ---------------------------------------------------------------------------
 // painted back walls. g is scaled to metres (x right, y down); w = shop length, h = CEIL.
 const TAU = Math.PI * 2;
-function brush(g, h) {
+export function brush(g, h) {
   const B = {
     r(x, y, w, hh, c) { g.fillStyle = c; g.fillRect(x, h - y - hh, w, hh); },          // y = bottom, metres above the floor
     e(x, y, rx, ry, c, a = 0) { g.fillStyle = c; g.beginPath(); g.ellipse(x, h - y, rx, ry, a, 0, TAU); g.fill(); },
@@ -215,10 +215,15 @@ function atlas(ctx, live) {
 const WHITE = [2.5 / ATLAS.W, 1 - 2.5 / ATLAS.H];
 const W4 = [WHITE, WHITE, WHITE, WHITE];
 
+// a lit sign looks equally bright at noon and at night, but the camera's exposure drops to a third in daylight and left white letters grey:
+// undo about half of that (all of it washes the letters out)
+export const signGain = (ctx) => Math.max(0.5, Math.min(2.1, 0.92 / Math.sqrt((ctx.post && ctx.post.exposure) || 1)));
 // ---------------------------------------------------------------------------
 // geometry kit in shop coordinates (t, y, o)
-class Kit {
-  constructor(F, sh) {
+export class Kit {
+  // y0: floor height; w4: uv of plain-colour faces; seg: longest straight piece (m), Infinity on a straight wall (streetshops.js)
+  constructor(F, sh, { y0 = Y0, w4 = W4, seg = 0.5 } = {}) {
+    this.y0 = y0; this.w4 = w4; this.seg = seg;
     this.F = F; this.a = sh.i0; this.b = sh.i1; this.s1 = F[sh.i1].s; this.len = this.s1 - F[sh.i0].s;
   }
   at(t) {                       // wall point and axes at t: r = to the visitor's right, n = towards the visitor
@@ -228,21 +233,21 @@ class Kit {
     const n = [nx / l, nz / l];
     return { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k, n, r: [n[1], -n[0]] };
   }
-  P(t, y, o) { const f = this.at(t); return [f.x + f.n[0] * o, Y0 + y, f.z + f.n[1] * o]; }
+  P(t, y, o) { const f = this.at(t); return [f.x + f.n[0] * o, this.y0 + y, f.z + f.n[1] * o]; }
   // quad facing the visitor, following the wall's curve
   face(acc, t0, t1, y0, y1, o, col, uv) {
-    const n = uv || t1 - t0 > 1 ? Math.max(1, Math.ceil((t1 - t0) / 0.5)) : 1;
+    const n = uv || t1 - t0 > 1 ? Math.max(1, Math.ceil((t1 - t0) / this.seg)) : 1;
     for (let i = 0; i < n; i++) {
       const ka = i / n, kb = (i + 1) / n, a = t0 + (t1 - t0) * ka, b = t0 + (t1 - t0) * kb;
       const ua = uv && uv[0] + (uv[2] - uv[0]) * ka, ub = uv && uv[0] + (uv[2] - uv[0]) * kb;
-      acc.quadAuto(this.P(a, y0, o), this.P(b, y0, o), this.P(b, y1, o), this.P(a, y1, o), uv ? [[ua, uv[1]], [ub, uv[1]], [ub, uv[3]], [ua, uv[3]]] : W4, col);
+      acc.quadAuto(this.P(a, y0, o), this.P(b, y0, o), this.P(b, y1, o), this.P(a, y1, o), uv ? [[ua, uv[1]], [ub, uv[1]], [ub, uv[3]], [ua, uv[3]]] : this.w4, col);
     }
   }
   flat(acc, t0, t1, oBack, oFront, y, up, col) {
-    const n = Math.max(1, Math.ceil((t1 - t0) / 0.5));
+    const n = Math.max(1, Math.ceil((t1 - t0) / this.seg));
     for (let i = 0; i < n; i++) {
       const a = t0 + (t1 - t0) * i / n, b = t0 + (t1 - t0) * (i + 1) / n, p = [this.P(a, y, oFront), this.P(b, y, oFront), this.P(b, y, oBack), this.P(a, y, oBack)];
-      if (up) acc.quadAuto(p[0], p[1], p[2], p[3], W4, col); else acc.quadAuto(p[3], p[2], p[1], p[0], W4, col);
+      if (up) acc.quadAuto(p[0], p[1], p[2], p[3], this.w4, col); else acc.quadAuto(p[3], p[2], p[1], p[0], this.w4, col);
     }
   }
   // a rail along the wall, following its curve (front, top and, where it is overhead, the underside)
@@ -254,25 +259,25 @@ class Kit {
   // box: centre t, bottom y, centre o. bake: shade the faces (for the self-lit goods mesh)
   box(acc, t, y, o, w, h, d, col, bake = false, under = false) {
     const f = this.at(t), hw = w / 2, hd = d / 2;
-    const v = (a, yy, b) => [f.x + f.r[0] * a + f.n[0] * (o + b), Y0 + yy, f.z + f.r[1] * a + f.n[1] * (o + b)];
+    const v = (a, yy, b) => [f.x + f.r[0] * a + f.n[0] * (o + b), this.y0 + yy, f.z + f.r[1] * a + f.n[1] * (o + b)];
     const k = bake ? [0.9, 0.68, 0.78, 1.06, 0.5] : [1, 1, 1, 1, 1], c = (i) => mulc(col, k[i]);
-    acc.quadAuto(v(-hw, y, hd), v(hw, y, hd), v(hw, y + h, hd), v(-hw, y + h, hd), W4, c(0));
-    acc.quadAuto(v(-hw, y, -hd), v(-hw, y, hd), v(-hw, y + h, hd), v(-hw, y + h, -hd), W4, c(1));
-    acc.quadAuto(v(hw, y, hd), v(hw, y, -hd), v(hw, y + h, -hd), v(hw, y + h, hd), W4, c(2));
-    acc.quadAuto(v(-hw, y + h, hd), v(hw, y + h, hd), v(hw, y + h, -hd), v(-hw, y + h, -hd), W4, c(3));
-    if (under) acc.quadAuto(v(-hw, y, -hd), v(hw, y, -hd), v(hw, y, hd), v(-hw, y, hd), W4, c(4));
+    acc.quadAuto(v(-hw, y, hd), v(hw, y, hd), v(hw, y + h, hd), v(-hw, y + h, hd), this.w4, c(0));
+    acc.quadAuto(v(-hw, y, -hd), v(-hw, y, hd), v(-hw, y + h, hd), v(-hw, y + h, -hd), this.w4, c(1));
+    acc.quadAuto(v(hw, y, hd), v(hw, y, -hd), v(hw, y + h, -hd), v(hw, y + h, hd), this.w4, c(2));
+    acc.quadAuto(v(-hw, y + h, hd), v(hw, y + h, hd), v(hw, y + h, -hd), v(-hw, y + h, -hd), this.w4, c(3));
+    if (under) acc.quadAuto(v(-hw, y, -hd), v(hw, y, -hd), v(hw, y, hd), v(-hw, y, hd), this.w4, c(4));
   }
   // turned shape: prof = [[radius, height], ...] bottom to top; sx, sz stretch it sideways
   lathe(acc, t, y, o, prof, col, seg = 8, sx = 1, sz = 1) {
     const f = this.at(t);
-    const v = (r, h, a) => { const x = Math.cos(a) * r * sx, z = Math.sin(a) * r * sz; return [f.x + f.r[0] * x + f.n[0] * (o + z), Y0 + y + h, f.z + f.r[1] * x + f.n[1] * (o + z)]; };
+    const v = (r, h, a) => { const x = Math.cos(a) * r * sx, z = Math.sin(a) * r * sz; return [f.x + f.r[0] * x + f.n[0] * (o + z), this.y0 + y + h, f.z + f.r[1] * x + f.n[1] * (o + z)]; };
     for (let i = 0; i < prof.length - 1; i++) {
       const [r0, h0] = prof[i], [r1, h1] = prof[i + 1], up = (r0 - r1) / (Math.hypot(r0 - r1, h1 - h0) || 1);
       for (let k = 0; k < seg; k++) {
         const a = TAU * k / seg - Math.PI / 2, b = TAU * (k + 1) / seg - Math.PI / 2, m = (a + b) / 2;
         if (Math.sin(m) < -0.5) continue;                               // faces the back wall: never seen
         const sh = (q) => mulc(col, 0.8 + 0.2 * Math.sin(q) - 0.14 * Math.cos(q) + 0.2 * up), ca = sh(a), cb = sh(b);   // shaded per corner: round, not faceted
-        acc.quadAuto(v(r0, h0, b), v(r0, h0, a), v(r1, h1, a), v(r1, h1, b), W4, [cb, ca, ca, cb]);
+        acc.quadAuto(v(r0, h0, b), v(r0, h0, a), v(r1, h1, a), v(r1, h1, b), this.w4, [cb, ca, ca, cb]);
       }
     }
   }
@@ -387,11 +392,14 @@ const GOODS = {
   },
   eyewear(K, G, a, b) {
     const m = (a + b) / 2, w = b - a - 0.3; K.box(G, m, 0.75, -0.75, w, 0.06, 0.6, lin(0xf2f4f3), true); for (const t of [a + 0.4, b - 0.4]) K.box(G, t, 0, -0.75, 0.4, 0.75, 0.45, lin(0xc9d0d0), true);
-    for (let t = a + 0.6, k = 0; t < b - 0.4; t += 0.85, k++) {                                        // frames on stands, twice life size so they read
-      const c = lin([0x1d1d1d, 0x8a4a24, 0x2f5678][k % 3]); K.box(G, t, 0.81, -0.68, 0.5, 0.14, 0.2, lin(0xdfe4e3), true);
-      for (const s of [-1, 1]) { const x = t + s * 0.14; for (const [dx, y, ww, hh] of [[0, 0.96, 0.24, 0.035], [0, 1.13, 0.24, 0.035], [-0.105, 0.96, 0.035, 0.2], [0.105, 0.96, 0.035, 0.2]]) K.box(G, x + dx, y, -0.62, ww, hh, 0.03, c, true); }
-      K.box(G, t, 1.08, -0.62, 0.06, 0.03, 0.03, c, true);
+    const rim = (t, y, o, r, c) => { for (let q = 0; q < 10; q++) { const p = (k, rr) => K.P(t + Math.cos(k * TAU / 10) * rr, y + Math.sin(k * TAU / 10) * rr * 0.9, o); G.quadAuto(p(q, r), p(q + 1, r), p(q + 1, r * 0.72), p(q, r * 0.72), W4, c); } };
+    for (let t = a + 1.15, k = 0; t < b - 0.55; t += 0.72, k++) {                                      // round frames on stands, twice life size so they read
+      const c = lin([0x1d1d1d, 0x9a4a1c, 0x2f5678, 0x7a2430][k % 4]); K.box(G, t, 0.81, -0.68, 0.46, 0.1, 0.2, lin(0xc3cbcc), true);
+      for (const s of [-1, 1]) { rim(t + s * 0.14, 1.06, -0.6, 0.125, c); K.box(G, t + s * 0.27, 1.08, -0.72, 0.02, 0.025, 0.24, c, true); } K.box(G, t, 1.08, -0.605, 0.06, 0.028, 0.02, c, true);
     }
+    // the end wall carries the frame shelves on round the corner, with a tall mirror and a fitting counter in front of it
+    const tu = K.tile; if (tu) { const [u0, v0, u1, v1] = tu, fu = (x) => u0 + (u1 - u0) * x / K.len; G.quadAuto(K.P(0.02, 0, -0.2), K.P(0.02, 0, DEEP), K.P(0.02, CEIL, DEEP), K.P(0.02, CEIL, -0.2), [[fu(0.39), v0], [fu(1.63), v0], [fu(1.63), v1], [fu(0.39), v1]], [0.82, 0.82, 0.82]); }
+    K.box(G, a + 0.45, 0, -0.95, 0.62, 1.95, 0.06, lin(0x4a5a5e), true); K.box(G, a + 0.45, 0.08, -0.91, 0.5, 1.78, 0.02, lin(0xbfd8de), true); K.box(G, a + 0.36, 0.5, -0.895, 0.07, 1.2, 0.01, lin(0xeaf6f8), true);
     K.lathe(G, b - 0.35, 0.81, -0.95, [[0.1, 0], [0.02, 0.03], [0.02, 0.2]], lin(0x8a8f92), 7); K.lathe(G, b - 0.35, 1.0, -0.95, [[0.01, 0], [0.16, 0.06], [0.22, 0.22], [0.16, 0.38], [0.01, 0.44]], lin(0xbfd6dc), 10, 1, 0.12);
   },
   toys(K, G, a, b) {
@@ -445,7 +453,8 @@ export function buildCanyonShops(ctx, parks, F, shops, stand) {
     // --- inside: back wall, side walls, floor, ceiling with a light line ---
     const u0 = (i % TILE.cols) / TILE.cols, v1 = 1 - Math.floor(i / TILE.cols) / TILE.rows, e = 1.5 / ATLAS.W, eV = 1.5 / ATLAS.H;
     const v0 = v1 - 1 / TILE.rows, top = i === 0 ? v1 - 9 / ATLAS.H : v1 - eV;     // (tile 0: below the white texel)
-    K.face(G, 0, len, 0, CEIL, DEEP, [1, 1, 1], [u0 + e, v0 + eV, u0 + 1 / TILE.cols - e, top]);
+    K.tile = [u0 + e, v0 + eV, u0 + 1 / TILE.cols - e, top];
+    K.face(G, 0, len, 0, CEIL, DEEP, [1, 1, 1], K.tile);
     const wall = lin(L.wall);
     G.quadAuto(K.P(0, 0, FASCIA), K.P(0, 0, DEEP), K.P(0, CEIL, DEEP), K.P(0, CEIL, FASCIA), W4, mulc(wall, 0.62));
     G.quadAuto(K.P(len, 0, DEEP), K.P(len, 0, FASCIA), K.P(len, CEIL, FASCIA), K.P(len, CEIL, DEEP), W4, mulc(wall, 0.72));
@@ -507,19 +516,27 @@ export function buildCanyonShops(ctx, parks, F, shops, stand) {
     const mid = K.at(len / 2);
     if (ctx.lighting) ctx.lighting.addLight({ level: '2F', x: mid.x - mid.n[0] * 0.3, y: 9, z: mid.z - mid.n[1] * 0.3, color: 0xffd9a8, intensity: 1.2, range: 8, kind: 'spot' });
   });
-  parks.root.add(glass.mesh(M.get('parks_shop_glass'), { cast: false, receive: false, name: 'parks:shopglass' }));
-  parks.root.add(S.mesh(M.get('parks_shopframe'), { cast: false, name: 'parks:shopframe' }));
-  parks.root.add(G.mesh(M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
+  const parts = [glass.mesh(M.get('parks_shop_glass'), { cast: false, receive: false, name: 'parks:shopglass' }),
+    S.mesh(M.get('parks_shopframe'), { cast: false, name: 'parks:shopframe' }),
+    G.mesh(M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' })];
+  parks.root.add(...parts);
 
   // ---- lettering: once the web fonts are in, on the shared 'print' atlas (no new page) ----
   let done = false;
+  const eye = new THREE.Vector3(), signs = [];
   return function update() {
+    // the shops cannot be seen from Sennichimae-dori (450 m north, city blocks between): not drawn there
+    const vis = ctx.camera.getWorldPosition(eye).z > 60;
+    if (parts[0].visible !== vis) for (const p of parts) p.visible = vis;
+    if (vis) for (const m of signs) m.color.setScalar(signGain(ctx) * 1.5);
     if (done) return;
     const env = ctx._envDressing || envFor(ctx);
     if (!env.fontsReady) return;
     done = true;
     const accs = new Map();
-    const accOf = (reg) => { const m = reg.atlas.mat(reg); if (!accs.has(m)) accs.set(m, new MeshAcc()); return accs.get(m); };
+    // the boards are lit signs: self-lit from the same print page (as lit paper they went grey in the canyon's shade)
+    const litMat = (reg) => { const src = reg.atlas.mat(reg), n = 'parks_shopsign_' + src.name; if (!M.factories.has(n)) M.define(n, () => new THREE.MeshBasicMaterial({ map: src.map })); const lit = M.get(n); if (!signs.includes(lit)) signs.push(lit); return lit; };
+    const accOf = (reg) => { const m = litMat(reg); if (!accs.has(m)) accs.set(m, new MeshAcc()); return accs.get(m); };
     const uvr = (r) => [r.u0, r.v0, r.u1, r.v1], uv4 = (r) => [[r.u0, r.v0], [r.u1, r.v0], [r.u1, r.v1], [r.u0, r.v1]];
     for (const { o: { K, def, len }, L, bt, sideT } of todo) {
       // name board: capitals over a Japanese line big enough to read from across the canyon, inside a painted border
@@ -559,6 +576,6 @@ export function buildCanyonShops(ctx, parks, F, shops, stand) {
         B.quadAuto(p(W, 0.57, 0.03), p(-W, 0.57, 0.03), p(-W, 0.75, 0.95), p(W, 0.75, 0.95), uB);
       }
     }
-    for (const [mat, acc] of accs) if (!acc.empty) { const m = acc.mesh(mat, { cast: false, name: 'parks:shopnames' }); parks.root.add(m); (parks.shopNames || (parks.shopNames = [])).push(m); }
+    for (const [mat, acc] of accs) if (!acc.empty) { const m = acc.mesh(mat, { cast: false, name: 'parks:shopnames' }); parks.root.add(m); parts.push(m); (parks.shopNames || (parks.shopNames = [])).push(m); }
   };
 }
