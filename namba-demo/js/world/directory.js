@@ -127,20 +127,41 @@ export const CANYON = {
   // v26: all twelve canyon shops (canyonshops.js). The first four go to the shops nearest the stand, nearest first; the
   // others along the wall. Invented names. The trade decides the window; mark = the hanging sign; items = the menu board.
   shops: [
-    { trade: 'florist', en: 'Komorebi Florist', ja: 'こもれび 花店', mark: '花', bg: '#3f5a3a', fg: '#f4efe2' },
-    { trade: 'ceramics', en: 'Tsuchi Ceramics', ja: '土ものや 陶器', mark: '器', bg: '#5a3a2a', fg: '#f1e3cf' },
-    { trade: 'bakery', en: 'Kogane Bakery', ja: 'パン工房 こがね', mark: 'パン', bg: '#c9923a', fg: '#2a1a0c', items: [['塩パン', 'Salted roll', 180], ['クロワッサン', 'Croissant', 260], ['食パン', 'White loaf', 420]] },
+    { trade: 'florist', en: 'Komorebi Florist', ja: 'こもれび 花店', mark: '花', bg: '#243a22', fg: '#f4efe2' },
+    { trade: 'ceramics', en: 'Tsuchi Ceramics', ja: '土ものや 陶器', mark: '器', bg: '#42241a', fg: '#f1e3cf' },
+    { trade: 'bakery', en: 'Kogane Bakery', ja: 'パン工房 こがね', mark: 'パン', bg: '#f0bb5a', fg: '#1c0e04', items: [['塩パン', 'Salted roll', 180], ['クロワッサン', 'Croissant', 260], ['食パン', 'White loaf', 420]] },
     { trade: 'gear', en: 'Peak Provisions', ja: 'ピーク アウトドア', mark: '山', bg: '#27384a', fg: '#f2f0e6' },
-    { trade: 'books', en: 'Tobarido Books', ja: '本と文具 とばり堂', mark: '本', bg: '#2f4238', fg: '#f3e7c9', items: [['新刊', 'New titles', 1800], ['文庫', 'Paperbacks', 720], ['手帳', 'Diaries', 1500]] },
-    { trade: 'tea', en: 'Aominen Tea', ja: '日本茶 あおみね園', mark: '茶', bg: '#50622f', fg: '#f5f0d8' },
-    { trade: 'linen', en: 'Hibiori Linen', ja: '麻の服 ひびおり', mark: '服', bg: '#d8bd8e', fg: '#3b3026' },
-    { trade: 'gelato', en: 'Fuyuzora Gelato', ja: 'ジェラート ふゆぞら', mark: '氷', bg: '#2f7f80', fg: '#fdf8ec', items: [['ミルク', 'Milk', 450], ['抹茶', 'Matcha', 480], ['ゆず', 'Yuzu', 480]] },
-    { trade: 'bags', en: 'Kawasumi Bags', ja: '革かばん かわすみ', mark: '鞄', bg: '#6a3d24', fg: '#f3dfbb' },
-    { trade: 'eyewear', en: 'Tsukimido Eyewear', ja: '眼鏡 つきみ堂', mark: '眼鏡', bg: '#e9ecea', fg: '#20303c' },
-    { trade: 'toys', en: 'Pokorito Toys', ja: '木のおもちゃ ぽこりと', mark: '玩', bg: '#b5442c', fg: '#fff3d6' },
+    { trade: 'books', en: 'Tobarido Books', ja: '本と文具 とばり堂', mark: '本', bg: '#1e3028', fg: '#f3e7c9', items: [['新刊', 'New titles', 1800], ['文庫', 'Paperbacks', 720], ['手帳', 'Diaries', 1500]] },
+    { trade: 'tea', en: 'Aominen Tea', ja: '日本茶 あおみね園', mark: '茶', bg: '#2f3d18', fg: '#f5f0d8' },
+    { trade: 'linen', en: 'Hibiori Linen', ja: '麻の服 ひびおり', mark: '服', bg: '#ecd9b0', fg: '#1d150e' },
+    { trade: 'gelato', en: 'Fuyuzora Gelato', ja: 'ジェラート ふゆぞら', mark: '氷', bg: '#124547', fg: '#fdf8ec', items: [['ミルク', 'Milk', 450], ['抹茶', 'Matcha', 480], ['ゆず', 'Yuzu', 480]] },
+    { trade: 'bags', en: 'Kawasumi Bags', ja: '革かばん かわすみ', mark: '鞄', bg: '#4a2412', fg: '#f3dfbb' },
+    { trade: 'eyewear', en: 'Tsukimido Eyewear', ja: '眼鏡 つきみ堂', mark: '眼鏡', bg: '#f4f6f5', fg: '#101c24' },
+    { trade: 'toys', en: 'Pokorito Toys', ja: '木のおもちゃ ぽこりと', mark: '玩', bg: '#7c2012', fg: '#fff3d6' },
     { trade: 'lamps', en: 'Yoizuki Lamps', ja: '灯りの店 宵づき', mark: '灯', bg: '#33291f', fg: '#ffdf9a', items: [['行灯', 'Paper lamp', 6800], ['卓上灯', 'Desk lamp', 9200], ['修理', 'Repairs', 1200]] },
   ],
 };
+// v26: business names of the fronts along Sennichimae-dori, Namba Plaza and the exit-24 alcove (streetshops.js): trade -> [Japanese with the
+// trade word in front, English]. All invented. Each name stands on ONE front the player can walk up to; the far fronts borrow them again.
+export const STREET_SHOPS = {
+  sushi: [['鮨 はまゆら', 'Hamayura Sushi'], ['寿司処 とよみつ', 'Toyomitsu Sushi'], ['立ち寿司 なみこし', 'Namikoshi Sushi'], ['鮨処 ふじなわ', 'Fujinawa Sushi'], ['回転寿司 あおなみ丸', 'Aonamimaru Sushi'], ['すし割烹 つのだ', 'Tsunoda Sushi'], ['握り いその木', 'Isonoki Sushi']],
+  izakaya: [['居酒屋 ひょうろく', 'Hyoroku Izakaya'], ['大衆酒場 たぬき荘', 'Tanukiso Izakaya'], ['炉ばた すみのえん', 'Suminoen Robata'], ['酒と肴 なぎのま', 'Naginoma Izakaya'], ['串と酒 ごんざ', 'Gonza Skewers'], ['立ち呑み あしもと', 'Ashimoto Bar'], ['居酒屋 ほろ月', 'Horozuki Izakaya'], ['地酒 くらやなぎ', 'Kurayanagi Sake']],
+  ramen: [['らーめん 鶏のぼる', 'Torinoboru Ramen'], ['麺屋 しろつめ', 'Shirotsume Ramen'], ['中華そば ひらまつ軒', 'Hiramatsuken Soba'], ['つけ麺 うねり', 'Uneri Tsukemen'], ['味噌らーめん 北のかまど', 'Kitanokamado Ramen'], ['塩らーめん しおさき', 'Shiosaki Ramen'], ['担々麺 あかつめ', 'Akatsume Tantan'], ['麺処 とんぼ橋', 'Tonbobashi Ramen']],
+  kissa: [['喫茶 アルペジオン', 'Arpeggion Coffee'], ['純喫茶 ポワレット', 'Poirette Coffee'], ['珈琲 ときの椅子', 'Tokinoisu Coffee'], ['喫茶 ベルフォンテ', 'Belfonte Coffee'], ['珈琲店 くろねじ', 'Kuroneji Coffee'], ['珈琲 豆のとなり', 'Mamenotonari Coffee'], ['純喫茶 サファリア', 'Safaria Coffee']],
+  drug: [['ドラッグ ミナヅキ', 'Minazuki Drug'], ['くすり はやて堂', 'Hayatedo Pharmacy'], ['薬局 いろはな', 'Irohana Pharmacy'], ['ドラッグ ヨツバード', 'Yotsubird Drug'], ['くすり まるうめ', 'Maruume Pharmacy'], ['ドラッグ パセリオ', 'Paserio Drug'], ['漢方 つるくさ堂', 'Tsurukusado Kampo']],
+  konbini: [['コンビニ ピコリーマート', 'Picolee Mart'], ['コンビニ ヨルマート', 'Yoru Mart'], ['コンビニ ホップリン', 'Hoplin Store'], ['コンビニ マメナマート', 'Mamena Mart'], ['コンビニ トコトコ24', 'Tokotoko 24'], ['コンビニ アサヒル', 'Asahiru Store'], ['コンビニ ミチクサ', 'Michikusa Store']],
+  books: [['古書 かみしおり', 'Kamishiori Books'], ['書房 あめんぼ', 'Amenbo Books'], ['本の店 よみさし', 'Yomisashi Books'], ['書店 まどあかり', 'Madoakari Books'], ['古本 うろこ堂', 'Urokodo Books'], ['絵本の店 ころんぶす', 'Korombusu Books'], ['漫画書店 コマワリ', 'Komawari Comics']],
+  barber: [['理容 つげの木', 'Tsugenoki Barber'], ['ヘアサロン ルフレア', 'Luflare Hair'], ['バーバー ヒゲノワ', 'Higenowa Barber'], ['美容室 あさつゆ', 'Asatsuyu Hair'], ['理髪店 くしの音', 'Kushinone Barber'], ['美容室 ソラミミ', 'Soramimi Hair'], ['理容 まるはさみ', 'Maruhasami Barber']],
+  teppan: [['お好み焼 こてんぱ', 'Kotenpa Okonomiyaki'], ['たこ焼 たこ日和', 'Takobiyori Takoyaki'], ['鉄板焼 あつつ屋', 'Atsutsuya Teppan'], ['たこ焼 まるころ', 'Marukoro Takoyaki'], ['お好み焼 ひとへら', 'Hitohera Teppan'], ['ねぎ焼 とんかち', 'Tonkachi Negiyaki'], ['たこ焼 八本堂', 'Hachihondo Takoyaki']],
+  game: [['ゲーム ドットランド', 'Dotland Game'], ['ゲーム ピコザウルス', 'Picosaurus Game'], ['アミューズ クレーンズー', 'Crane Zoo'], ['クレーン ゆめつかみ', 'Yumetsukami Crane'], ['ゲーム ハイスコア館', 'High Score Kan'], ['ゲーム コインの城', 'Coin Castle'], ['アミューズ トビウオ', 'Tobiuo Game']],
+  karaoke: [['カラオケ こだまの森', 'Kodamanomori Karaoke'], ['カラオケ ミミズク', 'Mimizuku Karaoke'], ['カラオケ うたげどり', 'Utagedori Karaoke'], ['カラオケ ねいろ箱', 'Neirobako Karaoke'], ['カラオケ ヨナキ', 'Yonaki Karaoke'], ['カラオケ ハミング堂', 'Hummingdo Karaoke'], ['カラオケ ソプラノ座', 'Sopranoza Karaoke']],
+  hotel: [['ホテル 千日月', 'Hotel Sennichizuki'], ['ホテル かわすずめ', 'Hotel Kawasuzume'], ['ホテル アルトミナミ', 'Hotel Alto Minami'], ['ホテル 橋の灯', 'Hotel Hashinohi'], ['旅館 まつほむら', 'Matsuhomura Inn'], ['ホテル ヴェルナンバ', 'Hotel Vernanba'], ['ホテル ユラノベ', 'Hotel Yuranobe']],
+  boutique: [['ブティック マルゴワ', 'Margois Boutique'], ['婦人服 さざなみ', 'Sazanami Ladieswear'], ['洋服 ペリノワ', 'Perinois Clothing'], ['古着 ヨコシマ', 'Yokoshima Vintage'], ['ブティック アンシエラ', 'Anciela Boutique'], ['紳士服 かぶとや', 'Kabutoya Menswear'], ['古着 ほつれ', 'Hotsure Vintage']],
+  shoes: [['靴 てくてく屋', 'Tekutekuya Shoes'], ['靴店 かかと堂', 'Kakatodo Shoes'], ['スニーカー ハネアシ', 'Haneashi Sneakers'], ['靴 みちくるみ', 'Michikurumi Shoes'], ['履物 はなお堂', 'Hanaodo Footwear'], ['シューズ アルケミノ', 'Arukemino Shoes'], ['靴修理 つまさき', 'Tsumasaki Repairs']],
+  phone: [['スマホ修理 なおるん', 'Naorun Phone Repair'], ['スマホ修理 ピカガメン', 'Pikagamen Repair'], ['携帯修理 でんち屋', 'Denchiya Phones'], ['スマホ修理 ワレナオ', 'Warenao Repair'], ['スマホ買取 まわる市', 'Mawaruichi Phones'], ['携帯 もしもし堂', 'Moshimoshido Phones'], ['スマホ修理 リペアモ', 'Repamo Repair']],
+  massage: [['もみほぐし ふわつち', 'Fuwatsuchi Massage'], ['足つぼ あしのね', 'Ashinone Reflexology'], ['整体 まっすぐ堂', 'Massugudo Bodywork'], ['マッサージ こりとり庵', 'Koritorian Massage'], ['もみほぐし ねむの葉', 'Nemunoha Massage'], ['足つぼ かるあし', 'Karuashi Reflexology'], ['整体 せすじ屋', 'Sesujiya Bodywork']],
+};
+
 export function canyonText() {
   const M = CANYON.menu;
   return [...M.hot, ...M.iced, M.bake].map(r => r[0] + r[1]).join('') + CANYON.shops.map(x => x.en + x.ja + x.mark + (x.items || []).map(i => i[0] + i[1]).join('')).join('') + 'ホットアイス';

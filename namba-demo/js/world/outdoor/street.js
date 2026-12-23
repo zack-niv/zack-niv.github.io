@@ -14,7 +14,7 @@ import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
 import { Frontages, prepareStorefrontTextures, updateStorefronts } from './storefront.js?v=a764b33';
 import { buildTraffic } from './traffic.js?v=a764b33';
 import { Vegetation } from './vegetation.js?v=a764b33';
-import { FACADE_U, facadeMat, FKIND, dayFill } from './facade.js?v=a764b33';
+import { FACADE_U, facadeMat, FKIND } from './facade.js?v=a764b33';
 
 // ---- layout constants ---------------------------------------------------------
 export const SEN = { z0: -252, z1: -206 };           // Sennichimae-dori carriageway incl. bays
@@ -274,27 +274,28 @@ export async function buildStreets(ctx, ex) {
   // ---- frontages (neon facades) -----------------------------------------------------------------
   const F = new Frontages(ctx);
   // north side of Sennichimae-dori (east of Midosuji and west of it)
-  F.run({ ax: MIDO.x1 + 0.3, az: -258.3, bx: FAR, bz: -258.3, nx: 0, nz: 1, seed: 11, fMin: 5, fMax: 9, tall: true });
+  F.run({ ax: MIDO.x1 + 0.3, az: -258.3, bx: FAR, bz: -258.3, nx: 0, nz: 1, seed: 11, fMin: 5, fMax: 9, tall: true, vend: true, corner: 'a' });
   F.run({ ax: MIDO.x0 - 0.3, az: -258.3, bx: -FAR, bz: -258.3, nx: 0, nz: 1, seed: 12, fMin: 5, fMax: 9, tall: true });
   // south side: annex block beside Takashimaya, then the long run east
   // v26: this and the plaza run below start on their common corner (-40.3, -200.3); each stopped 0.3 m short = an open slit up the building
-  F.run({ ax: -40.3, az: -200.3, bx: 190, bz: -200.3, nx: 0, nz: -1, seed: 21, fMin: 4, fMax: 8, depth: 14 });
+  F.run({ ax: -40.3, az: -200.3, bx: 190, bz: -200.3, nx: 0, nz: -1, seed: 21, fMin: 4, fMax: 8, depth: 14, vend: true, corner: 'ab' });
   F.run({ ax: 210.3, az: -200.3, bx: FAR, bz: -200.3, nx: 0, nz: -1, seed: 22, fMin: 4, fMax: 8 });
   F.run({ ax: MIDO.x0 - 0.3, az: -199.7, bx: -FAR, bz: -199.7, nx: 0, nz: -1, seed: 23, fMin: 4, fMax: 8 });
   // plaza east block (west face of the annex into Namba Plaza) and the alcove at exit 24
-  F.run({ ax: -40.3, az: -200.3, bx: -40.3, bz: -184.5, nx: -1, nz: 0, seed: 31, fMin: 4, fMax: 6, wMin: 5, wMax: 8, depth: 12 });
+  F.run({ ax: -40.3, az: -200.3, bx: -40.3, bz: -184.5, nx: -1, nz: 0, seed: 31, fMin: 4, fMax: 6, wMin: 5, wMax: 8, depth: 12, corner: 'a' });
   // v26: the alcove's back wall faced AWAY from the alcove (nz +1), so it was culled: the bare city ground plane and the skyline
   // showed through and only its canopy strip floated in the air. It faces the plaza now, and the three runs (and the run east of
   // the alcove, which started 1.7 m late) meet at the corners.
-  F.run({ ax: 189.7, az: -200.3, bx: 189.7, bz: -185.7, nx: 1, nz: 0, seed: 32, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10 });
-  F.run({ ax: 210.3, az: -185.7, bx: 210.3, bz: -200.3, nx: -1, nz: 0, seed: 33, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10 });
-  F.run({ ax: 189.7, az: -185.7, bx: 210.3, bz: -185.7, nx: 0, nz: -1, seed: 34, fMin: 5, fMax: 7, wMin: 8, wMax: 20, depth: 10 });
+  F.run({ ax: 189.7, az: -200.3, bx: 189.7, bz: -185.7, nx: 1, nz: 0, seed: 32, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10, corner: 'ab' });
+  F.run({ ax: 210.3, az: -185.7, bx: 210.3, bz: -200.3, nx: -1, nz: 0, seed: 33, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10, corner: 'ab' });
+  F.run({ ax: 189.7, az: -185.7, bx: 210.3, bz: -185.7, nx: 0, nz: -1, seed: 34, fMin: 5, fMax: 7, wMin: 8, wMax: 20, depth: 10, corner: 'ab' });
   // Midosuji west wall (the uniform ~31 m cornice line) and its east side south of the complex gap
   F.run({ ax: -158.3, az: -FAR, bx: -158.3, bz: -258.3 - 0.0, nx: 1, nz: 0, seed: 41, fMin: 8, fMax: 9, wMin: 14, wMax: 28, tall: true });
   F.run({ ax: -158.3, az: -199.7, bx: -158.3, bz: FAR, nx: 1, nz: 0, seed: 42, fMin: 8, fMax: 9, wMin: 14, wMax: 28, tall: true });
   F.run({ ax: -104.3, az: -40, bx: -104.3, bz: 392, nx: -1, nz: 0, seed: 43, fMin: 6, fMax: 9, wMin: 12, wMax: 24, depth: 22 });
   F.run({ ax: -104.3, az: 392, bx: -104.3, bz: FAR, nx: -1, nz: 0, seed: 44, fMin: 7, fMax: 9, wMin: 14, wMax: 28, depth: 22 });
-  const fmeshes = F.emit(root);
+  const shopMeshes = F.emit(root).filter(m => /shop/.test(m.name));
+  ex.streetShops = F.shops.list;        // (for tests: who stands where)
   timings.frontages = Math.round(performance.now() - t0); t0 = performance.now();
 
   // ---- the Midosuji ginkgo avenue + planting ---------------------------------------------------
@@ -405,42 +406,13 @@ export async function buildStreets(ctx, ex) {
   }
   timings.furniture = Math.round(performance.now() - t0); t0 = performance.now();
 
-  // ---- vending machines & bicycles at the building lines (inside the walkable sidewalks) ------------
+  // ---- vending machines on the pavement against the blank bays (faces: streetshops.js) ------------
+  // v26: they stood in the shop windows (north) or buried in the wall with only the white glow panel showing (south). The parked bicycles
+  // were all behind the building line, where nobody could see them; the shops have real rooms there now, so they are gone.
   {
-    const vend = new MeshAcc(), vglow = new MeshAcc();
-    const cols = [[0.85, 0.1, 0.1], [0.1, 0.35, 0.8], [0.9, 0.9, 0.9], [0.1, 0.55, 0.25], [0.95, 0.55, 0.05]];
-    const spots = [];
-    for (let x = -30; x < 188; x += R.range(18, 34)) spots.push([x, -199.7, 0, -1]);   // south walk, against the building line
-    for (let x = -90; x < 205; x += R.range(16, 30)) spots.push([x, -257.7, 0, 1]);     // north walk
-    for (const [x, z, , sn] of spots) {
-      if (inPit(x, z, 2) || ZEBRAS.some(zx => Math.abs(x - zx) < 4)) continue;
-      const nn = R.int(1, 2);
-      for (let k = 0; k < nn; k++) {
-        const cx = x + k * 0.8, cz = z + sn * 0.0 + (sn > 0 ? 0.3 : -0.3);
-        const c = R.pick(cols);
-        boxAcc(vend, cx, 0.9, cz, 0.72, 1.8, 0.62, c);
-        boxAcc(vglow, cx, 1.05, cz + (sn > 0 ? 0.32 : -0.32), 0.52, 1.1, 0.02, [1.8, 1.8, 1.7]);
-        world.addBox('1F', cx, cz, 0.36, 0.31, 0);
-      }
-    }
+    const vend = new MeshAcc(), cols = [0xc8241c, 0x1b57a8, 0xeceeec, 0x17794a, 0xe8761c, 0x22262c].map(lin);
+    for (const v of F.shops.machines) { boxAcc(vend, v.x, 0.92, v.z, 0.74, 1.84, 0.62, cols[v.c]); world.addBox('1F', v.x, v.z, 0.37, 0.31, 0); }
     add(vend, stoneM, 'street:vending', { cast: true });
-    if (!vglow.empty) { const m = defineStd('out_vend_glow', () => new THREE.MeshBasicMaterial({ vertexColors: true })); root.add(vglow.mesh(m, { cast: false, receive: false, name: 'street:vending_glow' })); }
-    // bicycles: parked rows against the building line
-    const bike = new MeshAcc();
-    const bikeAt = (x, z, ry) => {
-      const c = Math.cos(ry), s = Math.sin(ry);
-      const put = (lx, ly, lz, sx, sy, sz, col) => boxAcc(bike, x + lx * c + lz * s, ly, z - lx * s + lz * c, Math.abs(sx * c) + Math.abs(sz * s), sy, Math.abs(sx * s) + Math.abs(sz * c), col);
-      put(0.0, 0.33, 0.55, 0.04, 0.66, 0.66, [0.08, 0.08, 0.08]); put(0.0, 0.33, -0.55, 0.04, 0.66, 0.66, [0.08, 0.08, 0.08]);
-      put(0, 0.62, 0, 0.05, 0.34, 1.0, lin(R.pick([0x2255aa, 0x666666, 0xaa2222, 0xcccccc, 0x2e6e3e])));
-      put(0, 0.97, -0.5, 0.5, 0.04, 0.04, [0.15, 0.15, 0.15]); put(0, 0.8, -0.55, 0.3, 0.2, 0.18, [0.25, 0.25, 0.25]);
-    };
-    for (const [x, z, sn] of [[-20, -199.2, -1], [60, -199.2, -1], [120, -199.2, -1], [30, -258.5, 1], [96, -258.5, 1], [-84, -258.5, 1], [170, -199.2, -1]]) {
-      if (inPit(x, z, 2)) continue;
-      const n = R.int(5, 9);
-      for (let i = 0; i < n; i++) bikeAt(x + i * 0.62, z + sn * -0.45 + (sn < 0 ? 0 : 0), Math.PI / 2 + R.range(-0.1, 0.1));
-      world.addBox('1F', x + n * 0.31, z + sn * -0.45, n * 0.31 + 0.1, 0.5, 0);
-    }
-    add(bike, stoneM, 'street:bicycles', { cast: false });
   }
   timings.props = Math.round(performance.now() - t0); t0 = performance.now();
 
@@ -457,7 +429,10 @@ export async function buildStreets(ctx, ex) {
     update(dt) {
       traffic.update(dt);
       veg.update(dt, ctx.camera.getWorldPosition(_cam), false);
-      updateStorefronts(ctx, ex.daylight.night, dayFill(ex));
+      updateStorefronts(ctx, ex.daylight.night);
+      // no shopfront can be seen from the bottom of Namba Parks' canyon (it has shops of its own to draw)
+      const inCanyon = _cam.y > 6 && _cam.y < 10 && _cam.x > 10 && _cam.x < 80 && _cam.z > 200 && _cam.z < 400;
+      for (const m of shopMeshes) m.visible = !inCanyon;
       const S = ex._signalLamps;
       const st = traffic.signal.A + traffic.signal.B;
       if (S && S.last !== st) {
