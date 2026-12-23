@@ -1,31 +1,22 @@
 // =============================================================================
-// Street frontages: rows of mixed-use buildings (ground-floor shopfronts from a
-// canvas atlas, window-grid facades above, blade signs / wall signs / rooftop
-// boards from a second atlas, lit at night). Used for the Sennichimae-dori
+// Street frontages: rows of mixed-use buildings (ground-floor shopfronts by
+// streetshops.js, window-grid facades above, blade signs / wall signs / rooftop
+// boards from an atlas, lit at night). Used for the Sennichimae-dori
 // neon facades, the Midosuji avenue wall and the plaza-side blocks.
 //   const F = new Frontages(ctx)
 //   F.run({ ax, az, bx, bz, nx, nz, seed, ... })   // a → b along the street, (nx,nz) = towards the street
-//   F.emit(parent)  -> adds 5 meshes (facades, roofs, shopfronts, signs, solids)
+//   F.emit(parent)  -> adds 6 meshes (facades, roofs, shopfronts, shop names, signs, solids)
 // =============================================================================
 import * as THREE from 'three';
 import { rng } from '../../core/rng.js?v=a764b33';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
 import { FKIND, facadeMat } from './facade.js?v=a764b33';
 import { lcanvas } from '../../render/canvasres.js?v=a764b33';
+import { buildStreetShops, streetShopMaterials, updateStreetShops } from './streetshops.js?v=a764b33';
 
 const FONT = '"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
 
-export const SHOP_TILE = { w: 320, h: 240, cols: 6, rows: 4 };
 export const SIGN_ATLAS = { W: 2048, H: 1024, vw: 128, vh: 512, vcols: 8, vrows: 2, hw: 512, hh: 128, hcols: 2, hrows: 8, hx0: 1024 };
-
-const SHOP_NAMES = [
-  ['薬局', 'DRUG', '#1b8f4a'], ['カラオケ', 'KARAOKE', '#d9206a'], ['居酒屋', 'IZAKAYA', '#a8281f'], ['らーめん', 'RAMEN', '#222222'],
-  ['たこ焼き', 'TAKOYAKI', '#e8a21a'], ['100円ショップ', '¥100', '#d8362b'], ['焼肉', 'YAKINIKU', '#7a1d14'], ['ゲームセンター', 'GAME', '#4a2fa0'],
-  ['メガネ', 'EYEWEAR', '#1d5fa8'], ['免税店', 'TAX FREE', '#c7261f'], ['カフェ', 'CAFE', '#4b3425'], ['お好み焼き', 'OKONOMIYAKI', '#b5391f'],
-  ['うどん', 'UDON', '#3b2a1c'], ['寿司', 'SUSHI', '#1a2a4a'], ['ブティック', 'BOUTIQUE', '#222a3a'], ['靴', 'SHOES', '#7a4b21'],
-  ['スマホ修理', 'PHONE REPAIR', '#0f7f9a'], ['ドラッグ', 'DRUG STORE', '#e07a14'], ['コンビニ', 'OPEN 24H', '#1566b0'], ['マッサージ', 'MASSAGE', '#5a2d6b'],
-  ['ホテル', 'HOTEL', '#2a2f36'], ['書店', 'BOOKS', '#2e5c3a'], ['時計', 'WATCH', '#1b1b1b'], ['串カツ', 'KUSHIKATSU', '#b3271b'],
-];
 
 function waitFont() {
   const t = new Promise(r => setTimeout(r, 1800));
@@ -38,81 +29,6 @@ function fitText(g, text, maxW, size, weight = 700) {
   let w = g.measureText(text).width;
   if (w > maxW) { size = Math.floor(size * maxW / w); g.font = `${weight} ${size}px ${FONT}`; }
   return size;
-}
-
-// ---------------------------------------------------------------------------
-export function shopAtlas(ctx) {
-  return ctx.materials.texture('out_shopatlas', () => {
-    const T = SHOP_TILE, W = T.w * T.cols, H = T.h * T.rows;
-    const c = lcanvas(W, H, 'atlas');     // v11.1: fewer real px on mobile
-    const g = c.getContext('2d');
-    const R = rng(4242);
-    for (let i = 0; i < T.cols * T.rows; i++) {
-      const x0 = (i % T.cols) * T.w, y0 = Math.floor(i / T.cols) * T.h;
-      const [ja, en, col] = SHOP_NAMES[i % SHOP_NAMES.length];
-      g.save(); g.beginPath(); g.rect(x0, y0, T.w, T.h); g.clip();
-      // wall
-      g.fillStyle = R.pick(['#cfc6b4', '#bdb7ab', '#d9d2c2', '#aaa598', '#c9b79a']); g.fillRect(x0, y0, T.w, T.h);
-      // sign band (top 22%)
-      const sh = T.h * 0.23;
-      g.fillStyle = col; g.fillRect(x0 + 6, y0 + 5, T.w - 12, sh);
-      g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x0 + 6, y0 + 5, T.w - 12, 3);
-      const light = ['#e8a21a', '#e07a14', '#d8362b', '#d9206a', '#1b8f4a', '#0f7f9a'].includes(col);
-      g.fillStyle = light ? '#fffdf5' : '#fff8e0';
-      g.textBaseline = 'middle'; g.textAlign = 'center';
-      let fs = fitText(g, ja, T.w * 0.62, Math.floor(sh * 0.62));
-      g.fillText(ja, x0 + T.w * 0.5, y0 + 5 + sh * 0.5);
-      // awning (some)
-      const awn = R.chance(0.45);
-      let top = y0 + sh + 10;
-      if (awn) {
-        const a = R.pick(['#c0392b', '#2c5aa0', '#2e7d4f', '#d4a017', '#333']);
-        for (let k = 0; k < 10; k++) { g.fillStyle = k % 2 ? a : '#f1ece0'; g.fillRect(x0 + 6 + k * (T.w - 12) / 10, top, (T.w - 12) / 10, 16); }
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0 + 6, top + 16, T.w - 12, 4);
-        top += 20;
-      }
-      // glazing
-      const gy0 = top + 2, gy1 = y0 + T.h - 14;
-      const gx0 = x0 + 10, gx1 = x0 + T.w - 10;
-      const warm = R.pick([[250, 232, 200], [240, 236, 228], [255, 214, 170], [225, 236, 244]]);
-      const grd = g.createLinearGradient(0, gy0, 0, gy1);
-      grd.addColorStop(0, `rgb(${warm.map(v => v | 0)})`); grd.addColorStop(1, `rgb(${warm.map(v => v * 0.55 | 0)})`);
-      g.fillStyle = grd; g.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
-      // interior: shelves, counters, product blocks, people-ish silhouettes
-      const n = R.int(3, 6);
-      for (let k = 0; k < n; k++) {
-        const sx = gx0 + 8 + k * (gx1 - gx0 - 16) / n, sw = (gx1 - gx0 - 16) / n - 6;
-        const sy = gy0 + R.range(10, 30);
-        g.fillStyle = 'rgba(60,48,40,0.55)'; g.fillRect(sx, sy, sw, gy1 - sy - 4);
-        for (let r = 0; r < 4; r++) {
-          const yy = sy + 6 + r * (gy1 - sy - 14) / 4;
-          g.fillStyle = 'rgba(40,32,28,0.6)'; g.fillRect(sx, yy + 12, sw, 2);
-          for (let q = 0; q < 5; q++) { g.fillStyle = `hsl(${R.range(0, 360) | 0},${R.range(35, 80) | 0}%,${R.range(40, 72) | 0}%)`; g.fillRect(sx + 2 + q * sw / 5, yy + 1, sw / 5 - 2, 11); }
-        }
-      }
-      if (R.chance(0.6)) { g.fillStyle = 'rgba(30,26,24,0.8)'; const px = gx0 + R.range(30, gx1 - gx0 - 30); g.beginPath(); g.arc(px, gy1 - 52, 8, 0, 6.3); g.fill(); g.fillRect(px - 9, gy1 - 44, 18, 40); }
-      // reflection streak
-      g.fillStyle = 'rgba(190,215,235,0.16)'; g.beginPath(); g.moveTo(gx0, gy0); g.lineTo(gx0 + 70, gy0); g.lineTo(gx0 + 20, gy1); g.lineTo(gx0, gy1); g.fill();
-      // mullions + door
-      g.fillStyle = '#2b2a28';
-      const cols = R.int(2, 4);
-      for (let k = 0; k <= cols; k++) g.fillRect(gx0 + k * (gx1 - gx0) / cols - 2, gy0, 4, gy1 - gy0);
-      g.fillRect(gx0, gy0, gx1 - gx0, 3); g.fillRect(gx0, gy1 - 3, gx1 - gx0, 3);
-      // door panel
-      const dk = R.int(0, cols - 1);
-      g.fillStyle = 'rgba(255,240,210,0.28)'; g.fillRect(gx0 + dk * (gx1 - gx0) / cols + 4, gy0 + 4, (gx1 - gx0) / cols - 8, gy1 - gy0 - 8);
-      g.fillStyle = '#c8c8c8'; g.fillRect(gx0 + (dk + 1) * (gx1 - gx0) / cols - 14, gy0 + (gy1 - gy0) * 0.5, 3, 24);
-      // plinth + english sub-line
-      g.fillStyle = '#4a4742'; g.fillRect(x0, y0 + T.h - 12, T.w, 12);
-      g.fillStyle = light ? 'rgba(255,255,255,0.8)' : 'rgba(255,240,200,0.85)';
-      fitText(g, en, T.w * 0.5, 13, 600);
-      g.fillText(en, x0 + T.w * 0.5, y0 + 5 + sh * 0.88);
-      g.restore();
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
-    return t;
-  });
 }
 
 const VTEXT = ['薬', 'カラオケ', '居酒屋', 'ラーメン', '焼肉', 'パチンコ', '寿司', 'ホテル', 'たこ焼', '串カツ', 'BAR', 'カフェ', '免税', '歯科', 'ネットカフェ', 'ゲーム', 'マッサージ', 'お好み焼', '麺', '酒', 'クラブ', '眼鏡', 'ドラッグ', '蟹'];
@@ -166,32 +82,24 @@ export async function prepareStorefrontTextures() { await waitFont(); }
 
 // emissive-by-night standard materials (updated by street.js each frame)
 export const SF_U = { night: 0 };
-const SHOP_DAY = 0.75;   // v26: lit interior + street bounce on the shopfronts at midday
 export function storefrontMaterials(ctx) {
   const M = ctx.materials;
-  if (!M.factories.has('out_shopfront')) {
-    M.define('out_shopfront', () => { const m = new THREE.MeshStandardMaterial({ map: shopAtlas(ctx), roughness: 0.55, metalness: 0.0, emissive: 0xffffff, emissiveMap: shopAtlas(ctx), emissiveIntensity: 0.12 }); m.userData.nbReflect = 0; return m; });
+  if (!M.factories.has('out_signs')) {
     M.define('out_signs', () => { const m = new THREE.MeshStandardMaterial({ map: signAtlas(ctx), roughness: 0.5, metalness: 0.0, emissive: 0xffffff, emissiveMap: signAtlas(ctx), emissiveIntensity: 0.3, side: THREE.DoubleSide }); m.userData.nbReflect = 0; return m; });
     M.define('out_frontage_solid', () => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }); m.userData.nbReflect = 0; return m; });
   }
-  return { shop: M.get('out_shopfront'), sign: M.get('out_signs'), solid: M.get('out_frontage_solid') };
+  const st = streetShopMaterials(ctx);
+  return { shop: st.room, shopName: st.name, sign: M.get('out_signs'), solid: M.get('out_frontage_solid') };
 }
-export function updateStorefronts(ctx, night, day = 0) {
+export function updateStorefronts(ctx, night) {
   const m = storefrontMaterials(ctx);
-  // v26: shops keep their lights on by day; without this the shaded (south) side of Sennichimae-dori was as dark as night at noon.
-  // The diffuse part gives a little back so the sunlit side keeps its brightness.
-  m.shop.emissiveIntensity = 0.1 + 1.25 * night + SHOP_DAY * day;
-  m.shop.color.setScalar(1 - 0.14 * day);
+  updateStreetShops(ctx, night);
   m.sign.emissiveIntensity = 0.28 + 2.4 * night;
 }
 
 // ---------------------------------------------------------------------------
 const PALETTE = ['#d9cdb5', '#e6e2d8', '#b9b8b4', '#c7b08c', '#8c6b55', '#6f737a', '#b8c4b0', '#d2b4a8', '#cfd4d8', '#a79b8a'].map(lin);
 
-function tileUV(i) {
-  const T = SHOP_TILE, c = i % T.cols, r = Math.floor(i / T.cols), e = 0.004;
-  return [(c + e) / T.cols, 1 - (r + 1 - e) / T.rows, (c + 1 - e) / T.cols, 1 - (r + e) / T.rows];
-}
 function vSignUV(i) { const A = SIGN_ATLAS, c = i % A.vcols, r = Math.floor(i / A.vcols); return [c * A.vw / A.W, 1 - (r + 1) * A.vh / A.H, (c + 1) * A.vw / A.W, 1 - r * A.vh / A.H]; }
 function hSignUV(i) { const A = SIGN_ATLAS, c = i % A.hcols, r = Math.floor(i / A.hcols); return [(A.hx0 + c * A.hw) / A.W, 1 - (r + 1) * A.hh / A.H, (A.hx0 + (c + 1) * A.hw) / A.W, 1 - r * A.hh / A.H]; }
 
@@ -200,10 +108,10 @@ export class Frontages {
     this.ctx = ctx;
     this.facade = new MeshAcc(); this.facade.k = [];
     this.roof = new MeshAcc();
-    this.shop = new MeshAcc();
+    this.shop = new MeshAcc(); this.shopName = new MeshAcc();
     this.sign = new MeshAcc();
     this.solid = new MeshAcc();
-    this.lots = [];
+    this.lots = []; this.fronts = []; this.bays = []; this.runs = 0;
   }
   kind(k) { this.facade.kv = FKIND[k]; }
 
@@ -227,7 +135,8 @@ export class Frontages {
       lots.push({ u0: u, u1: u + w, H, nf, gap: inSkip(u, u + w) });
       u += w;
     }
-    const hasNeon = o.neon !== false;
+    const hasNeon = o.neon !== false, run = this.runs++, walk = this.ctx.world.grids['1F'];
+    let lastBay = -8;
     for (let li = 0; li < lots.length; li++) {
       const lot = lots[li];
       if (lot.gap) continue;
@@ -254,18 +163,17 @@ export class Frontages {
       this.facade.quad([cL[0], 4.4, cL[1]], [cR[0], 4.4, cR[1]], [eR[0], 4.4, eR[1]], [eL[0], 4.4, eL[1]], [0, -1, 0], F0, cc);
       this.facade.quad([eL[0], 4.65, eL[1]], [eR[0], 4.65, eR[1]], [cR[0], 4.65, cR[1]], [cL[0], 4.65, cL[1]], [0, 1, 0], F0, cc);
       this.facade.quad([eL[0], 4.4, eL[1]], [eR[0], 4.4, eR[1]], [eR[0], 4.65, eR[1]], [eL[0], 4.65, eL[1]], [nx, 0, nz], F0, cc);
-      // shopfronts (tiles of ~5.5 m)
+      // shopfronts of ~5.6 m: collected here, built together in emit() (v26: streetshops.js)
       const ns = Math.max(1, Math.round(w / 5.6));
       for (let s = 0; s < ns; s++) {
-        const u0 = lot.u0 + w * s / ns, u1 = lot.u0 + w * (s + 1) / ns;
-        const A = P(u0), B = P(u1);
-        const [uu0, vv0, uu1, vv1] = tileUV(R.int(0, SHOP_TILE.cols * SHOP_TILE.rows - 1));
-        // quad facing the street: ensure winding
-        const front = (-tz * nx + tx * nz) >= 0;
-        const p0 = front ? A : B, p1 = front ? B : A;
-        // v26: p0 is already the viewer's left end, so u always runs uu0 -> uu1. Swapping u as well mirrored the sign text on
-        // every run whose a -> b goes right to left as seen from the street.
-        this.shop.quad([p0[0] + nx * 0.02, 0, p0[2] + nz * 0.02], [p1[0] + nx * 0.02, 0, p1[2] + nz * 0.02], [p1[0] + nx * 0.02, 4.4, p1[2] + nz * 0.02], [p0[0] + nx * 0.02, 4.4, p0[2] + nz * 0.02], [nx, 0, nz], [[uu0, vv0], [uu1, vv0], [uu1, vv1], [uu0, vv1]]);
+        let u0 = lot.u0 + w * s / ns; const u1 = lot.u0 + w * (s + 1) / ns;
+        R.int(0, 23);                                                        // (was the tile: keeps the buildings above as they were)
+        const M = P((u0 + u1) / 2, -1.8), gx = Math.floor(M[0] - walk.x0), gz = Math.floor(M[2] - walk.z0);
+        const near = gx >= 0 && gz >= 0 && gx < walk.w && gz < walk.h && walk.type[gz * walk.w + gx] > 0;
+        const lr = (-tz * nx + tx * nz) >= 0, piece = (a, b) => { const A = P(a), B = P(b), l = lr ? A : B, r = lr ? B : A; return { x: (A[0] + B[0]) / 2, z: (A[2] + B[2]) / 2, w: b - a, left: [l[0], l[2]], right: [r[0], r[2]], nx, nz, run }; };
+        // a wide front gives up 1.75 m to a blank bay for vending machines (they used to stand in the shop windows)
+        if (o.vend && near && u1 - u0 > 6 && u0 - lastBay > 16 && u0 > 8) { this.bays.push(piece(u0, u0 + 1.75)); lastBay = u0; u0 += 1.75; }
+        this.fronts.push(Object.assign(piece(u0, u1), { near, corner: near && !!((o.corner || '').includes('a') && u0 < 0.1 || (o.corner || '').includes('b') && u1 > L - 0.1) }));
       }
       // dark band between shopfront and first floor
       this.facade.quad(...this._orient([a0x + nx * 0.01, 4.4, a0z + nz * 0.01], [b0x + nx * 0.01, 4.4, b0z + nz * 0.01], 4.4, 4.62, nx, nz), [nx, 0, nz], F0, lin(0x4a4843));
@@ -356,12 +264,15 @@ export class Frontages {
   }
 
   emit(parent) {
+    this.kind('office');                                                     // frames, awnings and risers are plain wall in the facade mesh
+    this.shops = buildStreetShops(this.ctx, this.fronts, this.bays, { wall: this.facade, room: this.shop, name: this.shopName });
     const m = storefrontMaterials(this.ctx);
     const out = [];
     const add = (acc, mat, name, cast, recv = true) => { if (acc.empty) return; const mesh = acc.mesh(mat, { cast, receive: recv, name }); parent.add(mesh); out.push(mesh); };
     add(this.facade, facadeMat(this.ctx), 'street:facades', true);
     add(this.roof, this.roofMat(), 'street:roofs', false);
     add(this.shop, m.shop, 'street:shopfronts', false);
+    add(this.shopName, m.shopName, 'street:shopnames', false);
     add(this.sign, m.sign, 'street:signs', false);
     add(this.solid, m.solid, 'street:solids', true);
     return out;
