@@ -19,12 +19,13 @@
 // =============================================================================
 import { businessBySlot } from '../world/directory.js?v=a764b33';
 import { params } from '../core/params.js?v=a764b33';
-import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT } from './script.js?v=a764b33';
+import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT, QUESTS } from './script.js?v=a764b33';
 import { Story } from './story.js?v=a764b33';
 import { makeLook, BIT } from '../npc/looks.js?v=a764b33';
 import { showEndCard } from './endcard.js?v=a764b33';
 import { newMission } from './mission.js?v=a764b33';
 import { playLunch } from './lunch.js?v=a764b33';
+import { Ride } from './ride.js?v=a764b33';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
@@ -66,6 +67,7 @@ export class Demo {
     this._offerAt = params.has('offerat') ? +params.get('offerat') : DEMO.offerAt;
     this._offerMin = params.has('offerat') ? Math.min(DEMO.offerMin, this._offerAt) : DEMO.offerMin;
     this.story = new Story(ctx, game, this);
+    this.ride = new Ride(ctx, game, this);      // v26: the Track 2 train that ends leg 2
   }
 
   // v22: "the run is over / a cut-scene owns the screen" — the lunch beat or the end of leg 2 (the old arc: arrival). What used to read `arrived`
@@ -128,6 +130,7 @@ export class Demo {
     this.t += dt;
     const b = ctx.player.body;
     this.story.update(dt);
+    if (!this.story.classic) this.ride.update(dt);
     // positioning samples: the phone's belief vs the truth (own fallback for phone.stats()). Never right after a
     // teleport (the phone needs a moment), and only in the phase the phone's own mode says we are in.
     this._sampleT -= dt; this._tpGuard -= dt;
@@ -415,16 +418,24 @@ export class Demo {
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }
     st.leg2Begin();
   }
-  // v22: leg 2 is over — 'gate' (tapped in at a Midosuji gate; v22-v24: a Nankai gate) or 'timeout' (the train clock reached zero). Aya answers, the end card follows
+  // v22: leg 2 is over — 'board' (v26: stepping aboard a Track 2 train; the result is latched here, before the doors close) or 'timeout' (the train clock
+  // reached zero). Aya answers; the end card follows: after the timeout on a timer, aboard when the ride calls _end()
   finish(how) {
     if (this.finished) return;
-    this.finished = true;
+    this.finished = true; this.how = how;
     const { ctx, game } = this, st = this.story, M = st.leg2Done(how);
     game.busy = true; game._syncFrozen(); game.hud?.prompt(null);
     try { if (ctx.phone && ctx.phone.isOpen) ctx.phone.close(true); } catch (e) { /* optional */ }
-    ctx.audio?.play?.(how === 'gate' ? 'notify' : 'train_depart');
-    setTimeout(() => { if (!this.ended) { try { this._end(); } catch (e) { console.error('[finish]', e); } } }, how === 'gate' ? 2600 : 3000);
+    ctx.audio?.play?.(how === 'board' ? 'notify' : 'train_depart');
+    if (how !== 'board') setTimeout(() => { if (!this.ended) { try { this._end(); } catch (e) { console.error('[finish]', e); } } }, 3000);
     return M;
+  }
+  // v26: a page killed after boarding comes back on the platform with the latched result: the end card, no second run at the scoring
+  resumeWon() {
+    this.finished = true; this.how = 'board';
+    this.game.busy = true; this.game._syncFrozen();
+    this.game.setQuest('train', 'done', QUESTS.train.made, true);
+    this.game.after(1.2, () => this._end());
   }
   _pickAya() {
     const { ctx } = this, b = this.biz;
@@ -612,8 +623,12 @@ export class Demo {
     });
   }
   _roam() {
-    const { ctx, game } = this;
     this.card && this.card.close();
+    if (this.ride.on) { this.ride.leave(() => this._roam2()); return; }      // v26: off the train first (under black, back on the platform)
+    this._roam2();
+  }
+  _roam2() {
+    const { ctx, game } = this;
     game._endCard = false; game._allowUnlock = false;
     game.busy = false; game.clearLook(); game._syncFrozen();
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }

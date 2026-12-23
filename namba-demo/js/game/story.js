@@ -373,7 +373,7 @@ export class Story {
       this.f.gateTapped = true; this.f.blockedT = null;
       // v25: leg 2 ends when the player taps IN at a Midosuji gate (v22-v24: a Nankai gate). A Nankai (or Sennichimae) tap is the wrong line: Aya says so once
       if (!this.classic && this.mission.leg === 2 && !this.demo.finished && e && !(e.dir < 0)) {
-        if (e.line === 'midosuji') this.demo.finish('gate');
+        if (e.line === 'midosuji') this._through();      // v26: a checkpoint, not the finish: the run ends aboard (js/game/ride.js)
         else if (e.line === 'nankai' || e.line === 'sennichimae') this._wrongLine(e.line);
       }
     });   // v6 critic: a tap ends the "tap first" hint (it sat beside "Open — walk through")
@@ -384,6 +384,33 @@ export class Story {
     ev.on('nav:arrived', (e) => { if (e && e.slotId && e.slotId === this.errand.slot) this.f.atCafe = true; });
     ev.on('demo:order', (e) => this._onOrder(e || {}));
     this._steps();
+  }
+  // v26: through the Midosuji gates (the first tap of leg 2; tapping out and in again changes nothing): the clock runs on, the Track 2 train is cued
+  // from this instant, and everything that said "the gates" now says Track 2
+  _through() {
+    if (this.gate) return;
+    const g = this.gate = { t: this.t, clock: this.demo.ride.now(), platT: null };
+    this.demo.ride.cue(0);
+    this.ctx.events.emit('story:gate', { t: +this.mission.train.seconds.toFixed(1) });
+    this._toPlatform();
+    this._stall.tBest = this.at; this._stallT = this.at;
+    this.aya.say({ text: AYA.mission.through, place: DEMO.platPlace }, { direct: true, newBeat: true, wait: 0.4, typing: 0.8, stale: () => this.demo.over });
+    return g;
+  }
+  _toPlatform() {
+    this.game.setQuest('train', 'active', QUESTS.train.detail2, true);
+    this._suggest(DEMO.platPlace);
+  }
+  _trainPlace() { return this.gate ? DEMO.platPlace : DEMO.gatesPlace; }
+  // v26: ride.js: a Track 2 train left without you (you were on the platform); a try at Track 1
+  missedTrain() {
+    const M = AYA.mission.missed, n = this._missed = (this._missed || 0) + 1; this._stall.tBest = this.at;
+    if (n <= M.length) this.aya.say(M[n - 1], { urgent: true, wait: 0.5, stale: () => this.demo.over });
+  }
+  refused() {
+    this._stall.tBest = this.at;
+    if (this._refusedSaid) return; this._refusedSaid = true;
+    this.aya.say({ text: AYA.mission.track1, place: DEMO.platPlace }, { direct: true, newBeat: true, wait: 0.2, typing: 0.6, stale: () => this.demo.over });
   }
   // v25: leg 2, a tap at the wrong line's gates: no finish, one text (ever), the ladder's window restarts and the Midosuji gates are suggested again
   _wrongLine(line) {
@@ -409,8 +436,8 @@ export class Story {
       E.state = 'done'; E.got = { slotId: e.slotId, name: e.name, item: e.item }; E.at = this.t; this.mission.coffee = true;
       this.game.setQuest('coffee', 'done', `${e.item} from ${E.name}, to go`, true);
       this._mine(AYA.mission.mine);
-      this._suggest(DEMO.gatesPlace);
-      this.aya.say({ text: AYA.mission.gotCoffee, place: DEMO.gatesPlace }, { wait: 2.0, stale: () => this.demo.over });      // v25: the thread's pinned card moves to the gates; no reply after the finish
+      this._suggest(this._trainPlace());
+      this.aya.say({ text: AYA.mission.gotCoffee, place: this._trainPlace() }, { wait: 2.0, stale: () => this.demo.over });      // v25: the thread's pinned card moves to the gates; no reply after the finish
       this.ctx.events.emit('story:errand', { state: 'done', t: +this.t.toFixed(1) });
       return;
     }
@@ -908,7 +935,7 @@ export class Story {
     const tg = this._target(), li = LEVEL_ORDER.indexOf(p.level), E = this.errand;
     // v25: leg 2 goes DOWN to the Midosuji gates (B1) and to the stand on 2F; the old arc's targets are as before
     const leg2 = !this.classic && this.mission.leg === 2;
-    const want = leg2 ? (tg === 'gates' ? LEVEL_ORDER[Math.max(0, li - 1)] : '2F') : tg === 'gates' ? (li < LEVEL_ORDER.indexOf('3F') ? LEVEL_ORDER[li + 1] : '3F') : tg === 'cafe' && E.biz ? (li > LEVEL_ORDER.indexOf(E.biz.level) ? LEVEL_ORDER[li - 1] : LEVEL_ORDER[li + 1]) : '2F';
+    const want = leg2 && this.gate ? 'B2' : leg2 ? (tg === 'gates' ? LEVEL_ORDER[Math.max(0, li - 1)] : '2F') : tg === 'gates' ? (li < LEVEL_ORDER.indexOf('3F') ? LEVEL_ORDER[li + 1] : '3F') : tg === 'cafe' && E.biz ? (li > LEVEL_ORDER.indexOf(E.biz.level) ? LEVEL_ORDER[li - 1] : LEVEL_ORDER[li + 1]) : '2F';
     const esc = ends(want);
     return { ok: true, lm, fg: fgBoard, distinct: fgBoard ? null : distinct, zone, id, esc: esc ? rel(esc.x, esc.z) : 'nearby', gate: gateNear ? rel(gateNear.x, gateNear.z) : 'ahead' };
   }
@@ -918,12 +945,12 @@ export class Story {
     const fill = (t) => t.replace('{lm}', sc.lm || 'the shops').replace('{esc}', sc.esc).replace('{gate}', sc.gate).replace('{cafe}', this.errand.name);
     if (sc.distinct === 'platform') return fill(S.platform);
     if (!sc.id) return AYA.spot.ramp;
-    return fill(this._entry(S, this._zoneFrom(sc.id, sc.zone, p.level)) || S.other);
+    return fill(this._entry(S, this.gate ? this._zoneKey() : this._zoneFrom(sc.id, sc.zone, p.level)) || S.other);
   }
   _spot(sc) {
     const S = AYA.spot, p = this.ctx.player.body, { id, zone } = sc;
     const leg = this._target(), lvl = p.level;
-    if (!this.classic && this.mission.leg === 2) return this._spotLeg2(leg === 'cafe' ? AYA.spotCafe : AYA.spotGates, sc);      // v25
+    if (!this.classic && this.mission.leg === 2) return this._spotLeg2(this.gate ? AYA.spotPlat : leg === 'cafe' ? AYA.spotCafe : AYA.spotGates, sc);      // v25
     const fill = (t) => t.replace('{lm}', sc.lm || 'the shops').replace('{esc}', sc.esc).replace('{gate}', sc.gate);
     if (sc.distinct === 'platform') return fill(S.platform);
     if (sc.distinct === 'canyon') return S.canyon;
@@ -945,13 +972,14 @@ export class Story {
   // restored: Aya re-sends the place you are heading for, and Lodestone is offered again (one tap, the real install).
   checkpoint() {
     const d = this.demo, P = this.ctx.player, b = P && P.body, ph = this.ctx.phone || {};
-    if (!d.began || (this.classic ? d.arrived : d.over) || this.game.ended || this.helloT == null || !b) return null;
-    if (b.ramp == null || b.ramp < 0) this._cpPos = { lv: b.level, x: +b.x.toFixed(2), z: +b.z.toFixed(2), yaw: +P.yaw.toFixed(3) };
+    const won = d.finished && d.how === 'board' && !d.ended;      // v26: aboard, the end card not up yet: the result is latched and survives a kill
+    if (!d.began || (!won && (this.classic ? d.arrived : d.over)) || this.game.ended || this.helloT == null || !b) return null;
+    if (!P.carry && (b.ramp == null || b.ramp < 0)) this._cpPos = { lv: b.level, x: +b.x.toFixed(2), z: +b.z.toFixed(2), yaw: +P.yaw.toFixed(3) };
     const pos = this._cpPos; if (!pos) return null;
     return Object.assign({}, pos, { t: Math.round(d.t), st: Math.round(this.t), meet: !!this._meetQueued, err: this.errand.state,
       got: this.errand.got ? this.errand.got.name || null : null, dest: this._destSlot(), lode: ph.upgradeStage || 'none',
       tut: !!this.tut.finished, gate: !!this.f.gateTapped, leg2: !!this._leg2,
-      ms: this.mission.leg ? { leg: this.mission.leg, e1: +this.mission.seats.seconds.toFixed(1), sm: this.mission.seats.made ? 1 : 0, e2: +this.mission.train.seconds.toFixed(1), h: this.mission.hints, c: this.mission.coffee ? 1 : 0, f: this._mf } : undefined });      // v22: the leg and both clocks survive a crash
+      ms: this.mission.leg ? { leg: this.mission.leg, e1: +this.mission.seats.seconds.toFixed(1), sm: this.mission.seats.made ? 1 : 0, e2: +this.mission.train.seconds.toFixed(1), h: this.mission.hints, c: this.mission.coffee ? 1 : 0, f: this._mf, g: this.gate ? +d.ride.since(this.gate.clock).toFixed(1) : undefined, gt: this.gate ? Math.round(this.gate.t) : undefined } : undefined });      // v22: the leg and both clocks survive a crash
   }
   resume(cp) {
     const { aya, game, demo } = this, E = this.errand, ph = this.ctx.phone;
@@ -970,10 +998,20 @@ export class Story {
     if (ms) {
       const m = this.mission, S = m.seats, T = m.train;
       m.leg = ms.leg || 1; S.seconds = ms.e1 || 0; S.made = !!ms.sm; S.left = Math.max(0, S.limit - S.seconds); T.seconds = ms.e2 || 0; T.left = Math.max(0, T.limit - T.seconds);
-      m.hints = ms.h || 0; m.coffee = !!ms.c; m.seconds = S.seconds + T.seconds; if (m.leg === 2) m.t1 = Math.round(S.seconds * 10);
+      m.hints = ms.h || 0; m.coffee = !!ms.c; m.seconds = S.seconds + T.seconds; if (m.leg >= 2) m.t1 = Math.round(S.seconds * 10);
       this._t1 = this.t - S.seconds; this._t2 = this.t - T.seconds;
       this._mf = Object.assign({}, ms.f); this._photoAsked = true;
-      if (m.leg === 2) { demo.arrived = true; demo.arriveT = demo.t; demo._seeded = true; game.setQuest('tempura', 'done', 'Lunch', true); game.setQuest('train', 'active', null, true); }
+      if (m.leg >= 2) { demo.arrived = true; demo.arriveT = demo.t; demo._seeded = true; game.setQuest('tempura', 'done', 'Lunch', true); game.setQuest('train', 'active', null, true); }
+      // v26: killed aboard, after the result was latched: straight to the end card, nothing is scored or reported twice
+      if (m.leg === 3) {
+        T.made = true; m.t2 = Math.round(T.seconds * 10); Object.assign(m, missionScore(m)); m.liveScore = m.score;
+        if (ms.c) E.got = { name: cp.got || E.name };
+        if (ms.c) E.state = 'done';
+        this.ctx.events.emit('story:resume', { t: this.t, lv: cp.lv, err: cp.err || 'none', lode: 'none', dest: null, won: true });
+        demo.resumeWon();
+        return;
+      }
+      if (ms.g != null) { this.gate = { t: ms.gt || 0, clock: demo.ride.now() - demo.ride.g(ms.g), platT: null }; demo.ride.cue(ms.g); this._toPlatform(); }
       this.ctx.events.emit('mission:start', m);
     }
     if (cp.meet) { this._meetQueued = true; this._meetDone = true; this._meetHow = 'resume'; aya.sent.push('meet'); game.setQuest('tempura', 'active', null, true); }
@@ -987,13 +1025,13 @@ export class Story {
       if (st === 'done') { E.got = { name: cp.got || E.name }; E.at = this.t; game.setQuest('coffee', 'done', `iced latte from ${cp.got || E.name}, to go`, true); }
     }
     if (this.classic && (cp.leg2 || st === 'done' || st === 'declined' || st === 'skipped')) this._leg2Start();
-    else if (!this.classic && this.mission.leg === 2 && st !== 'asked') this._suggest(DEMO.gatesPlace);      // v22: leg 2 without the coffee pending: the gates
+    else if (!this.classic && this.mission.leg === 2 && (st !== 'asked' || this.gate)) this._suggest(this._trainPlace());      // v22: leg 2 without the coffee pending: the gates
     // her first text: the place you are heading for, as a link card (the old thread is gone with the crash)
     if (cp.meet) {
-      const cafe = st === 'asked' && E.slot;
+      const cafe = st === 'asked' && E.slot && !this.gate;
       const leg2 = !this.classic && this.mission.leg === 2;      // v22: leg 2: the stand (if the coffee is still wanted) and the Midosuji gates
-      const text = leg2 ? (cafe ? AYA.resume.leg2cafe.replace('{cafe}', E.name) : AYA.resume.leg2) : cafe ? AYA.resume.cafe.replace('{cafe}', E.name) : AYA.resume.dk;
-      aya.say({ id: 'resume', text, place: cafe ? E.slot : leg2 ? DEMO.gatesPlace : DEMO.slot }, { wait: 2.5 });
+      const text = leg2 ? (cafe ? AYA.resume.leg2cafe.replace('{cafe}', E.name) : this.gate ? AYA.resume.plat : AYA.resume.leg2) : cafe ? AYA.resume.cafe.replace('{cafe}', E.name) : AYA.resume.dk;
+      aya.say({ id: 'resume', text, place: cafe ? E.slot : leg2 ? this._trainPlace() : DEMO.slot }, { wait: 2.5 });
     }
     // your destination comes back in Maps; Lodestone is offered again if it had been (installing it is one tap)
     if (cp.dest && ph && typeof ph.setDestination === 'function') game.after(0.6, () => { try { if (!this._destSlot()) ph.setDestination(cp.dest, { app: 'maps', via: 'resume' }); } catch (e) { console.warn('[story] resume dest', e); } });
@@ -1044,7 +1082,7 @@ export class Story {
   // ---- v22: the mission (mission.js): leg 1 LUNCH, leg 2 TRAIN ---------------------------------------------------
   // Clocks count story seconds (pause-aware: story.update only runs while the game is not paused, the same base as every beat).
   // leg 1 starts when Aya sends "meet me at Tempura Daikichi"; it stops at the door (demo.arrive → lunchDone); leg 2 starts when
-  // the lunch beat ends (leg2Begin) and stops at the Midosuji gate tap (demo.finish('gate')) or at zero (demo.finish('timeout')).
+  // the lunch beat ends (leg2Begin) and stops when the player steps aboard a Track 2 train (v26: demo.finish('board')) or at zero (demo.finish('timeout')).
   _missionStart() {
     const m = this.mission; if (m.leg) return;
     m.leg = 1; this._t1 = this.t;
@@ -1081,7 +1119,7 @@ export class Story {
     } else {
       const S = m.seats, T = m.train; T.seconds = this.t - this._t2; T.left = Math.max(0, T.limit - T.seconds); m.seconds = S.seconds + T.seconds;
       m.liveScore = START_PTS - m.t1 - Math.round(T.seconds * 10) + (S.made ? SEATS_PTS : 0) + (m.coffee ? COFFEE_PTS : 0);      // ticks 10 times a second; frozen while paused / in the lunch beat (the tick does not run)
-      if (T.left > 0 && T.left <= 120) this._fire('tw', { text: M.trainWarn, place: DEMO.gatesPlace });      // v25: the pinned card is the gates again
+      if (T.left > 0 && T.left <= 120) this._fire('tw', { text: M.trainWarn, place: this._trainPlace() });      // v25: the pinned card is the gates again (v26: or Track 2)
       if (T.left <= 0) { this._fire('tl', null, 'mission:train_lost'); d.finish('timeout'); }
     }
   }
@@ -1111,11 +1149,11 @@ export class Story {
     if (E.slot) {
       aya.say({ id: 'coffee', text: fill(M.coffee.text), place: E.slot, replies: M.coffee.replies }, { newBeat: true, lapse: DEMO.lapseS, valid: () => E.state === 'asked',
         run: () => {
-          E.state = 'asked'; this._coffeeQueued = true; this._suggest(E.slot);
+          E.state = 'asked'; this._coffeeQueued = true; if (!this.gate) this._suggest(E.slot);
           this.game.setQuest('coffee', 'active', null, true); this._orderStep();
         },
         onReply: (r) => {
-          if (r === 'no') { E.state = 'declined'; this.game.setQuest('coffee', 'hidden', null, true); this._suggest(DEMO.gatesPlace); aya.say({ text: M.coffeeNo, place: DEMO.gatesPlace }, { wait: 0.6 }); }      // v25: place = the pinned card moves to the gates
+          if (r === 'no') { E.state = 'declined'; this.game.setQuest('coffee', 'hidden', null, true); this._suggest(this._trainPlace()); aya.say({ text: M.coffeeNo, place: this._trainPlace() }, { wait: 0.6 }); }      // v25: place = the pinned card moves to the gates
           else { this._coffeeYes = true; aya.say(M.coffeeYes, { wait: 0.6 }); }      // v23: only an explicit yes sends the ladder to the café
         } });
     } else this._suggest(DEMO.gatesPlace);
@@ -1124,7 +1162,7 @@ export class Story {
   leg2Done(how) {
     const m = this.mission, S = m.seats, T = m.train, M = AYA.mission;
     T.seconds = how === 'timeout' ? T.limit : Math.max(0, this.t - this._t2); T.left = Math.max(0, T.limit - T.seconds);
-    T.made = how === 'gate' && T.seconds <= T.limit; m.seconds = S.seconds + T.seconds; m.leg = 3;
+    T.made = how === 'board' && T.seconds <= T.limit; m.seconds = S.seconds + T.seconds; m.leg = 3;
     m.t2 = Math.round(T.seconds * 10);
     Object.assign(m, missionScore(m)); m.liveScore = m.score;
     this.game.setQuest('train', T.made ? 'done' : 'failed', T.made ? QUESTS.train.made : QUESTS.train.lost, true);
@@ -1169,6 +1207,7 @@ export class Story {
   // with more than 150 s of train clock left; in every other case (unanswered, declined, bought, late) the gates. (Bonus rules are untouched.)
   _ltarget() {
     if (this.classic || this.mission.leg < 2) return 'dk';
+    if (this.gate) return 'plat';      // v26
     return this.errand.state === 'asked' && this._coffeeYes && this.mission.train.left > 150 ? 'cafe' : 'gates';
   }
   // v25: the zone a player is in, as the step / spot tables key it. Leg 2 crosses CITY by floor and ends in the B1 passages, so the old 'city' / 'walk' split
@@ -1190,7 +1229,9 @@ export class Story {
   _zoneKey() {
     const P = this.ctx.player, sp = P && P.space, b = P && P.body;
     if (!sp || !sp.id || !b) return this._zoneLast;      // on a ramp or between spaces: the last place you were in
-    return (this._zoneLast = this._zoneFrom(sp.id, sp.zone, b.level));
+    let k = this._zoneFrom(sp.id, sp.zone, b.level);
+    if (k === 'mid' && this.gate) k = b.level === 'B2' ? (b.x < -116.5 ? 'plat1' : 'plat2') : this.game.paidArea === 'midosuji' ? 'midPaid' : 'mid';      // v26
+    return (this._zoneLast = k);
   }
   // a table entry for a zone key: its own, else its AYA.zoneAlias parent's, and so on
   _entry(T, k) { for (let i = 0; i < 5 && k; i++) { if (T[k]) return T[k]; k = AYA.zoneAlias[k]; } return null; }
@@ -1213,7 +1254,7 @@ export class Story {
   }
   _stepBubbles(step, lead, tail) { return this._bubbles([lead.replace('{at}', step.at), step.go.replace('{cafe}', this.errand.name)].concat(tail ? [tail] : [])); }
   _sayAll(list, o) { list.forEach((t, i) => this.aya.say(t, Object.assign({}, o, { wait: i ? 0.9 : (o && o.wait != null ? o.wait : 0.6), typing: i ? 1.2 : (o && o.typing != null ? o.typing : 1.6) }))); }
-  _slotFor(key) { return key === 'dk' ? DEMO.slot : key === 'cafe' ? this.errand.slot : DEMO.gatesPlace; }
+  _slotFor(key) { return key === 'dk' ? DEMO.slot : key === 'cafe' ? this.errand.slot : key === 'plat' ? DEMO.platPlace : DEMO.gatesPlace; }
   // the nav field of a target (cached; dk is the demo's own)
   _fieldFor(key) {
     const F = this._fields; if (key in F) return F[key];
@@ -1221,6 +1262,7 @@ export class Story {
     try {
       if (key === 'dk') f = this.demo._field || null;
       else if (key === 'cafe') f = nav && b && b.door ? nav.fieldToPoint('demo:cafe', b.level, b.door.ox, b.door.oz) : null;
+      else if (key === 'plat') f = nav ? nav.fieldToPoint('story:plat', DEMO.platAt[0], DEMO.platAt[1], DEMO.platAt[2]) : null;      // v26
       else f = nav ? nav.fieldToPoint('story:gates', DEMO.gatesAt[0], DEMO.gatesAt[1], DEMO.gatesAt[2]) : null;
     } catch (e) { console.warn('[story] field', key, e); }
     if (f) F[key] = f;
@@ -1244,14 +1286,14 @@ export class Story {
     this._lk += dt; if (this._lk < 1) return; this._lk = 0;
     const { aya, demo: d } = this, m = this.mission, S = this._stall, t = this.at;      // v24: ACTIVE seconds (R6)
     const key = this._ltarget();
-    if (key !== S.key) { S.key = key; S.best = Infinity; S.tBest = t; S.n = 0; }
+    if (key !== S.key) { S.key = key; S.best = Infinity; S.tBest = t; S.n = key === 'plat' ? 1 : 0; }      // (v26: past the gates there is nothing to photograph: the outright step is the first rung)
     this._zoneKey();
     // nothing runs before "meet me" went out, in a cut-scene / pause / the lunch beat / after the run (the window is held, not spent)
     if (!m.leg || m.leg > 2 || !aya.wasSent('meet') || !this._ladderOpen() || !this._free() || d.over) { S.tBest = t; return; }
     const rem = this._remTo(key); if (rem == null) return;
     if (rem < S.best - DEMO.stallStepM) { S.best = rem; S.tBest = t; return; }
     if (t - S.tBest < DEMO.stallS || t - this._stallT < DEMO.stallS) return;
-    if (rem < DEMO.stallNearM || this._atCafe()) return;
+    if ((rem < DEMO.stallNearM && key !== 'plat') || this._atCafe()) return;      // v26: standing on the platform is not there yet
     if (aya.busy() || aya.t - aya.lastSentT < 10 || aya.t - aya.lastReplyT < 10 || this._offering) return;      // (she spoke, or you answered her, in the last 10 s)
     // v24 (R3 / R8): a question of hers is on its way, or its pills are still protected: wait. A question that has been open past its guard does NOT stop the
     // ladder (it used to, and a player who ignored the photo offer got nothing more): the next step goes out and the pills stay

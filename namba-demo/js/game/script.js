@@ -8,7 +8,7 @@ export const QUESTS = {
   tempura: { text: 'Meet Aya at Tempura Daikichi', textJa: '天ぷら大吉でアヤと合流', detail: 'Namba Parks, 6F. She\'s already in the queue.' },
   coffee: { text: 'Iced coffees for the ride', textJa: '電車用のアイスコーヒー', detail: 'Optional. The coffee stand in the Parks canyon, 2F.' },
   // v25: leg 2 ends at the Midosuji subway line (red, B1 gates), not at the Nankai gates. made / lost = the quest's closing notes (story.js leg2Done)
-  train: { text: 'Catch the Midosuji line', textJa: '御堂筋線に乗る', detail: 'Tap in at the red line gates, B1, before it leaves.', made: 'You made the Midosuji line.', lost: 'The Shinkansen left without you.' },
+  train: { text: 'Catch the Midosuji line', textJa: '御堂筋線に乗る', detail: 'Track 2, Midosuji line for Umeda / Shin-Osaka, B2. Tap in at the red gates, B1.', detail2: 'Track 2, Midosuji line for Umeda / Shin-Osaka, B2. Step in when the doors open.', made: 'You made the Midosuji line.', lost: 'The Shinkansen left without you.' },
 };
 
 // The demo's destination and pacing knobs.
@@ -51,6 +51,10 @@ export const DEMO = {
   // v25 final QA: a walker on rails measured 467.5 s with coffee (22 % to spare), too thin for a first-time player who reads signs, and a missed train scores 0. 600 -> 720: a player 1.5x slower than
   // the rails walker still makes it with coffee; the clock still costs 10 points a second, so pace matters for the board. The score service accepts legs up to 720 s (tools/scores/api/_lib.js TRAIN_T).
   seatsS: 480, trainS: 720,
+  platPlace: 't:tp_m_plat2', platAt: ['B2', -111.5, -130], track: 'm_track2', trackWrong: 'm_track1',      // v26: leg 2 ends aboard a Track 2 train (js/game/ride.js); once tapped in, the phone's destination and the ladder point at the platform
+  // v26: at the gate tap the Track 2 services are laid out from that instant: doors open 28 s after it, stay open 21 s, then every 79 s. holdM / holdOutM: before
+  // the tap no Track 2 train runs while the player is this near the Midosuji concourse (nothing of it can be seen or heard from there when it starts)
+  cue: { open: 28, dwell: 21, headway: 79, n: 14, swap: { nakatsu: 'shinosaka' } }, holdM: 60, holdOutM: 90,
   gatesPlace: 't:tp_m_sgate',      // v25: leg 2's finish in the phone's list: Midosuji Line, South Gate (a transit place in Maps). v22-v24: 't:tp_nk_gate'
   helpGap: 60, photoGap: 15,         // v22: Aya's "want me to look?" at most once per helpGap s; the 📸 button's cooldown
   // v23: the stall ladder (story.js _ladderTick). Progress = the smallest nav distance to the CURRENT target seen so far (route metres,
@@ -211,6 +215,14 @@ export const AYA = {
       street: { at: 'out on the street', go: ['the red M sign, stairs down to B1, Midosuji line 🚇', 'find the stairs down, the red M station sign 🚇'] },
       other: { at: 'somewhere in the complex', go: ['down to B1, follow the red M signs, Midosuji line 🚇', 'B1! the red M signs, the Midosuji line 🚇'] },
     },
+    // v26: tapped in, not aboard yet. midPaid = the concourse inside the gates · plat2 / plat1 = the island platform, on the Track 2 / the Track 1 side
+    plat: {
+      midPaid: { at: 'inside the gates', go: ['escalator down to B2, then Track 2 🚇', 'down one more floor, B2, Track 2, for Shin-Osaka 🚇'] },
+      plat2: { at: 'on Track 2', go: ['right spot!! doors open, you step in, that\'s it 🚇', 'wait at a door and just walk in when it opens 🚇'] },
+      plat1: { at: 'on the Track 1 side', go: ['turn around, the other side of the platform is Track 2 🚇', 'Track 1 is Tennoji. Track 2 is behind you 🚇'] },
+      mid: { at: 'outside the gates again', go: ['tap back in at the red gates, then down to Track 2 🚇', 'red gates, in, escalator down, Track 2 🚇'] },
+      other: { at: 'out of the station', go: ['back to the red M gates on B1, then down to Track 2 🚇', 'B1, the red M gates, then B2, Track 2 🚇'] },
+    },
   },
   // v25: a zone key with no steps / spot entry of its own reads as its parent (the dk table and the old arc only know the v22 keys)
   gateLm: { midosuji: 'the Midosuji gates' },      // v25: a gate in a photo: how she names it ({lm}); any other gate is 'the <name>'
@@ -262,12 +274,16 @@ export const AYA = {
       replies: [{ id: 'yes', text: 'On it ☕' }, { id: 'no', text: 'Straight to the train 🚇' }] },
     coffeeYes: 'yesss. don\'t get lost 😌',
     coffeeNo: 'smart. see you at the red line',
-    gates: 'meet me at the Midosuji gates, B1. tap in and we\'re golden 🚇',
+    gates: 'Midosuji line, Track 2. red gates on B1, tap in, then down to B2 🚇',
+    through: 'you\'re through!! down to B2, Track 2, for Shin-Osaka. GO 🚇',      // v26: the first tap at a Midosuji gate
+    track1: 'other side!! Track 2 😭',      // v26: she says it once, whatever you try at Track 1
+    missed: ['ahh that was ours 😭 next one\'s coming, stay on Track 2', 'another one gone 😬 the next one, just walk in', 'ok THIS one. doors open, you walk in 🚇'],      // v26: a Track 2 train left while you stood on the platform
+    aboard: 'We made it! Shin-Osaka, then the Shinkansen.',      // v26: said in the car, as it pulls out
     mine: 'got the coffees ☕ heading to the red line',
     gotCoffee: 'you legend ☕☕ now MOVE',
-    trainWarn: '2 min left. the red line, RUN 🏃',
-    made: 'MADE IT 😭🎉 the train\'s pulling in, get down here',
-    madeCoffee: 'MADE IT 😭🎉 and you brought coffee!! best friend ever. get down here',
+    trainWarn: '2 min left. red line, Track 2, RUN 🏃',
+    made: 'WE MADE IT 😭🎉 Shinkansen, here we come',
+    madeCoffee: 'WE MADE IT 😭🎉 and you brought coffee!! best friend ever',
     trainLost: 'the Shinkansen left 😑 …I waited. you owe me SO much tempura',
     // v25: a Nankai gate tap in leg 2 does not end the run; she says this once
     wrongLine: 'wrong line 😂 we want the red one, Midosuji, down on B1',
@@ -305,6 +321,13 @@ export const AYA = {
     parks: 'that\'s Namba Parks, by {lm}! wrong way, down to 2F, over the bridge, then B1 🚇',
     other: 'hmm is that by {lm}? 😅 head for Namba CITY, down to B1, follow the red M signs',
   },
+  // v26: tapped in: the photo answers point at Track 2
+  spotPlat: {
+    midPaid: 'you\'re inside the gates!! escalator down to B2, then Track 2 🚇',
+    plat2: 'that\'s Track 2, that\'s the one!! walk in when the doors open 🚇',
+    plat1: 'that\'s the Track 1 side! turn around, Track 2 is across the platform 🚇',
+    other: 'hmm you left the station? 😅 back to the red M gates, B1, then down to Track 2',
+  },
   // v22: Aya's offer to look at a photo (replaces the Lodestone offer); chips = the existing photo chip + "I'm good"
   help: {
     lost: 'you\'re lost aren\'t you 😂 send me a pic of a sign or a shop 📸',      // v23: was "...I\'ll tell you where you are" (4 lines: clipped in the thread)
@@ -314,7 +337,7 @@ export const AYA = {
   },
   snap: '📸 Send Aya a pic',
   // v15: the first text after a crash resume (the phone "restarted": its message history is gone, so she re-sends the place)
-  resume: { leg2: 'ugh my messages glitched 😅 meet me at the Midosuji gates, B1!!', leg2cafe: 'ugh my messages glitched 😅 iced coffees from {cafe} if you can make it, then the Midosuji gates, B1', dk: 'ugh my messages glitched 😅 anyway, still here: Daikichi, Parks 6F 🍤', cafe: 'ugh my messages glitched 😅 still want that latte from {cafe} pls 🥺' },
+  resume: { plat: 'ugh my messages glitched 😅 you\'re through the gates: B2, Track 2!!', leg2: 'ugh my messages glitched 😅 Midosuji line: red gates on B1, then Track 2!!', leg2cafe: 'ugh my messages glitched 😅 iced coffees from {cafe} if you can make it, then the Midosuji line, Track 2', dk: 'ugh my messages glitched 😅 anyway, still here: Daikichi, Parks 6F 🍤', cafe: 'ugh my messages glitched 😅 still want that latte from {cafe} pls 🥺' },
 };
 // v4: what the player asks for at the errand café (overrides the café's own drink)
 export const ERRAND_DRINK = { say: 'iced latte', label: 'iced latte', ja: 'アイスラテ', price: 520, icon: '🥤', who: 'Barista', line: 'One iced latte, please. To go!' };
@@ -394,7 +417,7 @@ export const ARRIVAL = {
 
 export const ENDCARD = {
   kicker: 'Tempura Daikichi · Namba Parks 6F · 天ぷら 大吉',
-  kickerMission: 'Tempura Daikichi → Midosuji Line · 天ぷら 大吉 → 御堂筋線',      // v25: the race card (the run now ends at the Midosuji gates)
+  kickerMission: 'Tempura Daikichi → Midosuji Line · 天ぷら 大吉 → 御堂筋線',      // v25: the race card (v26: the run ends aboard a Midosuji train)
   line: 'Indoor spaces shouldn\'t run on guesswork.',
   note: 'Built by Zack Niv — a love letter to Namba and to getting lost in Japan.',
   contact: '',                       // none yet: the end card hides the line when this is empty

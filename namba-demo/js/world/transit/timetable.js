@@ -253,6 +253,25 @@ export class Timetable {
     for (let i = lo; i < list.length && list[i].approachStart <= t; i++) res.push(list[i]);
     return res;
   }
+  // v26: the story's cue on a platform-door track: from `t0` on, services in a fixed pattern (the first one's doors open `open` real seconds
+  // after t0, stay open `dwell` s, then one every `headway` s, n of them); the generated day carries on behind them. Destinations and
+  // LED slots are the ones the replaced services had, so the boards read like any other hour
+  cue(trackId, t0, { open = 28, dwell = 21, headway = 79, n = 14, swap = null } = {}) {
+    const t = this.tracks.find(x => x.id === trackId), old = this.byTrack[trackId]; if (!t || !old) return null;
+    const D = LINES[t.line].door, src = old.filter(s => s.dep > t0), made = [];
+    for (let i = 0; i < n && src.length; i++) {
+      const o = src[i % src.length], arr = t0 + this.g(open - D.openDelay + i * headway);
+      const like = swap && swap[o.dest] ? old.find(x => x.dest === swap[o.dest]) || o : o;
+      const s = this._svc(t, { type: like.type, dest: like.dest, formation: like.formation, arr, dep: arr + this.g(D.openDelay + dwell + D.closeLead) });
+      s.slot = like.slot; s.id = `${trackId}@c${Math.round(arr * 60)}`;
+      made.push(s);
+    }
+    const last = made[made.length - 1]; if (!last) return null;
+    const list = old.filter(s => s.goneAt < t0).concat(made, old.filter(s => s.approachStart > last.goneAt + this.g(6)));
+    for (let i = 0; i < list.length; i++) list[i].next = list[i + 1] || null;
+    this.byTrack[trackId] = list;
+    return made[0];
+  }
   // next n services whose departure is after t
   upcoming(trackId, t, n = 3) {
     const list = this.byTrack[trackId]; if (!list) return [];
