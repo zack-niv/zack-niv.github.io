@@ -10,9 +10,10 @@
 // =============================================================================
 import * as THREE from 'three';
 import { CELL } from '../world.js?v=a764b33';
-import { LEVELS } from '../layout.js?v=a764b33';
+import { LEVELS, rampFlat } from '../layout.js?v=a764b33';
 import { rng } from '../../core/rng.js?v=a764b33';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
+import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
 import { STAND, CANYON } from '../directory.js?v=a764b33';
 import { envFor } from '../shops.js?v=a764b33';
 
@@ -313,8 +314,62 @@ export function buildCanyon(ctx, parks) {
       }
     }
   }
+  // v26: the opening for the garden stairs is wider than the stairs; beside them you saw through the slot to the city
+  // below the garden. Fill it: the wall face carries on to the stairs' edge and turns along them.
+  for (let i = 0; i < N - 1; i++) {
+    const a = gOpen[i] === 'ramp', b = gOpen[i + 1] === 'ramp';
+    if (a === b) continue;
+    const f = a ? F[i + 1] : F[i], inn = a ? -1 : 1;             // f: the jamb (last closed sample), inn: index step into the opening
+    let k = a ? i : i + 1, x0 = Infinity, z0 = Infinity, z1 = -Infinity, stairs = null;
+    while (k > 0 && k < N && gOpen[k] === 'ramp') k += inn;
+    const g0 = f, g1 = F[Math.max(0, Math.min(N - 1, k))];       // the two jambs bound the stairs' cells in z
+    for (let cz = 0; cz < g.h; cz++) for (let cx = 0; cx < g.w; cx++) {
+      if (g.type[cz * g.w + cx] !== CELL.RAMP) continue;
+      const X = g.x0 + cx, Z = g.z0 + cz;
+      if (Math.abs(X - f.x) > 9 || Z + 1 < Math.min(g0.z, g1.z) - 1 || Z > Math.max(g0.z, g1.z) + 1) continue;
+      stairs = L.ramps[g.ramp[cz * g.w + cx]];
+      x0 = Math.min(x0, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z + 1);
+    }
+    if (!Number.isFinite(x0)) continue;
+    const north = f.z < g1.z, ze = north ? z0 - 0.01 : z1 + 0.01, gap = north ? ze - f.z : f.z - ze;
+    if (gap < 0.05 || gap > 2.5) continue;
+    const dir = Math.sign(-f.nx) || 1, xe = f.x + dir * 9;       // away from the canyon, as deep as the jamb (9 m)
+    const face = (P, n, uv, col) => {                            // wind the quad towards n
+      const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[3][0] - P[0][0], P[3][1] - P[0][1], P[3][2] - P[0][2]];
+      const c = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+      if (c >= 0) acc.quad(P[0], P[1], P[2], P[3], n, uv, col); else acc.quad(P[1], P[0], P[3], P[2], n, [uv[1], uv[0], uv[3], uv[2]], col);
+    };
+    for (const b of bands) {
+      if (b.y0 >= f.H - 0.01) break;
+      const y1 = Math.min(b.y1, f.H), o = bandOff(b, f), x = f.x + f.nx * o, zj = f.z + f.nz * o;
+      const s0 = f.s / 4, s1 = (f.s + gap) / 4, d1 = (f.s + gap + 9) / 4;
+      face([[x, b.y0, zj], [x, b.y0, ze], [x, y1, ze], [x, y1, zj]], [-dir, 0, 0], [[s0, b.y0 / 4], [s1, b.y0 / 4], [s1, y1 / 4], [s0, y1 / 4]], mulc(b.col, 0.95));
+      // along the stairs: only the first 0.3 m rises over the terrace deck behind (12.0), the rest stays under it
+      const deck = f.H - 0.62, deep = (y, xx) => (y > deck + 0.01 ? x + dir * 0.3 : xx);
+      for (const [ya, yb] of y1 > deck && b.y0 < deck ? [[b.y0, deck], [deck, y1]] : [[b.y0, y1]]) {
+        const xx = deep(yb, xe);
+        face([[x, ya, ze], [xx, ya, ze], [xx, yb, ze], [x, yb, ze]], [0, 0, north ? 1 : -1], [[s1, ya / 4], [d1, ya / 4], [d1, yb / 4], [s1, yb / 4]], mulc(b.col, 0.85));
+      }
+    }
+    // the stairs start in front of the wall (x0) between one-sided side walls: from outside you looked through them, under
+    // the treads, at the city ground. Close that up to the line of the treads only, so the stairs stay in view from the canyon.
+    if (dir > 0 && x0 < f.x) {
+      const flat = rampFlat(stairs), len = stairs.rect[2] - stairs.rect[0], rise = 6 / (len - 2 * flat), top = (x) => GROUND + 0.25 + Math.max(0, x - x0 - flat) * rise;
+      const xs = [x0, x0 + flat, f.x].filter((x, q) => q !== 1 || x < f.x);
+      const col = mulc(PALETTE.brown, 0.85);
+      for (let q = 0; q < xs.length - 1; q++) {
+        const xa = xs[q], xb = xs[q + 1], n = [0, 0, north ? -1 : 1];
+        face([[xa, GROUND, ze], [xb, GROUND, ze], [xb, top(xb), ze], [xa, top(xa), ze]], n, [[xa / 4, GROUND / 4], [xb / 4, GROUND / 4], [xb / 4, top(xb) / 4], [xa / 4, top(xa) / 4]], col);
+      }
+    }
+    const cap = (xa, xb, za, zb, y) => face([[xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], PALETTE.cream);
+    cap(f.x, f.x + dir * 0.3, f.z, ze, f.H - ZF);
+    parks.stairFill = (parks.stairFill || []).concat([{ x: f.x, z: f.z, ze, gap, H: f.H }]);
+  }
   const mesh = acc.mesh(materials.get('parks_strata'), { name: 'parks:canyon' });
   parks.root.add(mesh);
+
+  floorApron(ctx, parks, g, regionSet);
 
   // ---- collision along the face --------------------------------------------
   let boxes = 0;
@@ -339,6 +394,37 @@ export function buildCanyon(ctx, parks) {
   try { bridgeUndersides(ctx, parks, F, ups); } catch (e) { console.warn('[canyon] bridge undersides', e); }
   parks.canyon.update = nameShopfronts(ctx, parks, F, shops, stand);
   return parks.canyon;
+}
+
+// ---------------------------------------------------------------------------
+// v26: the canyon floor is laid per walkable 1 m cell, but the openings in the wall reach up to 2.6 m behind that grid
+// (the hall corner at x 20..23, z 214..224, and slivers along the curved walls and beside the garden stairs). There was
+// no floor there: you looked 6 m down onto the grey city ground, or at the sky. Pave the solid cells next to the canyon,
+// same material and world UVs as the floor itself so the joint does not show. Collision is unchanged.
+const APRON = 3;   // cells behind the walkable edge (the deepest opening is 2.6 m)
+function floorApron(ctx, parks, g, regionSet) {
+  const near = (cx, cz) => {
+    for (let dz = -APRON; dz <= APRON; dz++) for (let dx = -APRON; dx <= APRON; dx++) {
+      const x = cx + dx, z = cz + dz;
+      if (x < 0 || z < 0 || x >= g.w || z >= g.h) continue;
+      const j = z * g.w + x;
+      if (g.type[j] === CELL.WALK && regionSet.has(g.space[j])) return true;
+    }
+    return false;
+  };
+  const gb = new GeoBatch();
+  for (let cz = 0; cz < g.h; cz++) {
+    let c0 = -1;
+    for (let cx = 0; cx <= g.w; cx++) {
+      const i = cz * g.w + cx, t = cx < g.w ? g.type[i] : -1;
+      // under stairs that climb from here too: their treads stop 12 cm short of the side walls
+      const on = (t === CELL.SOLID || (t === CELL.RAMP && ctx.world.layout.ramps[g.ramp[i]].lower === '2F')) && near(cx, cz);
+      if (on && c0 < 0) c0 = cx;
+      // 4 mm low: never in the plane of a threshold strip or sill that ends on the wall line
+      if (!on && c0 >= 0) { gb.rectH('floor_paving_warm', g.x0 + c0, g.z0 + cz, g.x0 + cx, g.z0 + cz + 1, GROUND - 0.004, true); c0 = -1; }
+    }
+  }
+  for (const m of gb.build(ctx.materials, { name: 'parks:apron' })) parks.root.add(m);
 }
 
 // ---------------------------------------------------------------------------
@@ -375,6 +461,7 @@ function shopInteriorTexture(ctx) {
   });
 }
 
+const FASCIA_O = -0.12;   // v26: depth of the shops' fascia / pier plane behind the wall face (m)
 function buildShopfronts(ctx, parks, F, shops) {
   const M = ctx.materials;
   if (!M.factories.has('parks_shop_interior')) M.define('parks_shop_interior', () => new THREE.MeshBasicMaterial({ map: shopInteriorTexture(ctx), color: new THREE.Color(1.15, 1.1, 1.05) }));
@@ -392,14 +479,25 @@ function buildShopfronts(ctx, parks, F, shops) {
       inter.quadAuto(V(b, -0.6, 6.0), V(a, -0.6, 6.0), V(a, -0.6, 9.7), V(b, -0.6, 9.7), [[u1, 0], [u0, 0], [u0, 1], [u1, 1]]);
       glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
       frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
-      frame.quadAuto(V(a, 0, 9.7), V(b, 0, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
+      // v26: the ceiling starts at the fascia (it used to run out to the wall face and cut a dark line across the name plaque)
+      frame.quadAuto(V(a, FASCIA_O, 9.7), V(b, FASCIA_O, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
       // transom / sign band
-      frame.quadAuto(V(b, -0.12, 9.2), V(a, -0.12, 9.2), V(a, -0.12, 9.7), V(b, -0.12, 9.7), null, lin(0x34302b));
+      // v26: up to the soffit. The strata opening is GROUND_TOP (10.2) high but the shop stopped at 9.7: sky and city showed over it
+      frame.quadAuto(V(b, FASCIA_O, 9.2), V(a, FASCIA_O, 9.2), V(a, FASCIA_O, GROUND_TOP + ZF), V(b, FASCIA_O, GROUND_TOP + ZF), null, lin(0x34302b));
       if ((i - sh.i0) % 3 === 0) {
         // mullion
         const m = V(a, -0.14, 0);
         frame.geometry(BOX, new THREE.Matrix4().makeTranslation(m[0], 7.6, m[2]).multiply(new THREE.Matrix4().makeScale(0.07, 3.2, 0.07)), lin(0x3c3a36));
       }
+    }
+    // v26: the opening is one sample (0.5 m) wider than the glazing on both sides (segOpen): close those slots with solid piers
+    for (const [i, side] of [[sh.i0 - 1, 1], [sh.i1, 0]]) {
+      const a = F[i], b = F[i + 1], e = side ? b : a;     // e: the edge against the glazing
+      frame.quadAuto(V(b, FASCIA_O, GROUND), V(a, FASCIA_O, GROUND), V(a, FASCIA_O, GROUND_TOP + ZF), V(b, FASCIA_O, GROUND_TOP + ZF), null, lin(0x4a443c));
+      frame.quadAuto(V(a, FASCIA_O, 6.01), V(b, FASCIA_O, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
+      // reveal: the pier's side seen through the glass
+      const p = V(e, -0.6, GROUND), q = V(e, FASCIA_O, GROUND), up = (v) => [v[0], 9.7, v[2]];
+      if (side) frame.quadAuto(p, q, up(q), up(p), null, lin(0x6a6256)); else frame.quadAuto(q, p, up(p), up(q), null, lin(0x6a6256));
     }
     // jamb mullion at the end
     const e = V(fb, -0.14, 0);

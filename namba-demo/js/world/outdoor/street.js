@@ -14,7 +14,7 @@ import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
 import { Frontages, prepareStorefrontTextures, updateStorefronts } from './storefront.js?v=a764b33';
 import { buildTraffic } from './traffic.js?v=a764b33';
 import { Vegetation } from './vegetation.js?v=a764b33';
-import { FACADE_U, facadeMat, FKIND } from './facade.js?v=a764b33';
+import { FACADE_U, facadeMat, FKIND, dayFill } from './facade.js?v=a764b33';
 
 // ---- layout constants ---------------------------------------------------------
 export const SEN = { z0: -252, z1: -206 };           // Sennichimae-dori carriageway incl. bays
@@ -277,14 +277,18 @@ export async function buildStreets(ctx, ex) {
   F.run({ ax: MIDO.x1 + 0.3, az: -258.3, bx: FAR, bz: -258.3, nx: 0, nz: 1, seed: 11, fMin: 5, fMax: 9, tall: true });
   F.run({ ax: MIDO.x0 - 0.3, az: -258.3, bx: -FAR, bz: -258.3, nx: 0, nz: 1, seed: 12, fMin: 5, fMax: 9, tall: true });
   // south side: annex block beside Takashimaya, then the long run east
-  F.run({ ax: -40, az: -200.3, bx: 190, bz: -200.3, nx: 0, nz: -1, seed: 21, fMin: 4, fMax: 8, depth: 14 });
-  F.run({ ax: 212, az: -200.3, bx: FAR, bz: -200.3, nx: 0, nz: -1, seed: 22, fMin: 4, fMax: 8 });
+  // v26: this and the plaza run below start on their common corner (-40.3, -200.3); each stopped 0.3 m short = an open slit up the building
+  F.run({ ax: -40.3, az: -200.3, bx: 190, bz: -200.3, nx: 0, nz: -1, seed: 21, fMin: 4, fMax: 8, depth: 14 });
+  F.run({ ax: 210.3, az: -200.3, bx: FAR, bz: -200.3, nx: 0, nz: -1, seed: 22, fMin: 4, fMax: 8 });
   F.run({ ax: MIDO.x0 - 0.3, az: -199.7, bx: -FAR, bz: -199.7, nx: 0, nz: -1, seed: 23, fMin: 4, fMax: 8 });
   // plaza east block (west face of the annex into Namba Plaza) and the alcove at exit 24
-  F.run({ ax: -40.3, az: -200, bx: -40.3, bz: -184.5, nx: -1, nz: 0, seed: 31, fMin: 4, fMax: 6, wMin: 5, wMax: 8, depth: 12 });
-  F.run({ ax: 189.7, az: -200, bx: 189.7, bz: -186, nx: 1, nz: 0, seed: 32, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10 });
-  F.run({ ax: 210.3, az: -186, bx: 210.3, bz: -200, nx: -1, nz: 0, seed: 33, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10 });
-  F.run({ ax: 190, az: -185.7, bx: 210, bz: -185.7, nx: 0, nz: 1, seed: 34, fMin: 5, fMax: 7, wMin: 8, wMax: 20, depth: 10 });
+  F.run({ ax: -40.3, az: -200.3, bx: -40.3, bz: -184.5, nx: -1, nz: 0, seed: 31, fMin: 4, fMax: 6, wMin: 5, wMax: 8, depth: 12 });
+  // v26: the alcove's back wall faced AWAY from the alcove (nz +1), so it was culled: the bare city ground plane and the skyline
+  // showed through and only its canopy strip floated in the air. It faces the plaza now, and the three runs (and the run east of
+  // the alcove, which started 1.7 m late) meet at the corners.
+  F.run({ ax: 189.7, az: -200.3, bx: 189.7, bz: -185.7, nx: 1, nz: 0, seed: 32, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10 });
+  F.run({ ax: 210.3, az: -185.7, bx: 210.3, bz: -200.3, nx: -1, nz: 0, seed: 33, fMin: 5, fMax: 6, wMin: 7, wMax: 14, depth: 10 });
+  F.run({ ax: 189.7, az: -185.7, bx: 210.3, bz: -185.7, nx: 0, nz: -1, seed: 34, fMin: 5, fMax: 7, wMin: 8, wMax: 20, depth: 10 });
   // Midosuji west wall (the uniform ~31 m cornice line) and its east side south of the complex gap
   F.run({ ax: -158.3, az: -FAR, bx: -158.3, bz: -258.3 - 0.0, nx: 1, nz: 0, seed: 41, fMin: 8, fMax: 9, wMin: 14, wMax: 28, tall: true });
   F.run({ ax: -158.3, az: -199.7, bx: -158.3, bz: FAR, nx: 1, nz: 0, seed: 42, fMin: 8, fMax: 9, wMin: 14, wMax: 28, tall: true });
@@ -453,7 +457,7 @@ export async function buildStreets(ctx, ex) {
     update(dt) {
       traffic.update(dt);
       veg.update(dt, ctx.camera.getWorldPosition(_cam), false);
-      updateStorefronts(ctx, ex.daylight.night);
+      updateStorefronts(ctx, ex.daylight.night, dayFill(ex));
       const S = ex._signalLamps;
       const st = traffic.signal.A + traffic.signal.B;
       if (S && S.last !== st) {
