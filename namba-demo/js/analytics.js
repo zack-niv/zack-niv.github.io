@@ -142,7 +142,7 @@ export function setupAnalytics(ctx) {
   const started = () => { reach('start'); send('namba_start', { quality: quality(), ...bootProps() }); perfAt(45, 'play'); paWatch(); };
   if (ctx.started) started(); else E.on('game:start', started);
   // v11.1: the previous run died on screen (iOS memory kill / context loss) and this boot is the recovery
-  try { const r = ctx.recovered; if (r && r.reason !== 'param' && !r.reported) { r.reported = true; (window.posthog || {}).register && window.posthog.register({ safe: r.safe || 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe || 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
+  try { const r = ctx.recovered; if (r && r.reason !== 'param' && !r.reported) { r.reported = true; (window.posthog || {}).register && window.posthog.register({ safe: r.safe != null ? r.safe : 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe != null ? r.safe : 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
   // v12.1: the last run's tab went hidden and never came back (a background discard, or a kill announced as hidden)
   try { const h = ctx.lastRunHidden; if (h && !h.reported) { h.reported = true; send('namba_run_hidden', { last_stage: h.lastStage || null, ago_s: h.ago != null ? h.ago : null, ...memProps(h) }, true); } } catch (e) { /* optional */ }
   // v14: JS errors (core/resilience.js), the ones before this module loaded first; at most 15 per page

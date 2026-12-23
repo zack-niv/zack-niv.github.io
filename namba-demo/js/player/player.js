@@ -214,6 +214,7 @@ export class Player {
     }
 
     // ---- velocity spring ---------------------------------------------------------
+    if (!Number.isFinite(this.vel.x + this.vel.y + this.acc.x + this.acc.y)) { this.vel.set(0, 0); this.acc.set(0, 0); }      // v26: a NaN never clears by itself
     const tl = Math.hypot(tvx, tvz), vl = this.vel.length();
     const P = shuffle ? MOVE.shuffle : tl < 1e-4 || tl < vl - 0.05 ? MOVE.brake : jog ? MOVE.accelJog : MOVE.accel;
     const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
