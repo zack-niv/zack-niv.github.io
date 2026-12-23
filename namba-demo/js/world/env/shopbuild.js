@@ -7,7 +7,7 @@
 // and merchandise inside goes to a per-shop batch (S.inner) that the Shops
 // system hides beyond ~45 m.
 // =============================================================================
-import { rgb, mix, WHITE, protoUV } from './kit.js?v=a764b33';
+import { rgb, mix, WHITE, protoUV, FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=a764b33';
 import * as D from './draw.js?v=a764b33';
 import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=a764b33';
 import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=a764b33';
@@ -41,6 +41,13 @@ export function regions(env) {
     // v25: one-off boards drawn by the caller (key must be unique), on the print atlas
     custom(key, w, h, draw) { return print.add(key, w, h, draw); },
     blade(b, st, glyph) { return sign.add(`blade|${b.en}|${st.bg}|${glyph}`, 88, 132, (g, w, h) => D.drawBlade(g, w, h, b, st, glyph)); },
+    // v26 R7: the whole name down the blade (Latin letters lie on their side, Japanese stands), for the shops without a trade word; never two letters cut from it
+    bladeName(b, st) { return sign.add(`bladeN|${b.en}|${st.bg}`, 60, 144, (g, w, h) => bladeRows(g, w, h, st, st.primary === 'en' ? [[b.en.toUpperCase(), 1]] : [[b.ja, 1, true]])); },
+    bladeBig(b, st, rows) { return (st.print ? print : sign).add(`bladeB|${b.en}|${st.bg}`, 240, 176, (g, w, h) => {
+      bladeRows(g, w, h, st, []);
+      const rh = h * 0.88 / rows.length;
+      rows.forEach((r, i) => D.fitText(g, r, w / 2, h * 0.06 + rh * (i + 0.52), w * 0.9, rh * 0.92, 800, /[A-Z]/.test(r) ? FONT_EN : st.serif ? FONT_SERIF : FONT_JA));
+    }); },
     noren(text, sub, bg, fg) { return print.add(`noren|${text}|${sub}|${bg}`, 320, 144, (g, w, h) => D.drawNoren(g, w, h, text, sub, bg, fg)); },
     lantern(text, bg) { return sign.add(`lantern|${text}|${bg}`, 160, 128, (g, w, h) => D.drawLantern(g, w, h, text, bg)); },
     chalk(title, items, seed) { return print.add(`chalk|${title}|${items.length}|${seed % 3}`, 252, 350, (g, w, h) => D.drawChalkMenu(g, w, h, title, items, seed)); },
@@ -68,6 +75,22 @@ export function regions(env) {
 // ----------------------------------------------------------------------------
 // helpers
 // ----------------------------------------------------------------------------
+// rows side by side across a blade, each running down its height: [text, share of the width, upright]
+function bladeRows(g, w, h, st, rows) {
+  g.fillStyle = st.bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = st.accent; g.lineWidth = Math.max(2, w * 0.03); g.strokeRect(w * 0.02, w * 0.02, w * 0.96, h - w * 0.04);
+  g.fillStyle = st.fg;
+  const sum = rows.reduce((a, r) => a + r[1], 0), W = w * 0.9;
+  let x = w * 0.05;
+  for (const [text, share, up] of rows) {
+    const cw = W * share / sum;
+    if (up) D.vText(g, text, x + cw / 2, h * 0.05, h * 0.95, cw * 0.9, 900, st.serif ? FONT_SERIF : FONT_JA);
+    else { g.save(); g.translate(x + cw / 2, h / 2); g.rotate(Math.PI / 2); D.fitText(g, text, 0, 0, h * 0.9, cw * 0.95, 800, FONT_EN); g.restore(); }
+    x += cw;
+  }
+}
+// the two shops with a large blade of their own: the name in both scripts, to be known from along the walk and not only from in front of the door
+const BIG_BLADE = { tempura_great: ['天ぷら 大吉', 'TEMPURA', 'DAIKICHI'], canyon_coffee: ['STRATA', 'COFFEE'] };
 const FLOORS = {
   wood: ['env_wood', [0.85, 0.66, 0.48]], tile: ['env_tile', [0.8, 0.8, 0.78]], dark: ['env_tile', [0.32, 0.3, 0.29]],
   gloss: ['env_gloss', [0.74, 0.72, 0.7]], carpet: ['env_matte', [0.42, 0.12, 0.1]], carpetgrey: ['env_matte', [0.45, 0.46, 0.48]], concrete: ['env_matte', [0.55, 0.55, 0.53]],
@@ -263,16 +286,19 @@ function front(S, c) {
   }
   S.light(W / 2, dt + 0.3, -0.4, mix(K(st.bg), [1, 0.95, 0.85], 0.6), 1.6, 5.5, 'sign');
   // blade sign (projecting), visible down the corridor
-  const glyph = c.blade || (st.primary === 'en' ? S.b.en.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() : S.b.ja.slice(0, 2));
+  const big = BIG_BLADE[S.b.key];
   if (S.outCeil >= 2.9 && W >= 4) {
-    const br = R.blade(S.b, st, glyph);
+    const br = big ? R.bladeBig(S.b, st, big) : c.blade ? R.blade(S.b, st, c.blade) : R.bladeName(S.b, st);
     const ba = S.r() < 0.5 ? Math.min(0.4, pil * 0.4 + 0.2) : W - Math.min(0.4, pil * 0.4 + 0.2);
-    const by1 = Math.min(S.outCeil - 0.08, dt + 0.45), by0 = by1 - 0.66;
-    const d0 = -0.82, d1 = -0.16;
-    P.box('env_matte', ba - 0.045, ba + 0.045, by0, by1, d0, d1, mix(bg, [0, 0, 0], 0.3));
-    P.ta(br, d0 + 0.02, d1 - 0.02, by0 + 0.02, by1 - 0.02, ba + 0.046, 1);
-    P.ta(br, d0 + 0.02, d1 - 0.02, by0 + 0.02, by1 - 0.02, ba - 0.046, -1);
-    P.box('env_metal', ba - 0.015, ba + 0.015, by1 - 0.06, by1 - 0.03, d1, 0, [0.5, 0.5, 0.5]);
+    // v26: height x width of the blade: trade word 0.66 x 0.66, a name 0.9 x 0.4, the two large ones up to 1.05 x 1.4 (lower edge above 2.1 m), one at each end of the front: people come from both sides
+    const by1 = Math.min(S.outCeil - 0.08, dt + (big ? 0.95 : 0.45)), by0 = Math.max(2.1, by1 - (big ? 1.05 : c.blade ? 0.66 : 0.9));
+    const d1 = -0.16, d0 = d1 - (big ? 1.4 : c.blade ? 0.66 : 0.4);
+    for (const b0 of big ? [ba, W - ba] : [ba]) {
+      P.box('env_matte', b0 - 0.045, b0 + 0.045, by0, by1, d0, d1, mix(bg, [0, 0, 0], 0.3));
+      P.ta(br, d0 + 0.02, d1 - 0.02, by0 + 0.02, by1 - 0.02, b0 + 0.046, 1);
+      P.ta(br, d0 + 0.02, d1 - 0.02, by0 + 0.02, by1 - 0.02, b0 - 0.046, -1);
+      P.box('env_metal', b0 - 0.015, b0 + 0.015, by1 - 0.06, by1 - 0.03, d1, 0, [0.5, 0.5, 0.5]);
+    }
   }
   // frontage type
   if (c.front === 'glass') glassFront(S, c);

@@ -209,12 +209,13 @@ function minsUntil(s, t) { return Math.max(0, Math.ceil(s.dep - t)); }
 function drawMetroSection(g, x, y, w, h, r, page, blink, t, compact) {
   const line = LINES.midosuji.id === r.info.line ? LINES.midosuji : LINES[r.info.line];
   // header: track number + direction
-  const hh = h * (compact ? 0.3 : 0.26);
+  const hh = h * (compact ? 0.52 : 0.26);     // v26: the platform board's direction is what people look up for: half the board (it was 0.3), in two rows
   g.fillStyle = line.color; g.fillRect(x, y, w, hh);
   g.fillStyle = '#fff'; g.beginPath(); g.arc(x + hh * 0.55, y + hh * 0.5, hh * 0.38, 0, Math.PI * 2); g.fill();
   g.fillStyle = line.color; g.font = `900 ${hh * 0.55}px ${EN}`; g.textAlign = 'center'; g.fillText(String(r.info.no), x + hh * 0.55, y + hh * 0.7); g.textAlign = 'left';
-  g.fillStyle = '#fff'; g.font = `800 ${hh * 0.5}px ${page === 0 ? JP : EN}`;
-  fitText(g, page === 0 ? r.info.dirJa : r.info.dirEn, x + hh * 1.1, y + hh * 0.68, w - hh * 1.3);
+  g.fillStyle = '#fff'; g.font = `800 ${hh * (compact ? 0.48 : 0.5)}px ${page === 0 ? JP : EN}`;
+  if (compact) (page === 0 ? r.info.dirJa.split('・') : r.info.dirEn.replace(/^for /, '').split(' / ')).forEach((q, i) => fitText(g, q, x + hh * 1.1, y + hh * (0.43 + i * 0.47), w - hh * 1.15));
+  else fitText(g, page === 0 ? r.info.dirJa : r.info.dirEn, x + hh * 1.1, y + hh * 0.68, w - hh * 1.3);
   const st = r.st;
   const approaching = st && (st.state === 'approach' || st.state === 'arriving');
   const rows = r.list.slice(0, 2);

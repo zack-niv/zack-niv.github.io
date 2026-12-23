@@ -446,7 +446,8 @@ export class TouchUI {
     if (ph && ph.wrap && ph.pose !== 'down') {
       const b = ph.device ? ph.device.getBoundingClientRect() : null;
       if (b && b.width > 0) {
-        if (ph.isOpen) right = Math.max(0, innerWidth - b.left + 10);
+        const dr = ph.isOpen && ph.duo ? ph._duo('hudRight') : null;      // v26: Duo's own number, one step per fold change
+        if (ph.isOpen) right = dr != null ? dr : Math.max(0, innerWidth - b.left + 10);
         else if (ph._sp && ph._sp.a.x > 0.005 && this._b != null) bottom = Math.max(this._b, Math.round(innerHeight - b.top + 4));   // v13 critic: hold the cluster while an alert pops the card; v23: but only ever upwards, so it rises with the card instead of leaving the Run button on top of its 'tap reply' pill
         else bottom = Math.max(0, innerHeight - b.top + 4);
       }

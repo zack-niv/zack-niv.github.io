@@ -269,55 +269,46 @@ export class FloorGuides {
     for (const q of rowsBelow) { oneLine(q, y, ROW); y += ROW; }
     this._legend(g, W, H, bld);
   }
-  // fit ALL tenants of the floor into the area [x, y, w, h]: groups flow into 1-3 columns, each tenant one line (JA + EN beside it)
-  // or two (JA over EN); the largest JA size that fits every name wins. Returns { cols, mode, em, rows } for the report.
+  // fit ALL tenants of the floor into the area [x, y, w, h]: groups flow into 1-3 columns. v26 F11: the English name sets the size (it is what a visitor
+  // reads from 2 m, 6 cm or more): the Japanese stands small over it, or, on a floor with 40 names, beside it where there is room; a long name is condensed
+  // (down to 0.7) before the type gets smaller. Returns { cols, mode, em (English, logical px) } for the report.
   _tenants(g, groups, [ax, ay, aw, ah]) {
-    const { JA, EN, measW } = this.K;
-    const items = []; // flat list: header / tenant
+    const { JA, EN, measW } = this.K, items = [], GAP = 7;
     for (const gr of groups) { items.push({ h: true, ja: gr.ja, en: gr.en }); for (const t of gr.items) items.push(t); }
-    const count = items.filter(i => !i.h).length;
-    const GAP = 8;
     const attempt = (cols, mode, em) => {
-      const cw = (aw - GAP * (cols - 1)) / cols, enEm = em * (mode === 'one' ? 0.78 : 0.7);
-      const rowH = mode === 'one' ? em * 1.3 : em * 1.3 + enEm * 1.12, hdrH = em * 1.05;
-      // widths
+      const cw = (aw - GAP * (cols - 1)) / cols, two = mode === 'two', rowH = two ? em * 1.95 : em * 1.24, hdrH = em * 1.05;
+      g.font = EN(em, 700);
+      for (const it of items) if (!it.h && measW(g, it.en) * 0.7 > cw - 4) return null;
+      const colsOut = [[]]; let used = 0, c = 0;      // a header never ends a column
       for (const it of items) {
-        if (it.h) continue;
-        g.font = JA(em, 700); const jw = measW(g, it.ja); g.font = EN(enEm, 600); const ew = measW(g, it.en);
-        if (mode === 'one' ? jw + em * 0.5 + ew > cw - 3 : Math.max(jw, ew) > cw - 3) return null;
-      }
-      // flow into columns (a header never ends a column)
-      const colsOut = [[]]; let used = 0, c = 0;
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i], hgt = it.h ? hdrH : rowH, need = hgt + (it.h ? rowH : 0);
-        if (used + need > ah + 0.01 && used > 0) { c++; if (c >= cols) return null; colsOut.push([]); used = 0; }
+        const hgt = it.h ? hdrH : rowH;
+        if (used + hgt + (it.h ? rowH : 0) > ah + 0.01 && used > 0) { if (++c >= cols) return null; colsOut.push([]); used = 0; }
         colsOut[c].push([it, used, hgt]); used += hgt;
       }
-      return { cols, mode, em, enEm, cw, colsOut };
+      return { cols, mode, em, cw, colsOut };
     };
     let best = null;
-    for (const mode of ['one', 'two']) for (let cols = 1; cols <= 3; cols++) {
-      for (let em = 30; em >= 7; em -= 0.25) { const a = attempt(cols, mode, em); if (a) { if (!best || a.em > best.em + 0.01 || (Math.abs(a.em - best.em) <= 0.01 && a.cols < best.cols)) best = a; break; } }
+    for (const [mode, lo] of [['two', 14], ['one', 6]]) {
+      for (let em = 22; em >= lo && !best; em -= 1) for (let cols = 1; cols <= 3 && !best; cols++) best = attempt(cols, mode, em);
+      if (best) break;
     }
-    if (!best) { const a = attempt(3, 'one', 7); best = a || attempt(3, 'one', 5); }
-    const out = { count, em: best.em, cols: best.cols, mode: best.mode };
-    g.textBaseline = 'middle';
+    if (!best) return null;
+    const { em, cw } = best;
+    // one line of text, condensed to `mw` when it is longer; returns its drawn width
+    const put = (text, font, x, y, mw) => { g.font = font; const w = measW(g, text), k = Math.min(1, mw / w); g.save(); g.translate(x, y); g.scale(k, 1); g.fillText(text, 0, 0); g.restore(); return w * k; };
+    g.textBaseline = 'middle'; g.textAlign = 'left';
     best.colsOut.forEach((col, ci) => {
-      const x0 = ax + ci * (best.cw + GAP);
+      const x0 = ax + ci * (cw + GAP), x = x0 + 2;
       for (const [it, y0, hgt] of col) {
         const y = ay + y0;
-        if (it.h) {
-          g.fillStyle = '#e8e2cc'; g.fillRect(x0, y, best.cw, hgt - 1);
-          g.fillStyle = '#6b4a00'; g.textAlign = 'left'; g.font = JA(best.em * 0.8, 900); g.fillText(it.ja, x0 + 3, y + hgt * 0.5);
-          const jw = measW(g, it.ja); g.font = EN(best.em * 0.66, 700); g.fillText(it.en, x0 + 3 + jw + 6, y + hgt * 0.52);
-        } else {
-          g.textAlign = 'left'; g.fillStyle = '#16191d'; g.font = JA(best.em, 700);
-          if (best.mode === 'one') { g.fillText(it.ja, x0 + 3, y + hgt * 0.52); const jw = measW(g, it.ja); g.fillStyle = '#4b5058'; g.font = EN(best.enEm, 600); g.fillText(it.en, x0 + 3 + jw + best.em * 0.5, y + hgt * 0.54); }
-          else { g.fillText(it.ja, x0 + 3, y + best.em * 0.7); g.fillStyle = '#4b5058'; g.font = EN(best.enEm, 600); g.fillText(it.en, x0 + 3, y + best.em * 1.3 + best.enEm * 0.5); }
-        }
+        if (it.h) { g.fillStyle = '#e8e2cc'; g.fillRect(x0, y, cw, hgt - 1); g.fillStyle = '#6b4a00'; const w = put(it.en, EN(em * 0.78, 800), x, y + hgt * 0.5, cw - 4); if (cw - w > em * 5) put(it.ja, JA(em * 0.7, 900), x + w + 6, y + hgt * 0.5, cw - w - 10); continue; }
+        g.fillStyle = '#16191d';
+        if (best.mode === 'two') { put(it.ja, JA(em * 0.72, 700), x, y + em * 0.5, cw - 4); put(it.en, EN(em, 700), x, y + em * 1.36, cw - 4); continue; }
+        const w = put(it.en, EN(em, 700), x, y + hgt * 0.52, cw - 4), room = cw - 4 - w - 5;
+        if (it.ja !== it.en) { g.font = JA(em * 0.68, 700); if (measW(g, it.ja) * 0.8 <= room) { g.fillStyle = '#4b5058'; put(it.ja, JA(em * 0.68, 700), x + w + 5, y + hgt * 0.52, room); } }
       }
     });
-    return out;
+    return { count: items.filter(q => !q.h).length, em, cols: best.cols, mode: best.mode };
   }
   _legend(g, W, H, bld) {
     const { JA, EN, picto } = this.K, y = H - 44;

@@ -5,7 +5,13 @@
 //   facadeMat(ctx, kind)  kind: 'office' | 'grid' | 'curtain' | 'apartment' | 'stone'
 import * as THREE from 'three';
 
-export const FACADE_U = { uNight: { value: 0 }, uSkyCol: { value: new THREE.Color(0.6, 0.7, 0.85) } };
+export const FACADE_U = { uNight: { value: 0 }, uSkyCol: { value: new THREE.Color(0.6, 0.7, 0.85) },
+  // v26: daytime fill on faces turned away from the sun. The light field's ground bounce only knows the sky, not the sunlit road and the
+  // sunlit fronts across it, so the shaded side of a street came out about 1:11 against its own pavement and read as night at noon.
+  uFill: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } };
+export const DAY_FILL = 0.85;   // extra radiance per unit albedo on a shaded wall at midday
+// 0 night .. 1 midday (sun strength times its height: how brightly the road is lit)
+export function dayFill(ex) { return ex.sun.baseIntensity * Math.min(1, Math.max(0, ex.sun.direction.y) * 1.6); }
 
 export const FKIND = { office: 0, grid: 1, curtain: 2, apartment: 3, stone: 4, shop: 5 };
 // A MeshAcc whose faces use facade kind `kind` (aKind vertex attribute: ONE shader program for every kind)
@@ -17,13 +23,13 @@ export function facadeMat(ctx /*, kind (ignored: kind is per-vertex) */) {
   if (!M.factories.has(name)) M.define(name, () => {
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.0, vertexColors: true });
     m.userData.nbReflect = 0;
-    m.customProgramCacheKey = () => 'out_facade_v2';
+    m.customProgramCacheKey = () => 'out_facade_v3';
     m.onBeforeCompile = (s) => {
-      s.uniforms.uNight = FACADE_U.uNight; s.uniforms.uSkyCol = FACADE_U.uSkyCol;
+      s.uniforms.uNight = FACADE_U.uNight; s.uniforms.uSkyCol = FACADE_U.uSkyCol; s.uniforms.uFill = FACADE_U.uFill; s.uniforms.uSunDir = FACADE_U.uSunDir;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;\nvarying float vFK;\nvarying vec2 vFUv;\nvarying vec3 vFN;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvFUv = uv;\nvFK = aKind;\nvFN = normalize(mat3(modelMatrix) * objectNormal);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uNight; uniform vec3 uSkyCol; varying vec2 vFUv; varying vec3 vFN; varying float vFK;
+        uniform float uNight, uFill; uniform vec3 uSkyCol, uSunDir; varying vec2 vFUv; varying vec3 vFN; varying float vFK;
         float fh(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           // kind table: cell (w,h), window x0, y0, y1, glassiness, lit probability, ribbon, balcony
@@ -51,6 +57,9 @@ export function facadeMat(ctx /*, kind (ignored: kind is per-vertex) */) {
           roughnessFactor = mix(roughnessFactor, 0.12, wmask);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { vec3 lc = mix(vec3(1.0, 0.78, 0.5), vec3(0.85, 0.92, 1.0), step(0.6, fh(fid + 9.0)));
+            // (the stone kind stays out: Takashimaya's columns are a plain material and would end up darker than its wall)
+            float shade = (1.0 - smoothstep(0.0, 0.35, dot(vFN, uSunDir))) * (1.0 - step(0.5, vFN.y)) * (fk == 4.0 ? 0.0 : 1.0);
+            totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(0.15, 0.17, 0.19) + 0.4 * diffuseColor.rgb, wmask) * uFill * shade;
             totalEmissiveRadiance += lc * fLit * uNight * (1.2 + 1.5 * fh(fid + 2.0)); }`);
     };
     return m;

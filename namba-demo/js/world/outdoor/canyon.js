@@ -10,11 +10,12 @@
 // =============================================================================
 import * as THREE from 'three';
 import { CELL } from '../world.js?v=a764b33';
-import { LEVELS } from '../layout.js?v=a764b33';
+import { LEVELS, rampFlat } from '../layout.js?v=a764b33';
 import { rng } from '../../core/rng.js?v=a764b33';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
-import { STAND, CANYON } from '../directory.js?v=a764b33';
-import { envFor } from '../shops.js?v=a764b33';
+import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
+import { STAND } from '../directory.js?v=a764b33';
+import { buildCanyonShops } from './canyonshops.js?v=a764b33';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
@@ -313,8 +314,68 @@ export function buildCanyon(ctx, parks) {
       }
     }
   }
+  // v26: the opening for the garden stairs is wider than the stairs; beside them you saw through the slot to the city
+  // below the garden. Fill it: the wall face carries on to the stairs' edge and turns along them.
+  for (let i = 0; i < N - 1; i++) {
+    const a = gOpen[i] === 'ramp', b = gOpen[i + 1] === 'ramp';
+    if (a === b) continue;
+    const f = a ? F[i + 1] : F[i], inn = a ? -1 : 1;             // f: the jamb (last closed sample), inn: index step into the opening
+    let k = a ? i : i + 1, x0 = Infinity, z0 = Infinity, z1 = -Infinity, stairs = null;
+    while (k > 0 && k < N && gOpen[k] === 'ramp') k += inn;
+    const g0 = f, g1 = F[Math.max(0, Math.min(N - 1, k))];       // the two jambs bound the stairs' cells in z
+    for (let cz = 0; cz < g.h; cz++) for (let cx = 0; cx < g.w; cx++) {
+      if (g.type[cz * g.w + cx] !== CELL.RAMP) continue;
+      const X = g.x0 + cx, Z = g.z0 + cz;
+      if (Math.abs(X - f.x) > 9 || Z + 1 < Math.min(g0.z, g1.z) - 1 || Z > Math.max(g0.z, g1.z) + 1) continue;
+      stairs = L.ramps[g.ramp[cz * g.w + cx]];
+      x0 = Math.min(x0, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z + 1);
+    }
+    if (!Number.isFinite(x0)) continue;
+    const north = f.z < g1.z, ze = north ? z0 - 0.01 : z1 + 0.01, gap = north ? ze - f.z : f.z - ze;
+    if (gap < 0.05 || gap > 2.5) continue;
+    const dir = Math.sign(-f.nx) || 1, xe = f.x + dir * 9;       // away from the canyon, as deep as the jamb (9 m)
+    const face = (P, n, uv, col) => {                            // wind the quad towards n
+      const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[3][0] - P[0][0], P[3][1] - P[0][1], P[3][2] - P[0][2]];
+      const c = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+      if (c >= 0) acc.quad(P[0], P[1], P[2], P[3], n, uv, col); else acc.quad(P[1], P[0], P[3], P[2], n, [uv[1], uv[0], uv[3], uv[2]], col);
+    };
+    for (const b of bands) {
+      if (b.y0 >= f.H - 0.01) break;
+      const y1 = Math.min(b.y1, f.H), o = bandOff(b, f), x = f.x + f.nx * o, zj = f.z + f.nz * o;
+      const s0 = f.s / 4, s1 = (f.s + gap) / 4, d1 = (f.s + gap + 9) / 4;
+      face([[x, b.y0, zj], [x, b.y0, ze], [x, y1, ze], [x, y1, zj]], [-dir, 0, 0], [[s0, b.y0 / 4], [s1, b.y0 / 4], [s1, y1 / 4], [s0, y1 / 4]], mulc(b.col, 0.95));
+      // along the stairs: only the first 0.3 m rises over the terrace deck behind (12.0), the rest stays under it
+      const deck = f.H - 0.62, deep = (y, xx) => (y > deck + 0.01 ? x + dir * 0.3 : xx);
+      for (const [ya, yb] of y1 > deck && b.y0 < deck ? [[b.y0, deck], [deck, y1]] : [[b.y0, y1]]) {
+        const xx = deep(yb, xe);
+        face([[x, ya, ze], [xx, ya, ze], [xx, yb, ze], [x, yb, ze]], [0, 0, north ? 1 : -1], [[s1, ya / 4], [d1, ya / 4], [d1, yb / 4], [s1, yb / 4]], mulc(b.col, 0.85));
+      }
+    }
+    // the stairs start in front of the wall (x0) between one-sided side walls: from outside you looked through them, under
+    // the treads, at the city ground. Close that up to the line of the treads only, so the stairs stay in view from the canyon.
+    if (dir > 0 && x0 < f.x) {
+      const flat = rampFlat(stairs), len = stairs.rect[2] - stairs.rect[0], rise = 6 / (len - 2 * flat), top = (x) => GROUND + 0.25 + Math.max(0, x - x0 - flat) * rise;
+      const xs = [x0, x0 + flat, f.x].filter((x, q) => q !== 1 || x < f.x);
+      const col = mulc(PALETTE.brown, 0.85);
+      for (let q = 0; q < xs.length - 1; q++) {
+        const xa = xs[q], xb = xs[q + 1], n = [0, 0, north ? -1 : 1];
+        face([[xa, GROUND, ze], [xb, GROUND, ze], [xb, top(xb), ze], [xa, top(xa), ze]], n, [[xa / 4, GROUND / 4], [xb / 4, GROUND / 4], [xb / 4, top(xb) / 4], [xa / 4, top(xa) / 4]], col);
+      }
+    }
+    // v26: the treads stop 0.12 m short of the side wall (seen edge-on you looked down that slit): a sloping strip under them
+    {
+      const len = stairs.rect[2] - stairs.rect[0], fl = rampFlat(stairs), yL = (q) => GROUND - 0.06 + 6 * Math.min(1, Math.max(0, (q - fl) / (len - 2 * fl)));
+      const zb = ze + (north ? 0.16 : -0.16), qs = [0, fl, len - fl, len];
+      for (let q = 0; dir > 0 && q < 3; q++) face([[x0 + qs[q], yL(qs[q]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), zb], [x0 + qs[q], yL(qs[q]), zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(PALETTE.brown, 0.7));
+    }
+    const cap = (xa, xb, za, zb, y) => face([[xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], PALETTE.cream);
+    cap(f.x, f.x + dir * 0.3, f.z, ze, f.H - ZF);
+    parks.stairFill = (parks.stairFill || []).concat([{ x: f.x, z: f.z, ze, gap, H: f.H }]);
+  }
   const mesh = acc.mesh(materials.get('parks_strata'), { name: 'parks:canyon' });
   parks.root.add(mesh);
+
+  floorApron(ctx, parks, g, regionSet);
 
   // ---- collision along the face --------------------------------------------
   let boxes = 0;
@@ -333,85 +394,45 @@ export function buildCanyon(ctx, parks) {
   }
 
   // ---- shopfronts --------------------------------------------------------------
-  buildShopfronts(ctx, parks, F, shops);
+  const shopLetters = buildCanyonShops(ctx, parks, F, shops, stand);   // v26: canyonshops.js
 
   parks.canyon = { F, bands, shops, ups, boxes, gOpen, shopAt, stand };
   try { bridgeUndersides(ctx, parks, F, ups); } catch (e) { console.warn('[canyon] bridge undersides', e); }
-  parks.canyon.update = nameShopfronts(ctx, parks, F, shops, stand);
+  parks.canyon.update = shopLetters;
   return parks.canyon;
 }
 
 // ---------------------------------------------------------------------------
-// Glazed shopfronts recessed into the strata at canyon level.
-function shopInteriorTexture(ctx) {
-  return ctx.materials.texture('parks_shopint', () => {
-    const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d');
-    const R = rng(808);
-    for (let k = 0; k < 4; k++) {
-      const x0 = k * 256;
-      const warm = [[244, 226, 200], [236, 232, 224], [250, 220, 180], [228, 236, 240]][k];
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, `rgb(${warm.map(v => v * 0.95 | 0)})`); grd.addColorStop(0.75, `rgb(${warm.map(v => v * 0.7 | 0)})`); grd.addColorStop(1, `rgb(${warm.map(v => v * 0.45 | 0)})`);
-      g.fillStyle = grd; g.fillRect(x0, 0, 256, H);
-      // ceiling lights
-      for (let j = 0; j < 5; j++) { g.fillStyle = 'rgba(255,250,235,0.95)'; g.fillRect(x0 + 18 + j * 48, 8, 26, 5); }
-      // shelves / racks / tables with products
-      for (let j = 0; j < 7; j++) {
-        const x = x0 + 10 + j * 35 + R.range(-4, 4), y = R.range(70, 120), w = R.range(18, 30), h = H - y - 30;
-        if (k === 2 && j % 2) { g.fillStyle = 'rgba(80,60,40,0.85)'; g.fillRect(x, H - 70, w + 10, 6); g.fillRect(x + 4, H - 64, 3, 40); continue; } // cafe tables
-        g.fillStyle = 'rgba(70,58,48,0.75)'; g.fillRect(x, y, 2, h);
-        for (let r = 0; r < 4; r++) {
-          const yy = y + r * h / 4;
-          g.fillStyle = 'rgba(90,80,70,0.8)'; g.fillRect(x, yy, w, 2);
-          for (let q = 0; q < 5; q++) { g.fillStyle = `hsl(${R.range(0, 360)},${R.range(20, 60)}%,${R.range(35, 75)}%)`; g.fillRect(x + 2 + q * w / 5, yy - R.range(8, 18), w / 5 - 2, R.range(8, 16)); }
-        }
-      }
-      // floor
-      g.fillStyle = 'rgba(60,45,35,0.5)'; g.fillRect(x0, H - 24, 256, 24);
+// v26: the canyon floor is laid per walkable 1 m cell, but the openings in the wall reach up to 2.6 m behind that grid
+// (the hall corner at x 20..23, z 214..224, and slivers along the curved walls and beside the garden stairs). There was
+// no floor there: you looked 6 m down onto the grey city ground, or at the sky. Pave the solid cells next to the canyon,
+// same material and world UVs as the floor itself so the joint does not show. Collision is unchanged.
+const APRON = 3;   // cells behind the walkable edge (the deepest opening is 2.6 m)
+function floorApron(ctx, parks, g, regionSet) {
+  const near = (cx, cz) => {
+    for (let dz = -APRON; dz <= APRON; dz++) for (let dx = -APRON; dx <= APRON; dx++) {
+      const x = cx + dx, z = cz + dz;
+      if (x < 0 || z < 0 || x >= g.w || z >= g.h) continue;
+      const j = z * g.w + x;
+      if (g.type[j] === CELL.WALK && regionSet.has(g.space[j])) return true;
     }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  });
+    return false;
+  };
+  const gb = new GeoBatch();
+  for (let cz = 0; cz < g.h; cz++) {
+    let c0 = -1;
+    for (let cx = 0; cx <= g.w; cx++) {
+      const i = cz * g.w + cx, t = cx < g.w ? g.type[i] : -1;
+      // under stairs that climb from here too: their treads stop 12 cm short of the side walls
+      const on = (t === CELL.SOLID || (t === CELL.RAMP && ctx.world.layout.ramps[g.ramp[i]].lower === '2F')) && near(cx, cz);
+      if (on && c0 < 0) c0 = cx;
+      // 4 mm low: never in the plane of a threshold strip or sill that ends on the wall line
+      if (!on && c0 >= 0) { gb.rectH('floor_paving_warm', g.x0 + c0, g.z0 + cz, g.x0 + cx, g.z0 + cz + 1, GROUND - 0.004, true); c0 = -1; }
+    }
+  }
+  for (const m of gb.build(ctx.materials, { name: 'parks:apron' })) parks.root.add(m);
 }
 
-function buildShopfronts(ctx, parks, F, shops) {
-  const M = ctx.materials;
-  if (!M.factories.has('parks_shop_interior')) M.define('parks_shop_interior', () => new THREE.MeshBasicMaterial({ map: shopInteriorTexture(ctx), color: new THREE.Color(1.15, 1.1, 1.05) }));
-  const glass = new MeshAcc(), frame = new MeshAcc(), inter = new MeshAcc();
-  const V = (f, o, y) => [f.x + f.nx * o, y, f.z + f.nz * o];
-  const R = rng(55);
-  shops.forEach((sh, k) => {
-    if (sh.dead) return;
-    const variant = k % 4;
-    const fa = F[sh.i0], fb = F[sh.i1];
-    // interior backdrop (curved with the wall), floor & ceiling glow
-    for (let i = sh.i0; i < sh.i1; i++) {
-      const a = F[i], b = F[i + 1];
-      const u0 = (variant + (i - sh.i0) / (sh.i1 - sh.i0)) / 4, u1 = (variant + (i + 1 - sh.i0) / (sh.i1 - sh.i0)) / 4;
-      inter.quadAuto(V(b, -0.6, 6.0), V(a, -0.6, 6.0), V(a, -0.6, 9.7), V(b, -0.6, 9.7), [[u1, 0], [u0, 0], [u0, 1], [u1, 1]]);
-      glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
-      frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
-      frame.quadAuto(V(a, 0, 9.7), V(b, 0, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
-      // transom / sign band
-      frame.quadAuto(V(b, -0.12, 9.2), V(a, -0.12, 9.2), V(a, -0.12, 9.7), V(b, -0.12, 9.7), null, lin(0x34302b));
-      if ((i - sh.i0) % 3 === 0) {
-        // mullion
-        const m = V(a, -0.14, 0);
-        frame.geometry(BOX, new THREE.Matrix4().makeTranslation(m[0], 7.6, m[2]).multiply(new THREE.Matrix4().makeScale(0.07, 3.2, 0.07)), lin(0x3c3a36));
-      }
-    }
-    // jamb mullion at the end
-    const e = V(fb, -0.14, 0);
-    frame.geometry(BOX, new THREE.Matrix4().makeTranslation(e[0], 7.6, e[2]).multiply(new THREE.Matrix4().makeScale(0.08, 3.2, 0.08)), lin(0x3c3a36));
-    // lights for the lighting system (warm spill from the shop)
-    const mid = F[(sh.i0 + sh.i1) >> 1];
-    if (ctx.lighting) ctx.lighting.addLight({ level: '2F', x: mid.x - mid.nx * 0.3, y: 9, z: mid.z - mid.nz * 0.3, color: 0xffd9a8, intensity: 1.2, range: 8, kind: 'spot' });
-  });
-  parks.root.add(glass.mesh(M.get('parks_glass'), { cast: false, receive: false, name: 'parks:shopglass' }));
-  parks.root.add(frame.mesh(vcolMat(ctx, 'parks_shopframe', 0xffffff, 0.6), { cast: false, name: 'parks:shopframe' }));
-  parks.root.add(inter.mesh(M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
-}
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 // v25: the canyon bridges (structures.js: grey flat soffit 'parks_slab_under', cream fascia boxes, steel ribs every 3 m)
@@ -448,51 +469,6 @@ function bridgeUndersides(ctx, parks, F, ups) {
   }
   parks.root.add(panel.mesh(reg.atlas.mat(reg), { cast: false, name: 'parks:bridge_soffit' }));
   parks.root.add(clad.mesh(vcolMat(ctx, 'parks_bridge_clad', 0xffffff, 0.8), { cast: false, name: 'parks:bridge_clad' }));
-}
-
-// v25: name fascias (JA + EN, invented, one trade each) on the four fake shopfronts nearest the stand. Drawn with the
-// same fascia painter the real shops use, on the shared daylight 'print' atlas (no new texture page): the plaque is a
-// strip of curved quads in the transom band, 0.95 m tall (English capitals ~0.36 m). Built once, after the web fonts
-// are ready (the region width is measured with them); `update` is a no-op afterwards.
-const PLAQUE = { y0: 9.2, y1: 10.15, o: -0.1 };
-function nameShopfronts(ctx, parks, F, shops, stand) {
-  let done = false;
-  const ref = stand ? { x: stand.cx, z: stand.cz } : { x: 44, z: 252 };
-  const live = shops.map((sh, k) => ({ sh, k })).filter(o => !o.sh.dead);
-  const d2 = (o) => { const f = F[(o.sh.i0 + o.sh.i1) >> 1]; return Math.hypot(f.x - ref.x, f.z - ref.z); };
-  const near = live.sort((a, b) => d2(a) - d2(b)).slice(0, CANYON.shops.length);
-  near.forEach((o, n) => { o.sh.name = CANYON.shops[n]; });
-  return function update() {
-    if (done) return;
-    const env = ctx._envDressing || envFor(ctx);
-    if (!env.fontsReady) return;
-    done = true;
-    const accs = new Map();       // material (atlas page) -> geometry
-    const V = (f, o, y) => [f.x + f.nx * o, y, f.z + f.nz * o];
-    for (const { sh } of near) {
-      const nm = sh.name; if (!nm) continue;
-      const st = { bg: nm.bg, fg: nm.fg, accent: nm.fg, mode: 'letters', primary: 'en', serif: false };
-      const reg = env.R.fasciaPrint({ en: nm.en, ja: nm.ja }, st);
-      const lenS = F[sh.i1].s - F[sh.i0].s, h = PLAQUE.y1 - PLAQUE.y0;
-      const pw = Math.min(lenS * 0.92, h * reg.w / reg.h), ph = pw * reg.h / reg.w;
-      const sMid = (F[sh.i0].s + F[sh.i1].s) / 2, sA = sMid - pw / 2, sB = sMid + pw / 2;
-      const yb = PLAQUE.y1 - ph, yt = PLAQUE.y1;
-      const mat = reg.atlas.mat(reg);
-      if (!accs.has(mat)) accs.set(mat, new MeshAcc());
-      const acc = accs.get(mat);
-      const uOf = (sv) => reg.u0 + (reg.u1 - reg.u0) * (1 - (Math.min(sB, Math.max(sA, sv)) - sA) / pw);
-      for (let i = sh.i0; i < sh.i1; i++) {
-        const a = F[i], b = F[i + 1];
-        if (b.s <= sA || a.s >= sB) continue;
-        const ua = uOf(a.s), ub = uOf(b.s);
-        const na = [a.nx, 0, a.nz], nb = [b.nx, 0, b.nz];
-        // viewer's left is the higher sample index (see the strata quads): a = F[i + 1] is bottom-left
-        acc.quad(V(b, PLAQUE.o, yb), V(a, PLAQUE.o, yb), V(a, PLAQUE.o, yt), V(b, PLAQUE.o, yt), [nb, na, na, nb],
-          [[ub, reg.v0], [ua, reg.v0], [ua, reg.v1], [ub, reg.v1]]);
-      }
-    }
-    for (const [mat, acc] of accs) if (!acc.empty) { const m = acc.mesh(mat, { cast: false, name: 'parks:shopnames' }); parks.root.add(m); (parks.shopNames || (parks.shopNames = [])).push(m); }
-  };
 }
 
 export function vcolMat(ctx, name, color = 0xffffff, rough = 0.7, metal = 0) {

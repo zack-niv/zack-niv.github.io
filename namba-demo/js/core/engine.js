@@ -95,6 +95,7 @@ export class Engine {
   levelRoot(level) { return this.levels[level]; }
   resize() {
     const w = innerWidth, h = innerHeight;
+    if (!w || !h) return;      // v26: a bar / keyboard transition can report 0: keep the previous size
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     for (const f of this.onResize) f(w, h);

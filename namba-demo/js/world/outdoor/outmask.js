@@ -55,6 +55,16 @@ export class OutdoorMask {
   distance(level, x, z) {
     const g = this.world.grids[level]; if (!g) return 255;
     const i = g.cellOf(x, z); if (i < 0) return 255;
-    return this.dist[level][i];
+    const D = this.dist[level];
+    if (D[i] < 255 || g.type[i] !== CELL.SOLID) return D[i];
+    // v26: solid cells are never reached by the BFS (255 = "far from daylight"), so a body resting a few cm past a wall
+    // line (seen in the canyon: x 22.72, wall at 23) switched the sky and the whole outdoors off. Use the best neighbour.
+    let d = 255;
+    const cx = i % g.w, cz = (i / g.w) | 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const X = cx + dx, Z = cz + dz;
+      if (X >= 0 && Z >= 0 && X < g.w && Z < g.h) d = Math.min(d, D[Z * g.w + X] + 1);
+    }
+    return Math.min(255, d);
   }
 }

@@ -1,0 +1,107 @@
+/* =============================================================================
+   v26: Duo, the foldable phone (js/ui/phone/duo.js). Loaded only while Duo is on; every rule hangs off #phone-root.duo or
+   html.duo-open, so with Duo unmounted (or two panes not fitting) none of it applies.
+   ============================================================================= */
+/* ---- the body: squared at the hinge, round outside; the folded-away half shows as a metal spine and a second edge ---- */
+#phone-root.duo .ph-device { border-radius: 9px 54px 54px 9px;
+  background: linear-gradient(100deg, #8b8f96 0, #3a3c41 5px, #17181b 26px, #1a1b1e 70%, #45484e 100%);
+  box-shadow: -3px 0 0 #54575d, -4.5px 0 0 #c9ccd1, -6px 0 0 #7b7f86, 2px 2px 0 #7d8188, 3px 3px 0 #2c2e32, 0 18px 50px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(255,255,255,.36), inset 0 0 0 3px #0b0b0c; }
+#phone-root.duo.ph-flat .ph-device { border-radius: 9px 48px 48px 9px; }
+/* a text while it is lowered: the classic green glow (css/phone.css .ph-alert), with the spine kept */
+#phone-root.duo.ph-alert .ph-device { box-shadow: -3px 0 0 #54575d, -4.5px 0 0 #c9ccd1, -6px 0 0 #7b7f86, 0 0 0 3px rgba(48,209,88,.75), -6px 0 0 3px rgba(48,209,88,.75), 0 0 46px rgba(48,209,88,.55), 0 18px 50px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(255,255,255,.36), inset 0 0 0 3px #0b0b0c; animation: duoAlert 1.15s ease-in-out infinite; }
+@keyframes duoAlert { 50% { box-shadow: -3px 0 0 #54575d, -4.5px 0 0 #c9ccd1, -6px 0 0 #7b7f86, 0 0 0 5px rgba(48,209,88,.95), -6px 0 0 5px rgba(48,209,88,.95), 0 0 70px rgba(48,209,88,.8), 0 18px 50px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(255,255,255,.36), inset 0 0 0 3px #0b0b0c; } }
+#phone-root.duo .ph-screen, #phone-root.duo .ph-glare { border-radius: 5px 44px 44px 5px; }
+#phone-root.duo.ph-flat .ph-screen, #phone-root.duo.ph-flat .ph-glare { border-radius: 5px 40px 40px 5px; }
+#phone-root.duo .ph-btn-a, #phone-root.duo .ph-btn-b, #phone-root.duo .ph-btn-c { display: none; }      /* they were on the hinge side */
+#phone-root.duo .ph-status { padding-left: 20px; }
+
+/* the lowered card is a little narrower than the classic one: tighter gaps, same text sizes */
+#phone-root.duo.ph-flat .ph-wrap[data-pose="glance"] .ph-isl:not(.quiet), #phone-root.duo.ph-flat .ph-wrap[data-pose="down"] .ph-isl:not(.quiet) { left: 4px; right: 4px; }
+#phone-root.duo.ph-flat .ph-isl .gl { gap: 8px; padding: 0 9px; }
+#phone-root.duo.ph-flat .ph-isl .gl-av { flex-basis: 40px; height: 40px; }
+#phone-root.duo.ph-flat .ph-isl .gl-ic { flex-basis: 44px; height: 44px; }
+#phone-root.duo.ph-flat .ph-isl .gl-note .gl-t b { display: block; white-space: nowrap; text-overflow: ellipsis; }      /* name and "now" on one line */
+/* the Lodestone link card gets the thread's width; in the 3D view its instruction card starts under the status row, clear of the controls */
+#phone-root.duo.ph-flat .ms-b:has(.ms-link) { max-width: 96%; }
+#phone-root.duo.ph-flat .ld-main[data-view="stack"] .ld-head { top: 8px; }
+#phone-root.duo.ph-flat .ld-hdr .gl { gap: 9px; padding: 10px 11px; }
+#phone-root.duo.ph-flat .ld-hdr .gl-ic { flex-basis: 44px; height: 44px; }
+
+/* ---- the second half ---- */
+.duo-leaf, .duo-seam { display: none; }
+#phone-root.duo-open .duo-leaf, #phone-root.duo-open .duo-seam { display: block; }
+#phone-root.duo-open .ph-screen { overflow: visible; }                      /* the leaf hangs off its left edge */
+#phone-root.duo-open .ph-device { border-radius: 0 54px 54px 0; box-shadow: 0 18px 50px rgba(0,0,0,.5), 0 0 0 1px #8d9197, 2px 2px 0 1px #45484e, inset -1.5px 0 0 rgba(255,255,255,.3), inset -3px 0 0 #0b0b0c; }
+#phone-root.duo-open.ph-flat .ph-device { border-radius: 0 48px 48px 0; }
+/* left edge = the left pane minus its own bezel; right edge = the middle of the seam. transform-origin = the seam's middle, 180 px
+   under the screen's top edge (duo.js _swing puts the left view's origin on the same point) */
+.duo-leaf { position: absolute; top: calc(-1 * var(--bez)); bottom: calc(-1 * var(--bez)); left: calc(-1 * var(--duo-off) - var(--bez)); width: calc(var(--duo-off) + var(--bez) - 6px);
+  transform-origin: 100% calc(180px + var(--bez)); border-radius: 54px 0 0 54px; pointer-events: auto;
+  background: linear-gradient(260deg, #26282c 0, #17181b 26px, #1a1b1e 70%, #45484e 100%);
+  box-shadow: -30px 14px 40px -12px rgba(0,0,0,.5), -.5px 0 0 .5px #8d9197, -2px 2px 0 .5px #45484e, inset 1.5px 0 0 rgba(255,255,255,.3), inset 3px 0 0 #0b0b0c; }      /* (the soft shadow stays off the other pane) */
+#phone-root.ph-flat .duo-leaf { border-radius: 48px 0 0 48px; }
+.duo-glass { position: absolute; top: var(--bez); bottom: var(--bez); left: var(--bez); right: 6px; border-radius: 44px 5px 5px 44px; background: #ebe8e1; color: #111; overflow: hidden; }
+#phone-root.ph-flat .duo-glass { border-radius: 40px 5px 5px 40px; }
+.duo-leaf[data-app="lodestone"] .duo-glass { background: #05080f; color: #e8eefc; }
+/* unfolded, the clock goes to the far left of the wide screen; signal and battery stay at the far right */
+.duo-time { position: absolute; top: 0; left: 30px; height: var(--ph-st); display: flex; align-items: center; padding-top: 8px; font: 600 15px/1 Inter, sans-serif; letter-spacing: -.01em; }
+#phone-root.ph-flat .duo-time { padding-top: 5px; font-size: 12.5px; }
+#phone-root.duo-open .ph-time { visibility: hidden; }
+/* the strip level with the dock: the fold button, and a grab bar */
+.duo-glass::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--ph-st) + var(--ph-view-h)); bottom: 0; background: #14161b; }
+.duo-bar { position: absolute; left: calc(50% - 50px); top: calc(var(--ph-st) + var(--ph-view-h) + (var(--ph-dk) - var(--ph-sb)) / 2 - 2px); width: 100px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); }
+/* the light falls off the pane while it swings */
+.duo-glass::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--sh, 0); pointer-events: none; }
+.duo-seam { position: absolute; z-index: 3; left: -12px; width: 12px; top: calc(-1 * var(--bez)); bottom: calc(-1 * var(--bez)); pointer-events: none;
+  background: linear-gradient(90deg, #0b0b0d 0, #1d1f22 3px, #34363b 4.5px, #000 5.5px, #000 6.5px, #34363b 7.5px, #1d1f22 9px, #0b0b0d 100%); }
+
+/* the navigation app's own view, over the leaf: the same box, one pane and a hinge further left */
+#phone-root.duo .ph-view.duo-l { left: calc(-1 * var(--duo-off)); right: auto; width: var(--ph-view-w); overflow: hidden; transition: none; }
+
+/* ---- the fold controls: on the leaf's bottom strip while open, a tab on the spine while folded ---- */
+.duo-btn { padding: 0; border: 0; background: none; color: #f4f1ea; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.duo-btn svg { display: block; width: 24px; height: 24px; }
+.duo-btn kbd { font: 700 9px/1 Inter, sans-serif; color: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.3); border-bottom-width: 2px; border-radius: 5px; padding: 3px 4px 2px; }
+.duo-fold { position: absolute; z-index: 2; left: calc(var(--bez) + 18px); top: calc(var(--bez) + var(--ph-st) + var(--ph-view-h) - 4px); height: 44px; min-width: 64px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.duo-fold::before { content: ''; position: absolute; z-index: -1; inset: 7px 4px 5px; border-radius: 16px; background: rgba(255,255,255,.13); }
+.duo-fold:active::before { background: rgba(255,255,255,.3); }
+.duo-tab { display: none; position: absolute; left: -38px; top: 190px; width: 44px; height: 72px; }
+#phone-root.duo .ph-wrap[data-pose="up"] .duo-tab { display: block; }
+#phone-root.duo-open .ph-wrap .ph-device .duo-tab { display: none; }
+.duo-tab span { position: absolute; right: 12px; top: 6px; bottom: 6px; width: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 12px 0 0 12px; background: #1b1d21; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
+.duo-tab svg { width: 20px; height: 20px; }
+.duo-tab:active span { background: #3c4047; }
+#phone-root .ph-screen[data-stage="installing"] ~ .duo-tab, #phone-root .ph-screen[data-stage="calibrating"] ~ .duo-tab { visibility: hidden; }
+
+/* ---- the HUD while unfolded. --duo-strip = the world strip's width (js/ui/phone/duo.js layout); the controls live in it, right
+   of the left safe-area inset. .ph-wide goes the moment the phone is lowered, so these rules do too ---- */
+body:has(#phone-root.duo-open) .h-prompt { left: auto; right: calc(100vw - var(--duo-strip) + 14px); align-items: flex-end; }
+html.duo-open .g-tip[data-at="phoneup"], html.duo-open .g-tip.ph-up { --tx: 0px; left: auto; right: calc(100vw - var(--duo-strip) + 14px); }
+html.duo-open.ph-wide { --d-w: calc(var(--duo-strip) - var(--tu-sl, 0px)); }
+html.duo-open.ph-wide #hud .h-mission { left: calc(var(--tu-sl, 0px) + var(--d-w) / 2); }
+/* one column on the strip's right edge: Pause, Run, Lower; Look to its left, Walk under both */
+html.duo-open.ph-wide #touch-ui.ph-up .tu-pause { top: 65px; bottom: auto; left: auto; right: calc(100vw - var(--duo-strip) + 12px); }
+html.duo-open.ph-wide #touch-ui .tu-cluster { top: 112px; bottom: auto; right: calc(100vw - var(--duo-strip) + 8px); }
+html.duo-open.ph-wide #touch-ui .tu-row { gap: 8px; }
+html.duo-open.ph-wide .tu-lookghost { left: var(--tu-sl, 0px); width: calc(var(--d-w) - 62px); top: 118px; }
+html.duo-open.ph-wide .tu-ghost { left: calc(var(--tu-sl, 0px) + var(--d-w) / 2 - 52px); bottom: calc(24px + var(--tu-sb, 0px)); }
+/* the Use card and a tutorial line take the walk ghost's place (one of them at a time) */
+html.duo-open.ph-wide #touch-ui .tu-use { position: fixed; left: calc(var(--tu-sl, 0px) + 6px); right: auto; top: 232px; width: calc(var(--d-w) - 12px); max-width: none; padding-right: 10px; gap: 7px; }
+html.duo-open.ph-wide #touch-ui .tu-use-t b, html.duo-open.ph-wide #touch-ui .tu-use-t small { white-space: normal; }
+html.duo-open.ph-wide .g-tip[data-at="phoneup"] { right: auto; left: calc(var(--tu-sl, 0px) + 6px); top: 232px; bottom: auto; width: max-content; max-width: calc(var(--d-w) - 12px); white-space: normal; }
+html.duo-open.ph-wide .g-tip[data-at="phoneup"] .g-tip-t { display: block; }
+html.duo-open.ph-wide.tu-use-on .tu-ghost, html.duo-open.ph-wide:has(.g-tip.on[data-at="phoneup"]) .tu-ghost { opacity: 0; }
+html.duo-open.ph-wide.tu-use-on .g-tip[data-at="phoneup"] { opacity: 0; }
+/* no room for subtitles beside two panes: they come back with the fold */
+html.duo-open.ph-wide #hud .h-amb, html.duo-open.ph-wide #hud .h-captions, html.duo-open.ph-wide #hud .h-prompt { visibility: hidden; }
+html.duo-open.ph-wide .vp-chip { visibility: hidden; }      /* (Safari's "tap to pause" chip: Pause itself is right there) */
+/* Safari's bars showing: Pause and Run side by side, Lower under Run, a smaller walk ghost */
+@media (max-height: 300px) {
+  html.duo-on.ph-wide #touch-ui.ph-up .tu-pause { width: 44px; height: 44px; }
+  html.duo-open.ph-wide #touch-ui.ph-up .tu-pause { top: 62px; right: calc(100vw - var(--duo-strip) + 60px); }
+  html.duo-open.ph-wide #touch-ui .tu-cluster { top: 62px; }
+  html.duo-open.ph-wide .tu-ghost { width: 88px; height: 88px; left: calc(var(--tu-sl, 0px) + var(--d-w) / 2 - 44px); bottom: calc(8px + var(--tu-sb, 0px)); }
+  html.duo-open.ph-wide .tu-ghost span { display: none; }
+  html.duo-open.ph-wide #touch-ui .tu-use, html.duo-open.ph-wide .g-tip[data-at="phoneup"] { top: 162px; }
+}
+@media (prefers-reduced-motion: reduce) { .duo-glass::after { display: none; } #phone-root.duo.ph-alert .ph-device { animation: none; } }

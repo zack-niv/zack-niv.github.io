@@ -27,6 +27,7 @@ export function canyonFloor(ctx, parks, veg) {
     // need a clear run of wall (no door / ramp / shop recess) around the planter
     let ok = true;
     for (let j = i - 10; j <= i + 10; j++) if (C.gOpen[j] || F[j].side !== f.side) { ok = false; break; }
+    for (let j = i - 7; ok && j <= i + 7; j++) if (C.shopAt[j] >= 0) ok = false;   // v26: planters stood across the shops' doors and windows
     if (!ok) continue;
     // clearance in front of the wall: planter depth 1.7 m, bench 0.7 m
     const a = F[i - 5], b = F[i + 5];
