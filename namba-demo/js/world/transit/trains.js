@@ -7,31 +7,33 @@
 // =============================================================================
 import * as THREE from 'three';
 import { buildCar, SPECS, lampPoints } from './cars.js?v=a764b33';
-import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H } from './textures.js?v=a764b33';
+import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H, ICON } from './textures.js?v=a764b33';
 
 export function patchTrainMaterial(mat, uniforms) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
-    sh.uniforms.uLang = uniforms.uLang; sh.uniforms.uRowH = uniforms.uRowH;
+    sh.uniforms.uLang = uniforms.uLang; sh.uniforms.uRowH = uniforms.uRowH; sh.uniforms.uNext = uniforms.uNext;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec2 aDoor;
 attribute float aKind;
 attribute vec4 iA;
 uniform float uLang;
-uniform float uRowH;`)
+uniform float uRowH;
+uniform float uNext;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 { float nbOpen = aDoor.y > 0.0 ? iA.x : iA.y; transformed.x += aDoor.x * nbOpen; }`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
 if (aKind > 0.5 && aKind < 1.5) { vMapUv.x += uLang * 0.5; vMapUv.y -= iA.z * uRowH; }
+if (aKind > 4.5) vMapUv.y -= uNext * ${ICON.next.toFixed(5)};
 #endif`)
       .replace('#include <color_vertex>', `#include <color_vertex>
 #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
 if (aKind > 1.5 && aKind < 2.5) vColor.rgb *= (iA.w > 0.5 ? 1.0 : 0.05);
 if (aKind > 2.5 && aKind < 3.5) vColor.rgb *= ((iA.w > -0.5 && iA.w < 0.5) ? 1.0 : 0.05);
-if (aKind > 3.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.06);
+if (aKind > 3.5 && aKind < 4.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.06);
 #endif`);
   };
   mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '');
@@ -88,7 +90,7 @@ export class TrainRenderer {
   constructor(ctx, slots) {
     this.ctx = ctx; this.slots = slots;
     this.models = {};
-    this.uniforms = { uLang: { value: 0 }, uRowH: { value: ROW_H } };
+    this.uniforms = { uLang: { value: 0 }, uRowH: { value: ROW_H }, uNext: { value: 0 } };
   }
   build(modelLevels, caps = {}) {
     const car = buildCarAtlas();

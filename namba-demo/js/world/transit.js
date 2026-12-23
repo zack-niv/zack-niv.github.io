@@ -356,6 +356,7 @@ export class Transit {
     if (jumped && t < last) for (const id in this.tt.byTrack) for (const s of this.tt.byTrack[id]) s._fired = 0;
     // language toggle for LED panels (every 4 real seconds)
     this.renderer.uniforms.uLang.value = Math.floor(this._time / 4) % 2;
+    this.renderer.uniforms.uNext.value = this._ride && t >= this._ride.svc.dep ? 1 : 0;      // v26: under way: the strips above the doors name the station after Namba
     const p = ctx.player && ctx.player.body;
     const py = p ? (p.y != null ? p.y : LEVELS[p.level].y) : 0;
     this.renderer.begin();

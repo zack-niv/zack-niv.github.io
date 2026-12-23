@@ -974,7 +974,7 @@ export class MapApp {
     const D = this.phone.dest, sug = D ? D.suggested : null, cur = D && D.current;
     const ids = defaultIds(sug && !(cur && cur.arrived && cur.id === sug) ? sug : null, cur && cur.arrived ? cur.id : null);
     // v25: the Midosuji South Gate is always one tap away (the way back to the train), whoever suggested what. v23-v24: the Nankai gates
-    const gate = this.phone.dest && 't:tp_m_sgate';
+    const st = this.ctx.game && this.ctx.game.story, gate = this.phone.dest && (st && st.gate ? 't:tp_m_plat2' : 't:tp_m_sgate');      // v26: tapped in: Track 2
     if (gate && !ids.includes(gate) && !(cur && !cur.arrived && cur.id === gate)) ids.splice(Math.min(2, ids.length), 0, gate);
     const items = ids.map(id => this._itemFor(id, id === sug ? (cur && cur.arrived ? 'Next · from Aya' : 'From Aya') : null)).filter(Boolean);
     this.list.render(items);

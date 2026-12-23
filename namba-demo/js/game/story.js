@@ -124,6 +124,14 @@ class PacedAya extends Aya {
   finish() { this._fin = true; this.q.length = 0; this.parked.length = 0; this.bursts.length = 0; if (this.cur) { this._typing(false); this.cur = null; } this.closeOpen('finished'); }
   // a statement said inside fn() is a direct answer (a photo answer, the ack to a chip)
   directly(fn) { this._direct++; try { return fn(); } finally { this._direct--; } }
+  // v26: tapped in: nothing written before the tap (a step to the gates, the gates themselves, the resume text) may land after it. Her questions stay, and so
+  // do the lines marked `anyTime` (true on both sides of the gates); their place card moves to Track 2
+  tapped() {
+    const keep = (it) => !it.msg || !!(it.msg.replies && it.msg.replies.length) || !!it.msg.anyTime;
+    if (this.cur && !keep(this.cur)) { this._typing(false); this.cur = null; }
+    this.q = this.q.filter(keep);
+    for (const it of this.cur ? [this.cur, ...this.q] : this.q) if (it.msg && it.msg.place === DEMO.gatesPlace) it.msg.place = DEMO.platPlace;
+  }
   // the next thing she is going to say is a direct answer: the camera button waits for it
   answering() { return !!(this.cur && this.cur.direct) || this.q.some(it => it.direct); }
   // she is typing now, or a bubble of the beat she has started is still to come (waiting beats do not count: they are "later")
@@ -394,6 +402,7 @@ export class Story {
     this.ctx.events.emit('story:gate', { t: +this.mission.train.seconds.toFixed(1) });
     this._toPlatform();
     this._stall.tBest = this.at; this._stallT = this.at;
+    this.aya.tapped();
     this.aya.say({ text: AYA.mission.through, place: DEMO.platPlace }, { direct: true, newBeat: true, wait: 0.4, typing: 0.8, stale: () => this.demo.over });
     return g;
   }
@@ -437,7 +446,7 @@ export class Story {
       this.game.setQuest('coffee', 'done', `${e.item} from ${E.name}, to go`, true);
       this._mine(AYA.mission.mine);
       this._suggest(this._trainPlace());
-      this.aya.say({ text: AYA.mission.gotCoffee, place: this._trainPlace() }, { wait: 2.0, stale: () => this.demo.over });      // v25: the thread's pinned card moves to the gates; no reply after the finish
+      this.aya.say({ text: AYA.mission.gotCoffee, place: this._trainPlace(), anyTime: true }, { wait: 2.0, stale: () => this.demo.over });      // v25: the thread's pinned card moves to the gates; no reply after the finish
       this.ctx.events.emit('story:errand', { state: 'done', t: +this.t.toFixed(1) });
       return;
     }
@@ -1117,9 +1126,14 @@ export class Story {
       if (S.left > 0 && S.left <= 120) this._fire('sw', M.seatsWarn);
       if (S.left <= 0) this._fire('sl', M.seatsLost, 'mission:seats_lost');
     } else {
-      const S = m.seats, T = m.train; T.seconds = this.t - this._t2; T.left = Math.max(0, T.limit - T.seconds); m.seconds = S.seconds + T.seconds;
+      const S = m.seats, T = m.train; T.seconds = this.t - this._t2; T.left = Math.max(0, T.limit - T.seconds);
+      // v26: tapped in before the limit: the train that tap called is yours. The clock holds at 0:00 (hud.js reads 0 as "train gone") until its doors have closed
+      const hold = T.left <= 0 && d.ride.sure();
+      if (hold) { T.seconds = T.limit; T.left = 1e-6; }
+      m.seconds = S.seconds + T.seconds;
       m.liveScore = START_PTS - m.t1 - Math.round(T.seconds * 10) + (S.made ? SEATS_PTS : 0) + (m.coffee ? COFFEE_PTS : 0);      // ticks 10 times a second; frozen while paused / in the lunch beat (the tick does not run)
-      if (T.left > 0 && T.left <= 120) this._fire('tw', { text: M.trainWarn, place: this._trainPlace() });      // v25: the pinned card is the gates again (v26: or Track 2)
+      if (T.left > 0 && T.left <= 120) this._fire('tw', { text: M.trainWarn, place: this._trainPlace(), anyTime: true });      // v25: the pinned card is the gates again (v26: or Track 2)
+      if (hold) { const e = this.game.hud && this.game.hud.el && this.game.hud.el.mT; if (e && e.textContent !== '0:00') e.textContent = '0:00'; }      // (it rounds up: 0:01)
       if (T.left <= 0) { this._fire('tl', null, 'mission:train_lost'); d.finish('timeout'); }
     }
   }
@@ -1161,8 +1175,9 @@ export class Story {
   // leg 2 is over. Returns the (final) mission object; Aya's line goes out at once (the end card follows in ~3 s)
   leg2Done(how) {
     const m = this.mission, S = m.seats, T = m.train, M = AYA.mission;
-    T.seconds = how === 'timeout' ? T.limit : Math.max(0, this.t - this._t2); T.left = Math.max(0, T.limit - T.seconds);
-    T.made = how === 'board' && T.seconds <= T.limit; m.seconds = S.seconds + T.seconds; m.leg = 3;
+    T.seconds = how === 'timeout' ? T.limit : Math.min(T.limit, Math.max(0, this.t - this._t2));      // v26: never over the limit: the guaranteed train can be boarded after it (_missionTick)
+    T.left = Math.max(0, T.limit - T.seconds);
+    T.made = how === 'board'; m.seconds = S.seconds + T.seconds; m.leg = 3;
     m.t2 = Math.round(T.seconds * 10);
     Object.assign(m, missionScore(m)); m.liveScore = m.score;
     this.game.setQuest('train', T.made ? 'done' : 'failed', T.made ? QUESTS.train.made : QUESTS.train.lost, true);
