@@ -2,7 +2,10 @@
 import { params } from '../core/params.js?v=a764b33';
 
 const KEY = 'namba.settings';
-const DEFAULTS = { quality: 'high', sensitivity: 1, headBob: 1, volume: 0.8, subtitles: true };
+const DEFAULTS = { quality: 'high', sensitivity: 1, headBob: 1, volume: 0.8, subtitles: true, duo: 'auto' };
+// v26: the foldable phone (js/ui/phone/duo.js). 'auto' = phones only. The words are working copy, kept here.
+export const DUO_MODES = ['auto', 'on', 'off'];
+const DUO_COPY = { label: 'Duo (foldable phone)', ja: '折りたたみスマホ', auto: 'Auto', on: 'On', off: 'Off', key: 'Fold / unfold Duo (phone up)', keyJa: 'Duoを開く・たたむ' };
 export const QUALITIES = ['low', 'medium', 'high', 'ultra'];
 
 export function loadSettings() {
@@ -14,6 +17,7 @@ export function loadSettings() {
   s.headBob = clamp(+s.headBob, 0, 1);
   s.volume = clamp(+s.volume, 0, 1);
   s.subtitles = s.subtitles !== false;
+  if (!DUO_MODES.includes(s.duo)) s.duo = 'auto';
   return s;
 }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, isNaN(v) ? a : v)); }
@@ -91,6 +95,14 @@ export function buildSettingsPanel(ctx, onChange) {
   tog.setAttribute('aria-label', 'Subtitles');
   tog.addEventListener('click', (e) => { e.stopPropagation(); s.subtitles = !s.subtitles; tog.classList.toggle('on', s.subtitles); saveSettings(s); applySettings(ctx, s, 'subtitles'); onChange && onChange('subtitles'); });
   el.appendChild(row('Announcement subtitles', '字幕', tog));
+  // v26: Duo, applied live (js/ui/phone.js listens for settings:change)
+  const dseg = document.createElement('div'); dseg.className = 'g-seg g-seg-duo';
+  for (const m of DUO_MODES) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = DUO_COPY[m]; b.classList.toggle('on', m === s.duo);
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (s.duo === m) return; s.duo = m; dseg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); saveSettings(s); applySettings(ctx, s, 'duo'); onChange && onChange('duo'); });
+    dseg.appendChild(b);
+  }
+  el.appendChild(row(DUO_COPY.label, DUO_COPY.ja, dseg));
   return el;
 }
 
@@ -129,7 +141,8 @@ export function buildControlsCard() {
     el.innerHTML = TOUCH_CONTROLS.map(([g, en, ja]) => `<div class="g-ctl"><span class="g-keys"><span class="g-tg g-tg-${g}">${G[g]}</span></span><span class="g-ctl-en">${en}</span><span class="g-ctl-ja">${ja}</span></div>`).join('');
     return el;
   }
-  el.innerHTML = CONTROLS.map(([keys, en, ja]) =>
+  const list = document.documentElement.classList.contains('duo-on') ? [...CONTROLS.slice(0, 6), [['F'], DUO_COPY.key, DUO_COPY.keyJa], ...CONTROLS.slice(6)] : CONTROLS;      // v26: only while Duo is on
+  el.innerHTML = list.map(([keys, en, ja]) =>
     `<div class="g-ctl"><span class="g-keys">${keys.map(k => `<kbd class="g-key${k.length > 1 ? ' wide' : ''}">${k}</kbd>`).join('')}</span><span class="g-ctl-en">${en}</span><span class="g-ctl-ja">${ja}</span></div>`).join('');
   return el;
 }

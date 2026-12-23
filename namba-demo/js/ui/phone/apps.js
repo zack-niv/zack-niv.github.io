@@ -125,7 +125,7 @@ export class MessagesApp {
     if (m.link === 'lodestone') this.phone._noteOffer();
     // v23: Aya's "send me a pic of whatever's near you 📸" is the cue to the camera button: it pulses once the thread is on screen
     if (/send me a pic of whatever/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
-    const reading = this.phone.isOpen && this.phone.app === 'messages';
+    const reading = this.phone.showing('messages');      // v26: on screen, active or not
     if (!reading) this.unread++;
     this.render();
     this.phone.notify('messages', { title: from, text: m.text, reply: !!reps.length });
@@ -271,8 +271,8 @@ export class MessagesApp {
       if (!was || (c.s === 'hide') !== (was.s === 'hide')) this.render();
       else { const b = this.root.querySelector('.ms-cam'); if (b) { b.dataset.s = c.s; b.style.setProperty('--p', c.p.toFixed(2)); b.setAttribute('aria-disabled', c.s !== 'ready'); } }
     }
-    if (this._pulsePending && this.phone.isOpen && this.phone.app === 'messages') this._pulseCam();
-    this._pinC = (this._pinC || 0) - dt; if (this._pinC <= 0) { this._pinC = 0.5; if (this.phone.isOpen && this.phone.app === 'messages') this._syncPin(); }
+    if (this._pulsePending && this.phone.showing('messages')) this._pulseCam();
+    this._pinC = (this._pinC || 0) - dt; if (this._pinC <= 0) { this._pinC = 0.5; if (this.phone.showing('messages')) this._syncPin(); }
     if (this._typT > 0) { this._typT -= dt; if (this._typT <= 0 && this.typingFrom) { this.typingFrom = null; this._renderTyping(); } }
   }
   // the camera button pulses once, the first time the thread is on screen after Aya's "send me a pic" line

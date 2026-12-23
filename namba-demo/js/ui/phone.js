@@ -57,6 +57,7 @@ import { Glance } from './phone/glance.js?v=a764b33';
 import { buzzSound } from './phone/track.js?v=a764b33';
 import { Destinations, DEST_KEYS } from './phone/destinations.js?v=a764b33';
 import { CameraMode } from './phone/camera.js?v=a764b33';
+import { loadSettings } from '../game/settings.js?v=a764b33';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -82,6 +83,13 @@ function safeRight() {
   return _sr;
 }
 addEventListener('resize', () => { _sr = null; });
+// v26: the left one, for Duo's fit rule only
+function safeLeft() {
+  try {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;width:env(safe-area-inset-left,0px);height:0;visibility:hidden';
+    document.body.appendChild(d); const w = d.getBoundingClientRect().width || 0; d.remove(); return w;
+  } catch (e) { return 0; }
+}
 
 // pose geometry (device units: the phone is 340 x 700)
 const GLANCE_H = 126;          // how much of the phone's top shows in the glance pose (device px)
@@ -252,6 +260,74 @@ export class Phone {
     // v4: the destination lists' keys (1–9, ↑ ↓, Enter, /) — captured before the game sees them (no walking on ↑ ↓)
     addEventListener('keydown', (e) => this._listKey(e), true);
     ctx.events.on('nav:destination', () => { this._ended = false; });
+    // v26: the foldable (never awaited: until it has loaded, and whenever it is off, this is the classic phone)
+    ctx.events.on('settings:change', (e) => { if (e && e.key === 'duo') this._duoResolve(); });
+    addEventListener('resize', () => this._duoResolve());
+    this._duoResolve();
+  }
+
+  // ---- v26: Duo, the foldable (ui/phone/duo.js, css/duo.css) ----------------------------------------------------------
+  // Everything Duo does goes through _duo(): with this.duo null each seam is a no-op, and a throw inside Duo unmounts it for the
+  // rest of the page and lets the classic phone carry on in the same frame.
+  duoInfo() {
+    const w = this._duoWhy || { on: false, why: '' }, D = this.duo;
+    return { on: false, unfolded: false, canOpen: false, opens: 0, autoFolds: 0, openSeconds: 0, ...(this._duoLast || {}), ...(D ? D.info() : { on: false, unfolded: false, canOpen: false }), why: w.why, fallback: this._duoDead || null };
+  }
+  // an app is on screen (Open shows two)
+  showing(id) { return this.isOpen && (this.app === id || !!(this.duo && this.duo.shows(id))); }
+  _duo(name, ...a) {
+    const D = this.duo; if (!D) return undefined;
+    try { return D[name](...a); } catch (e) { this._duoFail(name, e); return undefined; }
+  }
+  _duoFail(where, e) {
+    const D = this.duo; this.duo = null;
+    const er = { kind: 'duo', where, msg: String((e && e.message) || e || 'unknown').slice(0, 160) };
+    this._duoDead = `${where}: ${er.msg}`; this._duoWhy = { on: false, why: 'failed' };
+    if (D) { this._duoLast = { opens: D.opens, autoFolds: D.autoFolds, openSeconds: D.openSeconds }; D.unmount(); this._layout(); }
+    const ctx = this.ctx;
+    if (ctx.errorLog && ctx.errorLog.length < 30) ctx.errorLog.push(er);        // (analytics may load later: it reads this list first)
+    ctx.events.emit('app:error', er);
+  }
+  // the right margin of the unfolded phone: the bezel may sit in the notch-side inset, the screen may not
+  _duoMargin() { return Math.max(12, safeRight() - FLAT_BEZ); }
+  // two panes beside a world strip on a W px wide touch screen: the pane width (at most today's), or 0. The strip (>= 180 px) may
+  // reach into the left inset (only the world is drawn there) but keeps at least 120 px beyond it for the controls. 28 = three
+  // bezels' worth and the hinge: 8 + 8 round the cover, 12 between the panes... the leaf's outer bezel is inside its own reach.
+  _duoFit(W, today) {
+    const p = Math.min(today, Math.floor((W - this._duoMargin() - 28 - Math.max(180, Math.ceil(safeLeft()) + 120)) / 2));
+    return p >= 290 ? p : 0;
+  }
+  _duoWant() {
+    const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
+    if (this._duoDead) return { on: false, why: 'failed' };
+    if (has('noduo')) return { on: false, why: '?noduo' };
+    if (has('duo')) return { on: true, why: '?duo' };
+    const v = (ctx.settings || loadSettings()).duo;
+    if (v === 'on' || v === 'off') return { on: v === 'on', why: 'setting ' + v };
+    // auto: a phone (touch only, main.js touchOnly; never a tablet), and wide enough in landscape
+    if (!(ctx.input && ctx.input.touchOnly)) return { on: false, why: 'auto: not touch-only' };
+    if (Math.min(screen.width, screen.height) > 500) return { on: false, why: 'auto: tablet' };
+    const W = Math.max(innerWidth, innerHeight);
+    return this._duoFit(W, Math.max(300, Math.min(400, Math.floor(W * 0.4)))) ? { on: true, why: 'auto: phone' } : { on: false, why: 'auto: too narrow' };
+  }
+  _duoResolve() {
+    const w = this._duoWhy = this._duoWant();
+    if (!w.on) { const D = this.duo; if (D) { this.duo = null; this._duoLast = D.info(); D.unmount(); this._layout(); } return; }
+    if (this.duo || this._duoBusy) return;
+    this._duoBusy = true;
+    const css = new Promise((ok, no) => {
+      let l = document.querySelector('link[data-namba="duo-css"]');
+      if (l) return ok();
+      l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/duo.css?v=a764b33'; l.dataset.namba = 'duo-css';
+      l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error('css/duo.css did not load')); };
+      document.head.appendChild(l);
+    });
+    Promise.all([import('./phone/duo.js?v=a764b33'), css]).then(([m]) => {
+      this._duoBusy = false;
+      if (this._duoDead || this.duo || !this._duoWant().on) return;               // (switched off meanwhile)
+      this.duo = new m.Duo(this);
+      this._duo('mount');
+    }).catch((e) => { this._duoBusy = false; this._duoFail('load', e); });
   }
 
   // the "Where to?" list on screen right now (Maps / Lodestone, phone up), or null
@@ -397,7 +473,8 @@ export class Phone {
       // from it. The visible part (status row .. viewport bottom) is the usable box: app view, then a slim dock.
       bez = FLAT_BEZ; st = 28; sbot = safeBottom(); dk = 40 + sbot;
       sRef = Math.max(0.56, Math.min(1, H / 560, (W * 0.42) / 340));
-      const sw = Math.max(300, Math.min(400, Math.floor(W * 0.4)));
+      let sw = Math.max(300, Math.min(400, Math.floor(W * 0.4)));
+      if (this.duo) sw = this._duo('paneW', W, sw) || sw;      // v26: folded and unfolded panes are the same box
       s = 1; PW = sw + 2 * bez; dh = Math.max(Math.round(PW * 2.1), H - FLAT_TOP + bez + 60);
       viewH = Math.max(120, H - FLAT_TOP - bez - st - dk);
     }
@@ -433,6 +510,7 @@ export class Phone {
     // free strip left of it, the tutorial hints step aside, and the upper half of the left strip turns the view
     document.documentElement.style.setProperty('--ph-wide-gap', (wide || flat ? this.upGap : 0) + 'px');
     if (this.land || flat) document.documentElement.classList.toggle('ph-wide', this.isOpen);
+    if (this.duo) this._duo('layout');
     this._poseDirty = true;
     this._landDirty = true;
   }
@@ -461,7 +539,7 @@ export class Phone {
     this.root.classList.add('ph-is-open');
     if (!hold) this._unlockForUse();
     this.maps._dirty = true;
-    if (this.app === 'messages') this.messages.onShow();
+    if (this.app === 'messages') { if (!(this.duo && this._duo('stay'))) this.messages.onShow(); }
     else if (this.app === 'maps') this.maps.onShow();          // v23: the badge's words show for 5 s again, the floor strip is placed
     this.glance.clearNote(true);
     this._endAlert(true);
@@ -469,6 +547,7 @@ export class Phone {
     this.ctx.audio && this.ctx.audio.play && this.ctx.audio.play('ui_open');
     this.ctx.events.emit('phone:open', { app: this.app });
     this._setPose('up');
+    if (this.duo) this._duo('raised');
   }
   _unlockForUse() { try { this.ctx.input.exitLock(); } catch (e) { /* ignore */ } }
   close(fromLock) {
@@ -524,9 +603,11 @@ export class Phone {
     if (!this.views[id]) return;
     const prev = this.app;
     this.app = id;
-    for (const k in this.views) this.views[k].classList.toggle('on', k === id);
-    this.el.screen.dataset.app = id;
-    this.el.dock.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.app === id));
+    if (!(this.duo && this._duo('show', id))) {
+      for (const k in this.views) this.views[k].classList.toggle('on', k === id);
+      this.el.screen.dataset.app = id;
+      this.el.dock.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.app === id));
+    }
     const a = this.apps && this.apps[id];
     if (a && a.onShow) a.onShow();
     this._badges();
@@ -553,7 +634,7 @@ export class Phone {
   // unread badges: home screen + dock (a reply waiting counts as 1 while you are not looking at the thread)
   _badges() {
     const M = this.messages; if (!M) return;
-    const n = M.unread || (M.pending && !(this.isOpen && this.app === 'messages') ? 1 : 0);
+    const n = M.unread || (M.pending && !this.showing('messages') ? 1 : 0);
     this.home && this.home.badge('messages', n);
     const b = this.el.dock.querySelector('.ph-d-badge');
     if (b) { b.hidden = !n; b.textContent = n; }
@@ -565,7 +646,7 @@ export class Phone {
       this.ctx.audio && this.ctx.audio.play && this.ctx.audio.play('phone_buzz');
       this._notifApp = app;
       const html = `<i class="ph-n-ic ic-msg"></i><div><b>${esc(msg.title)}</b><span>${msg.reply ? 'tap to reply' : 'now'}</span><p>${esc(msg.text)}</p></div>`;
-      if (this.isOpen && this.app !== 'messages') {
+      if (this.isOpen && !this.showing('messages')) {
         this.el.notif.innerHTML = html; this.el.notif.hidden = false;
         clearTimeout(this._nT); this._nT = setTimeout(() => { this.el.notif.hidden = true; }, 5000);
       } else if (!this.isOpen) {
@@ -695,6 +776,7 @@ export class Phone {
     this._alertTick(dt);
     if (this.isOpen && this.upgradeStage === 'offer' && !this.typing && inp && (inp.pressed('Enter') || inp.pressed('KeyE') || inp.pressed('KeyI'))) this.installLodestone();
     if (this._keepUpAfterHold && !this._busyUpgrade() && this._now - this._upAt > 1) { this._keepUpAfterHold = false; if (!this._held) this.close(true); }
+    if (this.duo) this._duo('update', dt);          // v26: before the auto-lower rules (walking folds it first)
     this._autoPose(dt);
     // battery: drains faster while the screen is on
     this.battery = Math.max(3, this.battery - dt * (this.isOpen ? 1 / 75 : 1 / 420));
@@ -716,9 +798,9 @@ export class Phone {
     }
     this._applyPose(dt);
     if (this._landDirty) { this._landDirty = false; try { this.lodestone.onLayout(); this.maps._dirty = true; } catch (e) { /* ignore */ } }
-    this.maps.update(dt, this.isOpen && this.app === 'maps');
-    this.lodestone.update(dt, this.isOpen && this.app === 'lodestone', this.pose === 'glance', this.pose !== 'down');
-    if (this.isOpen && this.app === 'transit') this.transit.update(dt);
+    this.maps.update(dt, this.showing('maps'));
+    this.lodestone.update(dt, this.showing('lodestone'), this.pose === 'glance', this.pose !== 'down');
+    if (this.showing('transit')) this.transit.update(dt);
     this.glance.update(dt, this.pose === 'glance');
     // v5: Maps' milestone changes ('nav:milestone'; Lodestone emits its own from its route tick)
     this._msT = (this._msT || 0) - dt;
@@ -799,6 +881,7 @@ export class Phone {
     const uw = PW * s;
     let upCx = Math.max(uw / 2 + 8, Math.min(vw - uw / 2 - 16, vw / 2 + uw / 2 + 28)), upY = 35;
     if (this._touch) { upY = flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
+    if (this.duo) { const x = this._duo('upCx', uw, vw); if (x != null) upCx = x; }
     // glance: bottom-right corner, only the top GLANCE_H shows
     const gw = (flat ? PW : 340) * sg, gCx = Math.min(vw - gw / 2 - 8 - (this._touch ? safeRight() : 0), Math.max(vw * 0.62, vw - 36 - gw / 2)), gY = DH * sg - GH * sg;
     const sc = lerp(sg, s, u);
