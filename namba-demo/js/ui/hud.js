@@ -294,7 +294,8 @@ export class Hud {
     if (!show) { if (!el.hidden) el.hidden = true; return; }
     const T = m.leg === 1 ? m.seats : m.train, left = T.left, gone = left <= 0;
     const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    const label = m.leg === 1 ? 'LUNCH' : 'TRAIN', big = gone ? (m.leg === 1 ? 'seats gone' : 'train gone') : fmt(Math.ceil(left)), sub = Math.round(m.liveScore).toLocaleString('en-US');      // the live score: 10,000 - tenths + banked bonuses (story._missionTick)
+    // v26: a clock held at its end by the story (1e-6: the last train is still boarding) reads 0:00, not the 0:01 it would round up to
+    const label = m.leg === 1 ? 'LUNCH' : 'TRAIN', big = gone ? (m.leg === 1 ? 'seats gone' : 'train gone') : fmt(left < 1e-3 ? 0 : Math.ceil(left)), sub = Math.round(m.liveScore).toLocaleString('en-US');      // the live score: 10,000 - tenths + banked bonuses (story._missionTick)
     // the bonus pops: seats made (banked at the lunch, shown when the chip comes back), coffee bought
     const pop = (txt) => { const P = this.el.mP; P.textContent = txt; P.classList.remove('on'); void P.offsetWidth; P.classList.add('on'); };
     this._mSeen = this._mSeen || { s: false, c: false };
