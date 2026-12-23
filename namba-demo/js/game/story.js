@@ -1133,7 +1133,6 @@ export class Story {
       m.seconds = S.seconds + T.seconds;
       m.liveScore = START_PTS - m.t1 - Math.round(T.seconds * 10) + (S.made ? SEATS_PTS : 0) + (m.coffee ? COFFEE_PTS : 0);      // ticks 10 times a second; frozen while paused / in the lunch beat (the tick does not run)
       if (T.left > 0 && T.left <= 120) this._fire('tw', { text: M.trainWarn, place: this._trainPlace(), anyTime: true });      // v25: the pinned card is the gates again (v26: or Track 2)
-      if (hold) { const e = this.game.hud && this.game.hud.el && this.game.hud.el.mT; if (e && e.textContent !== '0:00') e.textContent = '0:00'; }      // (it rounds up: 0:01)
       if (T.left <= 0) { this._fire('tl', null, 'mission:train_lost'); d.finish('timeout'); }
     }
   }
