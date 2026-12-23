@@ -53,7 +53,7 @@
 const KEY = 'phc_yJA7mFjotHz8F3fe8xfArsxYokMgEkQxqc373mRE9ZoQ';    // project API key (Zack's experiments org, EU): public by design (client-side)
 const HOST = 'https://eu.i.posthog.com';
 
-const STAGES = ['start', 'tutorial', 'destination', 'gate', 'lost', 'offer', 'lodestone', 'arrived', 'endcard', 'contact'];
+const STAGES = ['start', 'tutorial', 'destination', 'gate', 'lost', 'offer', 'lodestone', 'arrived', 'metro_gate', 'boarded', 'endcard', 'contact'];      // v26: metro_gate, boarded
 
 import { liveStats } from './core/resilience.js?v=a764b33';
 
@@ -139,7 +139,14 @@ export function setupAnalytics(ctx) {
   const bootMissing = () => { try { return ctx.boot && ctx.boot.missing.length ? ctx.boot.missing.join(',') : null; } catch (e) { return null; } };
   const bootProps = () => { try { const b = ctx.boot || {}; return { boot_errors: ctx.errors && ctx.errors.length ? ctx.errors.join(' | ').slice(0, 300) : null, boot_missing: bootMissing(), boot_retry: b.retry ? 1 : 0, boot_import_retries: b.importRetries || 0 }; } catch (e) { return {}; } };
   const E = ctx.events, t = () => Math.round((ctx.game && ctx.game.demo && ctx.game.demo.t) || 0);
-  const started = () => { reach('start'); send('namba_start', { quality: quality(), ...bootProps() }); perfAt(45, 'play'); paWatch(); };
+  // v26: Duo, the foldable phone: on or off and why (a super property, so every later event carries it), and how much it was used
+  const duoInfo = () => { try { const d = ctx.phone && ctx.phone.duoInfo && ctx.phone.duoInfo(); return d || null; } catch (e) { return null; } };
+  const duoProps = () => { const d = duoInfo(); return d ? { duo: !!d.on, duo_why: d.why || null } : { duo: null, duo_why: null }; };
+  const duoUse = () => { const d = duoInfo(); return d ? { duo_opens: d.opens || 0, duo_open_s: Math.round(d.openSeconds || 0), duo_auto_folds: d.autoFolds || 0, duo_fallback: d.fallback || null } : {}; };
+  const duoReg = () => { try { window.posthog && window.posthog.register && window.posthog.register(duoProps()); } catch (e) { /* optional */ } };
+  const started = () => { duoReg(); reach('start'); send('namba_start', { quality: quality(), ...duoProps(), ...bootProps() }); perfAt(45, 'play'); paWatch(); };
+  E.on('mission:start', duoReg);      // (Duo loads after the first frame: by now `duo` is what the player really has; `duo_why` is right from the start)
+  E.on('settings:change', (e) => { if (e && e.key === 'duo') { setTimeout(() => { duoReg(); send('namba_duo_setting', { value: e.value != null ? String(e.value) : null, ...duoProps(), t: t() }); }, 0); } });
   if (ctx.started) started(); else E.on('game:start', started);
   // v11.1: the previous run died on screen (iOS memory kill / context loss) and this boot is the recovery
   try { const r = ctx.recovered; if (r && r.reason !== 'param' && !r.reported) { r.reported = true; (window.posthog || {}).register && window.posthog.register({ safe: r.safe != null ? r.safe : 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe != null ? r.safe : 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
@@ -192,7 +199,15 @@ export function setupAnalytics(ctx) {
   // v22: the end of leg 2 (train made or missed): the score
   const n0 = (x) => (typeof x === 'number' && isFinite(x) ? Math.round(x * 10) / 10 : null);
   E.on('mission:done', (m) => { if (!m) return; send('namba_finished', { score: m.score, tier: m.tier, seats_made: !!m.seats.made, coffee: !!m.coffee, train_left: n0(m.train.left), t1: m.t1, t2: m.t2, hints: m.hints, total_s: n0(m.seconds), t: t() }); });
-  E.on('demo:end', () => { reach('endcard'); send('namba_endcard', { t: t() }); });
+  // v26: leg 2 now ends aboard the Track 2 train: the tap at the Metro gates, the boarding, a try at the wrong train; and the opening ride
+  E.on('story:gate', (e) => { reach('metro_gate'); send('namba_metro_gate', { leg_s: e && e.t != null ? e.t : null, t: t() }); });
+  E.on('story:boarded', (e) => { reach('boarded'); send('namba_boarded', { after_gate_s: e && e.after_gate_s != null ? e.after_gate_s : null, wait_s: e && e.wait_s != null ? e.wait_s : null, track: (e && e.track) || null, t: t() }); });
+  let refused = 0;
+  E.on('story:board_refused', (e) => { if (refused++ < 5) send('namba_board_refused', { track: (e && e.track) || null, t: t() }); });
+  E.on('intro:start', () => send('namba_intro', { state: 'start' }));
+  E.on('intro:skip', (e) => send('namba_intro', { state: 'skip', at_s: e && e.at_s != null ? e.at_s : null }));
+  E.on('intro:end', (e) => send('namba_intro', { state: 'end', looked: !!(e && e.looked) }));
+  E.on('demo:end', () => { reach('endcard'); send('namba_endcard', { t: t(), ...duoUse() }); });
   E.on('demo:choice', (e) => send('namba_choice', { choice: e && e.choice }));
   E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null, reason: e.reason || null }); });
   E.on('game:pause', () => send('namba_pause', { t: t(), stage: STAGES[stage] || null }));
