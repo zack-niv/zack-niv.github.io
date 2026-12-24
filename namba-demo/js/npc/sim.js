@@ -27,6 +27,7 @@ export const ESC_STAND_SIDE = +1;
 // v5: the head of the line waits this far outside the ramp's start line, on its lane axis; it steps on only once it is lined up
 // (so boarding is a continuation of a walk, not a jump). BOARD_W = critically damped spring rate of the residual offset.
 const EXIT_RUN = 0.4, RAMP_AIM = 0.3, BOARD_W = 7.5, BOARD_BLEND = 0.55;
+const BODY = 0.52;         // nobody comes closer to another person's centre than this
 const PLAYER_R = 0.62;     // nobody comes closer to the player's centre than this
 
 export class Agent {
@@ -85,7 +86,7 @@ export class CrowdSim {
     a.legs = null; a.leg = 0; a.st = 0; a.t = 0; a.t2 = 0; a.d = null; a.fade = 0; a.fadeDir = 1; a.vx = a.vz = 0; a.spd = 0;
     a.seatK = 1; a.seatTx = NaN; a.faceSet = false; a.pose = POSE.STAND; a.lookT = 0; a.lookYaw = 0; a.lookPitch = 0; a.lookAbs = undefined; a.lookRel = undefined; a.pHY = 0; a.pHP = 0; a.blockT = 0; a.queueing = false; a.waitField = false; a.ff = 0;
     a.spot = null; a.biz = null; a.mark = null; a.markK = -1; a.track = null; a.rampNext = -1; a.aimT = 0; a.node = -1; a.dyn = 0; a.hesT = 0; a.seatH = 0; a.seatPhone = false; a.seatDone = false; a.seatStool = false; a._dy = undefined;
-    a.lastUpd = this.time; a.tier = 2; a.handHold = false; a.rampQ = null; a._slot = null;
+    a.lastUpd = this.time; a.tier = 2; a.handHold = false; a.rampQ = null; a.inLine = false; a.headT = 0; a.detours = 0; a._slot = null;
     this.count++;
     return a;
   }
@@ -293,13 +294,13 @@ export class CrowdSim {
       if (d <= a.arriveDm) { if (this.behave) this.behave.arrive(a); return; }
       const w1 = F.next(a.en, v);
       if (w1 < 0) { if (this.behave) this.behave.arrive(a); return; }
-      if (nav.rmp[w1] >= 0) { this._beginRamp(a, nav.rmp[w1]); this._rampApproach(a, dt); return; }
+      if (nav.rmp[w1] >= 0) { if (this._beginRamp(a, nav.rmp[w1])) this._rampApproach(a, dt); return; }
       // an escalator / stairs a few metres ahead: join its line now (ordered), instead of pushing up to the mouth
       if (a.tier === 0) {
         let u = w1, acc = Math.hypot(nav.x[w1] - nav.x[v], nav.z[w1] - nav.z[v]);
         for (let k = 0; k < 8 && acc < 6; k++) {
           const w = F.next(a.en, u); if (w < 0) break;
-          if (nav.rmp[w] >= 0) { this._beginRamp(a, nav.rmp[w]); this._rampApproach(a, dt); return; }
+          if (nav.rmp[w] >= 0) { if (this._beginRamp(a, nav.rmp[w])) this._rampApproach(a, dt); return; }
           acc += Math.hypot(nav.x[w] - nav.x[u], nav.z[w] - nav.z[u]); u = w;
         }
       }
@@ -313,7 +314,8 @@ export class CrowdSim {
       let dx = nav.x[t] - nav.x[v], dz = nav.z[t] - nav.z[v];
       const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       const cl = F.clear[t];
-      const off = a.laneOff * Math.max(0, Math.min(1, (cl - 1.5) / 2.5));
+      let off = a.laneOff * Math.max(0, Math.min(1, (cl - 1.5) / 2.5));
+      if (off !== 0) { const g = this.world.grids[a.level], ci = g.cellOf(nav.x[t] - dz * off, nav.z[t] + dx * off), vo = ci >= 0 ? nav.cellNode[a.level][ci] : -1; if (vo >= 0 && F.land[vo]) off = 0; }   // never through a landing
       a.aimX = nav.x[t] - dz * off; a.aimZ = nav.z[t] + dx * off;
       a.aimT = 0.5;
       // ticket gates
@@ -436,49 +438,42 @@ export class CrowdSim {
 
   // ---------------------------------------------------------------------------
   // Ramps (escalators / stairs)
+  // Join the line of ramp ri (or of a better one next to it). `like`: a follower joins right behind its group. Returns false when the line is
+  // full and the person went off to do something else first (behave.detour): then a's leg has changed and there is nothing to approach.
   _beginRamp(a, ri, fixed, like) {
     if (!fixed) ri = this._rampChoice(a, ri);
-    const R = this.places.ramps[ri], r = R.r;
-    a.rampNext = ri;
-    const fromLow = a.level === r.lower;
-    a.rampFromLow = fromLow;
+    const R = this.places.ramps[ri], r = R.r, fromLow = a.level === r.lower;
     const end = fromLow ? R.ends.low : R.ends.high;
-    const tx = -end.dx, tz = -end.dz; // into the ramp
-    const rx = -tz, rz = tx;            // right of travel
-    let u;
-    if (R.esc) {
+    const lanes = (fromLow ? R.lanes.low : R.lanes.high) || R.lanes.low || R.lanes.high;
+    let L;
+    if (like && like.rampQ && lanes.includes(like.rampQ)) L = like.rampQ;
+    else if (R.esc) {
       const able = !(a.flags & (1 << 3)) && a.kind !== 'elderly' && a.kind !== 'child' && a.kind !== 'tourist';
-      a.walkLane = like ? like.walkLane : a.hurry > 0.62 && able;
-      // v4 critic: the stand lane backed up and the walk lane (nearly) empty => able people walk down/up the left lane instead
-      // of joining a 20-person line (lunch at the CITY 2F down escalator grew a 30-person blob with the walk lane idle)
-      if (!like && !a.walkLane && able) {
-        const pre = fromLow ? 'qL' : 'qH', live = (q) => q ? q.reduce((n, b) => n + (b.alive && b.rampQ === q ? 1 : 0), 0) : 0;
-        const ns = live(R[pre + 's']), nw = live(R[pre + 'w']);
-        if (ns >= 4 && nw * 2 + 2 < ns) a.walkLane = true;
-      }
-      u = (a.walkLane ? -0.24 : 0.24) * ESC_STAND_SIDE; // +u = right of travel
+      let walk = like ? like.walkLane : a.hurry > 0.62 && able;
+      // the stand lane backed up and the walk lane (nearly) empty => able people walk instead of joining a long line
+      if (!like && !walk && able && lanes[0].q.length >= 4 && lanes[1].q.length * 2 + 2 < lanes[0].q.length) walk = true;
+      L = lanes[walk ? 1 : 0];
     } else {
-      a.walkLane = true;
-      const hw = Math.max(0.3, R.hw - 0.3);
-      u = (0.15 + this.rnd() * 0.85) * hw * (this.rnd() < 0.85 ? ESC_STAND_SIDE : -ESC_STAND_SIDE); // stairs: same side as escalator standers
+      // stairs: the file nearest to where we come from, on the keep-right half; a busy file costs a step to the side
+      const lat = (a.x - end.x) * end.dz - (a.z - end.z) * end.dx; let bc = Infinity;
+      for (const Q of lanes) { const c = Math.abs(Q.u - lat) + Q.q.length * 0.9 + (Q.u < 0 ? 1.5 : 0); if (c < bc) { bc = c; L = Q; } }
     }
-    a.rampU = u;
-    a.aimX = end.x + end.dx * RAMP_AIM + rx * u; a.aimZ = end.z + end.dz * RAMP_AIM + rz * u;
-    a.rampAimX = a.aimX; a.rampAimZ = a.aimZ;
-    // single-file queue per lane and end
-    const qk = (fromLow ? 'qL' : 'qH') + (R.esc ? (a.walkLane ? 'w' : 's') : '');
+    if (!fixed && !like && !a.leader && a.tier < 2 && L.q.length >= L.slots.length && this.behave && this.behave.detour(a)) return false;
     this._rampDequeue(a);
-    // join the line in order of distance to the mouth
-    const q = (R[qk] = R[qk] || []); a.rampQ = q;
-    const da = Math.hypot(a.x - a.aimX, a.z - a.aimZ);
-    let at = q.length;
-    for (let i = 0; i < q.length; i++) { const b = q[i]; if (!b.alive || b.rampQ !== q) continue; if (Math.hypot(b.x - a.aimX, b.z - a.aimZ) > da + 0.4) { at = i; break; } }
-    q.splice(at, 0, a);
+    a.rampNext = ri; a.rampFromLow = fromLow; a.walkLane = R.esc ? L.walk : true; a.rampU = L.u;
+    a.aimX = L.slots[0][0]; a.aimZ = L.slots[0][1];
+    // the back of the line, but ahead of people who are still on their way to it and further off; a group stays together
+    const q = L.q; let at = q.length;
+    const g = like ? q.indexOf(like) : -1;
+    if (g >= 0) { at = g + 1; while (at < q.length && q[at].leader === like) at++; }
+    else { const da = Math.hypot(a.x - end.x, a.z - end.z); while (at > 0 && !q[at - 1].inLine && Math.hypot(q[at - 1].x - end.x, q[at - 1].z - end.z) > da + 1) at--; }
+    q.splice(at, 0, a); a.rampQ = L; a.inLine = false; a.headT = 0;
+    return true;
   }
-  // people waiting at an escalator mouth (both lanes, this end)
+  // people waiting at a ramp mouth (all lanes, this end)
   _rampLoad(R, fromLow) {
-    let n = 0;
-    for (const k of fromLow ? ['qLs', 'qLw', 'qL'] : ['qHs', 'qHw', 'qH']) { const q = R[k]; if (q) for (const b of q) if (b.alive && b.rampNext >= 0 && this.places.ramps[b.rampNext] === R) n++; }
+    let n = 0; const lanes = fromLow ? R.lanes.low : R.lanes.high;
+    if (lanes) for (const L of lanes) n += L.q.length;
     return n;
   }
   // a long line at this escalator: take the stairs / the next escalator going the same way if the total time (walk + wait) is
@@ -505,24 +500,30 @@ export class CrowdSim {
     return best;
   }
   _rampDequeue(a) {
-    const q = a.rampQ;
-    if (q) { const k = q.indexOf(a); if (k >= 0) q.splice(k, 1); }
-    a.rampQ = null;
+    const L = a.rampQ;
+    if (L) { const k = L.q.indexOf(a); if (k >= 0) L.q.splice(k, 1); }
+    a.rampQ = null; a.inLine = false;
   }
+  // In line for a ramp. The line is one ordered list per lane and its order IS the rank, so there is always exactly one head. (It used to be
+  // "how many people are nearer to MY lane point than I am": on a wide stair everybody could find somebody nearer, nobody was the head and
+  // the line stood for good; on an escalator a passer-by wedged between the head and the mouth had the same effect.)
   _rampApproach(a, dt) {
     const R = this.places.ramps[a.rampNext];
     const end = a.rampFromLow ? R.ends.low : R.ends.high;
-    // waiting: stand in line behind the people ahead of us. Rank = how many people of this lane are physically closer to the
-    // mouth (so the nearest person always steps on next and an order mix-up can never starve the escalator).
-    const q = a.rampQ;
-    let rank = 0;
-    if (q) {
-      const dA = Math.hypot(a.x - a.rampAimX, a.z - a.rampAimZ);
-      for (let i = 0; i < q.length; i++) {
-        const b = q[i]; if (b === a || !b.alive || b.rampNext !== a.rampNext) continue;
-        const dB = Math.hypot(b.x - a.rampAimX, b.z - a.rampAimZ);
-        if (dB < 9 && (dB < dA - 0.05 || (dB < dA + 0.05 && b.serial < a.serial))) rank++;
-      }
+    if (!a.rampQ) { if (!this._beginRamp(a, a.rampNext, true)) return; }
+    if (a.tier === 2) { a.headT = 0; this._startRide(a); return; }
+    const L = a.rampQ, q = L.q;
+    let rank = q.indexOf(a);
+    // the one ahead has left without a word (other leg, gone), or cannot get to its place: the line does not wait for it
+    if (rank > 0) {
+      const b = q[rank - 1];
+      if (!b.alive || b.rampQ !== L || b.rampNext < 0 || b.ramp >= 0 || (b.mode !== MODE.FIELD && b.mode !== MODE.FOLLOW)) { q.splice(--rank, 1); if (b.rampQ === L) { b.rampQ = null; b.inLine = false; } }
+      else if (b.headT > 6) { b.headT = 0; q[rank] = b; q[--rank] = a; }
+    }
+    // the one ahead is still walking up and we are clearly nearer: go first
+    if (rank > 0 && !q[rank - 1].inLine) {
+      const b = q[rank - 1];
+      if (Math.hypot(a.x - end.x, a.z - end.z) + 0.7 < Math.hypot(b.x - end.x, b.z - end.z)) { q[rank] = b; q[--rank] = a; }
     }
     // a long line: the tail re-checks the other lanes / the stairs from time to time
     if (rank >= 4 && this.time > (a.rcT || 0)) {
@@ -530,41 +531,31 @@ export class CrowdSim {
       const alt = this._rampChoice(a, a.rampNext);
       if (alt !== a.rampNext) { this._beginRamp(a, alt, true); return; }
     }
-    // single file behind the mouth (rank 0..ROW-1), further people wait in a second / third file beside it, not in a blob
-    const ROW = 8, col = Math.floor(rank / ROW), row = rank - col * ROW;
-    const back = 0.66 * row + 0.25 * col;
-    const side = a.rampU < 0 ? -1 : 1;
-    const tx = -end.dx, tz = -end.dz, px = -tz, pz = tx;                  // travel direction into the ramp, and its right-hand side
-    const u0 = Math.abs(a.rampU);
-    let uw = u0 * (1 + 0.85 * Math.min(1, Math.max(0, back - 0.3) / 1.0)) + 0.8 * col;
-    if (!R.esc) uw = Math.min(uw, Math.max(0.3, R.hw - 0.25));
-    const u = side * uw;
-    a.aimX = end.x + end.dx * (RAMP_AIM + back) + px * u; a.aimZ = end.z + end.dz * (RAMP_AIM + back) + pz * u;
+    const n = L.slots.length, sl = L.slots[Math.min(rank, n - 1)], over = rank - n + 1;
+    a.aimX = sl[0]; a.aimZ = sl[1];
+    if (over > 0) { a.aimX += Math.sin(sl[2]) * 0.9 * over; a.aimZ += Math.cos(sl[2]) * 0.9 * over; if (!this.col.walkable(a.level, a.aimX, a.aimZ)) { a.aimX = sl[0]; a.aimZ = sl[1]; } }
     const dx = a.aimX - a.x, dz = a.aimZ - a.z, l = Math.hypot(dx, dz);
-    // distance to the end line along the ramp axis
+    // distance to the end line along the ramp axis, and sideways to the lane
     const along = (a.x - end.x) * end.dx + (a.z - end.z) * end.dz;
     const lat = Math.abs((a.x - a.aimX) * -end.dz + (a.z - a.aimZ) * end.dx);
     a.queueing = l < 4.5;
-    // the head of the line: stuck close to the mouth (a neighbour's personal space) for a moment => steps on anyway
-    if (rank === 0 && l < 1.8 && a.spd < 0.08) a.headT = (a.headT || 0) + dt; else a.headT = 0;
-    // v5: lateral tolerance 0.8 -> 0.6 m (the rest of the sideways error is eased out by the boarding spring in _startRide / _placeOnRamp)
-    if ((rank === 0 && (l < 0.5 || (along < 1.0 && lat < 0.6) || a.headT > 0.8)) || a.tier === 2) {
-      if (R.esc && a.tier !== 2) {
-        const tNext = a.walkLane ? R.nextWalk : R.nextStand;
-        if (this.time < tNext) { this._steer(a, 0, 0, dt); a.faceYaw = Math.atan2(end.dx, end.dz); a.faceSet = true; return; }
-        // a line forming: people close up and step on faster (still one per step or two)
-        const busy = q && q.length > 4 ? 0.8 : 1;
-        if (a.walkLane) R.nextWalk = this.time + (0.52 + this.rnd() * 0.15) * busy; else R.nextStand = this.time + (0.7 + this.rnd() * 0.25) * busy;
-      }
+    if (l < 0.7) a.inLine = true;
+    // held up on the way to our place (somebody stands in it): after a moment we squeeze past (_steer), so a line can never lock
+    if (l > 0.45 && a.spd < 0.15 && a.queueing) a.headT = (a.headT || 0) + dt; else a.headT = Math.max(0, (a.headT || 0) - dt * 2);
+    if (rank === 0 && (l < 0.5 || (along < 1.0 && lat < 0.6) || (a.headT > 0.8 && l < 1.8))) {
+      if (this.time < L.next) { this._steer(a, 0, 0, dt); a.faceYaw = Math.atan2(end.dx, end.dz); a.faceSet = true; return; }
+      // a line forming: people close up and step on faster (still one per step or two)
+      const busy = q.length > 4 ? 0.8 : 1;
+      L.next = this.time + (!R.esc ? 0.6 : L.walk ? 0.52 + this.rnd() * 0.15 : 0.7 + this.rnd() * 0.25) * busy;
       a.headT = 0;
       this._startRide(a);
       return;
     }
-    if (l > 20 + rank * 0.7) { this._rampDequeue(a); a.rampNext = -1; a.aimT = 0; return; } // pushed away; re-plan
+    if (l > 26) { this._rampDequeue(a); a.rampNext = -1; a.aimT = 0; return; } // pushed away; re-plan
     let sp = a.pref;
-    if (l < 2.5) sp *= Math.max(rank > 0 ? 0.0 : 0.5, l / 2.5);
-    if (rank > 0 && l < 0.3) { this._steer(a, 0, 0, dt); a.faceYaw = Math.atan2(end.dx, end.dz); a.faceSet = true; return; }
-    this._steer(a, dx / l * sp, dz / l * sp, dt);
+    if (l < 1.2) sp *= Math.max(0.45, l / 1.2);
+    if (rank > 0 && l < 0.25) { this._steer(a, 0, 0, dt); a.faceYaw = sl[2]; a.faceSet = true; return; }
+    this._steer(a, dx / l * sp, dz / l * sp, dt, a.headT > 1.2 ? 0.25 : 0.7);
   }
   _startRide(a) {
     const R = this.places.ramps[a.rampNext];
@@ -584,7 +575,15 @@ export class CrowdSim {
     a.mode = MODE.RIDE;
     R.riders.push(a);
     a.bo = false; a.bx = a.bz = a.bvx = a.bvz = 0; a.boardK = 1;
-    if (a.tier !== 2) {
+    if (a.tier === 2) {
+      // nobody is looking: no line, but never two riders on one step (they rode, and stepped off, as a stack)
+      for (let k = 0; k < 20; k++) {
+        let hit = false;
+        for (const b of R.riders) if (b !== a && b.rdir === a.rdir && Math.abs(b.ru - a.ru) < 0.35 && Math.abs(b.rs - a.rs) * R.len < 0.7) { hit = true; break; }
+        if (!hit) break;
+        a.rs += a.rdir * 0.75 / R.len; if (a.rs < 0.02 || a.rs > 0.98) { a.rs = fromLow ? this.rnd() * 0.9 : 1 - this.rnd() * 0.9; break; }
+      }
+    } else {
       const along = (ox - end.x) * end.dx + (oz - end.z) * end.dz;           // metres outside the start line (+)
       if (along > -1.0 && along < 2.0) {
         const tx = -end.dx, tz = -end.dz;                                   // into the ramp
@@ -644,7 +643,7 @@ export class CrowdSim {
     for (const b of R.riders) {
       if (b === a || b.rdir !== a.rdir || Math.abs(b.ru - a.ru) > 0.35) continue;
       const ahead = (b.rs - a.rs) * a.rdir * R.len;
-      if (ahead > 0 && ahead < 0.7) sp = Math.min(sp, b.rspd * Math.max(0, (ahead - 0.42) / 0.28));
+      if (ahead < 0.7 && (ahead > 0.01 || (ahead > -0.01 && b.serial < a.serial))) sp = Math.min(sp, b.rspd * Math.max(0, (ahead - 0.42) / 0.28));
     }
     // boarding: the speed along the ramp relaxes from the walking speed to the belt speed (a stander arriving at 1.2 m/s slows, a
     // person stepping on from rest picks up) instead of jumping
@@ -770,7 +769,7 @@ export class CrowdSim {
     const dmag = Math.hypot(dvx, dvz);
     let hx, hz;
     if (dmag > 0.05) { hx = dvx / dmag; hz = dvz / dmag; } else { hx = -Math.sin(a.yaw); hz = -Math.cos(a.yaw); }
-    let fx = 0, fz = 0, cap = 9;
+    let fx = 0, fz = 0, cap = 9, sx = 0, sz = 0;
     const R0 = 0.5 + a.space * 0.35;
     const queue = a.queueing;
     const self = a;
@@ -779,6 +778,8 @@ export class CrowdSim {
     this.near(a.level, a.x, a.z, 2.4, (b, dx, dz, d2) => {
       if (b === self || b.ramp >= 0) return;
       const d = Math.sqrt(d2) || 1e-3;
+      // bodies never share a place: whatever the forces do, an overlap is walked apart (applied after the move, below)
+      if (d < BODY && b.mode !== MODE.GATE) { const k = (BODY - d) * 0.5; if (d > 0.02) { sx -= dx / d * k; sz -= dz / d * k; } else { sx += Math.cos(self.i) * k; sz += Math.sin(self.i) * k; } }
       // personal space
       const rr = standing ? 0.52 : R0;
       if (d < rr) {
@@ -801,7 +802,7 @@ export class CrowdSim {
       }
       // brake behind someone slower directly ahead
       const ahead = dx * hx + dz * hz;
-      if (ahead > 0 && ahead < 1.5) {
+      if (ahead > 0 && ahead < 1.5 && !(queue && (self.headT > 1.2 || (self.rampQ && b.rampQ !== self.rampQ)))) {   // (in a line you mind the back in front of you, not who crosses)
         const lat = Math.abs(dx * hz - dz * hx);
         if (lat < (queue ? 0.55 : 0.36)) {
           const bf = b.vx * hx + b.vz * hz;
@@ -880,6 +881,7 @@ export class CrowdSim {
     if (standing && s < 0.08) { a.vx = 0; a.vz = 0; }
     const ox = a.x, oz = a.z;
     let mx = a.vx * dt, mz = a.vz * dt;
+    if (sx !== 0 || sz !== 0) { const m = Math.hypot(sx, sz), k = Math.min(1, dt * 12, 0.9 * dt / m); mx += sx * k; mz += sz * k; }
     if (nearPlayer) {
       // never step into the player (or let them overlap us): keep PLAYER_R from their centre
       const px = a.x + mx - V.x, pz = a.z + mz - V.z, pd = Math.hypot(px, pz);

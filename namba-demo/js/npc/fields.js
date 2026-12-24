@@ -12,6 +12,7 @@
 //  * Local BFS paths inside a rectangle (platforms, shop interiors, gardens)
 // =============================================================================
 import { CELL } from '../world/world.js?v=a764b33';
+import { rampEnds } from '../world/layout.js?v=a764b33';
 import { dijkstra } from './fieldworker.js?v=a764b33';
 
 const UNREACH = 65535;
@@ -63,6 +64,19 @@ export class FieldStore {
       }
     }
     for (let v = 0; v < N; v++) if (nav.rmp[v] >= 0) this.clear[v] = 2;
+    // --- escalator / stair landings: the few metres in front of a mouth belong to the line and to the people stepping off.
+    // Passers-by used to cut straight through them (the field knew nothing of the line), wedge into its head and starve the escalator.
+    this.land = new Uint8Array(N);
+    for (const r of W.layout.ramps) {
+      const E = rampEnds(r), esc = r.kind === 'escalator', deep = esc ? 5 : 2.5, half = r.walkWidth / 2 + (esc ? 0.6 : 0.2), cost = esc ? 1.0 : 0.6;
+      for (const [e, lv] of [[E.low, r.lower], [E.high, r.upper]]) {
+        const g = W.grids[lv], map = nav.cellNode[lv]; if (!g || !map) continue;
+        for (let o = 0.25; o < deep; o += 0.5) for (let l = -half; l <= half + 1e-6; l += 0.5) {
+          const i = g.cellOf(e.x + e.dx * o - e.dz * l, e.z + e.dz * o + e.dx * l), v = i >= 0 ? map[i] : -1;
+          if (v >= 0 && !this.land[v]) { this.land[v] = 1; penalty[v] += cost; }
+        }
+      }
+    }
     this.penalty = penalty;
 
     // --- gate lines: cut edges that cross the gate line outside lanes ----------
