@@ -115,8 +115,9 @@ export class Hud {
     const di = Math.abs(LEVEL_ORDER.indexOf(lv) - LEVEL_ORDER.indexOf(b.level));
     return inStation && di <= 1;
   }
-  // the arrival moment (and the end card after it): nothing but Aya and the chef may speak or pop up
-  arrival() { const g = this.ctx.game; return !!(g && g.demo && g.demo.over); }      // v22: the lunch beat / the end of leg 2 (not the whole of leg 2)
+  // the arrival moment (and the end card after it): nothing but Aya and the chef may speak or pop up. Free roam after the card is
+  // ordinary play again (demo.over stays true for good, so it alone would keep the station silent on screen).
+  arrival() { const g = this.ctx.game, d = g && g.demo; return !!(d && d.over && !(d.ended && d.card && !g._endCard)); }      // v22: the lunch beat / the end of leg 2 (not the whole of leg 2)
   setVisible(v) { if (!this.quiet) this.root.style.visibility = v ? '' : 'hidden'; }
 
   // ---- interaction prompt -----------------------------------------------------

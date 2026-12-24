@@ -48,7 +48,7 @@ export async function fetchScores() {
 export async function postScore(run) {
   try {
     const body = { name: run.name, score: run.score | 0, t1: run.t1 | 0, t2: run.t2 | 0, coffee: !!run.coffee, hints: run.hints | 0, m: run.m | 0, v: STAMP, id: run.id };
-    const j = await call('/api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await call('/api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true });      // keepalive: "Run it again" may reload the page while this is in flight
     if (j.ok !== true) return { ok: false, error: String(j.error || 'failed').slice(0, 60), reason: String(j.reason || '').slice(0, 40) };
     if (!isFinite(j.rank) || !isFinite(j.total) || !Array.isArray(j.top)) return { ok: false, error: 'bad_response' };
     return { ok: true, rank: +j.rank, total: +j.total, top: clean(j.top), you: clean([j.you])[0] || null };
