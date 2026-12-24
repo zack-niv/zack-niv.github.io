@@ -16,6 +16,7 @@
 //   namba_recovered {last_stage, reason, ago_s, safe, since_stage_s, tex_mb, canvas_mb, heap_mb, gl_contexts, ld_mode}
 //   namba_run_hidden {last_stage, ago_s, …same memory props} (v12.1: last tab hidden and never back)
 //   v22: namba_score {ok, score, tier, rank, total, error, reason} (a finish-screen scoreboard post succeeded or failed; no initials)
+//   namba_name_prompt {via: card|leave, action: post|skip|close, to: replay|roam|linkedin|mate|null} (the finish screen asking for a name)
 //   namba_contact {kind: agent|call, where: endcard|pause} · namba_pause · namba_restart · namba_perf {fps, p95Ms, …}
 //   namba_reply {msg, reply, lost} (v9: every reply chip the player picks)
 //   v24: namba_lunch {skipped, seconds, t} · namba_bars {up, h, max, paused, t} (at most 12 per page)
@@ -211,12 +212,14 @@ export function setupAnalytics(ctx) {
   E.on('demo:end', (e) => { reach('endcard'); send('namba_endcard', { t: t(), watcher_seen: (e && e.summary && e.summary.watcher) || 0, ...duoUse() }); });
   E.on('demo:choice', (e) => send('namba_choice', { choice: e && e.choice }));
   E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null, reason: e.reason || null }); });
+  // the end card asking for a name (js/game/endcard.js): via card | leave, action post | skip | close, to = the way out that was tapped
+  E.on('score:prompt', (e) => { if (e) send('namba_name_prompt', { via: e.via, action: e.action, to: e.to || null }, true); });
   E.on('game:pause', () => send('namba_pause', { t: t(), stage: STAGES[stage] || null }));
   E.on('game:restart', () => send('namba_restart', { t: t(), stage: STAGES[stage] || null }));
   // the contact cards (end card and pause menu): one delegated listener, capture phase (the cards stop propagation)
   addEventListener('click', (ev) => {
     const a = ev.target && ev.target.closest && ev.target.closest('a.e-link');
-    if (!a) return;
+    if (!a || (a.closest('.g-end[data-ask]') && !(ev.metaKey || ev.ctrlKey || ev.shiftKey))) return;      // held for "Post your score first?": counted when it opens
     reach('contact');
     send('namba_contact', { kind: a.classList.contains('call') ? 'call' : 'agent', where: a.closest('.g-pause') ? 'pause' : 'endcard', t: t() });
   }, true);

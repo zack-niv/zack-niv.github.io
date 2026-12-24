@@ -167,10 +167,10 @@ const COMPACT_CSS = (() => {
   ${P} .e-time { grid-column: 1; margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; align-self: center; }
   ${P} .e-time b { font-size: 34px; line-height: 1; } ${P} .e-time small { font-size: 11px; letter-spacing: .18em; }
   ${P} .e-chips { grid-column: 2; margin: 0; align-self: stretch; }
-  ${P} .e-btns, ${P} .e-talk, ${P} .e-lines, ${P} .e-facts, ${P} .e-note { grid-column: 1 / -1; margin: 0; }
+  ${P} .e-name, ${P} .e-btns, ${P} .e-talk, ${P} .e-lines, ${P} .e-facts, ${P} .e-note { grid-column: 1 / -1; margin: 0; }
   ${P} .e-btns { margin-top: 2px; }
   ${P} .e-lines { columns: 2; column-gap: 14px; }
-  ${P} .e-lines li { break-inside: avoid; padding: 1px 0; } ${P} .e-lines .e-ll small { display: none; } ${P} .e-lines .e-ll b { white-space: nowrap; font-size: 12px; }
+  ${P} .e-lines li { break-inside: avoid; padding: 1px 0; } ${P} .e-lines .e-ll small { display: none; } ${P} .e-lines .e-ll b { font-size: 12px; line-height: 1.2; }      /* (may wrap: "Minimum for making the train" ran under its points) */
   ${P}.e-open .e-facts, ${P}.e-open .e-note { display: none; }
   ${P} .e-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   ${P} .e-link { min-height: 44px; padding: 4px 8px 4px 8px; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; }
@@ -183,6 +183,10 @@ const COMPACT_CSS = (() => {
 const ensureCompactCss = () => {
   try { if (document.getElementById('e-compact')) return; const st = document.createElement('style'); st.id = 'e-compact'; st.textContent = COMPACT_CSS; document.head.appendChild(st); } catch (e) { /* the old layout still works, it just scrolls */ }
 };
+
+// the name field, on the card and in the "post first?" panel
+const INPUT_ATTRS = 'maxlength="5" size="5" placeholder="NAMBA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your name, 3 to 5 letters or numbers"';
+const BADNAME = 'Enter 3 to 5 letters or numbers.';
 
 function showMission(ctx, s, { onRoam, onReplay } = {}) {
   ensureCompactCss();
@@ -220,6 +224,14 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
         <h1 class="e-line">${headline(tier, coffee)}</h1>
         <div class="e-time"><b aria-label="${num(score)}">${num(score)}</b><small>Your score</small></div>
         ${lines.length ? `<button type="button" class="e-chips" aria-expanded="false" aria-label="Show how the score adds up">${chips.join('')}<u aria-hidden="true">\u25BE</u></button>` : ''}
+        <div class="e-name">
+          <label class="e-lab" for="e-ini" hidden>Put your name on the board</label>
+          <div class="e-post" hidden>
+            <input class="e-ini" id="e-ini" type="text" ${INPUT_ATTRS}>
+            <button type="button" class="e-mini e-go">Post my score</button>
+          </div>
+          <p class="e-msg" role="status" aria-live="polite"></p>
+        </div>
         ${lines.length ? `<ul class="e-lines${eligible ? '' : ' void'}">${lineHtml}<li class="e-sum"><span class="e-li"></span><span class="e-ll"><b>Total</b></span><span class="e-lp">${num(score)}</span></li></ul>${eligible ? '' : '<p class="e-lcap">not counted: the train left</p>'}` : ''}
         <p class="e-facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</p>
         <p class="e-where">${esc(ENDCARD.kickerMission || ENDCARD.kicker)}</p>
@@ -232,11 +244,6 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
       </section>
       <section class="e-right e-board" aria-label="Top scores">
         <div class="e-head"><span>Top scores</span></div>
-        <div class="e-post" hidden>
-          <label class="e-fld"><span>Your name</span><input class="e-ini" type="text" maxlength="5" size="5" placeholder="NAMBA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your name, 3 to 5 letters or numbers"></label>
-          <button type="button" class="e-mini e-go">Post my score</button>
-        </div>
-        <p class="e-msg" role="status" aria-live="polite"></p>
         <div class="e-list" aria-live="polite"></div>
         <p class="e-legend">\u{1F364} got the seats &nbsp; \u2615 brought coffee</p>
         <button type="button" class="e-mini e-copy">Copy my score</button>
@@ -255,10 +262,26 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     requestAnimationFrame(tick);
     setTimeout(() => { big.textContent = num(score); }, D + 400);
   }
-  const list = $('.e-list'), msg = $('.e-msg'), post = $('.e-post'), ini = $('.e-ini'), go = $('.e-go'), legend = $('.e-legend');
+  const list = $('.e-list'), msg = $('.e-msg'), post = $('.e-post'), ini = $('.e-ini'), go = $('.e-go'), legend = $('.e-legend'), lab = $('.e-lab');
   let closed = false, board = null, mine = null, posted = false, posting = false, refused = false, nap = !hasScores();
   const id = runId();
   ini.value = initialsOf(lsGet('namba.initials'));
+  // the name is asked twice at most: on the card (under the score), and once, in place, if the player taps a way out without having posted
+  let ask = null, asked = false, settled = false, invited = false, touch = true;
+  try { touch = !!(ctx.input && ctx.input.touch) || matchMedia('(pointer: coarse)').matches; } catch (e) { /* keep: never pop a keyboard by mistake */ }
+  const mayAsk = () => !closed && eligible && !!board && !posted && !posting && !refused && !asked;
+  // data-ask: a tap on a contact card is being held for the question, not followed (js/analytics.js does not count it)
+  const mark = () => el.toggleAttribute('data-ask', !!ask || mayAsk());
+  const prompted = (via, action, to) => { try { ctx.events.emit('score:prompt', { via, action, to }); } catch (e) { /* analytics only */ } };
+  // once the card has settled and there is a field to fill: a soft ring (twice), and on desktop the cursor is already in it
+  const invite = () => {
+    if (closed || invited || !settled || post.hidden || asked || el.classList.contains('e-open')) return;
+    invited = true;
+    if (!reduced) post.classList.add('pulse');
+    const fx = document.activeElement;
+    if (!touch && (!fx || !el.contains(fx))) try { ini.focus({ preventScroll: true }); ini.select(); } catch (e) { /* ignore */ }
+  };
+  const settleT = setTimeout(() => { settled = true; invite(); }, reduced ? 500 : 2400);
 
   // v23: before posting, the player's own entry leads the list so it is plain that their score is not on the board yet
   const youRow = `<li class="e-r me you"><b class="e-rk">\u2192</b><span class="e-nm">YOU</span><span class="e-t">${num(score)}</span><span class="e-x e-join">post to join</span></li>`;
@@ -266,7 +289,8 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const draw = () => {
     if (closed) return;
     legend.hidden = !board || !board.top.length;
-    post.hidden = !(eligible && board && !posted) || refused;
+    post.hidden = lab.hidden = !(eligible && board && !posted) || refused;
+    mark(); invite();
     if (nap) { list.innerHTML = `<p class="e-nap">${NAP}</p>`; return; }
     if (!board) { list.innerHTML = '<ol class="e-ol skel" aria-hidden="true">' + '<li class="e-r"><b class="e-rk"></b><span class="e-nm"></span><span class="e-t"></span><span class="e-x"></span></li>'.repeat(10) + '</ol>'; return; }
     if (!board.top.length && !mine) { list.innerHTML = '<p class="e-nap e-empty">No scores yet. Be the first.</p>'; return; }
@@ -284,16 +308,19 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     draw();
   }).catch(() => { nap = true; draw(); });
 
-  const submit = async () => {
-    if (!eligible || posted || posting || closed || refused) return;
+  // resolves true when the score is on the board
+  const submit = async (via = 'card', to = null) => {
+    if (!eligible || posted || posting || closed || refused) return false;
     const name = initialsOf(ini.value);
-    if (name.length < 3 || name.length > 5) { msg.textContent = 'Enter 3 to 5 letters or numbers.'; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return; }
-    posting = true; ini.value = name; ini.disabled = true; go.disabled = true; go.classList.add('wait'); go.textContent = 'Posting\u2026'; msg.textContent = '';
+    if (name.length < 3 || name.length > 5) { msg.textContent = BADNAME; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return false; }
+    prompted(via, 'post', to);
+    msg.classList.remove('err');
+    posting = true; mark(); post.classList.remove('pulse'); ini.value = name; ini.disabled = true; go.disabled = true; go.classList.add('wait'); go.textContent = 'Posting\u2026'; msg.textContent = '';
     lsSet('namba.initials', name);
     const r = await postScore({ name, score, t1: M.t1, t2: M.t2, coffee, hints, m: metersOn || 0, id });
     posting = false;
     try { ctx.events.emit('score:post', { ok: !!r.ok, score, tier, rank: r.ok ? r.rank : null, total: r.ok ? r.total : null, error: r.ok ? null : r.error, reason: r.ok ? null : (r.reason || null) }); } catch (e) { /* analytics only */ }
-    if (closed) return;
+    if (closed) return !!r.ok;
     if (r.ok) {
       posted = true; board = { ok: true, top: r.top, total: r.total }; nap = false;
       mine = { ...(r.you || { name, score, seats, coffee }), rank: Math.max(1, r.rank | 0) };
@@ -312,9 +339,11 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
         if (/^(bad-name|name-taken)$/.test(String(r.reason || ''))) {
           ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score'; msg.textContent = 'The board would not take that name. Try another one.';
           try { ini.focus(); ini.select(); } catch (e) { /* ignore */ }
-        } else { post.hidden = true; refused = true; msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.'; }
+        } else { post.hidden = lab.hidden = true; refused = true; msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.'; }
       }
     }
+    mark();
+    return posted;
   };
   go.addEventListener('click', (ev) => { ev.stopPropagation(); submit(); });
 
@@ -332,7 +361,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(brag).then(flash, fallbackCopy); else fallbackCopy(); } catch (e) { fallbackCopy(); }
   });
 
-  ini.addEventListener('input', () => { const v = initialsOf(ini.value); if (v !== ini.value) ini.value = v; if (msg.textContent.startsWith('Enter 3')) { msg.textContent = ''; msg.classList.remove('err'); } });
+  ini.addEventListener('input', () => { const v = initialsOf(ini.value); if (v !== ini.value) ini.value = v; if (msg.textContent === BADNAME) { msg.textContent = ''; msg.classList.remove('err'); } });
   // a soft keyboard shrinks the viewport: bring the field into view inside the card rather than letting the page jump
   // v23: with the keyboard up the card shrinks to the board's post row (field, Post, message) so the field can never sit under the keyboard.
   // The visual viewport tells us (iOS keeps the layout viewport full height, Android may shrink it: base = the tallest we have seen).
@@ -342,10 +371,12 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (closed) return;
     const h = vv ? vv.height : innerHeight;
     base = Math.max(base, innerHeight, h);
-    const kb = document.activeElement === ini && h < base - 90;
+    const fx = document.activeElement, typing = !!fx && (fx === ini || (!!ask && fx === ask.querySelector('input')));
+    const kb = typing && h < base - 90;
     el.classList.toggle('e-kb', kb);
     el.style.setProperty('--e-vh', h + 'px');
-    if (kb) { try { $('.e-post').scrollIntoView({ block: 'center' }); } catch (e) { /* old browsers */ } }
+    place();
+    if (kb) { try { (ask || post).scrollIntoView({ block: 'center' }); } catch (e) { /* old browsers */ } }
   };
   if (vv) { vv.addEventListener('resize', kbSync); vv.addEventListener('scroll', kbSync); }
   // v24: size the card to the VISIBLE height from the first frame (it used to wait for the first keyboard event, so --e-vh fell back to 100vh,
@@ -357,21 +388,86 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const chipBtn = $('.e-chips');
   if (chipBtn) chipBtn.addEventListener('click', (ev) => { ev.stopPropagation(); const o = el.classList.toggle('e-open'); chipBtn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
 
+  // ---- the question on the way out ------------------------------------------------------------------------------
+  // It sits over the buttons; near the bottom of the screen it moves up enough to stay whole. (With the keyboard up the CSS lays it out.)
+  function place() {      // (hoisted: kbSync() above runs it on the first frame)
+    if (!ask) return;
+    ask.style.top = '';
+    if (el.classList.contains('e-kb')) return;
+    try {
+      const top = $('.e-btns').offsetTop - 6; ask.style.top = top + 'px';
+      const over = ask.getBoundingClientRect().bottom - (el.getBoundingClientRect().bottom - 8);
+      if (over > 0) ask.style.top = Math.max(0, top - over) + 'px';
+    } catch (e) { /* it stays where the sheet puts it */ }
+  }
+  const closeAsk = () => {
+    if (!ask) return;
+    const a = ask; ask = null;
+    el.classList.remove('e-asking');
+    try { if (a.contains(document.activeElement)) document.activeElement.blur(); } catch (e) { /* ignore */ }
+    a.remove(); mark(); kbSync();
+  };
+  // to: replay | roam | linkedin | mate; go() carries out what the player tapped, and must be called inside a click / key handler (a new tab)
+  const openAsk = (to, go) => {
+    asked = true; post.classList.remove('pulse');
+    const a = document.createElement('div');
+    a.className = 'e-ask'; a.setAttribute('role', 'dialog'); a.setAttribute('aria-labelledby', 'e-ask-t');
+    a.innerHTML = `<p class="e-ask-t" id="e-ask-t">Post your score first?</p>
+      <div class="e-ask-row"><input class="e-ini" type="text" ${INPUT_ATTRS}><button type="button" class="e-mini e-go">Post and continue</button></div>
+      <p class="e-msg" role="status" aria-live="polite"></p>
+      <button type="button" class="e-mini e-skip">Skip</button>`;
+    const field = a.querySelector('input'), yes = a.querySelector('.e-go'), no = a.querySelector('.e-skip'), hint = a.querySelector('.e-msg');
+    field.value = initialsOf(ini.value);
+    let waiting = false;
+    const done = () => { closeAsk(); try { go(); } catch (e) { console.error('[endcard] leave', e); } };
+    const accept = () => {
+      if (waiting) return;
+      const name = initialsOf(field.value);
+      if (name.length < 3) { hint.textContent = BADNAME; hint.classList.add('err'); try { field.focus(); } catch (e) { /* ignore */ } return; }
+      ini.value = name;
+      // a new tab has to open now, inside this tap (iPhone Safari blocks a tab opened after a request): the post runs behind it
+      if (to === 'linkedin' || to === 'mate') { done(); submit('leave', to); return; }
+      // replay / roam throw the card away, so they wait for the answer: a refused name or a lost connection is still fixable (Skip never waits)
+      waiting = true; field.disabled = true; yes.disabled = true; yes.classList.add('wait'); yes.textContent = 'Posting\u2026'; hint.textContent = '';
+      submit('leave', to).then((ok) => { if (ask !== a) return; if (ok) done(); else { closeAsk(); try { $('.e-name').scrollIntoView({ block: 'nearest' }); } catch (e) { /* old browsers */ } } });
+    };
+    yes.addEventListener('click', (ev) => { ev.stopPropagation(); accept(); });
+    no.addEventListener('click', (ev) => { ev.stopPropagation(); prompted('leave', 'skip', to); done(); });
+    field.addEventListener('input', () => { const v = initialsOf(field.value); if (v !== field.value) field.value = v; hint.textContent = ''; hint.classList.remove('err'); });
+    field.addEventListener('focus', () => { setTimeout(kbSync, 120); setTimeout(kbSync, 450); });
+    field.addEventListener('blur', () => setTimeout(kbSync, 120));
+    a.e = { to, accept };
+    ask = a; el.classList.add('e-asking'); $('.e-left').appendChild(a); place(); mark();
+    if (!touch) try { field.focus({ preventScroll: true }); field.select(); } catch (e) { /* ignore */ }
+  };
+  const dismiss = () => { if (!ask) return; prompted('leave', 'close', ask.e.to); closeAsk(); };
+  // a tap anywhere else closes the panel and does nothing more
+  el.addEventListener('click', (ev) => { if (!ask || ask.contains(ev.target)) return; ev.preventDefault(); ev.stopPropagation(); dismiss(); }, true);
+
   const btns = [...el.querySelectorAll('.g-btn')];
-  const act = (v) => {
+  const leave = (v) => {
     removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true);
     try { ctx.events.emit('demo:choice', { choice: v === 'replay' ? 'replay' : 'roam' }); } catch (e) { /* analytics only */ }
     if (v === 'replay') return onReplay && onReplay();
     onRoam && onRoam();
   };
+  const act = (v) => { if (ask) return; if (mayAsk()) return openAsk(v === 'replay' ? 'replay' : 'roam', () => leave(v)); leave(v); };
   const select = (x, focus) => { btns.forEach(y => y.classList.toggle('sel', y === x)); if (focus) try { x.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } };
   // Keys as the classic card (E / Enter / Space confirm, arrows / A D switch), except while the player is typing in the initials
   // field (every key goes to the field, Enter posts) or is on one of the board's own buttons or a link (native behaviour).
   const key = (e) => {
     const fx = document.activeElement;
+    if (ask) {      // the panel has the keys: Esc closes it, Enter in its field posts, its two buttons are native
+      e.stopImmediatePropagation();
+      if (e.code === 'Escape') { e.preventDefault(); dismiss(); }
+      else if (fx === ask.querySelector('input')) { if (e.code === 'Enter' && !e.repeat && !e.isComposing) { e.preventDefault(); ask.e.accept(); } }
+      else if (!(fx && ask.contains(fx)) && e.code !== 'Tab') e.preventDefault();
+      return;
+    }
     if (fx === ini) {
       e.stopImmediatePropagation();
       if (e.code === 'Enter' && !e.repeat && !e.isComposing) { e.preventDefault(); submit(); }
+      else if (e.code === 'Escape') ini.blur();
       return;
     }
     if (e.repeat) return;
@@ -381,16 +477,21 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (e.code === 'Tab') e.stopImmediatePropagation();
   };
   // keyup too: the game must not see the field's keys release
-  const keyUp = (e) => { if (document.activeElement === ini) e.stopImmediatePropagation(); };
+  const keyUp = (e) => { const fx = document.activeElement; if (fx && fx.classList.contains('e-ini')) e.stopImmediatePropagation(); };
   addEventListener('keydown', key, true);
   addEventListener('keyup', keyUp, true);
   btns.forEach(x => {
     x.addEventListener('click', (ev) => { ev.stopPropagation(); act(x.dataset.a); });
     x.addEventListener('focus', () => select(x, false));
   });
-  el.querySelectorAll('.e-link').forEach(x => x.addEventListener('click', (ev) => ev.stopPropagation()));
+  el.querySelectorAll('.e-link').forEach(x => x.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (!mayAsk() || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;      // (a modified click keeps the card open anyway)
+    ev.preventDefault();
+    openAsk(x.classList.contains('call') ? 'linkedin' : 'mate', () => x.click());
+  }));
   return {
     el,
-    close() { closed = true; clearTimeout(copyT); removeEventListener('resize', kbSync); if (vv) { vv.removeEventListener('resize', kbSync); vv.removeEventListener('scroll', kbSync); } removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); el.classList.remove('on'); setTimeout(() => el.remove(), 900); },
+    close() { closed = true; closeAsk(); clearTimeout(copyT); clearTimeout(settleT); removeEventListener('resize', kbSync); if (vv) { vv.removeEventListener('resize', kbSync); vv.removeEventListener('scroll', kbSync); } removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); el.classList.remove('on'); setTimeout(() => el.remove(), 900); },
   };
 }
