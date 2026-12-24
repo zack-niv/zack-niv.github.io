@@ -180,7 +180,7 @@ export class CrowdRenderer {
       const a = list[k];
       this._look(a);
       this._anim(a, dt);
-      const want = nNear < T.near && (a._d2 < (a._slot ? ndOut : nd2));
+      const want = a.still === a.serial ? a._d2 < 2025 : nNear < T.near && (a._d2 < (a._slot ? ndOut : nd2));      // (still: the watcher, one person: near out to 45 m, because only the near model can turn its head)
       if (want) {
         nNear++;
         if (!a._slot) { const s = this._takeSlot(a._v); s.agent = a; a._slot = s; s.alpha = this._frame < 3 ? 1 : 0; }
@@ -321,7 +321,7 @@ export class CrowdRenderer {
       case POSE.SERVE: return 'interact';
       case POSE.BROWSE: return moving ? loco() : 'browse';
       case POSE.TALK: return moving ? loco() : 'idle2';
-      default: return moving ? loco() : ((flags & (1 << BIT.SUITCASE)) ? 'idlecase' : ((a.serial % 5) === 0 ? 'idle2' : 'idle'));
+      default: return moving ? loco() : ((flags & (1 << BIT.SUITCASE)) ? 'idlecase' : ((a.serial % 5) === 0 && a.still !== a.serial ? 'idle2' : 'idle'));
     }
   }
   // v4: accessory / variant flags actually drawn. The phone prop follows the CLIP, not the behaviour flags (which several code paths
@@ -339,7 +339,7 @@ export class CrowdRenderer {
       const nat = (id === 'run' ? info.speed : a._rig.info.walk.speed) * a._sc;
       return Math.max(0.4, Math.min(1.9, a._spd / Math.max(0.3, nat)));
     }
-    return 0.92 + ((a.serial * 37) % 17) / 100;
+    return a.still === a.serial ? 0.15 : 0.92 + ((a.serial * 37) % 17) / 100;
   }
   _anim(a, dt) {
     const id = this._clipFor(a);
@@ -370,6 +370,7 @@ export class CrowdRenderer {
     tp = tp > HEAD_PITCH_MAX ? HEAD_PITCH_MAX : tp < -HEAD_PITCH_MAX ? -HEAD_PITCH_MAX : tp;
     a.pHY = this._ease(isFinite(a.pHY) ? a.pHY : 0, ty, dh);
     a.pHP = this._ease(isFinite(a.pHP) ? a.pHP : 0, tp, dh);
+    if (a.still === a.serial) { a.pHY = ty; a.pHP = tp; }      // (the watcher's eyes never lag behind you)
     // a seat seated before its shop's furniture existed (initial fill): measure it the first time somebody can see it
     if (a.seatH && a.spot && a.spot.real && a.spot.scan !== 2 && a._d2 < 900 && a.biz) {
       const r = this.sim.places._scanSeat(a.biz, a.spot);

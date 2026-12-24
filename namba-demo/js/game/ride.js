@@ -135,6 +135,7 @@ export class Ride {
     p.carry = { look: false, pose: (dt) => this._pose(dt) };
     p.head && p.kick(-0.05 * p._bobScale(), 0, 0, 0);
     this._settle(); this._aya(); this._lamps(); this._light(true); this._sound();
+    demo.watcher.train();
     return true;
   }
   // how far the train may run before its place wraps: always in the tunnel, always the same lamp pattern
