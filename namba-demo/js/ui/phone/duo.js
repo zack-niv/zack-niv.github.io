@@ -57,9 +57,9 @@ export class Duo {
     const touch = !!(P.ctx.input && P.ctx.input.touch), key = touch ? '' : `<kbd>${DUO_COPY.key}</kbd>`;
     const mk = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; };
     this.leaf = mk('div', 'duo-leaf', `<div class="duo-glass"><span class="duo-time"></span><i class="duo-bar"></i></div><button type="button" class="duo-btn duo-fold" aria-label="${DUO_COPY.fold}">${ICON}${key}</button>`);
-    this.seam = mk('i', 'duo-seam');
+    this.seam = mk('i', 'duo-seam'); this.ring = mk('i', 'duo-ring');
     this.tab = mk('button', 'duo-btn duo-tab', `<span>${ICON}${key}</span>`); this.tab.type = 'button'; this.tab.setAttribute('aria-label', DUO_COPY.unfold);
-    P.el.screen.prepend(this.leaf); P.el.screen.appendChild(this.seam); P.device.appendChild(this.tab);
+    P.el.screen.prepend(this.leaf); P.el.screen.appendChild(this.seam); P.el.screen.querySelector('.ph-views').appendChild(this.ring); P.device.appendChild(this.tab);
     this.time = this.leaf.querySelector('.duo-time');
     on(this.leaf.querySelector('.duo-fold'), 'click', () => this._tap());
     on(this.tab, 'click', () => this._tap());
@@ -69,6 +69,7 @@ export class Duo {
     on(P.wrap, 'pointerdown', () => { this._down = true; }, { capture: true });
     for (const ev of ['pointerup', 'pointercancel']) on(window, ev, () => { this._down = false; }, { capture: true });
     if (NAV[P.app]) this.nav = P.app; else this.main = P.app;
+    this._act = P.app;
     this._stage = P.upgradeStage; if (this._stage === 'ready') this.nav = 'lodestone';
     document.documentElement.classList.add('duo-on');
     P._layout();
@@ -82,11 +83,11 @@ export class Duo {
     const step = (fn) => { try { fn(); } catch (e) { /* the next step still runs */ } };
     this.want = false; this.f = 0; this.fits = false;
     step(() => this._ab.abort());
-    for (const e of [this.leaf, this.seam, this.tab]) step(() => e.remove());
+    for (const e of [this.leaf, this.seam, this.ring, this.tab]) step(() => e.remove());
     step(() => { P.root.classList.remove('duo', 'duo-open', 'duo-swing'); P.root.style.removeProperty('--duo-off'); });
     step(() => { html.classList.remove('duo-on', 'duo-open'); html.style.removeProperty('--duo-strip'); });
     step(() => { for (const k in P.views) { const v = P.views[k]; v.classList.remove('duo-l'); v.style.transform = ''; v.style.transformOrigin = ''; if (!v.getAttribute('style')) v.removeAttribute('style'); v.classList.toggle('on', k === P.app); } });
-    step(() => { P.el.screen.dataset.app = P.app; });
+    step(() => { P.el.screen.dataset.app = P.app; P.el.dock.querySelectorAll('button.duo-vis').forEach(b => b.classList.remove('duo-vis')); });
     P._poseDirty = true;
   }
 
@@ -135,20 +136,40 @@ export class Duo {
     }
     P.el.screen.dataset.app = lit ? this.main : P.app;
     if (this.leaf.dataset.app !== this.nav) this.leaf.dataset.app = this.nav;
-    P.el.dock.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.app === P.app));
+    // the dock says what is on screen: the active app as always, the other pane's app with a quieter mark
+    P.el.dock.querySelectorAll('button').forEach(b => { const a = b.dataset.app; b.classList.toggle('on', a === P.app); b.classList.toggle('duo-vis', lit && a !== P.app && (a === this.nav || a === this.main)); });
   }
   // Phone._showApp: true = the view classes are done here
   show(id) {
+    const P = this.phone, there = this.lit ? id === this.nav || id === this.main : id === this._act;
     if (NAV[id]) this.nav = id; else this.main = id;
+    this._act = id;
     if (!this.fits) return false;
     this._panes();
+    if (there && P.isOpen && P._now - P._upAt > 0.4) this._pulse(id);          // (not while the phone is coming up)
     return true;
+  }
+  // asked for an app that is on screen already: its pane lights up once, so the tap is answered where the app is
+  _pulse(id) {
+    const r = this.ring; if (!r.animate) return;
+    r.classList.toggle('l', this.lit && id === this.nav);
+    if (this._ringA) this._ringA.cancel();
+    this._ringA = r.animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 620, easing: 'ease-out' });
+  }
+  // (station announcements and passers-by do not hold Duo shut: they are hidden while it is open anyway)
+  // on a phone screen subtitles only have room beside the FOLDED phone: a line said to the player (gate, staff, Aya) is left to
+  // finish before Duo unfolds again, and a machine's answer (a gate refusing the card or the lane) folds it, once per line
+  get _spoken() { return document.documentElement.classList.contains('ph-wide') && !!document.querySelector('#hud .h-captions .h-cap.on:not(.k-announce):not(.distant)'); }
+  get _refused() {
+    const e = document.querySelector('#hud .h-captions .k-machine.on');
+    if (!e || e === this._heard || !this._spoken) return false;
+    this._heard = e; return true;
   }
   // a touched pane: active, without onShow (it was on screen already: its scroll position and sheet stay)
   activate(id) {
     const P = this.phone, prev = P.app;
     if (id === prev || !this.shows(id)) return;
-    P.app = id;
+    P.app = this._act = id;
     P._appAt = P._now; P._lastPhoneInput = P._now;
     if (id === 'messages') P.el.notif.hidden = true;
     this._panes(); P._badges();
@@ -211,8 +232,8 @@ export class Duo {
       if (this.want) {
         this.openSeconds += dt;
         if (this._forced) this.set(false, 'forced');
-        else if (this._moveT >= FOLD_MOVE_S - 1e-6 || (moving && inp.jog)) this.set(false, 'move');
-      } else if (this.auto && this._stillT >= UNFOLD_STILL_S - 1e-6 && !this._forced && !this._down && P._now - (P._lastPointerT || -1e9) > 0.5) this.set(true, 'still');
+        else if (this._moveT >= FOLD_MOVE_S - 1e-6 || (moving && inp.jog) || this._refused) this.set(false, 'move');
+      } else if (this.auto && this._stillT >= UNFOLD_STILL_S - 1e-6 && !this._forced && !this._down && P._now - (P._lastPointerT || -1e9) > 0.5 && !this._spoken) this.set(true, 'still');
     } else if (this.want) this.set(false, 'lower');
     const t = this.want ? 1 : 0;
     if (this.f !== t) {

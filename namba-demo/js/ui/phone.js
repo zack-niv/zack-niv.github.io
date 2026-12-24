@@ -294,8 +294,9 @@ export class Phone {
   // reach into the left inset (only the world is drawn there) but keeps at least 120 px beyond it for the controls. 28 = three
   // bezels' worth and the hinge: 8 + 8 round the cover, 12 between the panes... the leaf's outer bezel is inside its own reach.
   _duoFit(W, today) {
-    const p = Math.min(today, Math.floor((W - this._duoMargin() - 28 - Math.max(180, Math.ceil(safeLeft()) + 120)) / 2));
-    return p >= 290 ? p : 0;
+    const room = W - this._duoMargin() - 28, L = Math.ceil(safeLeft()), p = Math.min(today, Math.floor((room - Math.max(180, L + 120)) / 2));
+    // the smallest phones (812 wide, 44 or 50 px insets): panes of exactly 290 beside a strip of at least 160, 110 of it for the controls
+    return p >= 290 ? p : room - 580 >= Math.max(160, L + 110) && today >= 290 ? 290 : 0;
   }
   _duoWant() {
     const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
