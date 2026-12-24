@@ -70,18 +70,19 @@ const STYLES = {
   taka:   { bg: '#163424', fg: '#f0e4bf', fg2: '#c0b287', div: '#3a5848', arrow: '#f0e4bf', exitBg: '#ffd400', exitFg: '#141414', frame: 'steel_dark' },
 };
 
-// v23: floor guide placements (hand-picked at the escalator landings of the floors the routes use, their neighbours, the
-// Parks entrance and outside the Nankai Central Gate). wall:false = free-standing stand; slide dodges shop doors.
-const _E = (level, bld, z, x, wallX, extra) => Object.assign({ level, bld, x, z, nx: -1, nz: 0, wall: false, wallX, slide: 6 }, extra);
+// v27: floor guides. Each names a WALL near an escalator, an entrance or a junction and the way the board faces: the side wall of the shops at a cross aisle
+// or a court, which the walkers look at as they come, with the board out of their way. The exact spot is found and checked by FloorGuides._site() (floor,
+// openings, railings, landings, clear passage, things already on the wall); a guide with no such place is not installed.
 const FLOOR_GUIDE_SPECS = [
-  _E('B1', 'city', 44, 4.85, 5), _E('1F', 'city', 76, 4.85, 5), _E('1F', 'city', 103, 4.85, 5), _E('2F', 'city', 131, 4.85, 5),
-  { level: '3F', bld: 'nankai', area: true, x: -16, z: -84, nx: 0, nz: 1, wall: false },
-  { level: '2F', bld: 'nankai', x: -6.5, z: -72, nx: 0, nz: 1, wall: false },
-  { level: '2F', bld: 'parks', x: 9, z: 211, nx: 0, nz: -1, wall: false },
-  // v23 signs2: the Parks landing boards stand on the landing facing the people who step off (they were on the east wall, seen edge-on)
-  { level: '3F', bld: 'parks', x: 1.95, z: 241.5, nx: -0.7071, nz: -0.7071, wall: false }, { level: '4F', bld: 'parks', x: 1.95, z: 259.5, nx: -0.7071, nz: -0.7071, wall: false },
-  { level: '5F', bld: 'parks', x: 1.95, z: 277.5, nx: -0.7071, nz: -0.7071, wall: false }, { level: '6F', bld: 'parks', x: 1.95, z: 295.5, nx: -0.7071, nz: -0.7071, wall: false },
-  { level: '7F', bld: 'parks', x: 1.95, z: 338, nx: -0.7071, nz: -0.7071, wall: false },
+  { level: 'B1', bld: 'city', x: 7.2, z: 50, nx: 0, nz: 1 },         // court, faces the people riding down from 1F
+  { level: '1F', bld: 'city', x: 7.2, z: 86, nx: 0, nz: -1 },        // court, faces the people stepping off from B1
+  { level: '1F', bld: 'city', x: 7.2, z: 136, nx: 0, nz: -1 },       // cross aisle behind the escalators to 2F
+  { level: '2F', bld: 'city', x: 7.2, z: 26, nx: 0, nz: -1, mapZ: 72 },        // cross aisle, on the way from Nankai to Parks
+  { level: '3F', bld: 'nankai', area: true, x: -16, z: -92, nx: 0, nz: 1, reach: 30 },      // back wall of the concourse, opposite the Central Gate
+  { level: '2F', bld: 'nankai', area: true, x: -7.5, z: -60, nx: 0, nz: -1, mapX: -6, fill: 0.78 },      // beside the way into Namba CITY
+  { level: '2F', bld: 'parks', x: 6.4, z: 214, nx: 0, nz: -1 },      // hall, straight ahead from the bridge
+  { level: '3F', bld: 'parks', x: 6.4, z: 242, nx: 0, nz: -1 }, { level: '4F', bld: 'parks', x: 6.4, z: 282, nx: 0, nz: -1 }, { level: '5F', bld: 'parks', x: 6.4, z: 282, nx: 0, nz: -1 },      // aisles to the canyon bridges
+  { level: '6F', bld: 'parks', x: 6.4, z: 332, nx: 0, nz: -1 }, { level: '7F', bld: 'parks', x: 6.4, z: 358, nx: 0, nz: -1 },      // aisles to the sky corridors
 ];
 
 // v23: the Parks restaurant floors were on no sign at all (the Parks landings only pointed back to Nankai / Namba CITY).
@@ -116,7 +117,8 @@ const MANUAL_DESTS = [
 const _NKG = ['nankai', { ja: '南海線 中央改札口', en: 'Nankai Line · Central Gate', key: 'gate', kind: 'floor' }];
 // v26: a board without `op` takes the style of the zone it hangs in (R6: no Metro black inside Namba CITY). The Nankai platforms are in TRACK_BOARDS.
 const _corr = [];
-for (const z of [-34, -5, 24, 53, 82, 111, 140, 169, 198]) _corr.push({ level: '2F', x: 0, z, nx: 0, nz: -1, h: 1.1, maxW: 8.4, dests: ['parks', 'midosuji'], back: ['midosuji', _NKG], lm: 'the overhead signs' });
+// v27: every 58 m (was 29): one straight corridor, and from each board the next one repeated it on the same sightline
+for (const z of [-34, 24, 82, 154, 198]) _corr.push({ level: '2F', x: 0, z, nx: 0, nz: -1, h: 1.1, maxW: 8.4, dests: ['parks', 'midosuji'], back: ['midosuji', _NKG], lm: 'the overhead signs' });
 const WAY_SIGNS = [
   ..._corr,
   // at the train doors: over the platform edge facing across the platform ("<- 出口 Exit"), read by whoever steps out of a train on either side
@@ -126,12 +128,12 @@ const WAY_SIGNS = [
   { level: '3F', x: 5, z: -84, nx: -1, nz: 0, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
   // Nankai 2F hall: towards the corridor
   { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
-  // Parks 2F: the hall, the corner of the canyon passage, the passage, and two posts on the canyon floor
+  // Parks 2F: the hall, the corner of the canyon passage, the passage, and the mouth of the hall on the canyon side. v27: the two boards on poles that stood on the
+  // canyon paving are gone: an operator hangs the board under the soffit of the way in, and the passage board already says what the second one said
   { level: '2F', x: 5, z: 207, nx: -1, nz: 0, h: 1.1, maxW: 6.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the hall sign' },
   { level: '2F', x: 1.5, z: 240.5, nx: 0, nz: -1, h: 1.1, maxW: 6, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the corner sign' },
-  { level: '2F', x: 18, z: 239, nx: -1, nz: 0, h: 1.1, maxW: 5.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the passage sign' },
-  { level: '2F', x: 31, z: 244.5, nx: -1, nz: 0, h: 1.1, maxW: 5.2, post: true, dests: ['garden'], back: ['midosuji', _NKG], lm: 'the canyon post' },
-  { level: '2F', x: 27, z: 223, nx: 0, nz: 1, h: 1.1, maxW: 5.2, post: true, dests: ['midosuji', _NKG], back: ['garden'], lm: 'the canyon post' },
+  { level: '2F', x: 20.5, z: 239, nx: -1, nz: 0, h: 1.1, maxW: 5.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the passage sign' },
+  { level: '2F', x: 30, z: 212.4, nx: 0, nz: 1, h: 1.1, maxW: 8.4, dests: ['midosuji', _NKG], back: ['garden'], lm: 'the canyon sign' },
   // Parks 6F, 10 m past the escalator: the restaurants ahead / the station behind (east of the middle: the shops' own blades on the west side stay in view)
   { level: '6F', x: 1.2, z: 304, nx: 0, nz: -1, h: 1.1, maxW: 5.8, dests: [['dining', { ja: 'レストラン', en: 'Restaurants', key: 'din6' }]], back: ['nkstn'], lm: 'the restaurants sign' },
   // B1 from the escalator foot to the Midosuji south gate
@@ -139,7 +141,7 @@ const WAY_SIGNS = [
   { level: 'B1', x: -13.5, z: -48, nx: 0, nz: 1, h: 1.1, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['city'], lm: 'the Midosuji sign' },
   // r2: ten metres and more from the green exit signs of the passage (x -15, -45, -75), which hung in front of the letters, (7 m for the first) and clear of the last column (-26.5)
   { level: 'B1', x: -38, z: -54.5, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
-  { level: 'B1', x: -60, z: -53, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
+  { level: 'B1', x: -63.6, z: -53, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
   { level: 'B1', x: -91, z: -54, nx: 1, nz: 0, h: 1.0, maxW: 8.4, dests: ['midosuji', 'yotsubashi'], back: ['nankai', 'city'], lm: 'the passage sign' },
 ];
 
@@ -173,7 +175,7 @@ const TRACK_BOARDS = [
   // the four Nankai platforms: walking in, the two tracks (the renovated boards: a big number each side); walking out, the yellow way to the gate.
   // r2: the platform columns stand on the centre line every 12 m, so whoever walks there always has one ahead. The boards hang on the centre line half way
   // between two columns (z -40 + 12 k) and leave NK_GAP metres free in their middle: from 8 m or more a column covers the gap and nothing else, from both sides
-  // (they hung 2 m sideways, 1.3 m out over the track, with the column across the letters). z -52: clear of the departure board at -57.
+  // (they hung 2 m sideways, 1.3 m out over the track, with the column across the letters). z -52 and -4 carry the departure boards above them (transit.js).
   ...[1, 2, 3, 4].flatMap(i => [-52, -28, -4, 32, 56].map(z => ({ line: 'nankai', plat: `nk_plat_${i}`, mode: z < -50 ? 'head' : 'across', level: '3F', x: -59.5 + i * 17, z, nx: 0, nz: -1, h: 1.0, maxW: 7.2, back: ['gatex'] }))),
 ];
 // v26: the Midosuji gate-name boards hang one bay beside the track board, on the side the walkers come from
@@ -181,6 +183,7 @@ const GATE_SHIFT = { g_m_south: [8.6, -2], g_m_north: [-7.4, 0] };
 const ESC_SHIFT = { '6F|-2|316.6': 1.4 };      // r2: seen from the escalator foot this board hid the name blade of the restaurant beside it
 const TRACK_BANKS = new Set(['esc_m_n', 'esc_m_s', 'esc_s']);
 const NK_GAP = 1.84;
+const HUNG = new Set(['hang', 'way', 'gate', 'exitHang', 'esc', 'dirs']);      // the overhead boards
 const TRACK_ARROW = { gate: 0, head: 0, mouth: 135, across: 90 };
 
 const WAY_FALLBACK = { metro: ['midosuji', 'nankai'], city: ['midosuji', 'nankai', 'parks'], nankaiW: ['nankai', 'midosuji'], parks: ['nkstn', 'midosuji'] };
@@ -601,20 +604,19 @@ export class Signage {
     if (typeof location !== 'undefined' && /[?&]nowayfind/.test(location.search)) return;
     const world = this.ctx.world, placed = [];
     for (const w of WAY_SIGNS) {
-      const ceil = w.post ? 99 : this._ceilAt(w.level, w.x, w.z);
-      if (ceil == null || (!w.post && !isOpenCell(world, w.level, w.x, w.z)) || (w.post && !world.isWalkable(w.level, w.x, w.z))) { console.warn('[signage] way sign not placed', w.level, w.x, w.z); continue; }
-      // v25: as tall as the ceiling allows (lower edge above 2.1 m); a post sign (outdoors) stands on two poles at a fixed height
+      const ceil = this._ceilAt(w.level, w.x, w.z);
+      if (ceil == null || !isOpenCell(world, w.level, w.x, w.z)) { console.warn('[signage] way sign not placed', w.level, w.x, w.z); continue; }
+      // v25: as tall as the ceiling allows (lower edge above 2.1 m)
       const h = Math.min(w.h || 0.8, ceil >= 6 ? 1.7 : ceil - 0.12 - 2.1 - 0.08), hTot = h + 0.08;
-      const yc = w.post ? 2.55 : ceil >= 6 ? 3.15 : Math.min(2.62 + h / 2 - 0.21, ceil - 0.12 - hTot / 2) - (w.drop || 0);   // v25 QA: optional drop (m) so a far board clears a nearer one on the same sightline
+      const yc = ceil >= 6 ? 3.15 : Math.min(2.62 + h / 2 - 0.21, ceil - 0.12 - hTot / 2) - (w.drop || 0);   // v25 QA: optional drop (m) so a far board clears a nearer one on the same sightline
       let top = ceil;
       const above = LEVEL_ORDER[LEVEL_ORDER.indexOf(w.level) + 1], ga = above && world.grids[above];
       if (ga) { const t = ga.typeAt(w.x, w.z); if (t === CELL.VOID || t === CELL.RAMP) top = Math.min(4.6, LEVELS[above].y - LEVELS[w.level].y - 0.3); }
-      const [a, b] = w.post ? [4, 4] : this._span(w.level, w.x, w.z, w.nz, -w.nx, 10);
+      const [a, b] = this._span(w.level, w.x, w.z, w.nz, -w.nx, 10);
       const maxW = Math.min(w.maxW || 6.5, a + b - 0.8);
       if (maxW < 1.6) { console.warn('[signage] way sign too narrow', w.level, w.x, w.z); continue; }
       const ws = this._add(Object.assign({ kind: 'way', cat: 'way', major: true }, w, { h, yc, ceil: top, maxW }));
       placed.push(ws);
-      if (w.post) for (const o of [-0.4, 0.4]) world.addBox(w.level, w.x + w.nz * maxW * o, w.z - w.nx * maxW * o, 0.08, 0.08, 0);
     }
     const has = new Set(placed);
     this.signs = this.signs.filter(q => { if (q.kind !== 'hang') return true; const o = this._crowds(q, 18); return !(o && has.has(o)) && !placed.some(w => w.level === q.level && Math.hypot(w.x - q.x, w.z - q.z) < 8); });
@@ -688,10 +690,11 @@ export class Signage {
     for (const [lv, ax, az, op] of anchors) {
       // v23: Namba CITY, Namba Parks and Nankai boards are the new floor guides (_placeFloorGuides)
       if (op === 'city' || op === 'parks' || op === 'nankai') continue;
-      const m = this._wallMount(lv, ax, az, 1.9);
-      if (!m) continue;
+      // v27: the wall next to the spot gives the side, the floor guides' rules give the place (clear of doors, hoses, posters, vending machines and counters)
+      const q = this._wallMount(lv, ax, az, 1.9), m = q && this.fg._site({ level: lv, x: q.x, z: q.z, nx: q.nx, nz: q.nz, w: 1.8, reach: 24 });
+      if (!m) { console.warn('[signage] no wall for the guide', lv, ax, az); continue; }
       const north = op === 'nankai' || op === 'metro' || (op === 'parks' && hash(lv) % 2 === 0);
-      this._add({ kind: 'guide', level: lv, x: m.x, z: m.z, nx: m.nx, nz: m.nz, w: 1.8, h: 1.2, yc: 1.45, op, single: true, northUp: north, cat: 'guide' });
+      this._add({ kind: 'guide', level: lv, x: m.x, z: m.z, nx: q.nx, nz: q.nz, clear: m.clear, landing: m.landing, w: 1.8, h: 1.2, yc: 1.45, op, single: true, northUp: north, cat: 'guide' });
     }
   }
   // v23: floor guide boards (フロアガイド). SPECS is filled by hand from the plans: escalator landings on the floors the
@@ -1114,22 +1117,26 @@ export class Signage {
     const meas = document.createElement('canvas').getContext('2d');
     const P = this.PPM;
     const cache = new Map();
+    const lay = (s) => {
+      const st = STYLES[s.op] || STYLES.metro, maxPx = (s.maxW || s.w || 4) * P, H = s.h * P;
+      for (const f of s.faces) {
+        if (s.kind === 'esc') f.blocks = this._escBlocks(s, f, meas, st, H);
+        else if (s.kind === 'exitHang') f.blocks = this._exitHangBlocks(s, f, meas, st, H, maxPx);
+        else if (f.tracks) f.blocks = [];
+        else if (s.kind === 'way' || s.kind === 'dirs') f.blocks = this._wayBlocks(s, f, meas, st, H, maxPx);
+        else if (s.kind === 'gate') f.blocks = [];
+        else f.blocks = this._blocks(s, f, maxPx, meas);
+      }
+    };
+    for (const s of this.signs) if (HUNG.has(s.kind)) lay(s);
+    this._thin();
     for (const s of this.signs) {
       if (yieldNow && performance.now() - tSlice > 25) { await yieldNow(); tSlice = performance.now(); }
-      if (s.kind === 'fguide') continue;
+      if (s.kind === 'fguide' || s.dead) continue;
       const st = STYLES[s.op] || STYLES.metro;
-      if (s.kind === 'hang' || s.kind === 'way' || s.kind === 'gate' || s.kind === 'exitHang' || s.kind === 'esc' || s.kind === 'dirs') {
+      if (HUNG.has(s.kind)) {
         // decide physical width from both faces' content
-        const maxPx = (s.maxW || s.w || 4) * P;
         const H = s.h * P;
-        for (const f of s.faces) {
-          if (s.kind === 'esc') f.blocks = this._escBlocks(s, f, meas, st, H);
-          else if (s.kind === 'exitHang') f.blocks = this._exitHangBlocks(s, f, meas, st, H, maxPx);
-          else if (f.tracks) f.blocks = [];
-          else if (s.kind === 'way' || s.kind === 'dirs') f.blocks = this._wayBlocks(s, f, meas, st, H, maxPx);
-          else if (s.kind === 'gate') f.blocks = [];
-          else f.blocks = this._blocks(s, f, maxPx, meas);
-        }
         if ((s.kind === 'hang' || s.kind === 'way') && s.faces.every(f => !f.blocks.length)) { s.dead = true; continue; }
         if (!s.w) {
           let need = 0;
@@ -1181,6 +1188,35 @@ export class Signage {
       p.tex = tex;
     }
     this.stats = { pages: atlas.pages.length + gAtlas.pages.length, faces: cache.size, guidePages: this.fg.atlas ? this.fg.atlas.pages.length : 0, guideBoards: this.fg.boards.length };
+  }
+  // v27: ONE BOARD PER MESSAGE ON A SIGHTLINE. Of two overhead boards that a walker sees one behind the other within 25 m, the one that says nothing the other
+  // does not say (same places, same arrows, same floors) goes: its face is left out, and a board with no face left is not hung. Walked in reading order, so
+  // the first board stays, unless the next one says more.
+  _thin() {
+    const all = [], w = this.ctx.world;
+    for (const s of this.signs) if (HUNG.has(s.kind) && s.kind !== 'gate') for (const f of s.faces) {
+      if (f.tracks && s.mode === 'edge') continue;
+      const say = f.tracks ? [`T|${s.line}|${TRACK_ARROW[s.mode]}`] : (f.blocks || []).map(b => `${b.type}|${b.d ? b.d.id.split(':')[0] : b.label || b.en}|${b.ang}|${b.lvl ? b.lvl.label : ''}`);
+      if (say.length) all.push({ s, f, say, nx: s.nx * f.side, nz: s.nz * f.side });
+    }
+    const open = (a, b, d) => { for (let i = 1; i < d; i++) if (!isOpenCell(w, a.s.level, a.s.x + (b.s.x - a.s.x) * i / d, a.s.z + (b.s.z - a.s.z) * i / d)) return false; return true; };
+    // reading order: the walker comes from the side the face points to
+    all.sort((a, b) => (b.s.x * b.nx + b.s.z * b.nz) - (a.s.x * a.nx + a.s.z * a.nz));
+    // a board at an escalator, a track board and a platform's exit board belong to their place and stay; the ones that only confirm the way give in
+    const can = o => o.s.kind === 'hang' || o.s.kind === 'way';
+    this.thinned = [];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j];
+      if (a.out || b.out || a.s === b.s || a.s.level !== b.s.level || a.nx * b.nx + a.nz * b.nz < 0.9) continue;
+      const dx = b.s.x - a.s.x, dz = b.s.z - a.s.z, d = Math.hypot(dx, dz);
+      if (d > 25 || Math.abs(dx * a.nz - dz * a.nx) > 5 || !open(a, b, d)) continue;
+      const o = can(b) && b.say.every(q => a.say.includes(q)) ? b : can(a) && a.say.every(q => b.say.includes(q)) ? a : null;
+      if (o) { o.out = true; this.thinned.push([o.s.id, o.s.level, o.s.x, o.s.z, o.f.side, (o === a ? b : a).s.id, +d.toFixed(1)]); }
+    }
+    // a hand-placed board goes whole or stays whole: one blank side in the middle of a corridor is worse than a second reading
+    for (const o of all) if (o.out && o.s.kind === 'way' && all.some(q => q.s === o.s && !q.out)) { o.out = false; this.thinned = this.thinned.filter(q => q[0] !== o.s.id); }
+    for (const o of all) if (o.out) o.f.blocks = [];
+    for (const s of this.signs) if (HUNG.has(s.kind) && s.kind !== 'gate' && s.faces.every(f => !f.tracks && !(f.blocks || []).length)) s.dead = true;
   }
   _mainEm(s, f) {
     const lead = f.blocks.reduce((a, b) => (b.score > a.score ? b : a));
@@ -1700,10 +1736,10 @@ export class Signage {
     if (!materials.factories.has('sign_housing_light')) materials.define('sign_housing_light', () => new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.8 }));
     if (!materials.factories.has('sign_wood')) materials.define('sign_wood', () => new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.7, metalness: 0.0 }));
     if (!materials.factories.has('sign_doorway')) materials.define('sign_doorway', () => new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8 }));
-    const quadFace = (b, f, s, cx, cy, cz, nx, nz, w, h) => {
+    const quadFace = (b, f, s, cx, cy, cz, nx, nz, w, h, k0 = 0, k1 = 1) => {      // k0..k1: the part of the face from left to right, for a board in two pieces
       const r = f.rect; if (!r) return;
       const S = r.page.canvas.lw || r.page.canvas.width;
-      const u0 = r.x / S, u1 = (r.x + r.w) / S, v1 = 1 - r.y / S, v0 = 1 - (r.y + r.h) / S;
+      const u0 = (r.x + r.w * k0) / S, u1 = (r.x + r.w * k1) / S, v1 = 1 - r.y / S, v0 = 1 - (r.y + r.h) / S;
       const rx = nz, rz = -nx; // viewer's right
       const a = [cx - rx * w / 2, cy - h / 2, cz - rz * w / 2], bb = [cx + rx * w / 2, cy - h / 2, cz + rz * w / 2];
       const c = [cx + rx * w / 2, cy + h / 2, cz + rz * w / 2], d = [cx - rx * w / 2, cy + h / 2, cz - rz * w / 2];
@@ -1731,13 +1767,17 @@ export class Signage {
       }
       // hanging light box (double-sided unless single)
       const dep = s.kind === 'gate' ? 0.22 : 0.16;
-      b.box(housing, s.x, y, s.z, s.w + 0.12, s.h + 0.1, dep, rotY);      // v26: a rim that shows, 6 cm: a white box needs an edge under a white ceiling
-      for (const f of s.faces) quadFace(b, f, s, s.x + s.nx * f.side * (dep / 2 + 0.003), y, s.z + s.nz * f.side * (dep / 2 + 0.003), s.nx * f.side, s.nz * f.side, s.w, s.h);
-      if (s.post) {
-        // v25: a post sign (outdoors, no ceiling): two poles from the floor
-        const rx = s.nz, rz = -s.nx, ph = y - s.h / 2 - 0.035 - s.y0;
-        for (const o of [-0.4, 0.4]) b.box(housing, s.x + rx * s.w * o, s.y0 + ph / 2, s.z + rz * s.w * o, 0.1, ph, 0.1, 0);
-        continue;
+      const two = s.kind === 'dirs' && s.line === 'nankai' && s.mode !== 'edge' ? NK_GAP - 0.1 : 0;      // v27: a Nankai platform board is two short boards on one line with open air between
+      if (two) {
+        const pw = (s.w - two) / 2, k = pw / s.w, o = (two + pw) / 2;
+        for (const sd of [-1, 1]) b.box(housing, s.x + s.nz * sd * o, y, s.z - s.nx * sd * o, pw + 0.1, s.h + 0.1, dep, rotY);
+        for (const f of s.faces) for (const sd of [-1, 1]) {      // sd: left / right for the reader of this face
+          const nx = s.nx * f.side, nz = s.nz * f.side;
+          quadFace(b, f, s, s.x + nx * (dep / 2 + 0.003) + nz * sd * o, y, s.z + nz * (dep / 2 + 0.003) - nx * sd * o, nx, nz, pw, s.h, sd < 0 ? 0 : 1 - k, sd < 0 ? k : 1);
+        }
+      } else {
+        b.box(housing, s.x, y, s.z, s.w + 0.12, s.h + 0.1, dep, rotY);      // v26: a rim that shows, 6 cm: a white box needs an edge under a white ceiling
+        for (const f of s.faces) quadFace(b, f, s, s.x + s.nx * f.side * (dep / 2 + 0.003), y, s.z + s.nz * f.side * (dep / 2 + 0.003), s.nx * f.side, s.nz * f.side, s.w, s.h);
       }
       // suspension rods to the ceiling
       const top = s.y0 + (s.ceil || 3.2);

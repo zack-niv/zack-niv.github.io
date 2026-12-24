@@ -280,7 +280,8 @@ export class Transit {
       const plat = spaceById[pid], [x0, z0, x1] = plat.rect, cx = (x0 + x1) / 2;
       const y0 = LEVELS[plat.level].y, ceil = y0 + plat.ceil;
       const tracks = this.cfgs.filter(c => c.t.platform === pid).sort((a, b) => a.t.no - b.t.no).map(c => c.t.id);
-      for (const z of [z0 + 5, z0 + 70]) this.boards.add({ id: `${pid}_b${z}`, kind: 'nankai_platform', level: plat.level, x: cx, y: y0 + 3.3, z, facing: 0, w: 3.6, h: 0.9, cw: 1024, ch: 256, tracks, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      // v27: over the hanging boards of signage.js (TRACK_BOARDS, z -52 and -4), one stack: 5 m behind and at the same height, each covered the other
+      for (const z of [z0 + 10, z0 + 58]) this.boards.add({ id: `${pid}_b${z}`, kind: 'nankai_platform', level: plat.level, x: cx, y: y0 + 4.32, z, facing: 0, w: 3.6, h: 0.9, cw: 1024, ch: 256, tracks, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
   }
 
