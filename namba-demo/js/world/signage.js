@@ -41,6 +41,14 @@ const CHUNK = 48;
 const qpx = (px) => px > 14 ? Math.round(px / 2) * 2 : Math.max(6, Math.round(px));
 const JA = (px, w = 700) => `${w} ${qpx(px)}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif`;
 const EN = (px, w = 600) => `${w} ${qpx(px)}px Inter, "Helvetica Neue", Arial, "Noto Sans JP", sans-serif`;
+// The printed face of a board lies 3 mm in front of its dark housing. With the camera's near plane at 5 cm one step of the 24-bit depth buffer is 3 mm at
+// 50 m, so from about 30 m the housing won pixels at random and the face tore into flickering streaks. The bias (in depth steps, so it grows with the
+// distance as the error does) keeps the face in front; 4 steps were enough in every view measured, 8 leaves a margin. Phones tear the same way (56 to 29 m), so it is on everywhere.
+const faceMat = (tex) => {
+  const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.35, 1.35, 1.35) }); m.name = 'sign_face';
+  m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -8;
+  return m;
+};
 // v26: one LETTER SIZE for every board (R2). The English line is 0.45 m tall (em) whatever the height of the board: 10 CSS px from 12 m on a phone
 // (focal length 270 px at 852 x 393). A board that is 0.7 to 0.8 m tall gives the English more of its height and the Japanese the rest.
 const EN_M = 0.45;
@@ -1182,8 +1190,7 @@ export class Signage {
     this.pageMats = new Map();
     for (const p of [...atlas.pages, ...gAtlas.pages, ...(this.fg.atlas ? this.fg.atlas.pages : [])]) {
       const tex = mk(p);
-      const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.35, 1.35, 1.35) });
-      m.name = 'sign_face';
+      const m = faceMat(tex);
       this.pageMats.set(p, m);
       p.tex = tex;
     }
@@ -1817,7 +1824,7 @@ export class Signage {
     if (!this.pageMats.has(r.page)) {
       const tex = new THREE.CanvasTexture(r.page.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       r.page.tex = tex;
-      const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.35, 1.35, 1.35) }); m.name = 'sign_face';
+      const m = faceMat(tex);
       this.pageMats.set(r.page, m);
     }
     this._mini.set(key, r);
