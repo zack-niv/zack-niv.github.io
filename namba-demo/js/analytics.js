@@ -208,7 +208,7 @@ export function setupAnalytics(ctx) {
   E.on('intro:start', () => send('namba_intro', { state: 'start' }));
   E.on('intro:skip', (e) => send('namba_intro', { state: 'skip', at_s: e && e.at_s != null ? e.at_s : null }));
   E.on('intro:end', (e) => send('namba_intro', { state: 'end', looked: !!(e && e.looked) }));
-  E.on('story:watcher', (e) => { if (e) send('namba_watcher', { n: e.n, at: e.at, t: t() }); });      // the man in the suit was noticed (js/game/watcher.js): at most three a run
+  E.on('story:watcher', (e) => { if (e) send('namba_watcher', { n: e.n, at: e.at, t: t() }); });      // the man in the suit was noticed (js/game/watcher.js): at: start, lunch, coffee, train; each at most once a run
   E.on('demo:end', (e) => { reach('endcard'); send('namba_endcard', { t: t(), watcher_seen: (e && e.summary && e.summary.watcher) || 0, ...duoUse() }); });
   E.on('demo:choice', (e) => send('namba_choice', { choice: e && e.choice }));
   E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null, reason: e.reason || null }); });

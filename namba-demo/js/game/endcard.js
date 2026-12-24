@@ -195,7 +195,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const score = isFinite(M.score) ? Math.max(0, Math.round(M.score)) : 0, secs = isFinite(M.seconds) ? Math.max(0, M.seconds) : 0;
   const hints = Math.max(0, M.hints | 0), metersOn = s.totalMeters != null && isFinite(s.totalMeters) ? Math.round(s.totalMeters) : null;
   const num = (n) => Math.round(n).toLocaleString('en-US');
-  const facts = [`${mmss(secs)} total`, hints > 0 ? `\u{1F4F8} ${hints} photo${hints === 1 ? '' : 's'} sent` : null, metersOn != null ? `${metres(metersOn)} m on foot` : null, s.watcher > 0 ? `The man in the suit: ${s.watcher} of 3` : null].filter(Boolean);
+  const facts = [`${mmss(secs)} total`, hints > 0 ? `\u{1F4F8} ${hints} photo${hints === 1 ? '' : 's'} sent` : null, metersOn != null ? `${metres(metersOn)} m on foot` : null, s.watcher > 0 ? `The man in the suit: ${s.watcher} of ${s.watcherOf}` : null].filter(Boolean);
   const brag = eligible ? `I scored ${num(score)} in Lost in Namba \u{1F364}\u{1F683} Can you beat it? ${BRAG}` : `I missed the train in Lost in Namba \u{1F683} Can you make it? ${BRAG}`;
   // the ledger is computed by the story side and drawn exactly as given, in order: Start, Time (negative), seats, coffee, train, optional floor.
   // pts > 0 -> "+1,000"; pts < 0 -> true minus; pts 0 -> its note in place of the points, dimmed (the Train line, when made, shows a check instead).
