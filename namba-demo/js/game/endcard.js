@@ -305,6 +305,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   if (!nap) fetchScores().then((r) => {
     if (closed) return;
     if (r && r.ok) board = r; else nap = true;
+    if (r && r.practice) try { $('.e-head span').textContent = 'Top scores \u00b7 practice board'; } catch (e) { /* label only */ }      // (preview builds: scores.js)
     draw();
   }).catch(() => { nap = true; draw(); });
 
