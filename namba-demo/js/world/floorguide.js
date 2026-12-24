@@ -16,6 +16,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LAYOUT, LEVELS, LEVEL_ORDER, rampEnds } from './layout.js?v=a764b33';
+import { CELL } from './world.js?v=a764b33';
 import { BUSINESSES, CATEGORIES, businessBySlot } from './directory.js?v=a764b33';
 import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=a764b33';
 import { FACILITY_INFO, DESTINATIONS, EXIT_INFO } from '../ui/phone/places.js?v=a764b33';
@@ -98,56 +99,66 @@ function footprint(bkey, level) {
 }
 
 // ---- the shared little texture: pin, dot, highlight, row tab ------------------
-const PIN = { callout: [0, 0, 200, 100], dot: [0, 108, 72, 72], hl: [212, 4, 16, 16], tab: [80, 112, 170, 56] };
+const PIN = { tab: [2, 4, 252, 84], dot: [80, 104, 96, 120] };
 
 export class FloorGuides {
   // sig = the Signage instance; K = its drawing kit { Atlas, JA, EN, measW, fitFont, picto, rr, drawArrow, lcanvas }
   constructor(sig, K) { this.sig = sig; this.K = K; this.boards = []; this.rects = new Map(); this.plans = new Map(); }
 
   // ---------------------------------------------------------------------------
-  // PLACEMENT: specs are hand-picked at the places where a visitor looks for a map (escalator landings, entrances);
-  // each is mounted on the nearest long wall, else on a free-standing stand beside the walkway.
+  // PLACEMENT: every guide hangs on a wall (v27). The old search took the wall line of the shop fronts for granted (x = 5 the whole length of the mall, also
+  // where the front is missing and the floor is open), only added penalties and kept the least bad spot, and the hand-placed stands were not checked at
+  // all: a guide hung over an atrium and four stood across a corridor. Now a spec names the spot and the way the board faces; _site() finds the nearest
+  // real wall that passes every rule, and where there is none the guide is not installed.
   // ---------------------------------------------------------------------------
   place(specs) {
-    const sig = this.sig, world = sig.ctx.world;
-    for (const sp0 of specs) {
-      const sp = Object.assign({}, sp0);
-      // slide along the wall (x = wallX) to the spot in front of the least door / opening, nearest the target z
-      if (sp.slide && sp.wallX != null) {
-        const spans = [];
-        for (const sl of LAYOUT.shopSlots) if (sl.level === sp.level && sl.door[0] === sl.door[2] && sl.door[0] === sp.wallX) spans.push([sl.door[1], sl.door[3]]);
-        // v26 r2: the bargain wagons these shops put out at both ends of their front (shopbuild.js, a = 0.55) stood in front of the board
-        const wagons = [];
-        for (const sl of LAYOUT.shopSlots) { const q = businessBySlot[sl.id]; if (q && ['drugstore', 'hyakuen', 'souvenir'].includes(q.cat) && sl.level === sp.level && sl.door[0] === sl.door[2] && sl.door[0] === sp.wallX) wagons.push(sl.rect[1] + 0.55, sl.rect[3] - 0.55); }
-        let best = null;
-        for (let dz = -sp.slide; dz <= sp.slide; dz += 0.5) {
-          const z = sp.z + dz; let bad = 0;
-          for (let t = z - BW / 2; t <= z + BW / 2; t += 0.5) {
-            if (spans.some(q => t >= q[0] && t <= q[1])) bad += 0.5;
-            if (sig.ctx.world.isWalkable(sp.level, sp.wallX - sp.nx * 0.8, t)) bad += 0.5;
-            if (!sig.ctx.world.isWalkable(sp.level, sp.x + sp.nx * 1.2, t)) bad += 3;
-          }
-          if (sig._near(sp.level, sp.x, z, 2.5)) bad += 2;
-          if (wagons.some(w => Math.abs(w - z) < BW / 2 + 0.45)) bad += 4;
-          const sc = bad + Math.abs(dz) * 0.08;
-          if (!best || sc < best.sc) best = { sc, z };
-        }
-        if (best) sp.z = best.z;
-      }
-      let m = sp.wall === false ? null : sig._wallMount(sp.level, sp.x, sp.z, BW);
-      let stand = false;
-      if (m && sp.maxWall != null && Math.hypot(m.x - sp.x, m.z - sp.z) > sp.maxWall) m = null;
-      if (!m) { m = { x: sp.x, z: sp.z, nx: sp.nx, nz: sp.nz }; stand = true; }
-      const s = sig._add({ kind: 'fguide', level: sp.level, x: m.x, z: m.z, nx: m.nx, nz: m.nz, w: BW, h: BH, yc: 1.6, op: sp.bld === 'city' ? 'city' : sp.bld === 'parks' ? 'parks' : 'nankai',
-        single: true, cat: 'guide', bld: sp.bld, area: !!sp.area, stand, major: true, label: sp.label || '' });
-      if (stand) {
-        // free-standing: two posts + the panel; blocks the cells it stands on (the nav graph is built after this)
-        // v23 signs2: any facing (the Parks landing boards are turned 45 degrees towards the people stepping off): the box's local x
-        // axis runs along the board (its right vector (nz, -nx))
-        world.addBox(s.level, s.x, s.z, BW / 2, 0.1, Math.atan2(-s.nx, s.nz));
-      }
+    const sig = this.sig;
+    for (const sp of specs) {
+      const m = this._site(sp);
+      if (!m) { console.warn('[floorguide] no wall for the guide', sp.level, sp.x, sp.z); continue; }
+      const s = sig._add({ kind: 'fguide', level: sp.level, x: m.x, z: m.z, nx: sp.nx, nz: sp.nz, w: BW, h: BH, yc: 1.6, op: sp.bld === 'city' ? 'city' : sp.bld === 'parks' ? 'parks' : 'nankai',
+        single: true, cat: 'guide', bld: sp.bld, area: !!sp.area, major: true, label: sp.label || '', clear: m.clear, landing: m.landing, mapX: sp.mapX, mapZ: sp.mapZ, fill: sp.fill });
       this.boards.push(s);
     }
+  }
+  // the rules of a place, for a board `w` wide (BW) on a wall facing (nx, nz):
+  //   behind   one unbroken wall, nothing else mounted there (hose, door, notice, poster, toilets)
+  //   in front plain floor over the whole width, CLEAR metres deep: no opening, escalator, track, room, railing or object (the reader and one free lane)
+  //   landing  the reader's place is LANDING metres or more from the foot and the head of every escalator and stair
+  _site(sp) {
+    const { world, architecture, props } = this.sig.ctx, { nx, nz, level } = sp, CLEAR = 3, LANDING = 3, g = world.grids[level], hw = (sp.w || BW) / 2 + 0.2;
+    const tx = Math.abs(nz), tz = Math.abs(nx), obs = world.obstacles[level] || [];
+    const free = (x, z) => {
+      const i = g.cellOf(x, z); if (i < 0 || g.type[i] !== CELL.WALK || LAYOUT.spaces[g.space[i]].kind === 'room') return false;
+      return !obs.some(o => { const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), dx = x - o.cx, dz = z - o.cz; return Math.abs(dx * c + dz * s) < o.hx + 0.05 && Math.abs(-dx * s + dz * c) < o.hz + 0.05; });
+    };
+    const mouths = LAYOUT.ramps.filter(r => r.lower === level || r.upper === level).map(r => { const E = rampEnds(r)[r.lower === level ? 'low' : 'high'], h = r.walkWidth / 2; return r.axis === 'z' ? [E.x - h, E.z, E.x + h, E.z] : [E.x, E.z - h, E.x, E.z + h]; });
+    const wk = architecture && ((architecture.K && architecture.K.wallItems) || architecture.wallItems);      // (the public list is taken before the walls are dressed and stays empty)
+    const items = [...(wk || []).map(w => [w.level, w.x, w.z, w.w / 2]), ...((props && props.wallItems) || []).map(w => [w.level, w.x, w.z, w.a / 2]),
+      ...this.sig.facilities.filter(f => !f.pole).map(f => [f.level, f.x, f.z, 1.7])].filter(w => w[0] === level);
+    //   overhead no hanging board over the reader's head: seen from three metres it would cover the top of the guide
+    const over = this.sig.signs.filter(q => q.level === level && ['hang', 'way', 'esc', 'dirs', 'gate', 'exitHang'].includes(q.kind)).map(q => { const l = (q.w || q.maxW || 5) / 2; return [q.x, q.z, Math.abs(q.nz) * l + 0.2, Math.abs(q.nx) * l + 0.2]; });
+    let best = null;
+    for (const e of world.edges[level] || []) {
+      if (e.kind !== 'wall' && e.kind !== 'partition') continue;
+      const vert = e.ax === e.bx; if (vert !== (nx !== 0)) continue;
+      const lo = vert ? Math.min(e.az, e.bz) : Math.min(e.ax, e.bx), hi = vert ? Math.max(e.az, e.bz) : Math.max(e.ax, e.bx);
+      for (let t = lo + hw; t <= hi - hw + 1e-6; t += 0.25) {
+        const x = vert ? e.ax : t, z = vert ? t : e.az, d = Math.hypot(x - sp.x, z - sp.z);
+        if (d > (sp.reach || 9) || (best && d >= best.d)) continue;
+        if (items.some(w => Math.abs((w[1] - x) * nx + (w[2] - z) * nz) < 0.7 && Math.abs((w[1] - x) * tx + (w[2] - z) * tz) < w[3] + hw)) continue;
+        if (over.some(q => { const a = Math.abs((q[0] - x) * tx + (q[1] - z) * tz) - (q[2] * tx + q[3] * tz), o = (q[0] - x) * nx + (q[1] - z) * nz, d2 = q[2] * tz + q[3] * tx; return a < hw + 0.4 && o + d2 > 0 && o - d2 < 3.5; })) continue;
+        let clear = 12;
+        for (let u = -hw; u <= hw + 1e-6 && clear >= CLEAR; u += hw / 4) { let q = 0.15; while (q < clear && free(x + tx * u + nx * q, z + tz * u + nz * q)) q += 0.25; clear = Math.min(clear, q); }
+        if (clear < CLEAR) continue;
+        // the reader's place: the width of the board, 0.3 to 1.6 m in front of it
+        let landing = 99;
+        for (const m of mouths) for (let u = -hw; u <= hw + 1e-6; u += hw / 2) for (const q of [0.3, 1.6]) for (const k of [0, 0.5, 1]) landing = Math.min(landing, Math.hypot(x + tx * u + nx * q - m[0] - (m[2] - m[0]) * k, z + tz * u + nz * q - m[1] - (m[3] - m[1]) * k));
+        if (landing < LANDING) continue;
+        best = { x: x + nx * 0.05, z: z + nz * 0.05, d, clear, landing };
+      }
+    }
+    return best;
   }
 
   // ---------------------------------------------------------------------------
@@ -172,15 +183,15 @@ export class FloorGuides {
       else s.listRect = this.rects.get('list|' + s.bld + '|' + s.level);
     }
     for (const s of this.boards) {
-      const f = [-s.nx, -s.nz];
-      const rot = ((Math.round(Math.atan2(f[0], -f[1]) / (Math.PI / 4)) % 8) + 8) % 8;       // v23: 45 degree steps
+      const f = [-s.nx, -s.nz], rot = ((Math.round(Math.atan2(f[0], -f[1]) / (Math.PI / 4)) % 8) + 8) % 8, fp = footprint(s.bld, s.level);
+      if (!fp) continue;
+      // the boards of one floor that face the same way share one plan, its window laid over all of them
+      const same = this.boards.filter(q => q.bld === s.bld && q.level === s.level && q.nx === s.nx && q.nz === s.nz);
       const key = `plan|${s.bld}|${s.level}|${rot}`;
       let rec = this.plans.get(key);
       if (!rec) {
-        const fp = footprint(s.bld, s.level);
-        if (!fp) continue;
         const rect = at.alloc(PPX[0], PPX[1]);
-        rec = { rect, rot, fp }; this.plans.set(key, rec);
+        rec = { rect, rot, fp, at: [s.mapX != null ? s.mapX : same.reduce((a, q) => a + q.x, 0) / same.length, s.mapZ != null ? s.mapZ : same.reduce((a, q) => a + q.z, 0) / same.length], fill: s.fill || 0.92 }; this.plans.set(key, rec);
         this._paint(rect, (g, W, H) => this._drawPlan(g, W, H, s, rec));
       }
       s.plan = rec;
@@ -191,20 +202,14 @@ export class FloorGuides {
   _pin() {
     const c = this.K.lcanvas(256, 256, 'sign'), g = c.getContext('2d'), { JA, EN } = this.K;
     g.clearRect(0, 0, 256, 256);
-    const [cx, cy, cw, ch] = PIN.callout;
-    g.fillStyle = '#d7191f'; this.K.rr(g, cx + 1, cy + 1, cw - 2, ch - 2, 14); g.fill();
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; this.K.rr(g, cx + 4, cy + 4, cw - 8, ch - 8, 11); g.stroke();
-    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = JA(46, 900); g.fillText('現在地', cx + cw / 2, cy + 38);
-    g.font = EN(21, 800); g.fillText('YOU ARE HERE', cx + cw / 2, cy + 77);
-    const [dx, dy, dw, dh] = PIN.dot, mx = dx + dw / 2, my = dy + dh / 2;
-    g.fillStyle = 'rgba(215,25,31,0.28)'; g.beginPath(); g.arc(mx, my, 35, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(mx, my, 23, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#d7191f'; g.beginPath(); g.arc(mx, my, 17, 0, Math.PI * 2); g.fill();
-    const [hx, hy, hw, hh] = PIN.hl; g.fillStyle = 'rgba(255,208,0,0.36)'; g.fillRect(hx, hy, hw, hh);
+    const [dx, dy, dw, dh] = PIN.dot, mx = dx + dw / 2, my = dy + 78;
+    // the point, with the way you look at the board (up) over it
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(mx, dy + 2); g.lineTo(mx + 30, dy + 52); g.lineTo(mx - 30, dy + 52); g.closePath(); g.fill(); g.beginPath(); g.arc(mx, my, 40, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d7191f'; g.beginPath(); g.moveTo(mx, dy + 12); g.lineTo(mx + 21, dy + 48); g.lineTo(mx - 21, dy + 48); g.closePath(); g.fill(); g.beginPath(); g.arc(mx, my, 32, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(mx, my, 13, 0, Math.PI * 2); g.fill();
     const [tx, ty, tw, th] = PIN.tab;
-    g.fillStyle = '#d7191f'; this.K.rr(g, tx, ty, tw, th, 10); g.fill();
-    g.fillStyle = '#ffffff'; g.font = JA(27, 900); g.fillText('現在地', tx + tw * 0.4, ty + th * 0.5); g.font = EN(17, 800); g.fillText('HERE', tx + tw * 0.84, ty + th * 0.52);
+    g.fillStyle = '#ffffff'; this.K.rr(g, tx, ty, tw, th, 14); g.fill(); g.fillStyle = '#d7191f'; this.K.rr(g, tx + 4, ty + 4, tw - 8, th - 8, 11); g.fill();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = JA(44, 900); g.fillText('現在地', tx + tw * 0.31, ty + th * 0.53); g.font = EN(34, 800); g.fillText('HERE', tx + tw * 0.78, ty + th * 0.54);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     m.name = 'guide_pin';
@@ -361,7 +366,7 @@ export class FloorGuides {
 
   // ---- plan texture -------------------------------------------------------------
   _drawPlan(g, W, H, s, rec) {
-    const { JA, EN, picto, rr } = this.K, sig = this.sig, world = sig.ctx.world, bld = BLD[s.bld];
+    const { JA, EN, picto, rr, measW } = this.K, sig = this.sig, world = sig.ctx.world, bld = BLD[s.bld];
     const [x0, z0, x1, z1] = rec.fp, th = -rec.rot * Math.PI / 4;
     g.fillStyle = '#f8f6ef'; g.fillRect(0, 0, W, H);
     const hh = Math.round(H * 0.105);
@@ -369,18 +374,23 @@ export class FloorGuides {
     g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = EN(34, 900); g.fillText(LEVELS[s.level].label, 10, hh * 0.5);
     g.font = JA(15, 900); g.fillText('フロアマップ', 74, hh * 0.34); g.fillStyle = '#d3d7dd'; g.font = EN(11.5, 700); g.fillText('FLOOR MAP', 74, hh * 0.72);
     const mx = 5, my = hh + 5, mw = W - 10, mh = H - my - 5;
-    // rotated bounding box of the footprint
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, c = Math.cos(th), sn = Math.sin(th);
-    let bw = 0, bh = 0;
-    for (const [px, pz] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { const dx = px - cx, dz = pz - cz; bw = Math.max(bw, Math.abs(dx * c - dz * sn)); bh = Math.max(bh, Math.abs(dx * sn + dz * c)); }
-    const sc = Math.min(mw / (bw * 2), mh / (bh * 2));
-    const ox = mx + mw / 2, oy = my + mh / 2;
+    // v27: the plan is a WINDOW on the floor. A mall 220 m long drawn whole across a panel 1 m wide was a strip 5 cm high (Namba CITY), and a floor turned by
+    // 45 degrees filled a fifth of the panel (Parks). The scale now fills the panel's tighter side (`fill` of it) and the window slides along the building to
+    // the place where the board hangs, never past the end of the floor.
+    const c = Math.cos(th), sn = Math.sin(th), fx = (x0 + x1) / 2, fz = (z0 + z1) / 2;
+    const bw = Math.abs((x1 - x0) / 2 * c) + Math.abs((z1 - z0) / 2 * sn), bh = Math.abs((x1 - x0) / 2 * sn) + Math.abs((z1 - z0) / 2 * c);
+    const fit = Math.min(mw / (bw * 2), mh / (bh * 2)), cover = Math.max(mw / (bw * 2), mh / (bh * 2)), sc = Math.max(fit, cover * rec.fill);
+    const du = Math.max(0, bw - mw / sc / 2), dv = Math.max(0, bh - mh / sc / 2), lim = (v, m) => Math.max(-m, Math.min(m, v));
+    const rx = rec.at[0] - fx, rz = rec.at[1] - fz, u = lim(rx * c - rz * sn, du), v = lim(rx * sn + rz * c, dv);
+    const cx = fx + u * c + v * sn, cz = fz - u * sn + v * c;
+    rec.sc = sc; rec.used = [Math.min(1, bw * 2 * sc / mw), Math.min(1, bh * 2 * sc / mh)];      // the share of the panel the floor fills (read by the sign tests)
+    const ox = mx + mw / 2, oy = my + mh / 2, wr = Math.hypot(mw, mh) / sc / 2;
     rec.proj = (x, z) => { const dx = (x - cx) * sc, dz = (z - cz) * sc; return [ox + dx * c - dz * sn, oy + dx * sn + dz * c]; };
-    rec.W = W; rec.H = H;
+    rec.W = W; rec.H = H; rec.marks = [];
     g.save(); g.beginPath(); g.rect(mx, my, mw, mh); g.clip();
-    g.fillStyle = '#d9d5cc'; g.fillRect(mx, my, mw, mh);
+    g.fillStyle = '#eceae3'; g.fillRect(mx, my, mw, mh);
     g.save(); g.translate(ox, oy); g.rotate(th); g.scale(sc, sc); g.translate(-cx, -cz);
-    drawFloor(g, world, s.level, THEMES.guide, { bounds: [x0, z0, x1, z1], businessBySlot });
+    drawFloor(g, world, s.level, THEMES.guide, { bounds: [cx - wr, cz - wr, cx + wr, cz + wr], businessBySlot });
     g.restore();
     const proj = rec.proj, inMap = (px, py, m = 0) => px > mx + m && px < mx + mw - m && py > my + m && py < my + mh - m;
     // escalators / stairs: one tile per bank, an arrow for the way it carries you from this floor
@@ -395,23 +405,27 @@ export class FloorGuides {
       for (const q of rs) { ax += (q.rect[0] + q.rect[2]) / 2; az += (q.rect[1] + q.rect[3]) / 2; }
       const [px, py] = proj(ax / rs.length, az / rs.length);
       if (!inMap(px, py, 6)) continue;
-      picto(g, r.kind === 'escalator' ? 'escalator' : 'stairs', px, py, 24, '#ffffff', '#3b6fb6');
-      const up = r.lower === s.level;
-      g.fillStyle = up ? '#c2410c' : '#0f766e'; g.beginPath();
-      g.moveTo(px + 14, py + (up ? -7 : 7)); g.lineTo(px + 22, py + (up ? 7 : -7)); g.lineTo(px + 6, py + (up ? 7 : -7)); g.closePath(); g.fill();
+      // the pictogram, and the floor it takes you to
+      const up = r.lower === s.level, lab = LEVELS[up ? r.upper : r.lower].label;
+      g.font = EN(15, 800); const lw = measW(g, lab) + 20, w = 24 + lw, qx = Math.max(mx + 2, Math.min(mx + mw - w - 2, px - w / 2));
+      g.fillStyle = '#1d4f91'; rr(g, qx, py - 13, w, 26, 4); g.fill();
+      picto(g, r.kind === 'escalator' ? 'escalator' : 'stairs', qx + 13, py, 24, '#ffffff', null);
+      g.fillStyle = '#ffffff'; g.beginPath(); const ax2 = qx + 31, d = up ? -1 : 1; g.moveTo(ax2, py + d * 6); g.lineTo(ax2 + 5.5, py - d * 4); g.lineTo(ax2 - 5.5, py - d * 4); g.closePath(); g.fill();
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(lab, qx + 39, py + 1);
+      rec.marks.push([qx, py - 13, w, 26]);
     }
     for (const f of sig.facilities) {
       if (f.level !== s.level || f.pole) continue;
       const [px, py] = proj(f.x + f.nx, f.z + f.nz);
       if (!inMap(px, py, 6)) continue;
-      picto(g, FACILITY_INFO[f.kind].picto, px, py, 24, '#ffffff', f.kind === 'toilet' ? '#2b6cb0' : '#4a5568');
+      picto(g, FACILITY_INFO[f.kind].picto, px, py, 24, '#ffffff', f.kind === 'toilet' ? '#2b6cb0' : '#4a5568'); rec.marks.push([px - 12, py - 12, 24, 24]);
     }
     // fare gates
     for (const gt of LAYOUT.gates) {
       if (gt.level !== s.level || gt.line !== 'nankai') continue;
       const [px, py] = proj(gt.axis === 'x' ? (gt.from + gt.to) / 2 : gt.at, gt.axis === 'x' ? gt.at : (gt.from + gt.to) / 2);
       if (!inMap(px, py, 4)) continue;
-      g.fillStyle = '#24272c'; rr(g, px - 40, py - 12, 80, 24, 5); g.fill();
+      g.fillStyle = '#24272c'; rr(g, px - 40, py - 12, 80, 24, 5); g.fill(); rec.marks.push([px - 40, py - 12, 80, 24]);
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = JA(12, 900); g.fillText(gt.ja, px, py - 3); g.font = EN(7.5, 800); g.fillText('CENTRAL GATE', px, py + 7.5);
     }
     g.restore();
@@ -422,19 +436,13 @@ export class FloorGuides {
   }
 
   // ---------------------------------------------------------------------------
-  // MESH: housing, list quad, plan quad, pin, dot, row highlight and tab
+  // MESH: housing, list quad, plan quad, the point and its tag
   // ---------------------------------------------------------------------------
   mesh(b, s, housing) {
-    const sig = this.sig, y = s.y0 + s.yc, dep = s.stand ? 0.14 : 0.08;
+    const sig = this.sig, y = s.y0 + s.yc, dep = 0.08;
     const nx = s.nx, nz = s.nz, rx = nz, rz = -nx, rotY = Math.atan2(nx, nz);
     const fx = s.x + nx * (dep + 0.004), fz = s.z + nz * (dep + 0.004);
     b.box(housing, s.x + nx * dep / 2, y, s.z + nz * dep / 2, BW + 0.1, BH + 0.1, dep, rotY);
-    if (s.stand) {
-      for (const o of [-0.5, 0.5]) {
-        const px = s.x + rx * o * BW * 0.78, pz = s.z + rz * o * BW * 0.78;
-        b.box(housing, px, s.y0 + (s.yc - BH / 2) / 2, pz, 0.1, s.yc - BH / 2 + 0.02, 0.1, 0);
-      }
-    }
     const at = (u, v, d = 0) => [fx + rx * u + nx * d, y + v, fz + rz * u + nz * d];
     // list (left) and plan (right)
     const lu = -BW / 2 + 0.03 + LW / 2, pu = BW / 2 - 0.03 - PW / 2;
@@ -447,11 +455,19 @@ export class FloorGuides {
     if (s.plan && s.plan.proj) {
       const [px, py] = s.plan.proj(s.x + nx * 1.2, s.z + nz * 1.2);
       const u = pu - PW / 2 + (px / s.plan.W) * PW, v = BH / 2 - (py / s.plan.H) * BH;
-      const dotS = 0.14, cW = 0.5, cH = cW * 100 / 200;
-      let p = at(u, v, F); sig._quadRect(b, reg(PIN.dot), p[0], p[1], p[2], nx, nz, dotS, dotS, pm);
-      let cu = Math.max(pu - PW / 2 + cW / 2 + 0.02, Math.min(pu + PW / 2 - cW / 2 - 0.02, u));
-      let cv = v + dotS * 0.5 + cH / 2 + 0.01; if (cv + cH / 2 > BH / 2 - 0.27) cv = v - dotS * 0.5 - cH / 2 - 0.01;       // v23: never over the plan's header
-      p = at(cu, cv, F * 1.5); sig._quadRect(b, reg(PIN.callout), p[0], p[1], p[2], nx, nz, cW, cH, pm);
+      const dW = 0.12, dH = dW * 1.25, tW = 0.33, tH = 0.11, k = s.plan.W / PW;
+      let p = at(u, v + dH * 0.15, F); sig._quadRect(b, reg(PIN.dot), p[0], p[1], p[2], nx, nz, dW, dH, pm);
+      // the tag beside the point, where it covers no pictogram and stays on the map
+      const spots = [[0, -0.125], [0, 0.15], [0.24, 0], [-0.24, 0], [0.18, -0.125], [-0.18, -0.125], [0.18, 0.15], [-0.18, 0.15], [0, -0.26], [0, 0.28]];
+      let bs = null;
+      for (const [a, e] of spots) {
+        const qx = px + a * k - tW * k / 2, qy = py - e * k - tH * k / 2, w = tW * k, h = tH * k; let bad = Math.hypot(a, e) * 10;
+        bad += (Math.max(0, 6 - qx) + Math.max(0, qx + w - s.plan.W + 6)) * 8 + (Math.max(0, s.plan.H * 0.12 - qy) + Math.max(0, qy + h - s.plan.H + 6)) * 8;
+        for (const m of s.plan.marks) bad += Math.max(0, Math.min(qx + w, m[0] + m[2]) - Math.max(qx, m[0])) * Math.max(0, Math.min(qy + h, m[1] + m[3]) - Math.max(qy, m[1])) * 0.5;
+        if (!bs || bad < bs.bad) bs = { bad, a, e };
+      }
+      const cu = Math.max(pu - PW / 2 + tW / 2 + 0.03, Math.min(pu + PW / 2 - tW / 2 - 0.03, u + bs.a));
+      p = at(cu, v + bs.e, F * 1.5); sig._quadRect(b, reg(PIN.tab), p[0], p[1], p[2], nx, nz, tW, tH, pm);
     }
     // (v25 round 5: the current floor's block, its 現在地 tab included, is painted into the list texture itself)
   }
