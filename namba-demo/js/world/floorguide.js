@@ -116,6 +116,9 @@ export class FloorGuides {
       if (sp.slide && sp.wallX != null) {
         const spans = [];
         for (const sl of LAYOUT.shopSlots) if (sl.level === sp.level && sl.door[0] === sl.door[2] && sl.door[0] === sp.wallX) spans.push([sl.door[1], sl.door[3]]);
+        // v26 r2: the bargain wagons these shops put out at both ends of their front (shopbuild.js, a = 0.55) stood in front of the board
+        const wagons = [];
+        for (const sl of LAYOUT.shopSlots) { const q = businessBySlot[sl.id]; if (q && ['drugstore', 'hyakuen', 'souvenir'].includes(q.cat) && sl.level === sp.level && sl.door[0] === sl.door[2] && sl.door[0] === sp.wallX) wagons.push(sl.rect[1] + 0.55, sl.rect[3] - 0.55); }
         let best = null;
         for (let dz = -sp.slide; dz <= sp.slide; dz += 0.5) {
           const z = sp.z + dz; let bad = 0;
@@ -125,6 +128,7 @@ export class FloorGuides {
             if (!sig.ctx.world.isWalkable(sp.level, sp.x + sp.nx * 1.2, t)) bad += 3;
           }
           if (sig._near(sp.level, sp.x, z, 2.5)) bad += 2;
+          if (wagons.some(w => Math.abs(w - z) < BW / 2 + 0.45)) bad += 4;
           const sc = bad + Math.abs(dz) * 0.08;
           if (!best || sc < best.sc) best = { sc, z };
         }
