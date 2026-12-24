@@ -258,7 +258,7 @@ export class Transit {
       const facing = (p.facing || 0) + Math.PI;
       if (p.id === 'nk_board3') this.boards.add({ id: p.id, kind: 'nankai_big', level: p.level, x: p.x, y: Math.min(ceil - 1.8, y0 + 5.2), z: p.z, facing, w: 7.2, h: 2.7, cw: 2048, ch: 768, tracks: nk, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
       else if (p.id === 'nk_board') this.boards.add({ id: p.id, kind: 'nankai_list', level: p.level, x: p.x, y: Math.min(ceil - 1.2, y0 + 3.6), z: p.z, facing, w: 4.8, h: 2.0, cw: 1536, ch: 640, tracks: nk, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
-      else this.boards.add({ id: p.id, kind: 'metro_gate', level: p.level, x: p.x, y: Math.min(ceil - 0.6, y0 + 2.55), z: p.z, facing, w: 3.4, h: 1.1, cw: 1536, ch: 512, tracks: mido, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      else this.boards.add({ id: p.id, kind: 'metro_gate', level: p.level, x: p.x, y: Math.min(ceil - 0.65, y0 + 2.75), z: p.z, facing, w: 5.0, h: 1.0, cw: 1536, ch: 320, tracks: mido, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
     // platform boards
     const hangOK = (lv, x, z) => { const g = ctx.world.grids[lv]; const above = ctx.world.grids[lv === 'B2' ? 'B1' : lv === '3F' ? '4F' : '3F']; void above; return ctx.world.isWalkable(lv, x, z) && !ctx.layout.ramps.some(r => (r.lower === lv || r.upper === lv) && x > r.rect[0] - 1.5 && x < r.rect[2] + 1.5 && z > r.rect[1] - 1.5 && z < r.rect[3] + 1.5) && g; };
@@ -266,13 +266,13 @@ export class Transit {
     if (m) {
       const plat = spaceById[m.t.platform], [x0, z0, x1, z1] = plat.rect, cx = (x0 + x1) / 2;
       const y0 = LEVELS[m.level].y, ceil = y0 + plat.ceil;
-      for (const z of [z0 + 12, -140, -118, z1 - 12]) if (hangOK(m.level, cx, z)) this.boards.add({ id: 'm_plat_' + z, kind: 'metro_platform', level: m.level, x: cx, y: Math.min(ceil - 0.6, y0 + 2.8), z, facing: 0, w: 2.6, h: 0.62, cw: 1024, ch: 256, tracks: [...mido].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      for (const z of [z0 + 12, -140, -118, z1 - 12]) if (hangOK(m.level, cx, z)) this.boards.add({ id: 'm_plat_' + z, kind: 'metro_platform', level: m.level, x: cx, y: ceil - 0.8, z, facing: 0, w: 5.0, h: 1.0, cw: 1024, ch: 208, tracks: [...mido].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
     const s = this.cfgs.find(c => c.line.id === 'sennichimae');
     if (s) {
       const plat = spaceById[s.t.platform], [x0, z0, x1, z1] = plat.rect, cz = (z0 + z1) / 2;
       const y0 = LEVELS[s.level].y, ceil = y0 + plat.ceil;
-      for (const x of [x0 + 16, (x0 + x1) / 2 - 18, x1 - 16]) if (hangOK(s.level, x, cz)) this.boards.add({ id: 's_plat_' + x, kind: 'metro_platform', level: s.level, x, y: Math.min(ceil - 0.6, y0 + 2.7), z: cz, facing: Math.PI / 2, w: 2.6, h: 0.62, cw: 1024, ch: 256, tracks: [...senn].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      for (const x of [x0 + 16, (x0 + x1) / 2 - 18, x1 - 16]) if (hangOK(s.level, x, cz)) this.boards.add({ id: 's_plat_' + x, kind: 'metro_platform', level: s.level, x, y: ceil - 0.7, z: cz, facing: Math.PI / 2, w: 5.0, h: 1.0, cw: 1024, ch: 208, tracks: [...senn].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
     // Nankai: per island platform, at the head and mid-platform
     const plats = [...new Set(this.cfgs.filter(c => c.line.id === 'nankai').map(c => c.t.platform))];

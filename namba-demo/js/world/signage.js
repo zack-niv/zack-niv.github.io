@@ -123,22 +123,23 @@ const WAY_SIGNS = [
   ...[-42.5, -25.5, -8.5, 8.5].map(xc => ({ level: '3F', x: xc + 2.7, z: 22, nx: -1, nz: 0, h: 0.9, maxW: 4.6, dests: ['gatex'], back: ['gatex'], lm: 'the exit sign' })),
   // 3F concourse after the Central Gate: towards the escalator down (and the way back to the gate)
   { level: '3F', x: -9, z: -75, nx: 0, nz: 1, h: 1.1, maxW: 7.4, dests: ['parks', 'city', 'midosuji'], back: [_NKG], lm: 'the big overhead sign' },
-  { level: '3F', x: 2.5, z: -82, nx: -1, nz: 0, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
+  { level: '3F', x: 5, z: -84, nx: -1, nz: 0, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
   // Nankai 2F hall: towards the corridor
   { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
   // Parks 2F: the hall, the corner of the canyon passage, the passage, and two posts on the canyon floor
-  { level: '2F', x: 7, z: 208, nx: -1, nz: 0, h: 1.1, maxW: 6.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the hall sign' },
-  { level: '2F', x: 2.5, z: 240.5, nx: 0, nz: -1, h: 1.1, maxW: 6, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the corner sign' },
+  { level: '2F', x: 5, z: 207, nx: -1, nz: 0, h: 1.1, maxW: 6.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the hall sign' },
+  { level: '2F', x: 1.5, z: 240.5, nx: 0, nz: -1, h: 1.1, maxW: 6, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the corner sign' },
   { level: '2F', x: 18, z: 239, nx: -1, nz: 0, h: 1.1, maxW: 5.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the passage sign' },
   { level: '2F', x: 31, z: 244.5, nx: -1, nz: 0, h: 1.1, maxW: 5.2, post: true, dests: ['garden'], back: ['midosuji', _NKG], lm: 'the canyon post' },
   { level: '2F', x: 27, z: 223, nx: 0, nz: 1, h: 1.1, maxW: 5.2, post: true, dests: ['midosuji', _NKG], back: ['garden'], lm: 'the canyon post' },
   // Parks 6F, 10 m past the escalator: the restaurants ahead / the station behind (east of the middle: the shops' own blades on the west side stay in view)
-  { level: '6F', x: 1.2, z: 302, nx: 0, nz: -1, h: 1.1, maxW: 5.6, dests: [['dining', { ja: 'レストラン', en: 'Restaurants', key: 'din6' }]], back: ['nkstn'], lm: 'the restaurants sign' },
+  { level: '6F', x: 1.2, z: 304, nx: 0, nz: -1, h: 1.1, maxW: 5.8, dests: [['dining', { ja: 'レストラン', en: 'Restaurants', key: 'din6' }]], back: ['nkstn'], lm: 'the restaurants sign' },
   // B1 from the escalator foot to the Midosuji south gate
   { level: 'B1', x: 0, z: 8, nx: 0, nz: 1, h: 1.1, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['parks'], lm: 'the Midosuji sign' },
-  { level: 'B1', x: -14.5, z: -50, nx: 0, nz: 1, h: 1.1, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['city'], lm: 'the Midosuji sign' },
-  { level: 'B1', x: -46, z: -53, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
-  { level: 'B1', x: -74, z: -53, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
+  { level: 'B1', x: -13.5, z: -48, nx: 0, nz: 1, h: 1.1, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['city'], lm: 'the Midosuji sign' },
+  // r2: ten metres and more from the green exit signs of the passage (x -15, -45, -75), which hung in front of the letters, (7 m for the first) and clear of the last column (-26.5)
+  { level: 'B1', x: -38, z: -54.5, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
+  { level: 'B1', x: -60, z: -53, nx: 1, nz: 0, h: 0.7, maxW: 8.4, dests: ['midosuji', 'sennichimae'], back: ['nankai', 'city'], lm: 'the passage sign' },
   { level: 'B1', x: -91, z: -54, nx: 1, nz: 0, h: 1.0, maxW: 8.4, dests: ['midosuji', 'yotsubashi'], back: ['nankai', 'city'], lm: 'the passage sign' },
 ];
 
@@ -152,26 +153,34 @@ const WAY_SIGNS = [
 // `back` = what the other face says to people walking out (way-sign destination ids).
 const TRACK_BOARDS = [
   // centred on the bay between the two concourse columns (x -119.5 / -111.5), which would cover a board centred on the gate line
-  { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -80, nx: 0, nz: 1, h: 1.1, back: ['nankai', 'city'] },
-  { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -180, nx: 0, nz: -1, h: 1.1, back: ['walk', 'sennichimae'] },
+  { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -82, nx: 0, nz: 1, h: 1.1, back: ['nankai', 'city'] },      // r2: z -80 -> -82, so that the columns at z -75.5 cover less of it on the slanting way in from the passage
+  { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -180, nx: 0, nz: -1, h: 1.1, single: true },      // r2: plain back: the departure board 2 m behind it hides that face from inside the gates
   // the south bank only: at the north one the departure board (z -178) hangs in front of this spot and names both tracks itself. Plain back: the gate board 6 m on says it
-  { line: 'midosuji', mode: 'mouth', level: 'B1', x: -117, z: -86.6, nx: 0, nz: 1, h: 1.1 },
+  // r2: over the first steps, not at their edge: from 12 m the gate board 6.6 m in front covered half of it
+  { line: 'midosuji', mode: 'mouth', level: 'B1', x: -117, z: -94, nx: 0, nz: 1, h: 1.1 },
   // at the foot of each bank, read all the way down the escalator: half a metre in front of the escalator sign, whose plain back hid the next board from the stairs
   { line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z: -104.9, nx: 0, nz: 1, h: 1.1, single: true },
   { line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z: -155.1, nx: 0, nz: -1, h: 1.1, single: true },
-  ...[-76, -113, -129.5, -147, -183].map(z => ({ line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z, nx: 0, nz: 1, h: 1.1 })),
+  // r2: the platform columns stand at x -118.5 every 8 m. 1.7 m east of the middle and at least 2.9 m from a column (and 4.6 m from a departure board),
+  // no letter or arrow is behind one for a reader on the centre line 8-16 m away (-147: no column within 23 m)
+  ...[[-114.2, -79.5], [-114.1, -111.6], [-114.2, -129], [-115.5, -147], [-114.2, -183.3]].map(([x, z]) => ({ line: 'midosuji', mode: 'across', level: 'B2', x, z, nx: 0, nz: 1, h: 1.1 })),
   ...[-72, -119.5, -143, -190].flatMap(z => [
     { line: 'midosuji', mode: 'edge', track: 1, level: 'B2', x: -121.2, z, nx: 1, nz: 0, h: 0.8 },
     { line: 'midosuji', mode: 'edge', track: 2, level: 'B2', x: -110.8, z, nx: -1, nz: 0, h: 0.8 }]),
   { line: 'sennichimae', mode: 'mouth', level: 'B1', x: 56.6, z: -193, nx: -1, nz: 0, h: 0.9, back: ['walk', 'midosuji'] },
-  ...[34, 80, 104, 128].map(x => ({ line: 'sennichimae', mode: 'across', level: 'B2', x, z: -194, nx: 1, nz: 0, h: 1.05 })),
+  // r2: half way between two columns (z -196.5, every 8 m), 1.7 m off the middle line towards track side; 92.5, not 84.5: that one hid the escalator board at 75.4 from 16 m
+  ...[40.5, 92.5, 108.5, 132.5].map(x => ({ line: 'sennichimae', mode: 'across', level: 'B2', x, z: -192.3, nx: 1, nz: 0, h: 1.05, maxW: 8.6 })),
   // the four Nankai platforms: walking in, the two tracks (the renovated boards: a big number each side); walking out, the yellow way to the gate.
-  // +2 m sideways: the platform columns stand on the centre line. z -51: clear of the departure board at -57, which hid the way out
-  ...[1, 2, 3, 4].flatMap(i => [-51, -26, 0, 30, 60].map(z => ({ line: 'nankai', plat: `nk_plat_${i}`, mode: z < -50 ? 'head' : 'across', level: '3F', x: -59.5 + i * 17 + (z < -50 ? 0 : 2), z, nx: 0, nz: -1, h: 1.0, maxW: 5.6, back: ['gatex'] }))),
+  // r2: the platform columns stand on the centre line every 12 m, so whoever walks there always has one ahead. The boards hang on the centre line half way
+  // between two columns (z -40 + 12 k) and leave NK_GAP metres free in their middle: from 8 m or more a column covers the gap and nothing else, from both sides
+  // (they hung 2 m sideways, 1.3 m out over the track, with the column across the letters). z -52: clear of the departure board at -57.
+  ...[1, 2, 3, 4].flatMap(i => [-52, -28, -4, 32, 56].map(z => ({ line: 'nankai', plat: `nk_plat_${i}`, mode: z < -50 ? 'head' : 'across', level: '3F', x: -59.5 + i * 17, z, nx: 0, nz: -1, h: 1.0, maxW: 7.2, back: ['gatex'] }))),
 ];
 // v26: the Midosuji gate-name boards hang one bay beside the track board, on the side the walkers come from
-const GATE_SHIFT = { g_m_south: 8.6, g_m_north: -7.4 };
+const GATE_SHIFT = { g_m_south: [8.6, -2], g_m_north: [-7.4, 0] };
+const ESC_SHIFT = { '6F|-2|316.6': 1.4 };      // r2: seen from the escalator foot this board hid the name blade of the restaurant beside it
 const TRACK_BANKS = new Set(['esc_m_n', 'esc_m_s', 'esc_s']);
+const NK_GAP = 1.84;
 const TRACK_ARROW = { gate: 0, head: 0, mouth: 135, across: 90 };
 
 const WAY_FALLBACK = { metro: ['midosuji', 'nankai'], city: ['midosuji', 'nankai', 'parks'], nankaiW: ['nankai', 'midosuji'], parks: ['nkstn', 'midosuji'] };
@@ -498,8 +507,9 @@ export class Signage {
         const E = e0[end];
         const lv = end === 'low' ? r.lower : r.upper;
         const cxm = r.axis === 'z' ? (x0 + x1) / 2 : E.x, czm = r.axis === 'x' ? (z0 + z1) / 2 : E.z;
-        const x = cxm + E.dx * 1.4, z = czm + E.dz * 1.4;
+        let x = cxm + E.dx * 1.4; const z = czm + E.dz * 1.4;
         if (!isOpenCell(world, lv, x, z)) continue;
+        x += ESC_SHIFT[`${lv}|${+x.toFixed(1)}|${+z.toFixed(1)}`] || 0;
         // v26 F1: down to the subway platforms the mouth board is a track board (_placeTracks); on the platform the escalator sign is read
         // from the platform only (the people stepping off read the both-ways track board ahead of them)
         if (TRACK_BANKS.has(bk) && end === 'high') continue;
@@ -510,7 +520,7 @@ export class Signage {
     // ---- D. gates -----------------------------------------------------------
     for (const gt of L.gates) {
       let x = gt.axis === 'x' ? (gt.from + gt.to) / 2 : gt.at, z = gt.axis === 'x' ? gt.at : (gt.from + gt.to) / 2;
-      x += GATE_SHIFT[gt.id] || 0;
+      const gs = GATE_SHIFT[gt.id] || [0, 0]; x += gs[0]; z += gs[1];
       cand.push({ kind: 'gate', h: 1.05, level: gt.level, x, z, nx: gt.axis === 'x' ? 0 : 1, nz: gt.axis === 'x' ? 1 : 0, cat: 'gate', major: true, gate: gt, maxW: Math.min(9, (gt.to - gt.from) * 0.55) });
     }
     // ---- E. exits: yellow hanging sign before the stairs; street box on top --
@@ -519,7 +529,7 @@ export class Signage {
       const r = L.ramps.find(q => q.id === info.ramp); if (!r) continue;
       const E = rampEnds(r);
       const x = E.low.x + E.low.dx * 2.2, z = E.low.z + E.low.dz * 2.2;
-      cand.push({ kind: 'exitHang', h: 0.8, level: r.lower, x, z, nx: E.low.dx, nz: E.low.dz, cat: 'exitHang', major: true, exit: ex, info, maxW: 4.6 });
+      cand.push({ kind: 'exitHang', h: 0.8, level: r.lower, x, z, nx: E.low.dx, nz: E.low.dz, cat: 'exitHang', major: true, exit: ex, info, maxW: 5.4 });
       // street entrance box on a pole beside the stair top
       const tx = E.high.x, tz = E.high.z;
       const side = r.axis === 'z' ? [1, 0] : [0, 1];
@@ -1234,6 +1244,7 @@ export class Signage {
     }
     const blocks = f.blocks || [];
     if (!blocks.length) return;
+    if (s.kind === 'dirs' && s.line === 'nankai') return this._drawPlatGate(g, s, f, blocks[0], H, st);
     // distribute: left group from left, right group from right, ahead group centred
     const L = blocks.filter(b => b.ang != null && b.ang < 0), Rr = blocks.filter(b => b.ang != null && b.ang > 0), C = blocks.filter(b => !(b.ang < 0) && !(b.ang > 0));
     const wL = L.reduce((a, b) => a + b.w, 0), wC = C.reduce((a, b) => a + b.w, 0), wR = Rr.reduce((a, b) => a + b.w, 0);
@@ -1417,6 +1428,21 @@ export class Signage {
     f.esc = true;
     return blocks;
   }
+  // r2: the way out on a Nankai platform: [arrow, exit] and [the gate] as two yellow plates either side of the free middle (NK_GAP).
+  _drawPlatGate(g, s, f, b, H, st) {
+    const W = s.w * this.PPM, m = W / 2, gap = NK_GAP * this.PPM / 2, ty = this._ty(s), pw = m - gap;
+    g.fillStyle = st.exitBg; g.fillRect(0, 0, pw, H); g.fillRect(m + gap, 0, pw, H);
+    const a = H * 0.86, e = H * 0.8, x0 = (pw - a - e - H * 0.2) / 2;
+    drawArrow(g, x0 + a / 2, H / 2, a, b.ang || 0, st.exitFg);
+    const ex = x0 + a + H * 0.2;
+    g.fillStyle = st.exitFg; rr(g, ex, H * 0.1, e, e, H * 0.1); g.fill();
+    g.fillStyle = st.exitBg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = JA(H * 0.36, 900); g.fillText('出口', ex + e / 2, H * 0.37); g.font = EN(H * 0.26, 800); g.fillText('EXIT', ex + e / 2, H * 0.7);
+    g.fillStyle = st.exitFg; const cx = m + gap + pw / 2, room = pw - H * 0.1;
+    fitFont(g, b.d.ja, p => JA(p, 900), H * ty.ja, room); g.fillText(b.d.ja, cx, H * ty.jaY);
+    g.font = EN(H * ty.en, 800); const e2 = H * ty.en * Math.min(1, room / measW(g, b.d.en));      // to the pixel: the name needs all of the plate for 9.5 px at 12 m
+    g.font = EN(e2, 800); g.fillText(b.d.en, cx, H * ty.enY); f.em = e2 / this.PPM;
+  }
   _exitHangBlocks(s, f, g, st, H, maxPx) {
     if (f.side === 1) {
       // facing the stairs: the exit itself
@@ -1497,14 +1523,18 @@ export class Signage {
   // Column widths of a track board, px. Two-way boards stack the English ("Umeda" / "Shin-Osaka") so that both halves fit between the
   // columns at the 0.44 m letter a phone needs at 12 m; an edge board has the room for one row.
   _trackLay(g, s, H) {
-    const P = this.PPM, one = s.mode === 'edge', nk = s.line === 'nankai', en = (nk ? 0.36 : EN_M) * P * Math.min(1, s.h / (one ? 0.8 : nk ? 1 : 1.05)), ja = one ? H * 0.26 : H * 0.22;
+    const P = this.PPM, one = s.mode === 'edge', nk = s.line === 'nankai', slim = s.line === 'sennichimae' && s.mode === 'across', en = (nk ? 0.36 : slim ? 0.425 : EN_M) * P * Math.min(1, s.h / (one ? 0.8 : nk ? 1 : 0.95)), jaN = one ? H * 0.26 : H * 0.22;
+    let ja = jaN;
     const dir = (t) => nk ? NANKAI_TRACKS[t.no] : [t.dirJa, t.dirEn.replace(/^for /, '')];
     const jaOf = (t) => dir(t)[0], words = (t) => one ? [dir(t)[1]] : dir(t)[1].split(nk ? ' ' : ' / ');      // the Nankai boards: the line; the number is the big thing
     let tw = 0;
     for (const t of s.tracks) { g.font = JA(ja, 700); tw = Math.max(tw, measW(g, jaOf(t))); g.font = EN(en, 800); for (const w of words(t)) tw = Math.max(tw, measW(g, w)); }
-    const pad = 0.14 * P, num = H * (one ? 0.76 : 0.72), arrow = one ? 0 : 0.6 * P + pad, mid = s.mode === 'mouth' ? 1.25 * P : s.mode === 'gate' ? 0.9 * P : 0;
+    const tight = !one && en > H * 0.45;      // r2: the low ceiling over the Sennichimae stairs: a smaller Japanese line makes room for the two English ones
+    if (tight) ja = H * 0.17;
+    const pad = (slim ? 0.075 : 0.14) * P, num = H * (one ? 0.76 : slim ? 0.64 : 0.72), ar = (slim ? 0.46 : 0.6) * P, arrow = one ? 0 : ar + pad,      // slim (r2): the Sennichimae board must fit between the column row and the track edge
+      mid = s.mode === 'mouth' ? 1.25 * P : s.mode === 'gate' ? 0.9 * P : nk ? NK_GAP * P : 0;
     const half = pad + arrow + num + pad + tw + pad;
-    return { P, one, nk, en, ja, jaOf, words, tw, pad, num, arrow, mid, half, W: one ? half : half * 2 + mid };
+    return { P, one, nk, tight, ar, en, ja, jaOf, words, tw, pad, num, arrow, mid, half, W: one ? half : half * 2 + mid };
   }
   _drawTracks(g, s, f, W, H, st) {
     this._bg(g, W, H, st, s);
@@ -1516,7 +1546,7 @@ export class Signage {
       g.save(); g.translate(L ? 0 : W, 0); g.scale(k, 1);
       const X = (v) => L ? v : -v;
       let x = T.pad;
-      if (T.arrow) { drawArrow(g, X(x + 0.3 * T.P), H * 0.48, 0.62 * T.P, TRACK_ARROW[s.mode] * side, st.arrow); x += T.arrow; }
+      if (T.arrow) { drawArrow(g, X(x + T.ar / 2), H * 0.48, T.ar * 1.03, TRACK_ARROW[s.mode] * side, st.arrow); x += T.arrow; }
       const bx = L ? x : -x - T.num, by = H * 0.48 - T.num / 2;
       g.fillStyle = '#ffffff'; rr(g, bx, by, T.num, T.num, T.num * 0.1); g.fill();
       g.fillStyle = '#111111'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1524,14 +1554,15 @@ export class Signage {
       g.font = EN(T.num * 0.2, 700); g.fillText('Track', bx + T.num / 2, by + T.num * 0.87);
       x += T.num + T.pad;
       g.textAlign = L ? 'left' : 'right'; g.fillStyle = st.fg;
-      g.font = JA(T.ja, 700); g.fillText(T.jaOf(t), X(x), H * (T.one ? 0.2 : 0.135));
+      g.font = JA(T.ja, 700); g.fillText(T.jaOf(t), X(x), H * (T.one ? 0.2 : T.tight ? 0.1 : 0.135));
       g.font = EN(T.en, 800);
       const ws = T.words(t);
-      ws.forEach((w, i) => g.fillText(w, X(x), H * (T.one ? 0.62 : 0.42 + i * 0.365)));
+      ws.forEach((w, i) => g.fillText(w, X(x), H * (T.one ? 0.62 : T.tight ? 0.365 + i * 0.4 : 0.42 + i * 0.365)));
       g.restore();
     }
     if (T.one) return;
     g.fillStyle = st.div;
+    if (T.nk) return;      // r2: the middle stays empty, a column stands in front of it
     if (!T.mid) { g.fillRect(W / 2 - 1, H * 0.1, 2, H * 0.78); return; }
     const m = T.mid * k, cx = W / 2;
     g.fillRect(cx - m / 2 - 1, H * 0.1, 2, H * 0.78); g.fillRect(cx + m / 2 - 1, H * 0.1, 2, H * 0.78);

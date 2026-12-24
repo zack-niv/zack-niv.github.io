@@ -2,7 +2,7 @@
 // Operational departure boards (発車案内), driven by the timetable.
 //   - Nankai concourse boards (2F / 3F): LED, black, coloured train types,
 //     one row per track (3F) or next departures (2F); JA / EN pages alternate.
-//   - Midosuji gate board: Osaka Metro LCD, track 1 | track 2, 先発/次発.
+//   - Midosuji gate board: Osaka Metro LCD, track 1 | track 2, the next train each.
 //   - Hanging platform boards (double-sided) on every platform.
 // Canvases redraw only when their content key changes, at most one board per
 // frame, and only for boards near the player (others keep their last frame).
@@ -108,8 +108,7 @@ export class Boards {
   _draw(b, data, page, blink, t) {
     if (b.kind === 'nankai_big') drawNankaiBig(b, data, page, t);
     else if (b.kind === 'nankai_list') drawNankaiList(b, data, page, t, this.transit);
-    else if (b.kind === 'metro_gate') drawMetroGate(b, data, page, blink, t);
-    else if (b.kind === 'metro_platform') drawMetroPlatform(b, data, page, blink, t);
+    else if (b.kind === 'metro_gate' || b.kind === 'metro_platform') drawMetroBoard(b, data, page, blink, t);
     else if (b.kind === 'nankai_platform') drawNankaiPlatform(b, data, page, blink, t);
   }
 }
@@ -206,63 +205,36 @@ function drawNankaiList(b, data, page, t, transit) {
 
 function minsUntil(s, t) { return Math.max(0, Math.ceil(s.dep - t)); }
 
-function drawMetroSection(g, x, y, w, h, r, page, blink, t, compact) {
-  const line = LINES.midosuji.id === r.info.line ? LINES.midosuji : LINES[r.info.line];
-  // header: track number + direction
-  const hh = h * (compact ? 0.52 : 0.26);     // v26: the platform board's direction is what people look up for: half the board (it was 0.3), in two rows
-  g.fillStyle = line.color; g.fillRect(x, y, w, hh);
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(x + hh * 0.55, y + hh * 0.5, hh * 0.38, 0, Math.PI * 2); g.fill();
-  g.fillStyle = line.color; g.font = `900 ${hh * 0.55}px ${EN}`; g.textAlign = 'center'; g.fillText(String(r.info.no), x + hh * 0.55, y + hh * 0.7); g.textAlign = 'left';
-  g.fillStyle = '#fff'; g.font = `800 ${hh * (compact ? 0.48 : 0.5)}px ${page === 0 ? JP : EN}`;
-  if (compact) (page === 0 ? r.info.dirJa.split('・') : r.info.dirEn.replace(/^for /, '').split(' / ')).forEach((q, i) => fitText(g, q, x + hh * 1.1, y + hh * (0.43 + i * 0.47), w - hh * 1.15));
-  else fitText(g, page === 0 ? r.info.dirJa : r.info.dirEn, x + hh * 1.1, y + hh * 0.68, w - hh * 1.3);
-  const st = r.st;
-  const approaching = st && (st.state === 'approach' || st.state === 'arriving');
-  const rows = r.list.slice(0, 2);
-  const rh = (h - hh) / 2;
-  rows.forEach((s, k) => {
-    const yy = y + hh + k * rh;
-    g.fillStyle = k === 0 ? '#14284a' : '#0f1f3a'; g.fillRect(x, yy, w, rh - 2);
-    g.fillStyle = '#9fb3d1'; g.font = `700 ${rh * 0.3}px ${page === 0 ? JP : EN}`;
-    fitText(g, page === 0 ? (k === 0 ? '先発' : '次発') : (k === 0 ? 'Next' : 'Later'), x + w * 0.02, yy + rh * 0.62, w * 0.1);
-    g.fillStyle = '#fff'; g.font = `700 ${rh * 0.42}px ${EN}`; fitText(g, clockTxt(s.dep), x + w * 0.14, yy + rh * 0.66, w * 0.2);
-    g.fillStyle = '#ffd34d'; g.font = `800 ${rh * 0.44}px ${page === 0 ? JP : EN}`;
-    fitText(g, destLabel(s, page) + (page === 0 ? ' 行' : ''), x + w * 0.37, yy + rh * 0.68, w * 0.36);
-    let rem;
-    if (k === 0 && approaching && st.svc === s) rem = page === 0 ? '電車がきます' : 'Arriving';
-    else if (k === 0 && st && st.svc === s && st.state === 'doors') rem = page === 0 ? '発車します' : 'Boarding';
-    else { const m = minsUntil(s, t); rem = page === 0 ? `あと${m}分` : `${m} min`; }
-    const hot = k === 0 && st && st.svc === s && (approaching || st.state === 'doors');
-    if (!hot || blink) {
-      g.fillStyle = hot ? '#ff5252' : '#cfd8e3'; g.font = `800 ${rh * 0.32}px ${page === 0 ? JP : EN}`;
-      const tw = Math.min(g.measureText(rem).width, w * 0.22);
-      fitText(g, rem, x + w * 0.98 - tw, yy + rh * 0.64, w * 0.22);
-    }
-  });
+// v26 r2: one half of an Osaka Metro board, one track: [the number on the line colour | where the next train goes | when]. It says only the next train and
+// says it in letters a phone shows at 8 m (0.3 m high on the 5 x 1 m panel, 10 px): the direction, the later train and the header line were 5 px and are gone;
+// the direction hangs beside it on the track boards (signage.js).
+function drawMetroSection(g, x, y, w, h, r, page, blink, t) {
+  const line = LINES[r.info.line], s = r.list[0], st = r.st, font = page === 0 ? JP : EN;
+  g.fillStyle = '#14284a'; g.fillRect(x, y, w, h);
+  const nw = h * 0.54, tx = x + nw + h * 0.07, tw = w - nw - h * 0.12, em = h * 0.31;
+  g.fillStyle = line.color; g.fillRect(x, y, nw, h);
+  g.fillStyle = '#fff'; g.font = `900 ${h * 0.6}px ${EN}`; g.textAlign = 'center'; g.fillText(String(r.info.no), x + nw / 2, y + h * 0.72); g.textAlign = 'left';
+  if (!s) return;
+  g.fillStyle = '#ffd34d'; g.font = `800 ${em}px ${font}`; fitText(g, destLabel(s, page) + (page === 0 ? ' 行' : ''), tx, y + h * 0.4, tw);
+  const now = st && st.svc === s, coming = now && (st.state === 'approach' || st.state === 'arriving'), doors = now && st.state === 'doors';
+  if (coming || doors) {
+    if (!blink) return;
+    g.fillStyle = '#ff6b6b'; g.font = `800 ${em}px ${font}`;
+    fitText(g, coming ? (page === 0 ? '電車がきます' : 'Arriving') : (page === 0 ? '発車します' : 'Boarding'), tx, y + h * 0.84, tw);
+    return;
+  }
+  const m = minsUntil(s, t);
+  g.fillStyle = '#fff'; g.font = `700 ${em}px ${EN}`; fitText(g, clockTxt(s.dep), tx, y + h * 0.84, tw * 0.48);
+  g.fillStyle = '#cfd8e3'; g.font = `700 ${em}px ${font}`;
+  const rem = page === 0 ? `あと${m}分` : `${m} min`, rw = Math.min(g.measureText(rem).width, tw * 0.49);
+  fitText(g, rem, tx + tw - rw, y + h * 0.84, tw * 0.49);
 }
 
-function drawMetroGate(b, data, page, blink, t) {
+function drawMetroBoard(b, data, page, blink, t) {
   const g = b.g, W = b.cw, H = b.ch;
   g.fillStyle = LCD_NAVY; g.fillRect(0, 0, W, H);
-  const hh = H * 0.14;
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, hh);
-  const line = LINES[data.rows[0].info.line];
-  g.fillStyle = line.color; g.beginPath(); g.arc(hh * 0.6, hh * 0.5, hh * 0.4, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#fff'; g.font = `900 ${hh * 0.55}px ${EN}`; g.textAlign = 'center'; g.fillText(line.code, hh * 0.6, hh * 0.7); g.textAlign = 'left';
-  g.fillStyle = '#111'; g.font = `800 ${hh * 0.55}px ${page === 0 ? JP : EN}`;
-  g.fillText(page === 0 ? `${line.ja}  のりば案内` : `${line.en}  Departures`, hh * 1.2, hh * 0.72);
-  g.font = `700 ${hh * 0.55}px ${EN}`; g.textAlign = 'right'; g.fillText(clockTxt(t), W * 0.98, hh * 0.72); g.textAlign = 'left';
-  const n = data.rows.length, gap = W * 0.015;
-  const w = (W - gap * (n + 1)) / n;
-  data.rows.forEach((r, k) => drawMetroSection(g, gap + k * (w + gap), hh + gap, w, H - hh - gap * 2, r, page, blink, t, false));
-}
-
-function drawMetroPlatform(b, data, page, blink, t) {
-  const g = b.g, W = b.cw, H = b.ch;
-  g.fillStyle = LCD_NAVY; g.fillRect(0, 0, W, H);
-  const n = data.rows.length, gap = W * 0.012;
-  const w = (W - gap * (n + 1)) / n;
-  data.rows.forEach((r, k) => drawMetroSection(g, gap + k * (w + gap), gap, w, H - gap * 2, r, page, blink, t, true));
+  const n = data.rows.length, gap = W * 0.006, w = (W - gap * (n + 1)) / n;
+  data.rows.forEach((r, k) => drawMetroSection(g, gap + k * (w + gap), gap, w, H - gap * 2, r, page, blink, t));
 }
 
 function drawNankaiPlatform(b, data, page, blink, t) {
