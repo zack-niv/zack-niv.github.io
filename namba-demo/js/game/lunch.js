@@ -168,6 +168,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
         aya.fade = 1; aya.fadeDir = 1;
         // she turns a little towards you
         S.aya = aya; S.herSeat = her;
+        aya.smile = aya.serial;      // v26: the ride's smile (npc/render.js), while she sits beside you
       } catch (e) { log(e, 'aya'); }
     }
     // you sit a little back from the counter and lean away from her so that she fits the frame beside the plates
@@ -199,6 +200,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
   const cleanup = () => {
     if (S.clean) return; S.clean = true;
     S.dead = true; flush();
+    if (S.aya) S.aya.smile = 0;
     try { clearInterval(tick); } catch (e) { /* ok */ }
     removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); document.removeEventListener('visibilitychange', onHide);
     try { if (p.eye !== saved.eye) p.eye = saved.eye; } catch (e) { /* ok */ }

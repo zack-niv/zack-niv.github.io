@@ -418,7 +418,8 @@ export class CrowdRenderer {
     U.crColA.value.set(a._colA[0], a._colA[1], a._colA[2], a._colA[3]);
     U.crColB.value.set(a._colB[0], a._colB[1], a._colB[2], a._colB[3]);
     const alpha = Math.min(a.fade, s.alpha);
-    U.crMisc.value.set(alpha, this._flags(a), 1, 0);
+    // v26: a.smile / a.hi hold the serial they were set for (agents are reused): a face, and a wave as a layer like the IC tap (_hi)
+    U.crMisc.value.set(alpha, this._flags(a), 1, a.smile === a.serial ? 1 : 0);
     s.mesh.material = alpha < 0.999 ? s.matF : s.matO;
     s.mesh.renderOrder = alpha < 0.999 ? 3 : 0;
     // actions: current (+ previous while blending)
@@ -445,6 +446,7 @@ export class CrowdRenderer {
     s.mixer.update(0);
     s.tapBones = null;
     if (a.tapAt > -5) this._tap(s, a);
+    if (a.hiOf === a.serial) this._hi(s, a, dt);
     if (head) { if (!s.hClean) { s.hClean = new THREE.Quaternion(); s.nClean = new THREE.Quaternion(); } s.hClean.copy(head.quaternion); if (neck) s.nClean.copy(neck.quaternion); }
     const yawH = a.pHY || 0, pitchH = a.pHP || 0;
     if (Math.abs(yawH) > 0.005 || Math.abs(pitchH) > 0.005) {
@@ -478,6 +480,20 @@ export class CrowdRenderer {
       s.tapClean[i] = (s.tapClean[i] || new THREE.Quaternion()).copy(b.quaternion);
       q.copy(tp.up[i]); if (w > 0.001) q.slerp(tp.press[i], w);
       b.quaternion.slerp(q, k);
+    }
+  }
+  // v26: the small wave (humans.js hiPose) while a.hi is true, eased in and out
+  _hi(s, a, dt) {
+    const hp = a._rig.hiPose; if (!hp || s.tapBones) return;
+    a._hiK = Math.max(0, Math.min(1, (a._hiK || 0) + (a.hi ? dt / 0.4 : -dt / 0.45)));
+    if (a._hiK <= 0) { a._hiT = 0; return; }
+    a._hiT = (a._hiT || 0) + dt;
+    const k = a._hiK * a._hiK * (3 - 2 * a._hiK), w = 0.5 - 0.5 * Math.cos(a._hiT * 9.5), q = this._q2;
+    const bones = s.tapBones = hp.names.map(n => s.by[n]);
+    s.tapClean = s.tapClean || [];
+    for (let i = 0; i < bones.length; i++) {
+      s.tapClean[i] = (s.tapClean[i] || new THREE.Quaternion()).copy(bones[i].quaternion);
+      bones[i].quaternion.slerp(q.copy(hp.a[i]).slerp(hp.b[i], w), k);
     }
   }
   // Rotate bone `b` about the person's up axis (yaw, + = towards their left) and right axis (pitch, + = up), given in the

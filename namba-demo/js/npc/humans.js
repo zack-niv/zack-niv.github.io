@@ -127,7 +127,9 @@ export class HumanLibrary {
       const matU = Array.from({ length: MAX_MATS }, (_, i) => new THREE.Vector4(mat[i * 4], mat[i * 4 + 1], mat[i * 4 + 2], mat[i * 4 + 3]));
       // parts this outfit never shows (the backpacker already wears a pack)
       let mask = 0xffffff; if (hasPack) mask &= ~(1 << BIT.BACKPACK);
-      rig.variants[name] = { name, rig, geos, matU, mask, tris: geos.map(q => q.index.count / 3) };
+      // v26: the smile (see SMILE below) needs to know the eyebrow and eye materials: small dark meshes, not paint
+      const at = (n) => mats.findIndex(m => m.name === n && !(m.tint | 0));
+      rig.variants[name] = { name, rig, geos, matU, mask, faceM: new THREE.Vector2(at('Hair_Brown'), at('Brown')), tris: geos.map(q => q.index.count / 3) };
     }
     // standing height (top of the head in the idle pose)
     rig.height = this._height(rig);
@@ -391,6 +393,17 @@ export class HumanLibrary {
         palmTo(s, 1, V(0, -1, 0.12));
       });
       rig.tapPose[s] = tp;
+    }
+    // v26: a small wave (Aya aboard the last train, 1 m from the camera): not a clip but the same kind of layer: elbow at the side, forearm up, open palm
+    // to the front, the hand rocking between two key poses beside the face. (The model's own 'Wave' swings the whole straight arm up and down every loop.)
+    {
+      const names = ['UpperArmR', 'LowerArmR', 'WristR'];
+      const at = (x) => {
+        S.cur = null; S.curClip = null; this._restore(rig); this._pose(rig, C.idle, 0);
+        aim('UpperArmR', 'LowerArmR', V(-0.42, -1, 0.3)); aim('LowerArmR', 'WristR', V(x, 1, 0.3)); palmTo('R', 1, V(0, 0.05, 1));
+        return names.map(n => B[n].quaternion.clone());
+      };
+      rig.hiPose = { names, a: at(-0.62), b: at(-0.02) };
     }
     S.cur = null; S.curClip = null; this._restore(rig);
   }
@@ -861,7 +874,9 @@ bool crowdHidden(float flags) {
 const NEAR_VERT_HEAD = /* glsl */`
 uniform vec4 crColA;
 uniform vec4 crColB;
-uniform vec4 crMisc; // fade, flags
+uniform vec4 crMisc; // fade, flags, -, smile
+uniform vec2 crFaceM; // v26: material index of the eyebrows, of the eyes
+varying vec4 vSmile; // bind-pose position; w: smile * (1 skin of the head, 2 eye), 0 = nobody smiles here
 `;
 const NEAR_VERT_BEGIN = /* glsl */`
 vCrowdCol = crowdColour(crColA, crColB);
@@ -869,6 +884,12 @@ vCrowdFade = crMisc.x;
 vCrowdGlow = crowdGlow();
 vec3 transformed = vec3(position);
 if (crowdHidden(crMisc.y)) transformed = vec3(0.0);
+vSmile = vec4(position, 0.0);
+if (crMisc.w > 0.0 && aPart < 0.5 && position.y > 1.56) {
+  int crI = int(aMat + 0.5);
+  if (crI == int(crFaceM.x)) transformed.y += crMisc.w * (0.009 + (0.045 - abs(position.x)) * 0.1);   // brows up, the inner ends a little more: the modelled ones frown
+  vSmile.w = crI == int(crFaceM.y) ? 2.0 : int(crMat[crI].w + 0.5) == 1 && position.z > 0.08 ? 1.0 : 0.0;
+}
 `;
 
 const FAR_VERT_HEAD = /* glsl */`
@@ -929,18 +950,48 @@ const FRAG_COLOR = /* glsl */`
   #endif
 `;
 
+// v26: a smile, painted on the bare head mesh of the near people whose crMisc.w is set (Aya on the train; render.js): the model has eyes and brows but no mouth
+const NEAR_FRAG_HEAD = FRAG_HEAD + /* glsl */`
+uniform vec4 crMisc;
+uniform vec4 crColB;
+varying vec4 vSmile;
+`;
+const SMILE = /* glsl */`
+  if (vSmile.w > 0.5) {
+    float sx = abs(vSmile.x), sy = vSmile.y, sw = max(fwidth(sx), fwidth(sy)) * 0.8 + 0.0004;
+    vec3 sc = diffuseColor.rgb;
+    if (vSmile.w > 1.5) {   // eye: the lower lid pushed up by the cheek, a catch light
+      float q = (sx - 0.0475) / 0.0135, sk = crColB.x;
+      vec3 crSkinC = pow(vec3(floor(sk / 65536.0), floor(mod(sk, 65536.0) / 256.0), mod(sk, 256.0)) / 255.0, vec3(2.2));
+      float lid = 1.6812 + 0.0048 * (1.0 - q * q);
+      sc = mix(crSkinC, sc, smoothstep(-sw, sw, sy - lid));
+      sc = mix(sc, vec3(0.85), 1.0 - smoothstep(0.0014, 0.0014 + sw, length(vec2(vSmile.x - sign(vSmile.x) * 0.0475 + 0.003, sy - 1.6962))));
+    } else {
+      float up = 1.6085 + 7.0 * sx * sx, lo = 1.5955 + 19.0 * sx * sx;   // the mouth: a crescent between two curves that meet at the corners (x = 33 mm)
+      float inM = smoothstep(-sw, sw, up - sy) * smoothstep(-sw, sw, sy - lo) * (1.0 - smoothstep(0.031, 0.034, sx));
+      float d = min(abs(sy - up), abs(sy - lo));
+      float lip = (1.0 - smoothstep(0.0011, 0.0011 + sw, d)) * (1.0 - smoothstep(0.032, 0.035, sx));
+      sc = mix(sc, sc * vec3(1.06, 0.8, 0.78), 0.55 * (1.0 - smoothstep(0.004, 0.02, length(vec2(sx - 0.055, (sy - 1.637) * 1.2)))));   // cheeks
+      vec3 mo = mix(vec3(0.30, 0.05, 0.05), vec3(0.82, 0.80, 0.77), smoothstep(-sw, sw, sy - (up - 0.0068)));      // upper teeth over a dark mouth
+      sc = mix(sc, mo, inM);
+      sc = mix(sc, vec3(0.42, 0.10, 0.09), lip * 0.85);
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, sc, crMisc.w);
+  }
+`;
+
 export function makeNearMaterial(variant, blend) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.0, envMapIntensity: 0.55 });
   if (blend) { m.transparent = true; m.depthWrite = true; m.defines = { CROWD_BLEND: 1 }; }
   const U = {
     crMat: { value: variant.matU }, crMask: { value: variant.mask },
-    crColA: { value: new THREE.Vector4() }, crColB: { value: new THREE.Vector4() }, crMisc: { value: new THREE.Vector4(1, 0, 1, 0) },
+    crColA: { value: new THREE.Vector4() }, crColB: { value: new THREE.Vector4() }, crMisc: { value: new THREE.Vector4(1, 0, 1, 0) }, crFaceM: { value: variant.faceM },
   };
   m.userData.crowd = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = COMMON_VERT_HEAD + NEAR_VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', NEAR_VERT_BEGIN);
-    sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_GLOW);
+    sh.fragmentShader = NEAR_FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR + SMILE).replace('#include <emissivemap_fragment>', FRAG_GLOW);
   };
   m.customProgramCacheKey = () => blend ? 'namba_people_near_blend_v1' : 'namba_people_near_v1';
   m.name = blend ? 'crowd_person_fade' : 'crowd_person';
@@ -954,7 +1005,7 @@ export function twinNearMaterial(variant, base, blend) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = COMMON_VERT_HEAD + NEAR_VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', NEAR_VERT_BEGIN);
-    sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_GLOW);
+    sh.fragmentShader = NEAR_FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR + SMILE).replace('#include <emissivemap_fragment>', FRAG_GLOW);
   };
   return m;
 }
