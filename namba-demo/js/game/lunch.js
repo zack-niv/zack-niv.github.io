@@ -205,6 +205,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); document.removeEventListener('visibilitychange', onHide);
     try { if (p.eye !== saved.eye) p.eye = saved.eye; } catch (e) { /* ok */ }
     if (S.seated) { try { outside(); } catch (e) { log(e, 'outside'); } }
+    demo.watcher.lunch();      // (still under black: he is standing there when the picture comes back)
     try { if (seats) seats.me.s.used = 0; } catch (e) { /* ok */ }
     try { if (seats && seats.P) delete seats.P.takeSpot; } catch (e) { /* ok */ }
     try { set && set.dispose(); } catch (e) { /* ok */ }

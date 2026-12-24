@@ -26,6 +26,7 @@ import { showEndCard } from './endcard.js?v=a764b33';
 import { newMission } from './mission.js?v=a764b33';
 import { playLunch } from './lunch.js?v=a764b33';
 import { Ride } from './ride.js?v=a764b33';
+import { Watcher } from './watcher.js?v=a764b33';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
@@ -68,6 +69,7 @@ export class Demo {
     this._offerMin = params.has('offerat') ? Math.min(DEMO.offerMin, this._offerAt) : DEMO.offerMin;
     this.story = new Story(ctx, game, this);
     this.ride = new Ride(ctx, game, this);      // v26: the Track 2 train that ends leg 2
+    this.watcher = new Watcher(ctx, game, this);      // the man in the suit, three times a run (?nowatcher: never)
   }
 
   // v22: "the run is over / a cut-scene owns the screen" — the lunch beat or the end of leg 2 (the old arc: arrival). What used to read `arrived`
@@ -130,7 +132,7 @@ export class Demo {
     this.t += dt;
     const b = ctx.player.body;
     this.story.update(dt);
-    if (!this.story.classic) this.ride.update(dt);
+    if (!this.story.classic) { this.ride.update(dt); this.watcher.update(dt); }
     // positioning samples: the phone's belief vs the truth (own fallback for phone.stats()). Never right after a
     // teleport (the phone needs a moment), and only in the phase the phone's own mode says we are in.
     this._sampleT -= dt; this._tpGuard -= dt;
@@ -481,7 +483,7 @@ export class Demo {
       const dx = aya.x - b.x, dz = aya.z - b.z, L = Math.hypot(dx, dz); if (L < 0.8) return;
       const ux = dx / L, uz = dz / L, hits = [];
       sim.near(aya.level, b.x + dx * 0.5, b.z + dz * 0.5, L * 0.5 + 1, (a) => {
-        if (!a || a === aya || !a.alive || a.ramp >= 0) return;
+        if (!a || a === aya || !a.alive || a.ramp >= 0 || a.still === a.serial) return;      // (still: the watcher)
         const t = (a.x - b.x) * ux + (a.z - b.z) * uz;
         if (t < 0.3 || t > L - 0.25) return;                         // behind the player, or behind/beside her
         if (Math.abs((a.x - b.x) * uz - (a.z - b.z) * ux) < 0.5) hits.push(a);
@@ -605,7 +607,7 @@ export class Demo {
     const E = this.story.errand;
     const errand = E.state === 'none' || E.state === 'dropped' ? null : { delivered: !!E.got, item: E.got ? E.got.item : null, cafe: E.got ? E.got.name : E.name, mine: !!(E.got && E.got.slotId === E.slot) };
     return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: Math.max(0, dEnd - this._walk0), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
-      mission: this.story.classic ? null : this.mission };      // v22: the other end card reads this (mission.js)
+      mission: this.story.classic ? null : this.mission, watcher: this.watcher.count };      // v22: the other end card reads this (mission.js)
   }
   async _end() {
     if (this.ended) return;
