@@ -69,7 +69,7 @@ export class Demo {
     this._offerMin = params.has('offerat') ? Math.min(DEMO.offerMin, this._offerAt) : DEMO.offerMin;
     this.story = new Story(ctx, game, this);
     this.ride = new Ride(ctx, game, this);      // v26: the Track 2 train that ends leg 2
-    this.watcher = new Watcher(ctx, game, this);      // the man in the suit, three times a run (?nowatcher: never)
+    this.watcher = new Watcher(ctx, game, this);      // the man in the suit, a few times a run (?nowatcher: never)
   }
 
   // v22: "the run is over / a cut-scene owns the screen" — the lunch beat or the end of leg 2 (the old arc: arrival). What used to read `arrived`
@@ -112,6 +112,7 @@ export class Demo {
       game.after(0.3, () => { try { const D = ctx.crowd && ctx.crowd.behave && ctx.crowd.behave.director; if (D && D.onTrainArrive) D.onTrainArrive({ track: 'nk_track_4', line: 'nankai', platform: 'nk_plat_2', dwell: 40, force: true }, false); } catch (e) { /* the crowd is optional */ } });
       tt = DEMO.introHold;
     }
+    if (cinematic) this.watcher.start();
     // the terminal PA ("Namba, Namba. This is the last stop."): transit speaks it and the HUD captions it;
     // if nothing arrived by 1.8 s (no transit announcement, no audio), caption it ourselves
     let heard = false;
@@ -607,7 +608,7 @@ export class Demo {
     const E = this.story.errand;
     const errand = E.state === 'none' || E.state === 'dropped' ? null : { delivered: !!E.got, item: E.got ? E.got.item : null, cafe: E.got ? E.got.name : E.name, mine: !!(E.got && E.got.slotId === E.slot) };
     return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: Math.max(0, dEnd - this._walk0), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
-      mission: this.story.classic ? null : this.mission, watcher: this.watcher.count };      // v22: the other end card reads this (mission.js)
+      mission: this.story.classic ? null : this.mission, watcher: this.watcher.count, watcherOf: this.watcher.total };      // v22: the other end card reads this (mission.js)
   }
   async _end() {
     if (this.ended) return;
