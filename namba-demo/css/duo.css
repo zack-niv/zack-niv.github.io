@@ -55,8 +55,26 @@
 .duo-seam { position: absolute; z-index: 3; left: -12px; width: 12px; top: calc(-1 * var(--bez)); bottom: calc(-1 * var(--bez)); pointer-events: none;
   background: linear-gradient(90deg, #0b0b0d 0, #1d1f22 3px, #34363b 4.5px, #000 5.5px, #000 6.5px, #34363b 7.5px, #1d1f22 9px, #0b0b0d 100%); }
 
+/* asked for an app that is already open: its pane lights up once (duo.js _pulse) */
+.duo-ring { position: absolute; inset: 0; z-index: 9; opacity: 0; pointer-events: none; border-radius: 6px; background: rgba(47,123,255,.13); box-shadow: inset 0 0 0 4px #2f7bff, inset 0 0 22px rgba(47,123,255,.55); }
+.duo-ring.l { left: calc(-1 * var(--duo-off)); right: auto; width: var(--ph-view-w); }
+/* the dock: a bar under every app that is on screen, the lit button for the active one (a labelled dock has no room for the bar) */
+#phone-root.duo-open.ph-flat .ph-dock button.on::after, #phone-root.duo.ph-flat .ph-dock button.duo-vis::after { content: ''; position: absolute; left: calc(50% - 9px); bottom: 1px; width: 18px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.8); pointer-events: none; }
+#phone-root.duo .ph-dock button.duo-vis { background: rgba(255,255,255,.06); color: #fff; }
+
 /* the navigation app's own view, over the leaf: the same box, one pane and a hinge further left */
 #phone-root.duo .ph-view.duo-l { left: calc(-1 * var(--duo-off)); right: auto; width: var(--ph-view-w); overflow: hidden; transition: none; }
+
+/* Maps in a 290-300 px pane: the floor name on one line, all ten floors in view; on a short screen the two round buttons and the
+   compass chip share one row, and Aya's banner is one line */
+#phone-root.duo.ph-flat .mq-fl { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#phone-root.duo.ph-flat .mq-strip button { min-width: 0; }
+@media (max-height: 360px) {
+  #phone-root.duo.ph-flat .mq-ctl { flex-direction: row; top: auto; bottom: var(--mq-insb, 44px); }
+  #phone-root.duo.ph-flat .mq-gps { left: 8px; bottom: var(--mq-insb, 44px); transform: none; max-width: calc(100% - 116px); }
+  #phone-root.duo.ph-flat .mq-aya { min-height: 44px; padding-top: 2px; padding-bottom: 2px; }
+  #phone-root.duo.ph-flat .mq-aya small { display: none; }
+}
 
 /* ---- the fold controls: on the leaf's bottom strip while open, a tab on the spine while folded ---- */
 .duo-btn { padding: 0; border: 0; background: none; color: #f4f1ea; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -79,22 +97,32 @@ body:has(#phone-root.duo-open) .h-prompt { left: auto; right: calc(100vw - var(-
 html.duo-open .g-tip[data-at="phoneup"], html.duo-open .g-tip.ph-up { --tx: 0px; left: auto; right: calc(100vw - var(--duo-strip) + 14px); }
 html.duo-open.ph-wide { --d-w: calc(var(--duo-strip) - var(--tu-sl, 0px)); }
 html.duo-open.ph-wide #hud .h-mission { left: calc(var(--tu-sl, 0px) + var(--d-w) / 2); }
-/* one column on the strip's right edge: Pause, Run, Lower; Look to its left, Walk under both */
+/* one column on the strip's right edge: Pause, Run, Lower; Walk under it */
 html.duo-open.ph-wide #touch-ui.ph-up .tu-pause { top: 65px; bottom: auto; left: auto; right: calc(100vw - var(--duo-strip) + 12px); }
 html.duo-open.ph-wide #touch-ui .tu-cluster { top: 112px; bottom: auto; right: calc(100vw - var(--duo-strip) + 8px); }
 html.duo-open.ph-wide #touch-ui .tu-row { gap: 8px; }
-html.duo-open.ph-wide .tu-lookghost { left: var(--tu-sl, 0px); width: calc(var(--d-w) - 62px); top: 118px; }
+html.duo-open.ph-wide .tu-lookghost { display: none; }      /* no room beside the buttons; folded, it is there as always */
 html.duo-open.ph-wide .tu-ghost { left: calc(var(--tu-sl, 0px) + var(--d-w) / 2 - 52px); bottom: calc(24px + var(--tu-sb, 0px)); }
 /* the Use card and a tutorial line take the walk ghost's place (one of them at a time) */
-html.duo-open.ph-wide #touch-ui .tu-use { position: fixed; left: calc(var(--tu-sl, 0px) + 6px); right: auto; top: 232px; width: calc(var(--d-w) - 12px); max-width: none; padding-right: 10px; gap: 7px; }
+html.duo-open.ph-wide #touch-ui .tu-use { position: fixed; left: calc(var(--tu-sl, 0px) + 6px); right: auto; top: 232px; width: calc(var(--d-w) - 12px); max-width: none; padding: 6px; gap: 6px; border-radius: 20px; }
+html.duo-open.ph-wide #touch-ui .tu-use-ic { flex-basis: 26px; width: 26px; height: 26px; }
+html.duo-open.ph-wide #touch-ui .tu-use-ic svg { width: 17px; height: 17px; }
+html.duo-open.ph-wide #touch-ui .tu-use-t b { font-size: 14px; }
 html.duo-open.ph-wide #touch-ui .tu-use-t b, html.duo-open.ph-wide #touch-ui .tu-use-t small { white-space: normal; }
 html.duo-open.ph-wide .g-tip[data-at="phoneup"] { right: auto; left: calc(var(--tu-sl, 0px) + 6px); top: 232px; bottom: auto; width: max-content; max-width: calc(var(--d-w) - 12px); white-space: normal; }
 html.duo-open.ph-wide .g-tip[data-at="phoneup"] .g-tip-t { display: block; }
 html.duo-open.ph-wide.tu-use-on .tu-ghost, html.duo-open.ph-wide:has(.g-tip.on[data-at="phoneup"]) .tu-ghost { opacity: 0; }
 html.duo-open.ph-wide.tu-use-on .g-tip[data-at="phoneup"] { opacity: 0; }
-/* no room for subtitles beside two panes: they come back with the fold */
+/* no room for subtitles beside two panes: they come back with the fold, in the lane left of the buttons */
+html.duo-on.ph-wide #hud .h-captions { left: calc(var(--tu-sl, 0px) + 8px); right: calc(var(--tu-r, 0px) + 72px); width: auto; transform: none; }
 html.duo-open.ph-wide #hud .h-amb, html.duo-open.ph-wide #hud .h-captions, html.duo-open.ph-wide #hud .h-prompt { visibility: hidden; }
 html.duo-open.ph-wide .vp-chip { visibility: hidden; }      /* (Safari's "tap to pause" chip: Pause itself is right there) */
+/* a short screen (Safari's bars on a real iPhone, 335 to 343 px): Pause beside Run, so the walk ghost and the Use card fit under Lower */
+@media (min-height: 301px) and (max-height: 360px) {
+  html.duo-open.ph-wide #touch-ui.ph-up .tu-pause { top: 66px; right: calc(100vw - var(--duo-strip) + 66px); }
+  html.duo-open.ph-wide #touch-ui .tu-cluster { top: 62px; }
+  html.duo-open.ph-wide #touch-ui .tu-use, html.duo-open.ph-wide .g-tip[data-at="phoneup"] { top: 182px; }
+}
 /* Safari's bars showing: Pause and Run side by side, Lower under Run, a smaller walk ghost */
 @media (max-height: 300px) {
   html.duo-on.ph-wide #touch-ui.ph-up .tu-pause { width: 44px; height: 44px; }
