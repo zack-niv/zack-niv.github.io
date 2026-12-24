@@ -431,7 +431,16 @@ export class Lighting {
       if (fog.isFog) { fog.color.copy(hc); fog.near = this.fogNear; fog.far = this.fogFar; }
       const bg = engine.scene.background;
       if (bg && bg.isColor) bg.copy(hc);
-    } else if (engine.scene.fog) { engine.scene.fog.color.copy(this.fogColor); engine.scene.fog.density = this.fogDensity; }
+    } else if (engine.scene.fog) {
+      engine.scene.fog.color.copy(this.fogColor); engine.scene.fog.density = this.fogDensity;
+      // v27: what lies behind everything is the haze, never the boot near-black (0x0a0b0d), same clamp as the haze branch above
+      const bg = engine.scene.background;
+      if (bg && bg.isColor) {
+        bg.copy(this.fogColor);
+        const mx = Math.max(bg.r, bg.g, bg.b);
+        if (mx > 0.75) bg.multiplyScalar(0.75 / mx); else if (mx < 0.10) { if (mx > 1e-6) bg.multiplyScalar(0.10 / mx); else bg.setRGB(0.10, 0.10, 0.10); }
+      }
+    }
     // ---- specular pool ----
     this._poolT -= dt;
     if (this._poolT <= 0 && this.baked) { this._poolT = 0.12; this._selectPool(); }
