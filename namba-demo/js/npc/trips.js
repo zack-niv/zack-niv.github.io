@@ -186,7 +186,7 @@ export class Director {
       f.leader = lead; f.mode = MODE.FOLLOW;
       const fm = forms[(i - 1) % forms.length];
       f.offX = fm[0]; f.offZ = fm[1];
-      if (fk === 'child') { f.offX = 0.42 * (i % 2 ? 1 : -1); f.offZ = 0.02; f.handHold = r() < 0.6; }
+      if (fk === 'child') { f.offX = 0.52 * (i % 2 ? 1 : -1); f.offZ = 0.02; f.handHold = r() < 0.6; }
       f.pref = lead.pref; f.prefBase = lead.prefBase;
       f.laneOff = lead.laneOff;
       lead.followers.push(f);
@@ -583,11 +583,18 @@ export class Director {
       const w = S.fields.next(a.en, v);
       if (w >= 0) a.yaw = Math.atan2(-(nav.x[w] - nav.x[v]), -(nav.z[w] - nav.z[v]));
       a.vx = -Math.sin(a.yaw) * a.pref; a.vz = -Math.cos(a.yaw) * a.pref;
-      a.aimT = 0; a.rampNext = -1; a.acc = 0;
-      if (a.followers) for (const f of a.followers) { this.placeFollower(a, f); f.fade = 0; f.fadeDir = 1; f.rampNext = -1; f.mode = MODE.FOLLOW; }
+      a.aimT = 0; if (a.rampQ) S._rampDequeue(a); a.rampNext = -1; a.acc = 0;
+      if (a.followers) for (const f of a.followers) { this.placeFollower(a, f); f.fade = 0; f.fadeDir = 1; if (f.rampQ) S._rampDequeue(f); f.rampNext = -1; f.mode = MODE.FOLLOW; }
       return true;
     }
     return false;
+  }
+  // an open shop 8-60 m from here on this floor whose field is ready (else it is asked for, and the next person can go)
+  errandNear(a) {
+    const near = (B) => B.level === a.level && Math.hypot(B.door.ox - a.x, B.door.oz - a.z) < 60 && Math.hypot(B.door.ox - a.x, B.door.oz - a.z) > 8;
+    const B = this._pickBiz(this.shops.filter(near), true, a.level, a); if (!B) return null;
+    const en = this.P.bizField(B, 4);
+    return en && en.ready ? B : null;
   }
   _localErrand(a, lv, x, z) {
     const o = { alive: true, x, z, level: lv };

@@ -141,8 +141,55 @@ export class Places {
     this.ramps = this.L.ramps.map((r, ri) => {
       const ends = rampEnds(r);
       return { r, ri, ends, len: rampLength(r), esc: r.kind === 'escalator', stairs: r.kind !== 'escalator',
-        hw: r.walkWidth / 2, nextStand: 0, nextWalk: 0, riders: [] };
+        hw: r.walkWidth / 2, nextStand: 0, nextWalk: 0, riders: [], lanes: { low: null, high: null } };
     });
+    // the boxes people stepping off walk through: nobody waits there
+    const exits = [];
+    for (const R of this.ramps) for (const w of ['low', 'high']) {
+      if (R.esc && (w === 'low') === (R.r.move === 1)) continue;             // an escalator's entry end
+      exits.push({ R, e: R.ends[w], lv: w === 'low' ? R.r.lower : R.r.upper, hw: R.hw + 0.3 });
+    }
+    const taken = [];                                                        // [level, x, z] of every waiting place so far
+    for (const R of this.ramps) for (const w of ['low', 'high']) {
+      if (R.esc && (w === 'low') !== (R.r.move === 1)) continue;
+      R.lanes[w] = this._rampLanes(R, w, exits, taken);
+    }
+  }
+  // The lanes of one ramp mouth: { u (lateral, + = right of travel), walk, slots: [[x, z, yaw]...] (waiting places, head first), q (the
+  // people in line, in order), next (time the next one may step on) }. Escalators: the standing and the walking side. Stairs: files 0.75 m apart.
+  _rampLanes(R, w, exits, taken) {
+    const e = R.ends[w], lv = w === 'low' ? R.r.lower : R.r.upper, tx = -e.dx, tz = -e.dz, rx = -tz, rz = tx, us = [];
+    if (R.esc) us.push([0.24, false], [-0.24, true]);
+    else { const m = Math.max(0.3, R.hw - 0.4), n = Math.max(2, Math.floor(2 * m / 0.75) + 1); for (let i = 0; i < n; i++) us.push([-m + 2 * m * i / (n - 1), true]); }
+    const lanes = us.map(([u, walk]) => ({ u, walk, slots: [[e.x + e.dx * 0.3 + rx * u, e.z + e.dz * 0.3 + rz * u, Math.atan2(e.dx, e.dz)]], q: [], next: 0 }));
+    for (const L of lanes) taken.push([lv, L.slots[0][0], L.slots[0][1]]);
+    const free = (x, z, deep) => {
+      for (const [ox, oz] of [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) if (!this.col.walkable(lv, x + ox, z + oz)) return false;
+      for (const t of taken) if (t[0] === lv && Math.hypot(t[1] - x, t[2] - z) < 0.62) return false;
+      for (const E of exits) {
+        if (E.lv !== lv || E.R === R) continue;
+        const px = x - E.e.x, pz = z - E.e.z, along = px * E.e.dx + pz * E.e.dz, lat = Math.abs(px * -E.e.dz + pz * E.e.dx);
+        if (along > -0.3 && along < deep && lat < E.hw) return false;
+      }
+      return true;
+    };
+    const N = R.esc ? 7 : 3;
+    for (const deep of [3, 1.5]) {                                           // (4 m between two escalators in Parks: the exit box shrinks)
+      for (const L of lanes) {
+        const sd = L.u < 0 ? -1 : 1, dirs = [[e.dx, e.dz], [rx * sd, rz * sd], [-rx * sd, -rz * sd]];
+        while (L.slots.length < (L.bent ? 4 : N)) {                          // a line with no room to run straight stays short: the rest go elsewhere
+          const p = L.slots[L.slots.length - 1], k = L.slots.length; let hit = null;
+          for (const [dx, dz] of dirs) {
+            // on the straight the two lines of an escalator stand a little further apart than the lanes on it
+            const s = R.esc && k === 1 && dx === e.dx && dz === e.dz ? 0.2 * sd : 0, x = p[0] + dx * 0.9 + rx * s, z = p[1] + dz * 0.9 + rz * s;
+            if (free(x, z, deep)) { hit = [x, z, Math.atan2(dx, dz)]; if (dx !== e.dx || dz !== e.dz) L.bent = true; break; }
+          }
+          if (!hit) break;
+          L.slots.push(hit); taken.push([lv, hit[0], hit[1]]);
+        }
+      }
+    }
+    return lanes;
   }
 
   // ---------------------------------------------------------------------------
@@ -314,6 +361,14 @@ export class Places {
     }
     return done;
   }
+  // is this point on the landing of an escalator / stair?
+  nearRamp(level, x, z, r) {
+    for (const R of this.ramps) {
+      if (R.r.lower === level && Math.hypot(R.ends.low.x - x, R.ends.low.z - z) < r) return true;
+      if (R.r.upper === level && Math.hypot(R.ends.high.x - x, R.ends.high.z - z) < r) return true;
+    }
+    return false;
+  }
   // queue slots along the frontage, starting beside the door
   qSlot(B, k) {
     if (!B.qSlots) {
@@ -332,11 +387,12 @@ export class Places {
       const out = [];
       const { ex, ez, sgn } = best;
       let row = 0, i = 0;
-      for (let k2 = 0; k2 < 24; k2++) {
+      for (let k2 = 0; k2 < 42 && out.length < 24; k2++) {
         let px = ex + tx * sgn * (-0.2 + i * 0.62) + d.nx * (0.65 + row * 0.7), pz = ez + tz * sgn * (-0.2 + i * 0.62) + d.nz * (0.65 + row * 0.7);
         if (!this.col.walkable(B.level, px, pz) || i > 13) { row++; i = 0; px = ex + tx * sgn * (-0.2) + d.nx * (0.65 + row * 0.7); pz = ez + tz * sgn * (-0.2) + d.nz * (0.65 + row * 0.7); if (row > 2) break; }
-        out.push({ x: px, z: pz, yaw: Math.atan2(tx * sgn, tz * sgn) });
         i++;
+        if (this.nearRamp(B.level, px, pz, 3.05)) continue;                  // the line leaves an escalator landing clear
+        out.push({ x: px, z: pz, yaw: Math.atan2(tx * sgn, tz * sgn) });
       }
       if (!out.length) out.push({ x: d.ox, z: d.oz, yaw: Math.atan2(d.nx, d.nz) });
       B.qSlots = out;
