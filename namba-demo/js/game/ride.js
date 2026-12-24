@@ -24,7 +24,7 @@ const TUNNEL_S = 4, CARD_MAX = 13;                    // the end card: this long
 const LOOP_Z = -350, LOOP = 90;                       // behind the card the train runs on: from here the place wraps by three lamp-light spans of the tunnel (env.js)
 const INSIDE = 0.3;                                   // your place: this far past the car's centre line, away from the platform
 const WALK_IN = 0.62;                                 // walking into a doorway: this close to the platform edge
-const MODE_STAND = 3, STAND = 1, SIT = 3, WAVE = 5, PHONE = 2;
+const MODE_STAND = 3, STAND = 1, SIT = 3, PHONE = 2;
 const SEAT_H = 0.44;
 const KINDS = ['commuter', 'shopper', 'student', 'commuter', 'elderly', 'shopper', 'commuter', 'tourist', 'student', 'commuter'];
 // people around a door: m = doors ahead (+) or behind (-) of it, n = the seat counted from that door, s = +1 the platform side, -1 the far side; `up` = standing at n m
@@ -297,15 +297,16 @@ export class Ride {
     const a = this.ctx.crowd.behave.director.makeAgent('shopper', { look: { female: true, bags: 0 } });
     a._ride = { ok: true, serial: a.serial }; a.legs = null; a.mode = MODE_STAND; a.spot = null; a.seatH = 1e-4; a.seatK = 1; a.fade = 1; a.fadeDir = 0; a.flags = 0;
     this.demo._dressAya(a); a.pose = STAND; a.faceSet = true;
+    a.smile = a.hiOf = a.serial; a.hi = false; a._hiK = 0;      // she is pleased you made it (npc/render.js; for this agent, this life of it)
     R.aya = a; this._ayaPlace();
     const at = this.ctx.transit.carAt(DEMO.track, R.svc, R.car); this._put(a, at);
     this._wave(3.4);
   }
-  // (the crowd's faces are one painted, neutral face: a wave is how she can look pleased)
+  // a small wave beside her face (npc/render.js _hi)
   _wave(s) {
     const R = this.on, a = R && R.aya; if (!this._ours(a)) return;
-    a.pose = WAVE; const n = R.waves = (R.waves || 0) + 1;
-    this.game.after(s, () => { if (this.on === R && R.waves === n && this._ours(a)) a.pose = STAND; });
+    a.hi = true; const n = R.waves = (R.waves || 0) + 1;
+    this.game.after(s, () => { if (this.on === R && R.waves === n && this._ours(a)) a.hi = false; });
   }
   _ayaPlace() {
     const R = this.on, a = R.aya, q = a._ride; if (!this._ours(a)) return;
