@@ -102,6 +102,11 @@ const OPEN_CELL = 4;     // opening clustering (m)
 // dropped by the distance rules, whatever the draw-call governor has done to the draw distance: small chunks (props, shop fronts) used to stop at 0.6 x the shrunk distance (15 m on a phone). ?nonear = v22 rule.
 const NEAR_KEEP = 28;
 const SHELL_DIST = 110;  // metres the shell (structure only) is drawn to
+// v27: structure must outlast every sightline, or a wall dissolves while the haze has hardly touched it (see-through platform ends, black passage
+// ends). Desktop: longer than the longest straight view (Nankai platforms 172 m, Namba CITY passage 240 m). Phones keep SHELL_DIST, where the
+// indoor haze has all but closed.
+const SHELL_DESK = 200;  // exp2 fog is over 90 % there
+const DESK_FLOOR = 0.8;  // v27: the draw-call governor's floor on desktop (props, shop fronts, signs); was 0.55 = 57..70 m, inside plain view
 // chunk visibility states; rec.shown stays true only for FULL
 const HIDDEN = 0, SHELL = 1, FULL = 2;
 // structural arch materials: big opaque floor / wall / ceiling / column / light-panel surfaces. Matches floor_*,
@@ -126,8 +131,8 @@ export class Visibility {
     this.visibleLevels = new Set();
     this.stats = { total: 0, shown: 0, shell: 0, level: 0, dist: 0, frustum: 0, occluded: 0, opening: 0 };
     const P = ctx.params || params;
-    this.shell = !!(P.has('noshell') ? false : (ctx.engine.mobile || P.has('shell')));
-    this.shellDist = this.shell ? SHELL_DIST : 0;
+    this.shell = !P.has('noshell') && !(ctx.engine.safe && !ctx.engine.mobile);   // v27: every tier (was phones only); not on a desktop recovering from a crash
+    this.shellDist = !this.shell ? 0 : ctx.engine.mobile ? SHELL_DIST : SHELL_DESK;
     this._shellRe = P.has('noshellx') ? SHELL_RE_V22 : null;
     this._nearKeep = !P.has('nonear');
     this.fade = FADE_ON && !P.has('nofade');
@@ -305,7 +310,7 @@ export class Visibility {
       this._callT = nowMs;
       const budget = engine.quality.callBudget || 900, calls = engine.stats.calls || 0;
       const k = this.distScale || 1;
-      this.distScale = calls > budget ? Math.max(engine.quality.distFloor || 0.55, k * (calls > budget * 1.3 ? 0.9 : 0.96)) : calls < budget * 0.75 ? Math.min(1, k + 0.02) : k;
+      this.distScale = calls > budget ? Math.max(engine.quality.distFloor || (engine.mobile ? 0.55 : DESK_FLOOR), k * (calls > budget * 1.3 ? 0.9 : 0.96)) : calls < budget * 0.75 ? Math.min(1, k + 0.02) : k;
       this._distTarget = this.distScale;
     }
     const dd = engine.quality.drawDist * (outdoor || parks ? 1 : 0.8) * (this.distScale || 1);

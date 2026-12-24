@@ -21,6 +21,7 @@ import { CELL } from '../world.js?v=a764b33';
 import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=a764b33';
 import { styleOf } from './styles.js?v=a764b33';
 import { KELVIN } from './kit.js?v=a764b33';
+import { balustrade } from './surfaces.js?v=a764b33';
 
 const STEP = 0.4;   // chain pitch along the step path (m)
 const SPEED = 0.5;  // m/s (= world.conveyor)
@@ -104,6 +105,7 @@ export class Ramps {
         else this._stairs(r, nb);
       }
       this._bankEnclosure(id, lanes);
+      try { this._screens(lanes); } catch (e) { console.warn('[escalators] screen', e); }
       this._landingLights(lanes);
       const escs = lanes.filter(r => r.kind === 'escalator');
       if (escs.length) this._bankSteps(id, escs);
@@ -186,8 +188,7 @@ export class Ramps {
         b.sweep('stainless', ss.map(s => P(s, side * 0.95, prof(s) + 0.15)), [[0, 0], [0.03, 0], [0.03, 0.03], [0, 0.03]], { up: UP });
       }
     }
-    // soffit (free-standing) — underside of the truss
-    if (!wedge) ribbon(b, 'esc_cladding_white', ss.filter(s => prof(s) - 1.05 > F.yl + 0.05), s => P(s, -0.95, prof(s) - 1.05), s => P(s, 0.95, prof(s) - 1.05), [0, -1, 0]);
+    if (!wedge) { this._soffit(b, F, ss); this._underfloor(r, F); }
     // landing plates, comb plates, floor infill across the lane at both ends
     for (const [s0, s1, sc0, sc1, yy, lv] of [[0, 0.85, 0.85, 0.95, F.yl, r.lower], [len - 0.85, len, len - 0.95, len - 0.85, F.yu, r.upper]]) {
       const bb = K.B(lv, mid[0], mid[2]);
@@ -205,6 +206,63 @@ export class Ramps {
     // a soft light for the step band (one per lane)
     const pm = P(len / 2, 0, prof(len / 2) + 1.2);
     K.light({ level: r.lower, x: pm[0], y: pm[1], z: pm[2], color: 0xe8f0ff, intensity: 0.25, range: 5, kind: 'strip', len: len * 0.8, axis: r.axis });
+  }
+
+  // v27: underside of a free-standing truss as a finished, clad box: a brushed-metal panel (darker than the walls and
+  // ceilings round it), a dark trim along both edges, a seam every 1.2 m and a row of small downlights.
+  _soffit(b, F, ss) {
+    const { P, prof } = F, DN = [0, -1, 0];
+    const sz = ss.filter(s => prof(s) - 1.05 > F.yl + 0.05);
+    if (sz.length < 2) return;
+    const at = (u, d = 0) => (s) => P(s, u, prof(s) - 1.05 - d);
+    ribbon(b, 'esc_deck', sz, at(-0.95), at(0.95), DN);
+    for (const side of [-1, 1]) ribbon(b, 'steel_dark', sz, at(side * 0.95, 0.006), at(side * 0.83, 0.006), DN);
+    const sA = sz[0], sB = sz[sz.length - 1];
+    for (let s = sA + 0.6; s < sB - 0.1; s += 1.2) Q(b, 'steel_dark', at(-0.83, 0.005)(s), at(0.83, 0.005)(s), at(0.83, 0.005)(s + 0.025), at(-0.83, 0.005)(s + 0.025), DN);
+    for (let s = sA + 1.2; s < sB - 0.3; s += 2.4) Q(b, 'esc_skirt_light', at(-0.07, 0.008)(s), at(0.07, 0.008)(s), at(0.07, 0.008)(s + 0.14), at(-0.07, 0.008)(s + 0.14), DN);
+  }
+
+  // v27: the floor of the lower level runs on under a free-standing escalator. surfaces.js floors walk cells only, so the
+  // footprint (ramp cells) was a hole in the floor: a dark patch under every escalator outside the enclosed banks.
+  // The step lane itself starts where the steps have risen clear of the floor.
+  _underfloor(r, F) {
+    const { len, P, prof, yl } = F, UP = [0, 1, 0];
+    const bb = this.K.B(r.lower, ...(() => { const m = P(len / 2, 0, 0); return [m[0], m[2]]; })());
+    const fl = this._floorMat(r.lower, r);
+    let sc = 0.95;
+    while (sc < len - 0.1 && prof(sc) - 0.3 < yl) sc += 0.1;
+    for (const [s0, u0, u1] of [[0.85, -1, -0.55], [0.85, 0.55, 1], [sc, -0.55, 0.55]]) {
+      Q(bb, fl, P(s0, u0, yl), P(s0, u1, yl), P(len, u1, yl), P(len, u0, yl), UP);
+    }
+  }
+
+  // v27: a glass screen round the space under the escalator, exactly on the line that already stops the player (the
+  // footprint edge): from where the truss has come down to the floor, along both open sides, and across the high end.
+  _screens(lanes) {
+    const K = this.K, r0 = lanes[0];
+    if (WEDGE.has(r0.zone) || r0.kind !== 'escalator') return;
+    const F = frameOf(r0), { len, P, prof, yl } = F;
+    let u0 = Infinity, u1 = -Infinity;
+    for (const r of lanes) {
+      const c = r.axis === 'x' ? (r.rect[1] + r.rect[3]) / 2 : (r.rect[0] + r.rect[2]) / 2;
+      const w = r.axis === 'x' ? r.rect[3] - r.rect[1] : r.rect[2] - r.rect[0];
+      u0 = Math.min(u0, c - w / 2 - F.cc); u1 = Math.max(u1, c + w / 2 - F.cc);
+    }
+    let sA = 0;
+    for (let s = 0; s <= len; s += 0.25) if (prof(s) - 1.05 - yl < 0.25) sA = s;
+    const sB = len - 0.05;
+    if (sB - sA < 0.5) return;
+    const m = P(len / 2, 0, yl);
+    const b = K.B(r0.lower, m[0], m[2]);
+    const run = (A, B, n) => balustrade(b, A[0], A[2], B[0], B[2], yl, n[0], n[2], 1.0);
+    const inU = F.U;
+    for (const [u, sgn] of [[u0, 1], [u1, -1]]) {
+      const side = P((sA + sB) / 2, u - sgn * 0.5, 0);
+      if (K.cell(r0.lower, side[0], side[2]).t !== CELL.WALK) continue;
+      run(P(sA, u, yl), P(sB, u, yl), [inU[0] * sgn, 0, inU[2] * sgn]);
+    }
+    const end = P(len + 0.5, (u0 + u1) / 2, 0);
+    if (K.cell(r0.lower, end[0], end[2]).t === CELL.WALK) run(P(sB, u0, yl), P(sB, u1, yl), neg(F.T));
   }
 
   _floorMat(lv, r) {
