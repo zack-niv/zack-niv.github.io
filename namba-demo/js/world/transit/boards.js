@@ -27,7 +27,7 @@ export class Boards {
     const c = canvas(o.cw, o.ch);
     const tex = canvasTex(c, { aniso: 8 });
     tex.userData.dynamicCanvas = true;     // v17 memdiet: redrawn on a timer
-    const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.5, 1.5, 1.5) });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.5, 1.5, 1.5), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });   // the face lies millimetres in front of its housing and tore into streaks from 30 m (see signage.js faceMat)
     mat.name = 'transit_board:' + o.id;
     const grp = new THREE.Group(); grp.name = 'transit_board:' + o.id;
     grp.position.set(o.x, o.y, o.z);

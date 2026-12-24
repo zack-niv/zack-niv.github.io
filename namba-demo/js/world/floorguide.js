@@ -211,7 +211,7 @@ export class FloorGuides {
     g.fillStyle = '#ffffff'; this.K.rr(g, tx, ty, tw, th, 14); g.fill(); g.fillStyle = '#d7191f'; this.K.rr(g, tx + 4, ty + 4, tw - 8, th - 8, 11); g.fill();
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = JA(44, 900); g.fillText('現在地', tx + tw * 0.31, ty + th * 0.53); g.font = EN(34, 800); g.fillText('HERE', tx + tw * 0.78, ty + th * 0.54);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 });   // -12: stays in front of the board's face, which carries -8 (signage.js faceMat)
     m.name = 'guide_pin';
     this.pin = { canvas: c, tex, mat: m, page: { canvas: c } };
   }
