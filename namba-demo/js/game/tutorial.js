@@ -15,11 +15,14 @@
 // Teaching: every run shows the hints as soon as a step is current (v7: a replay used to hide them all behind a
 // sessionStorage flag that every later load in the tab inherited — Zack's "most of the tutorial is missing").
 // A player who knows the ropes clears each step in a second, so its hint barely flashes.
+// Desktop: look, walk and run are taught by the coach card (js/ui/deskcoach.js). The look / move steps are still validated here (the story
+// reads them), but they never hold up the queue: when Aya texts, the phone hint shows at once and the card comes back after it.
 //   ?notutorial   no hints at all (the conversation still plays)
 // Events: 'tutorial:step' {id, done, t}, 'tutorial:done' {t, skipped}.
 // =============================================================================
 import { params } from '../core/params.js?v=a764b33';
 import { TUTORIAL } from './script.js?v=a764b33';
+import { DeskCoach } from '../ui/deskcoach.js?v=a764b33';
 
 const KEY = 'namba.tutorial.v3';
 // v24 (R7): never more than two nudges for one step inside a minute (was 12 / 26 / 42: three in 30 s). The idle clock also holds while Aya is typing or has
@@ -49,6 +52,8 @@ export class Tutorial {
     // v23: "open Aya's link / pick where to go" is taught once: after the player has opened Maps and then left it (another app, or the
     // phone lowered) the step is retired even when no destination was picked (the hint stayed up through photos and texts)
     this._mapsIn = false; this._mapsLeft = false;
+    this.desk = null; this._hereT = 0; this._hereDone = false; this._goT = 0; this._go = false;
+    try { this.desk = new DeskCoach(ctx, game); } catch (e) { console.warn('[tutorial] desk coach', e); }
     const pickLive = () => { const st = this.steps.find(x => x.id === 'pick'); return !!st && safeTrue(st.available); };
     ctx.events.on('phone:app', (e) => { if (!e || !pickLive()) return; if (e.app === 'maps') this._mapsIn = true; else if (this._mapsIn) this._mapsLeft = true; });
     ctx.events.on('phone:open', (e) => { if (e && e.app === 'maps' && pickLive()) this._mapsIn = true; });
@@ -81,8 +86,13 @@ export class Tutorial {
     this.el = el; this._t = el.querySelector('.g-tip-t');
   }
 
+  // the desktop coach, while it is the one teaching (null on touch, with ?notutorial, or after it failed once: the one-line hints take over)
+  _desk() { return this.desk && !this.desk.off && !this.desk.touch && !this.off ? this.desk : null; }
+  _deskFail(e) { console.warn('[tutorial] desk coach', e); const d = this.desk; d.off = true; try { d.show(false); d._chip(false); d._hide(); } catch (x) { /* cosmetic */ } }
   update(dt) {
+    if (this.desk && !this.desk.off) { try { this.desk.frame(dt); } catch (e) { this._deskFail(e); } }
     if (!this.active) return;
+    const desk = this._desk();
     this.t += dt;
     const g = this.game;
     // 1) validation: any step whose condition holds is done, in any order
@@ -112,6 +122,7 @@ export class Tutorial {
       let waiting = false;
       if (!cur) for (const s of this.steps) {
         if (s.side || s.late || !live(s)) continue;
+        if (desk && (s.id === 'look' || s.id === 'move')) continue;      // the coach card's
         if (safeTrue(s.available)) cur = s; else waiting = true;
         break;
       }
@@ -146,7 +157,23 @@ export class Tutorial {
     // thumb on the phone button stays); it comes back when the pop ends, if the step is still undone.
     const ph = this.ctx.phone;
     if (h && T && T.active && h.at !== 'phoneup' && ph && ph.cueing) h = null;
+    if (desk) { try { h = this._deskHint(desk, dt, h, quiet); } catch (e) { this._deskFail(e); } }
     this._render(h);
+  }
+  // desktop: one voice at a time (a story hint, else the coach card), and two lines that depend on what is on screen
+  _deskHint(desk, dt, h, quiet) {
+    const id = this.cur && this.cur.id;
+    // "E uses what is in front of you" explains the prompt above it once; aiming away and back does not bring it up again
+    const here = !!h && h.html === TUTORIAL.gateHere;
+    if (here && this._hereDone) h = null;
+    else if (here) this._hereT += dt;
+    else if (this._hereT > 1 && !quiet) this._hereDone = true;
+    // Maps on a place: its button says Enter, so the hint does too (on the list the rows are numbered: 1)
+    if (h && h.html === TUTORIAL.pick) {
+      if ((this._goT -= dt) <= 0) { this._goT = 0.25; const b = document.querySelector('#phone-root .ph-view[data-v="maps"] .mq-go'); this._go = !!b && b.getClientRects().length > 0; }
+      if (this._go) h = { html: TUTORIAL.pickGo, at: h.at };
+    }
+    return desk.coach(dt, h, id, id && this.state[id] ? this.state[id].nudges : 0, quiet);
   }
   // v13 (touch): the opening look + walk steps become the two-thumb coach (the zones carry the words, so the one-line
   // hint stays hidden), and every later hint gets a ghost thumb tapping the real control it is about.

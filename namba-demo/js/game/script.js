@@ -365,30 +365,32 @@ export const UPGRADE = {
 
 // v3: the in-game tutorial hints (one small line at a time, never a modal). {k:X} renders a key cap.
 export const TUTORIAL = {
-  look: 'Move the mouse to look around · {k:Esc} frees it',
-  move: '{k:W}{k:A}{k:S}{k:D} to walk · hold {k:Shift} to hurry',
-  raise: 'Your phone buzzed — {k:Q} to raise it',
-  raiseHold: 'Your phone buzzed — {k:Q} or hold right-click',
-  reply: 'Answer Aya — press {k:1} {k:2} or click a reply',
-  replyDown: 'Aya asked you something — {k:Q} to answer',
-  maps: 'Open <b>Maps</b> — {k:Tab} switches apps (or click the dock)',
+  // (desktop: look, move and raise are drawn on the coach card, js/ui/deskcoach.js; these lines are its fallback)
+  look: 'Move the mouse to look around',
+  move: '{k:W}{k:A}{k:S}{k:D} to walk · tap {k:Shift} to run',
+  raise: '{k:Q} Raise your phone: it buzzed',
+  raiseHold: '{k:Q} or hold right-click: your phone buzzed',
+  reply: '{k:1} {k:2} Answer Aya, or click a reply',
+  replyDown: '{k:Q} Answer Aya: she asked you something',
+  maps: '{k:Tab} Open <b>Maps</b>, or click it in the dock',
   mapsDown: '{k:Q} then open <b>Maps</b>',
   // v4: choose where to go (validated by 'nav:destination'; any pick counts)
-  pick: 'Pick where to go — {k:1} for <b>Aya\'s pick</b>, or click any place',
-  pickDown: '{k:Q}, open <b>Maps</b> and pick where to go',
+  pick: '{k:1} Go to <b>Aya\'s pick</b>, or click any place',
+  pickGo: '{k:Enter} Get directions, or click another place',      // Maps shows a place: its button is Enter
+  pickDown: '{k:Q} Open <b>Maps</b> and pick where to go',
   pick2: 'Next stop: pick <b>Tempura Daikichi</b> — Aya\'s pick, top of the list',
   pick2Down: '{k:Q} — pick your next stop',
-  pick2Route: 'Next stop: <b>Tempura Daikichi</b> — {k:1} takes Aya\'s pick (or {k:X} ends this route)',
-  pick2RouteLs: 'Next stop: <b>Tempura Daikichi</b> — {k:1} takes Aya\'s pick (or {k:X} ends this route)',
+  pick2Route: '{k:1} Next stop: <b>Tempura Daikichi</b> ({k:X} ends this route)',
+  pick2RouteLs: '{k:1} Next stop: <b>Tempura Daikichi</b> ({k:X} ends this route)',
   // v5: on Messages, Aya's place link opens the map on that place
-  pickMsg: 'Open Aya\'s link — {k:Enter} or click the card (or {k:Tab} to Maps)',
-  order: 'Walk up to the counter — {k:E} to order',
+  pickMsg: '{k:Enter} Open Aya\'s link, or click the card',
+  order: '{k:E} Order at the counter: walk up to it',
   interact: '{k:E} interacts — machines, doors, café counters',
   interactHere: '{k:E} — try it',
   // v6 (item 2): the Nankai gate teaches E — tap your IC card; walk in without tapping and the flaps stop you
-  gate: 'Tap your IC card at the gate — walk up to a lane, then {k:E}',
+  gate: '{k:E} Tap your IC card: walk up to a gate lane',
   gateHere: '{k:E} uses what is in front of you — gates, counters, machines',   // v23 final: no longer repeats the gate prompt above it
-  gateBlocked: 'Tap your IC card first — {k:E}',
+  gateBlocked: '{k:E} Tap your IC card first',
   install: 'Aya sent a link — {k:Q}, then {k:Enter} or click <b>Lodestone</b>',
   installUp: '{k:Enter} or click <b>Lodestone</b> in Aya\'s message',
 };

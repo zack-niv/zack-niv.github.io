@@ -1,11 +1,12 @@
 // Player settings: persisted in localStorage (guarded), applied to systems.
 import { params } from '../core/params.js?v=a764b33';
+import { buildDeskControls } from '../ui/deskcoach.js?v=a764b33';
 
 const KEY = 'namba.settings';
 const DEFAULTS = { quality: 'high', sensitivity: 1, headBob: 1, volume: 0.8, subtitles: true, duo: 'auto' };
 // v26: the foldable phone (js/ui/phone/duo.js). 'auto' = phones only. The words are working copy, kept here.
 export const DUO_MODES = ['auto', 'on', 'off'];
-const DUO_COPY = { label: 'Duo (foldable phone)', ja: '折りたたみスマホ', auto: 'Auto', on: 'On', off: 'Off', key: 'Fold / unfold Duo (phone up)', keyJa: 'Duoを開く・たたむ' };
+const DUO_COPY = { label: 'Duo (foldable phone)', ja: '折りたたみスマホ', auto: 'Auto', on: 'On', off: 'Off', key: 'Fold / unfold Duo (phone up)' };
 export const QUALITIES = ['low', 'medium', 'high', 'ultra'];
 
 export function loadSettings() {
@@ -106,17 +107,6 @@ export function buildSettingsPanel(ctx, onChange) {
   return el;
 }
 
-export const CONTROLS = [
-  [['W', 'A', 'S', 'D'], 'Walk', '歩く'],
-  [['Shift'], 'Hurry', '急ぐ'],
-  [['Q'], 'Phone up / down', 'スマホを出す・しまう'],
-  [['Right-click'], 'Hold for a quick phone look', '長押しでちらっと確認'],
-  [['Tab'], 'Switch apps (phone up)', 'アプリ切り替え'],
-  [['1', '2', '3'], 'Reply to Aya (phone up)', '返信'],
-  [['V'], 'Lodestone 3D view (phone up)', '3D表示'],
-  [['E'], 'Interact', '調べる'],
-  [['Esc'], 'Pause', '一時停止'],
-];
 // v24: the touch card: a glyph where the keys were (drawn as small SVGs, styled in css/touch.css under .g-tg)
 const G = {
   stick: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="10" r="3.6" fill="currentColor" opacity=".7"/></svg>',
@@ -141,8 +131,6 @@ export function buildControlsCard() {
     el.innerHTML = TOUCH_CONTROLS.map(([g, en, ja]) => `<div class="g-ctl"><span class="g-keys"><span class="g-tg g-tg-${g}">${G[g]}</span></span><span class="g-ctl-en">${en}</span><span class="g-ctl-ja">${ja}</span></div>`).join('');
     return el;
   }
-  const list = document.documentElement.classList.contains('duo-on') ? [...CONTROLS.slice(0, 6), [['F'], DUO_COPY.key, DUO_COPY.keyJa], ...CONTROLS.slice(6)] : CONTROLS;      // v26: only while Duo is on
-  el.innerHTML = list.map(([keys, en, ja]) =>
-    `<div class="g-ctl"><span class="g-keys">${keys.map(k => `<kbd class="g-key${k.length > 1 ? ' wide' : ''}">${k}</kbd>`).join('')}</span><span class="g-ctl-en">${en}</span><span class="g-ctl-ja">${ja}</span></div>`).join('');
-  return el;
+  // desktop: the same tiles as the H sheet (js/ui/deskcoach.js); v26: the fold key only while Duo is on
+  return buildDeskControls(document.documentElement.classList.contains('duo-on') ? [['F', DUO_COPY.key]] : []);
 }
