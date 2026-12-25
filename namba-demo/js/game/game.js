@@ -203,6 +203,7 @@ export class Game {
         <div class="p-where"></div>
         <nav class="p-nav">
           <button type="button" data-a="resume" class="sel">Resume <small>再開</small></button>
+          <button type="button" data-a="about">Today <small>今日の予定</small></button>
           <button type="button" data-a="settings">Settings <small>設定</small></button>
           <button type="button" data-a="controls">Controls <small>操作</small></button>
           <button type="button" data-a="restart" class="p-restart">Restart <small>最初から</small></button>
@@ -215,8 +216,9 @@ export class Game {
     this.pauseEl = el;
     const body = el.querySelector('.p-body');
     const show = (a) => {
-      el.querySelectorAll('.p-nav button').forEach(b => b.classList.toggle('sel', b.dataset.a === a));
+      this._pauseMark(a);
       body.innerHTML = '';
+      if (this._phonePage(a)) return;                       // a phone: one scrolling page instead of the views below
       if (a === 'settings') { body.insertAdjacentHTML('beforeend', '<h3>Settings <small>設定</small></h3>'); body.appendChild(buildSettingsPanel(this.ctx)); }
       else if (a === 'controls') { body.insertAdjacentHTML('beforeend', '<h3>Controls <small>操作</small></h3>'); body.appendChild(buildControlsCard()); }
       else if (a === 'restart') body.appendChild(this._restartView());
@@ -224,14 +226,112 @@ export class Game {
       this._pauseView = a;
     };
     this._pauseShow = show;
-    // v7.3: a click on the empty backdrop resumes (a click is the user gesture pointer lock needs; Esc is not one)
-    el.addEventListener('click', (e) => { if (e.target === el || e.target === body) this.resume(); });
+    // v7.3: a click on the empty backdrop resumes (a click is the user gesture pointer lock needs; Esc is not one).
+    // Not on touch: nothing there says that blank space is a button, and thumbs land on it while scrolling
+    el.addEventListener('click', (e) => { if ((e.target === el || e.target === body) && !isTouch()) this.resume(); });
     el.querySelectorAll('.p-nav button').forEach(b => b.addEventListener('click', (e) => {
       e.stopPropagation();
       const a = b.dataset.a;
       if (a === 'resume') this.resume();
+      else if (el.classList.contains('p-phone')) this._phoneJump(a);
       else show(a);
     }));
+    safe(() => this._phoneWire());                          // last, and guarded: Resume above works whatever happens in here
+  }
+  _pauseMark(a) {
+    this.pauseEl.querySelectorAll('.p-nav button').forEach(b => {
+      const on = b.dataset.a === a;
+      b.classList.toggle('sel', on);
+      if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+  }
+
+  // ---- the pause menu on a phone (css/touchmenu.css, under .g-pause.p-phone) ----
+  // All sections sit in ONE scrolling page (.p-body); the nav buttons jump to a section, and the marked one follows the scroll
+  // position. If building the page fails, show() falls through to the separate views, so there is always a menu.
+  _phonePage(a) {
+    const el = this.pauseEl, body = el.querySelector('.p-body');
+    const on = phoneMenu();
+    el.classList.toggle('p-phone', on);
+    if (!on) return false;
+    try {
+      const add = (k, html, ...kids) => { const s = document.createElement('section'); s.className = 'p-sec'; s.dataset.s = k; s.innerHTML = html; s.append(...kids); body.appendChild(s); return s; };
+      add('about', '', this._aboutView());
+      const ctl = add('controls', '<h3>Controls <small>操作</small></h3>', buildControlsCard());
+      add('settings', '<h3>Settings <small>設定</small></h3>', buildSettingsPanel(this.ctx));
+      const rs = add('restart', '');
+      const idle = () => {
+        rs.innerHTML = `<h3>Restart <small>最初から</small></h3><p class="p-confirm-sub">Start this run again from the platform.</p>
+          <div class="p-confirm-btns"><button type="button" class="g-btn" data-c="ask">Restart <small>最初から</small></button></div>`;
+        rs.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); ask(); });
+        this._pauseView = 'about'; this._phoneAsk = null;
+      };
+      const ask = () => {
+        rs.innerHTML = ''; rs.appendChild(this._restartView(idle));
+        this._pauseView = 'restart'; this._phoneAsk = idle;
+        body.scrollTo({ top: body.scrollHeight, behavior: calm() ? 'auto' : 'smooth' });
+      };
+      idle();
+      // the Duo row in Controls comes and goes with the Duo setting further down: keep what is under the finger where it is
+      if (this._phoneRO) this._phoneRO.disconnect();
+      if (window.ResizeObserver) {
+        let h = 0;
+        this._phoneRO = new ResizeObserver(() => { const n = ctl.offsetHeight; if (h && n && n !== h && body.scrollTop > ctl.offsetTop) body.scrollTop += n - h; if (n) h = n; });
+        this._phoneRO.observe(ctl);
+      }
+      // the round button where Pause was: tap the same spot again to go on
+      if (!el.querySelector('.p-play')) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'p-play'; b.dataset.a = 'resume'; b.setAttribute('aria-label', 'Resume');
+        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
+        b.addEventListener('click', (e) => { e.stopPropagation(); this.resume(); });
+        el.appendChild(b);
+      }
+      this._phoneJump(a, true);
+      return true;
+    } catch (e) {
+      console.warn('[pause] phone page', e);
+      el.classList.remove('p-phone'); body.innerHTML = '';
+      return false;
+    }
+  }
+  _phoneJump(a, now) {
+    const body = this.pauseEl.querySelector('.p-body'), s = body.querySelector(`.p-sec[data-s="${a}"]`);
+    if (this._phoneAsk && !now) this._phoneAsk();           // leaving an unanswered "Are you sure?" cancels it
+    body.scrollTo({ top: !s || a === 'about' ? 0 : s.offsetTop + 8, behavior: now || calm() ? 'auto' : 'smooth' });
+  }
+  _phoneWire() {
+    const el = this.pauseEl, body = el.querySelector('.p-body'), de = document.documentElement;
+    // The marked button: a section takes over a little before the scroll position its own button jumps to (at most half way from the
+    // section before it), so the button you tapped is always the marked one. Restart has no button: Settings stays marked.
+    this._phoneSpy = () => {
+      if (el.hidden || !el.classList.contains('p-phone')) return;
+      const h = body.clientHeight, max = body.scrollHeight - h;
+      let cur = 'about', prev = 0;
+      for (const k of ['controls', 'settings']) {
+        const s = body.querySelector(`.p-sec[data-s="${k}"]`); if (!s) continue;
+        const at = Math.min(max, s.offsetTop + 8);          // (= _phoneJump)
+        if (at > 0 && body.scrollTop >= at - Math.min(h * 0.3, (at - prev) / 2)) cur = k;
+        prev = at;
+      }
+      this._pauseMark(cur);
+    };
+    body.addEventListener('scroll', () => safe(this._phoneSpy), { passive: true });
+    addEventListener('resize', () => { if (this.paused) requestAnimationFrame(() => safe(this._phoneSpy)); });
+    const mq = matchMedia(PHONE_MENU);
+    if (mq.addEventListener) mq.addEventListener('change', () => { if (this.paused) safe(() => { this._pauseShow('about'); this._phoneOpen(); }); });
+    // Safari's bars are up (html.bars-pause, js/ui/touch.js): only a scroll of the DOCUMENT folds them, and this page would take the
+    // swipe for itself. So the first swipe goes to the document (.p-hold: css/touchmenu.css); from the next one on the page scrolls.
+    const hold = (on) => el.classList.toggle('p-hold', on);
+    this._phoneOpen = () => { if (!el.classList.contains('p-phone')) return; body.scrollTop = 0; hold(true); this._phoneSpy(); };
+    this.ctx.events.on('viewport:bars', (e) => { if (e && e.up) hold(true); });
+    let y0 = null, moved = false;
+    body.addEventListener('touchstart', (e) => {
+      y0 = e.touches[0].clientY; moved = false;
+      if (de.scrollHeight - innerHeight - de.scrollTop < 24) hold(false);      // the document has no room left to scroll
+    }, { passive: true });
+    body.addEventListener('touchmove', (e) => { if (y0 != null && Math.abs(e.touches[0].clientY - y0) > 24) moved = true; }, { passive: true });
+    for (const ev of ['touchend', 'touchcancel']) body.addEventListener(ev, () => { if (moved) hold(false); y0 = null; moved = false; }, { passive: true });
   }
   _aboutView() {
     const d = document.createElement('div');
@@ -248,7 +348,7 @@ export class Game {
   }
   // v3 item 6: "Restart" asks first. Confirm = a clean reload to the title (the title click is the user gesture
   // audio and pointer lock need). v7: the hints show again on the new run (tutorial.js).
-  _restartView() {
+  _restartView(cancel = () => this._pauseShow('about')) {
     const d = document.createElement('div');
     d.className = 'p-confirm';
     d.innerHTML = `<h3>Restart <small>最初から</small></h3>
@@ -258,7 +358,7 @@ export class Game {
         <button type="button" class="g-btn" data-c="cancel">Cancel <small>やめる</small></button>
         <button type="button" class="g-btn danger" data-c="restart">Restart <small>最初から</small></button>
       </div>`;
-    d.querySelector('[data-c="cancel"]').addEventListener('click', (e) => { e.stopPropagation(); this._pauseShow('about'); });
+    d.querySelector('[data-c="cancel"]').addEventListener('click', (e) => { e.stopPropagation(); cancel(); });
     d.querySelector('[data-c="restart"]').addEventListener('click', (e) => { e.stopPropagation(); this.restart(); });
     return d;
   }
@@ -270,12 +370,14 @@ export class Game {
     const p = this.ctx.player;
     const lv = p ? p.body.level : '';
     const zone = p && p.zone && LAYOUT.ZONES[p.zone];
-    this.pauseEl.querySelector('.p-where').innerHTML = `<b>${this.ctx.clock.hhmm}</b> · ${esc(zone ? zone.name : 'Namba')} · ${esc(lv)}<br><span>${esc(zone ? zone.ja : '')}</span>`;
+    this.pauseEl.querySelector('.p-where').innerHTML = `<b>${this.ctx.clock.hhmm}</b>${phoneMenu() ? '' : ' · '}${esc(zone ? zone.name : 'Namba')} · ${esc(lv)}<br><span>${esc(zone ? zone.ja : '')}</span>`;
     // desktop, a first run: the first pause opens on the Controls card (js/ui/deskcoach.js knows whether this is one)
     const desk = this.story && this.story.tut && this.story.tut.desk;
-    this._pauseShow(desk && !desk.touch && desk.firstRun && !this._pausedOnce ? 'controls' : 'about');
+    try { this._pauseShow(desk && !desk.touch && desk.firstRun && !this._pausedOnce ? 'controls' : 'about'); }
+    catch (e) { console.warn('[pause] view', e); }           // the menu still opens: Resume is in the rail, not in the view
     this._pausedOnce = true;
     this.pauseEl.hidden = false;
+    safe(() => this._phoneOpen());
     requestAnimationFrame(() => this.pauseEl.classList.add('on'));
     this.hud?.prompt(null);
     this._syncFrozen();
@@ -742,4 +844,9 @@ export class Game {
   }
 }
 
+const isTouch = () => document.documentElement.classList.contains('is-touch');
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+// a phone, held either way (css/touchmenu.css lays the two out); tablets keep the separate views
+const PHONE_MENU = '(pointer: coarse) and (orientation: landscape) and (max-height: 500px), (pointer: coarse) and (orientation: portrait) and (max-width: 720px)';
+const phoneMenu = () => { try { return isTouch() && matchMedia(PHONE_MENU).matches; } catch (e) { return false; } };
 function safe(fn) { try { return fn(); } catch (e) { return null; } }

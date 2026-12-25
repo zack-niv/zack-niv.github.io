@@ -260,7 +260,7 @@ export class TouchUI {
     document.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || !t.closest) return;
-      if (t.closest('#title') || t.closest('.p-nav [data-a="resume"]') || (t.closest('.g-pause') && (t === t.closest('.g-pause') || t.classList.contains('p-body')))) goFullscreen();
+      if (t.closest('#title') || t.closest('.g-pause [data-a="resume"]')) goFullscreen();
     }, true);
     // the title: "Tap to begin" (Share owns title.js copy; this is a no-op once it says so itself)
     this._patchTitle();
