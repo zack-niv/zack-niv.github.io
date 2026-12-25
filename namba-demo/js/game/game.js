@@ -241,7 +241,7 @@ export class Game {
     d.innerHTML = `<h3>Today <small>今日の予定</small></h3>
       <ul>${qs.map(q => `<li class="${q.state}"><span class="p-check"></span><div><b>${esc(q.text)}</b><small>${esc(q.textJa)}</small><p>${esc(q.detail || '')}</p></div></li>`).join('')}</ul>
       ${this.orders.length ? `<h3 class="p-sub">Ordered <small>注文</small></h3><div class="p-orders">${this.orders.map(o => `<div class="p-order"><span>${esc(o.icon || '☕')}</span><b>${esc(o.item)}</b><i>${esc(o.name)}</i><small>${esc(o.at)}</small></div>`).join('')}</div>` : ''}
-      <p class="p-hint">Q lifts and lowers your phone (or hold right-click for a quick look); Tab switches apps, 1 2 3 reply. Mouse looks, WASD walks, E interacts. Esc brings this menu back.</p>
+      <p class="p-hint">All the keys are under <b>Controls</b>. While you play, <kbd class="g-key">H</kbd> shows them.</p>
       ${hasContact() ? `<div class="p-talk"><h3 class="p-sub">Built by Zack Niv <small>${esc(ENDCARD.invite || '')}</small></h3><div class="e-links">${contactLinks()}</div></div>` : ''}`;
     d.querySelectorAll('.e-link').forEach(x => x.addEventListener('click', (ev) => ev.stopPropagation()));
     return d;
@@ -271,7 +271,10 @@ export class Game {
     const lv = p ? p.body.level : '';
     const zone = p && p.zone && LAYOUT.ZONES[p.zone];
     this.pauseEl.querySelector('.p-where').innerHTML = `<b>${this.ctx.clock.hhmm}</b> · ${esc(zone ? zone.name : 'Namba')} · ${esc(lv)}<br><span>${esc(zone ? zone.ja : '')}</span>`;
-    this._pauseShow('about');
+    // desktop, a first run: the first pause opens on the Controls card (js/ui/deskcoach.js knows whether this is one)
+    const desk = this.story && this.story.tut && this.story.tut.desk;
+    this._pauseShow(desk && !desk.touch && desk.firstRun && !this._pausedOnce ? 'controls' : 'about');
+    this._pausedOnce = true;
     this.pauseEl.hidden = false;
     requestAnimationFrame(() => this.pauseEl.classList.add('on'));
     this.hud?.prompt(null);

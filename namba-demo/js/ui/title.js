@@ -25,6 +25,7 @@ export class Title {
       <div class="t-top">
         <div class="t-place"><span class="t-dot"></span>南海なんば駅 · Nankai Namba · 11:20</div>
         <div class="t-menu">
+          ${touch ? '' : '<button type="button" class="t-link t-link-c" data-tab="controls">Controls</button>'}
           <button type="button" class="t-link" data-tab="settings">Settings</button>
         </div>
       </div>
@@ -45,7 +46,7 @@ export class Title {
       </div>
       <div class="t-foot">
         <div class="t-hint">${touch ? 'Left thumb walks · drag to look' : 'Best with keyboard &amp; mouse'}<span class="t-sep">·</span>headphones on <span class="t-hp" aria-hidden="true">🎧</span></div>
-        <div class="t-keys"><span>${k('W')}${k('A')}${k('S')}${k('D')} <i>walk</i></span><span>${k('Shift', 1)} <i>hurry</i></span><span>${k('Q')} <i>phone</i></span><span>${k('E')} <i>interact</i></span></div>
+        <div class="t-keys"><span><i class="t-mouse" aria-hidden="true"></i> <i>look</i></span><span>${k('W')}${k('A')}${k('S')}${k('D')} <i>walk</i></span><span>${k('Shift', 1)} <i>run</i></span><span>${k('Q')} <i>phone</i></span><span>${k('E')} <i>use</i></span></div>
       </div>`;
     const drawer = el.querySelector('.t-drawer');
     const body = el.querySelector('.t-drawer-body');
