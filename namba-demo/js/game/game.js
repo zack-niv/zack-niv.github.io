@@ -660,7 +660,7 @@ export class Game {
     if (this.titleUp) { this.title.update(dt); return; }
     if (!this.started || !ctx.player) return;
     this._menuInput();
-    this._mouseChip();
+    this._mouseChip(dt);
     if (!this.paused) this._stepLook(dt);
     if (!this.paused) {
       this._rt = (this._rt || 0) + dt;      // real seconds of play (pause-aware): gate tap windows
@@ -691,13 +691,25 @@ export class Game {
   // v7.3: say which job the mouse has right now. Locked = it steers the view (no chip). Free with nothing open = the
   // view is NOT steering (after Esc→Esc, a refused lock, a lost focus): a clear centre chip, click to look again.
   // Free with the phone up = the cursor is for the phone: a quiet chip that says how to get the view back.
-  _mouseChip() {
+  // `input.lookLost` is that state for everyone else. It starts a quarter second late, so the moment between Esc and the
+  // pause menu, or between lowering the phone and the capture coming back, is not a message. The chip leaves for good once
+  // the player turns the view another way (arrow keys, dragging): the mouse may never be granted, and it covers the scene.
+  _mouseChip(dt = 0) {
     const inp = this.ctx.input;
     let mode = '';
     if (this.started && !this.titleUp && !this.paused && !this._endCard && !this.ended && !this.intro && !this.busy && inp && !inp.touch && !inp.locked && !this.panels.open) {
       const ph = this.ctx.phone;
       mode = this.phoneOpen || (ph && ph.isOpen) ? 'phone' : 'free';
     }
+    if (mode !== 'free') this._lostT = 0;
+    else if ((this._lostT = (this._lostT || 0) + dt) < 0.25) mode = '';
+    if (inp) {
+      const lost = mode === 'free' && inp.device !== 'gamepad';      // (a gamepad steers the view without the mouse)
+      if (lost && !inp.lookLost) this._lostTurn = inp.turnedFree;
+      inp.lookLost = lost;
+      if (lost && inp.turnedFree - this._lostTurn > 0.5) mode = '';
+    }
+    document.documentElement.classList.toggle('look-lost', mode === 'free' && !!inp && inp.lookLost);      // = the message is on screen
     if (mode === this._chipMode) return;
     this._chipMode = mode;
     if (!this._chip) {

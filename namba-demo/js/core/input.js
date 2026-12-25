@@ -9,7 +9,12 @@
 //                            smoothing). Player turns by look * sensitivity.
 //   input.lookRad   {x, y}   extra look in radians (gamepad / touch), already
 //                            scaled, sign: +x turns right, +y looks down
-//   input.jog / input.running   brisk walk (Shift, L3, touch stick pushed past its ring, touch Run toggle)
+//   input.jog / input.running   brisk walk (Shift, L3, touch stick pushed past its ring, the Run toggle), true only while moving
+//   input.runLatch              the sticky run: the phone's Run button; on a keyboard a tap on Shift, or R. Off after 1.5 s without moving
+//   input.dropRun()             clears a latch the KEYBOARD set (pause, end card, ride, phone raised); a phone's own latch is left alone
+//   input.lookLost              desktop, playing, phone down, mouse not captured (set by js/game/game.js); dragging the scene looks then
+//   input.turned / input.walked radians the player has turned the view / metres walked on foot since the start (js/player/player.js)
+//   input.turnedFree            the part of `turned` made without a captured mouse (arrow keys, dragging)
 //   input.slow                  browse walk (C toggles, Alt holds, LB)
 //   input.shuffle               fine shuffle (hold C for > 0.35 s): queues, counters
 //   input.down(code) / input.pressed(code)   raw keys (KeyboardEvent.code)
@@ -37,6 +42,9 @@ export const DEFAULTS = {
   slowToggle: true,     // C toggles browse walk (Alt is always hold)
 };
 const BASE_SENS = 0.0022;          // rad per mouse count at sensitivity 1
+const TAP_MS = 250;                // Shift down and up within this = a tap (flips the sticky run); longer = held
+const KEY_TURN = 110 * Math.PI / 180, KEY_TURN_EASE = 0.15;      // Left / Right arrows: rad/s, and the seconds it takes to get there
+const DRAG_GAIN = 2;               // a drag is bounded by the window, a captured mouse is not: twice the turn per pixel
 const STORE_KEY = 'namba.settings.v1';
 
 function loadSettings() {
@@ -67,6 +75,12 @@ export class Input {
     this.jog = false; this.slow = false; this.shuffle = false;
     this._cDown = 0;
     this._slowLatch = false;
+    this._keyRun = false;               // runLatch was set from the keyboard
+    this._shiftTap = null;              // { code, t } while a Shift press can still turn out to be a tap
+    this._keyTurn = { dir: 0, k: 0 };
+    this._drag = null;                  // { x, y } while the scene is dragged to look
+    this.lookLost = false;
+    this.turned = 0; this.turnedFree = 0; this.walked = 0;
     this.locked = false;
     this.enabled = true;
     this.device = 'kbm';
@@ -83,6 +97,10 @@ export class Input {
     addEventListener('keydown', e => {
       if (e.repeat || typing(e)) return;
       this.device = 'kbm';
+      // any other key during it makes a Shift press a chord (Shift+Tab, Ctrl+Shift+F), not a tap
+      const chord = e.ctrlKey || e.altKey || e.metaKey;
+      this._shiftTap = /^Shift/.test(e.code) && !chord && !this._shiftTap && !this.keys.has('Tab') ? { code: e.code, t: e.timeStamp } : null;
+      if (e.code === 'KeyR' && !chord) this._flipRun();
       this.keys.add(e.code); this._pressed.add(e.code);
       for (const a in ACTION_KEYS) if (ACTION_KEYS[a].includes(e.code)) this._actions.add(a);
       if (e.code === 'KeyC') { this._cDown = performance.now(); if (this.settings.slowToggle) this._slowLatch = !this._slowLatch; }
@@ -94,9 +112,16 @@ export class Input {
       // C held past a tap was a shuffle, not a browse toggle: undo the toggle
       if (e.code === 'KeyC' && this._cDown && performance.now() - this._cDown > 350 && this.settings.slowToggle) this._slowLatch = !this._slowLatch;
       if (e.code === 'KeyC') this._cDown = 0;
+      const tap = this._shiftTap;
+      if (tap && tap.code === e.code) { this._shiftTap = null; if (e.timeStamp - tap.t <= TAP_MS && !typing(e)) this._flipRun(); }
       this.keys.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
-    addEventListener('blur', () => { this.keys.clear(); this._cDown = 0; });
+    addEventListener('blur', () => { this.keys.clear(); this._cDown = 0; this._drag = null; this.dropRun(); });
     addEventListener('mousemove', e => {
+      const D = this._drag;
+      if (D) {
+        if (this.locked || !this.lookLost || !(e.buttons & 1)) this._drag = null;
+        else { this.look.x += (e.clientX - D.x) * DRAG_GAIN; this.look.y += (e.clientY - D.y) * DRAG_GAIN; D.x = e.clientX; D.y = e.clientY; return; }
+      }
       if (!this.locked || !this.enabled) return;
       const dx = e.movementX || 0, dy = e.movementY || 0;
       // Chrome occasionally reports a single bogus huge jump under pointer
@@ -105,7 +130,10 @@ export class Input {
       this.device = 'kbm';
       this.look.x += dx; this.look.y += dy;
     });
-    addEventListener('mousedown', e => { this._pressed.add('Mouse' + e.button); if (!this.touchOnly && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents)) this.device = 'kbm'; });
+    // no captured mouse (refused, or just lost): dragging the scene looks. The click that ends it still asks for capture (game.js)
+    canvas.addEventListener('mousedown', e => { if (e.button === 0 && this.enabled && this.lookLost && !this.locked) this._drag = { x: e.clientX, y: e.clientY }; });
+    addEventListener('mouseup', e => { if (e.button === 0) this._drag = null; });
+    addEventListener('mousedown', e => { this._shiftTap = null; this._pressed.add('Mouse' + e.button); if (!this.touchOnly && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents)) this.device = 'kbm'; });
     // (keys are NOT cleared on lock loss: opening the phone drops pointer lock and
     // you should keep walking while you glance at it; blur still clears them)
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
@@ -133,7 +161,7 @@ export class Input {
     if ((this.touch && (this.touchOnly || this.device === 'touch')) || !this.canvas.requestPointerLock) return;
     try {
       const p = this.canvas.requestPointerLock({ unadjustedMovement: true });
-      if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) {} });
+      if (p && p.catch) p.catch(() => { try { const q = this.canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) {} });      // (refused twice: drag and the arrow keys still look)
     } catch (e) { try { this.canvas.requestPointerLock(); } catch (e2) {} }
   }
   exitLock() { if (document.exitPointerLock) document.exitPointerLock(); }
@@ -142,6 +170,10 @@ export class Input {
   pressed(code) { return this.enabled && this._pressed.has(code); }
   action(name) { return this.enabled && this._actions.has(name); }
   get running() { return this.jog; } // legacy name
+  get dragging() { return !!this._drag; }
+  get shiftHeld() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
+  _flipRun() { this.runLatch = !this.runLatch; this._keyRun = this.runLatch; this._runIdle = 0; }
+  dropRun() { this._shiftTap = null; if (this._keyRun) { this.runLatch = false; this._keyRun = false; } }
   setScript(s) { this._script = s ? { x: 0, y: 0, jog: false, slow: false, ...s } : null; }
 
   endFrame() {
@@ -153,17 +185,18 @@ export class Input {
     const now = performance.now();
     const dt = Math.min(0.1, Math.max(0, (now - this._lastT) / 1000)); this._lastT = now;
     if (this._script) {
-      const s = this._script;
+      const s = this._script; this.dropRun();
       this.move.x = s.x; this.move.y = s.y; this.jog = !!s.jog; this.slow = !!s.slow; this.shuffle = !!s.shuffle;
       return;
     }
     let x = 0, y = 0;
     if (this.down('KeyW') || this.down('ArrowUp')) y += 1;
     if (this.down('KeyS') || this.down('ArrowDown')) y -= 1;
-    if (this.down('KeyA') || this.down('ArrowLeft')) x -= 1;
-    if (this.down('KeyD') || this.down('ArrowRight')) x += 1;
+    if (this.down('KeyA')) x -= 1;
+    if (this.down('KeyD')) x += 1;
+    this._turnKeys(dt);
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    let jog = this.down('ShiftLeft') || this.down('ShiftRight');
+    let jog = this.shiftHeld || (this.runLatch && l > 0);
     // browse walk: C toggles, Alt holds. (Ctrl is deliberately NOT bound:
     // Ctrl+W closes the browser tab and cannot be intercepted.)
     let slow = this.down('AltLeft') || this.down('AltRight') || this._slowLatch;
@@ -173,12 +206,16 @@ export class Input {
       jog = this._stick.jog || (this.runLatch && Math.hypot(x, y) > 0.2);
     }
     // the Run toggle switches itself off once you stop (like mobile FPS sprint locks)
-    if (this.runLatch) { this._runIdle = this._stick.active && Math.hypot(x, y) > 0.2 ? 0 : this._runIdle + dt; if (this._runIdle > 1.5) this.runLatch = false; }
+    // (x, y = the stick while a thumb is on it, else the walk keys)
+    if (!this.enabled) this.dropRun();
+    if (this.runLatch) { this._runIdle = Math.hypot(x, y) > 0.2 ? 0 : this._runIdle + dt; if (this._runIdle > 1.5) this.runLatch = false; }
+    if (!this.runLatch) this._keyRun = false;
     // gamepad
     const pad = this._pollPad(dt);
     if (pad && (Math.abs(pad.x) > 0 || Math.abs(pad.y) > 0)) { x = pad.x; y = pad.y; }
     if (pad) { jog = jog || pad.jog; slow = slow || pad.slow; }
     if (!this.enabled) { x = 0; y = 0; }
+    if (jog && !x && !y && !this._stick.active && !(pad && pad.jog)) jog = false;      // Shift held on the spot is not running
     this.move.x = x; this.move.y = y;
     this.shuffle = !this._script && this.down('KeyC') && this._cDown > 0 && performance.now() - this._cDown > 350 && !jog;
     this.jog = jog;
@@ -192,6 +229,16 @@ export class Input {
       this.lookRad.x += ex; this.lookRad.y += ey; p.x -= ex; p.y -= ey;
       if (Math.abs(p.x) < 1e-5) p.x = 0; if (Math.abs(p.y) < 1e-5) p.y = 0;
     }
+  }
+
+  // Left / Right arrows turn the view (the keyboard's way to look; A and D sidestep). A press shorter than a frame still nudges.
+  _turnKeys(dt) {
+    const T = this._keyTurn, on = c => this.down(c) || this.pressed(c);
+    const dir = (on('ArrowRight') ? 1 : 0) - (on('ArrowLeft') ? 1 : 0);
+    if (dir !== T.dir) { T.dir = dir; T.k = 0; }
+    if (!dir) return;
+    const k0 = T.k; T.k = Math.min(1, k0 + dt / KEY_TURN_EASE);
+    this.lookRad.x += dir * KEY_TURN * (k0 + T.k) / 2 * dt;
   }
 
   // ---- gamepad (standard mapping) -------------------------------------------

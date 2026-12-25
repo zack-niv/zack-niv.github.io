@@ -131,12 +131,15 @@ export class Player {
     this._bumpCd -= dt; this._t += dt;
     const S = input.settings || {};
     const b = this.body;
+    if ((this.frozen || this.carry) && input.dropRun) input.dropRun();      // pause, end card, cut-scenes, the ride: the keyboard's sticky run ends here
 
     // ---- look (raw, unaccelerated) --------------------------------------------
     // v26: `carry` (js/game/ride.js): the body belongs to a carriage. The view is free when the carrier says so; `frozen` keeps its meaning for everyone else
     if (this.carry ? this.carry.look : !this.frozen) {
       const inv = S.invertY ? -1 : 1;
-      this.yaw -= input.look.x * input.sensitivity + (input.lookRad ? input.lookRad.x : 0);
+      const turn = input.look.x * input.sensitivity + (input.lookRad ? input.lookRad.x : 0);
+      this.yaw -= turn;
+      input.turned += Math.abs(turn); if (!input.locked) input.turnedFree += Math.abs(turn);
       this.pitch -= (input.look.y * input.sensitivity + (input.lookRad ? input.lookRad.y : 0)) * inv;
       this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch));
     }
@@ -288,6 +291,7 @@ export class Player {
       if (an > 0) { this.acc.x -= nx * an; this.acc.y -= nz * an; }
     }
     this.walkSpeed = this.vel.length();
+    input.walked += this.walkSpeed * dt;
 
     // ---- ramp transitions ---------------------------------------------------------
     if (b.ramp !== prevRamp) {

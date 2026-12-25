@@ -533,6 +533,7 @@ export class Phone {
     if (app) this._showApp(app);
     if (this.isOpen) { if (!hold && this._held) { this._held = false; this._unlockForUse(); } return; }
     this.isOpen = true;
+    if (this.ctx.input && this.ctx.input.dropRun) this.ctx.input.dropRun();      // running lowers the phone: a sticky run must not
     this._upAt = this._now; this._walkUp = 0; this._raises = (this._raises || 0) + 1;
     if (this._wideOK) this._setLand(true);
     document.documentElement.classList.toggle('ph-wide', !!(this.land || this._flat));
