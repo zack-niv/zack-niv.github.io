@@ -200,6 +200,7 @@ export class Duo {
     this.want = on; this._moveT = 0; this._stillT = 0;
     if (on) {
       this.opens++; this.auto = false;
+      if (this.phone.ctx.input && this.phone.ctx.input.dropRun) this.phone.ctx.input.dropRun();      // running folds it: a sticky run ends here
       this._panes(); this._hud(); this._companionShown();                      // the HUD steps aside before the pane arrives
     } else {
       this.auto = how !== 'manual' && this.pref;

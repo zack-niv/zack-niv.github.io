@@ -1,0 +1,19 @@
+/* Desktop controls: the run badge and the lost-mouse message (js/ui/hud.js _runBadge, js/game/game.js _mouseChip). */
+:root { --desk-u: clamp(15px, 2.1vh, 28px); }      /* the unit for everything a desktop player reads; css/deskcoach.css sets the same value */
+
+.h-run {
+  position: absolute; left: 26px; bottom: 26px; display: flex; align-items: center; gap: calc(var(--desk-u) * .4);
+  color: var(--g-ink); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .3s ease, left .5s var(--g-ease), color .15s ease; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .75));
+}
+.h-run.on { opacity: .62; visibility: visible; }
+.h-run.gold { opacity: 1; color: var(--g-accent); }
+.h-run svg { display: block; width: calc(var(--desk-u) * 1.7); height: calc(var(--desk-u) * 1.7); }
+.h-run .g-key { min-width: 0; height: calc(var(--desk-u) * 1.6); padding: 0 calc(var(--desk-u) * .5); font-size: calc(var(--desk-u) * .96); }
+.h-run.gold .g-key { background: var(--g-accent); }
+.h-cup.on ~ .h-run { left: 78px; }                 /* the coffee cup has the corner */
+html.is-touch .h-run { display: none; }
+
+/* one message at a time: while "Click to look around" is up, the one-line hint waits (a hint pointing at the phone in the corner may stay) */
+html.look-lost .g-tip:not([data-at="phone"]) { opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { .h-run { transition: none; } }
