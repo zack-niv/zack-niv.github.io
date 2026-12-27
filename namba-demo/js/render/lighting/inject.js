@@ -8,6 +8,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=a764b33';
+import { SU, BAKE, REFL, SLICE_PARS, SLICE_PRE, patchParallax } from './slice.js?v=a764b33';
+import { look } from '../../core/params.js?v=a764b33';
 import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=a764b33';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
@@ -29,6 +31,7 @@ export const U = {
   nbParams: { value: new THREE.Vector4(1, 1, 1, 0) },        // x: AO strength, y: bake gain, z: env strength, w: debug mode
   nbEnvRef: { value: 1.0 },                                  // luminance of the env map's diffuse irradiance
   nbFloorEnv: { value: 1 },                                  // ?look=floor: share of the env map left on floors the SSR pass already covers
+  nbWear: { value: dummy },
   nbEmissiveGain: { value: 3.0 },                            // HDR MeshBasic fixtures
   nbDynPos: { value: Array.from({ length: NB_DYN }, () => new THREE.Vector4(0, -1000, 0, 0)) }, // xyz, range
   nbDynCol: { value: Array.from({ length: NB_DYN }, () => new THREE.Vector4(0, 0, 0, 0.3)) },   // rgb, radius
@@ -61,7 +64,7 @@ bool nbUV( int l, vec2 xz, out vec2 uv ) {
   uv = ( r.zw + t ) * nbAtlasInv;
   return e.w > 0.5 && t.x >= 0.0 && t.y >= 0.0 && t.x <= e.x && t.y <= e.y;
 }
-`;
+` + SLICE_PARS;
 
 // Code that runs before lights_fragment_begin: computes nbE (irradiance for
 // this fragment's normal), nbSunVis, nbAO, nbSpecOcc.
@@ -110,7 +113,7 @@ float nbAO = 1.0;
   }
   nbE = ( nbE + nbAmbient ) * nbAO;
 }
-`;
+` + SLICE_PRE;
 
 // After lights_fragment_maps: replace three's indirect diffuse with ours,
 // normalise env reflections to local brightness, add specular fixtures.
@@ -122,6 +125,7 @@ const POST = /* glsl */`
 #if defined( RE_IndirectSpecular )
   {
     float envScale = clamp( nbLum( nbE ) / max( nbEnvRef, 1e-3 ), 0.03, 6.0 ) * nbParams.z;
+    ${ REFL ? 'envScale = mix( envScale, clamp( envScale, 0.12, 1.0 ), nbPrPos.w );' : '' }
     radiance *= envScale * mix( 1.0, nbAO, 0.7 ) * mix( 1.0, nbFloorEnv, smoothstep( 0.82, 0.97, nbWN.y ) );
   }
 #endif
@@ -168,9 +172,31 @@ const ALPHA = /* glsl */`
     #ifdef USE_ROUGHNESSMAP
       nbR *= textureLod( roughnessMap, vRoughnessMapUv, 4.0 ).g;
     #endif
+    #ifdef NB_WORN
+      nbR += nbWearR;
+    #endif
     gl_FragColor.a = 1.0 - nbReflect * smoothstep( 0.82, 0.97, nbWN.y ) * clamp( 1.0 - nbR / 0.6, 0.0, 1.0 );
   }
 #endif
+`;
+
+// ?look=wear: a photographed floor is never uniformly clean. One small tiling scan (assets/wear) read at two scales by world position:
+// dirt darkens, dull streaks break up the polish, a few gum spots. Floors only; the picture is 0 (= clean) until it has loaded.
+const WEAR_RE = /^(floor_|inlay_|tactile)/;
+const WEAR = look('wear');
+export const isWorn = (m) => WEAR && m.isMeshStandardMaterial && WEAR_RE.test(m.name || '');
+const WEAR_CODE = /* glsl */`
+#include <roughnessmap_fragment>
+{
+  vec2 wp = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xz;
+  vec3 w1 = texture2D( nbWear, wp / 6.0 ).rgb;
+  vec3 w2 = texture2D( nbWear, vec2( wp.y, - wp.x ) / 17.3 + 0.37 ).rgb;
+  float dirt = w1.r * 0.45 + w2.r * 0.75;
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.70, 0.67, 0.62 ), clamp( dirt * dirt, 0.0, 1.0 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.12, 0.11 ), 0.45 * w1.b );
+  nbWearR = 0.20 * w1.g * w2.g + 0.10 * w2.r + 0.35 * w1.b;
+  roughnessFactor = min( 1.0, roughnessFactor + nbWearR );
+}
 `;
 
 // HDR emissive fixtures (MeshBasic with colour > 1): one global gain so the
@@ -190,11 +216,15 @@ function patch(material, shader) {
   let fs = shader.fragmentShader;
   if (!fs.includes('#include <lights_fragment_begin>') || !fs.includes('#include <lights_fragment_maps>')) return;
   Object.assign(shader.uniforms, U);
+  if (BAKE || REFL) { Object.assign(shader.uniforms, SU); fs = patchParallax(fs); }
   const refl = material.userData && material.userData.nbReflect != null ? material.userData.nbReflect : 1;
   // nbReflect is a per-material uniform (not a baked constant) so every reflectivity value shares one program
   let defs = '';
   if (material.isMeshStandardMaterial) { shader.uniforms.nbReflect = { value: refl }; defs = '#define NB_REFLECT 1\nuniform float nbReflect;\n'; }
   fs = fs.replace('#include <common>', '#include <common>\n' + PARS + defs);
+  if (isWorn(material)) {
+    fs = fs.replace('#include <common>', '#include <common>\nuniform sampler2D nbWear;\nfloat nbWearR = 0.0;\n#define NB_WORN 1').replace('#include <roughnessmap_fragment>', WEAR_CODE);
+  }
   // expand lights_fragment_begin so the directional loop can be masked
   const begin = THREE.ShaderChunk.lights_fragment_begin.replace(SUNMASK_FIND, SUNMASK_REPL);
   fs = fs.replace('#include <lights_fragment_begin>', PRE + begin);
@@ -265,6 +295,6 @@ export function installMaterialHook() {
   });
   P.customProgramCacheKey = function () {
     const u = userHooks.get(this);
-    return 'nb4|' + (u ? (this.name || '') : '') + '|' + (this.userData && this.userData.nbUnlit ? 'u' : '') + (isHDRBasic(this) ? 'h' : '') + '|' + (u ? u.toString() : '') + fadeKey(this);
+    return 'nb4|' + (u ? (this.name || '') : '') + '|' + (this.userData && this.userData.nbUnlit ? 'u' : '') + (isHDRBasic(this) ? 'h' : '') + (isWorn(this) ? 'w' : '') + '|' + (u ? u.toString() : '') + fadeKey(this);
   };
 }

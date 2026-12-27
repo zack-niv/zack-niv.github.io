@@ -25,6 +25,13 @@ import { kitCanvas, wearCanvas } from './textures/kitatlas.js?v=a764b33';
 
 const HDR = (r, g, b, k) => new THREE.Color(r, g, b).multiplyScalar(k);
 
+// Leaner surface maps (with ?look=bake, which they pay for): a normal needs x and y (three.js rebuilds z for two-channel maps), the
+// other map only roughness (g) and metalness (kept in r). Two 8-bit channels instead of four: half the memory, same precision.
+const LEAN = look('bake'), NRM2 = [0, 1], ORM2 = [2, 1];
+const two2 = (a, [p, q]) => { const n = a.length >> 2, o = new Uint8Array(n * 2); for (let i = 0, j = 0; i < n; i++, j += 4) { o[i * 2] = a[j + p]; o[i * 2 + 1] = a[j + q]; } return o; };
+if (LEAN) THREE.ShaderChunk.metalnessmap_fragment = THREE.ShaderChunk.metalnessmap_fragment.replace('metalnessFactor *= texelMetalness.b;',
+  '#ifdef NB_ORM2\n\tmetalnessFactor *= texelMetalness.r;\n\t#else\n\tmetalnessFactor *= texelMetalness.b;\n\t#endif');
+
 export class Materials {
   constructor(ctx) {
     this.ctx = ctx;
@@ -59,7 +66,7 @@ export class Materials {
     D('floor_marble', P('marble', {}));
     D('floor_stone_dark', P('granite_dark', {}));
     D('floor_granite', P('granite_dark', {}));
-    D('floor_wood', P('wood', {}));
+    D('floor_wood', P('wood', look('bake') ? { color: 0xc4ccd2 } : {}));    // true bounced light makes the old orange stain far too strong
     D('floor_deck', P('deck', {}));
     D('floor_paving', P('paving', {}));
     D('floor_paving_warm', P('paving', { color: 0xf0dcc0 }));
@@ -211,8 +218,8 @@ export class Materials {
   // Texture families: a tiny synchronous placeholder (64 px) is created at
   // once; the full-resolution set is generated in a worker pool and swapped
   // into the same Source (all material clones update together).
-  _dataTex(arr, N, M, srgb) {
-    const t = new THREE.DataTexture(arr, N, M, THREE.RGBAFormat, THREE.UnsignedByteType);
+  _dataTex(arr, N, M, srgb, two) {
+    const t = new THREE.DataTexture(two ? two2(arr, two) : arr, N, M, two ? THREE.RGFormat : THREE.RGBAFormat, THREE.UnsignedByteType);
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = this.aniso;
@@ -232,8 +239,8 @@ export class Materials {
     s = {
       key, size: def.size, full: false,
       map: this._dataTex(c.albedo, c.N, c.M, true),
-      normalMap: c.normal ? this._dataTex(c.normal, c.N, c.M, false) : null,
-      ormMap: this._dataTex(c.orm, c.N, c.M, false),
+      normalMap: c.normal ? this._dataTex(c.normal, c.N, c.M, false, LEAN && NRM2) : null,
+      ormMap: this._dataTex(c.orm, c.N, c.M, false, LEAN && ORM2),
     };
     this.stats.genMs += performance.now() - t0;
     this.sets.set(key, s);
@@ -251,9 +258,9 @@ export class Materials {
       src.needsUpdate = true;
       for (const t of (this._bySource && this._bySource.get(src)) || [tex]) t.needsUpdate = true;
     };
-    put(s.map, d.albedo); put(s.normalMap, d.normal); put(s.ormMap, d.orm);
+    put(s.map, d.albedo); put(s.normalMap, LEAN && d.normal ? two2(d.normal, NRM2) : d.normal); put(s.ormMap, LEAN ? two2(d.orm, ORM2) : d.orm);
     s.full = true;
-    this.stats.bytes += d.N * d.M * 4 * 1.33 * (d.normal ? 3 : 2);
+    this.stats.bytes += d.N * d.M * 4 * 1.33 * (LEAN ? (d.normal ? 2 : 1.5) : d.normal ? 3 : 2);
   }
   _pool() {
     if (this._workers !== undefined) return this._workers;
@@ -359,6 +366,7 @@ export class Materials {
       side: o.side || THREE.FrontSide,
     });
     m.metalnessMap = m.roughnessMap;
+    if (LEAN) (m.defines = m.defines || {}).NB_ORM2 = '';
     if (s.normalMap && o.normal !== 0) {
       m.normalMap = this._rep(s.normalMap, su, sv);
       const k = o.normal != null ? o.normal : 1;

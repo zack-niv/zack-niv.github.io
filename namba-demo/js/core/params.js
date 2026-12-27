@@ -14,6 +14,9 @@
 //                   scan: real stone grain in the floor / wall textures (render/textures/scan.js)
 //                   floor: polished floors reflect the room (SSR), not the generic env map on top of it (needs SSR: high, ultra)
 //                   sun: Namba Parks exposed for shade (the meter took every open-air cell to be in full sun), calmer outdoor colour
+//   the Namba Walk slice (x 44..76, B1), in five parts that also work alone:
+//                   bake: path-traced light (render/lighting/slice.js)   refl: photographed reflections   wear: scanned floor wear
+//                   props: scanned goods in the shops (render/props.js)  people: textured people (npc/)
 const q = new URLSearchParams(location.search);
 export const params = {
   skip: q.has('skip') || q.has('test'),

@@ -10,6 +10,7 @@ Derived from **ambientCG** (https://ambientcg.com, Lennart Demes), released unde
 | terrazzo.webp | Terrazzo005 |
 | concrete.webp | Concrete034 |
 | travertine.webp | Travertine009 |
+| oakfloor.bc7.bin / oakfloor.astc.bin | WoodFloor051 (colour only; GPU block format, written by `assets/props/tools/gputex.py`) |
 
-Each file is one grey 512 x 1536 picture: luminance over its mean (low frequencies evened out), fine height,
+Each webp file is one grey 512 x 1536 picture: luminance over its mean (low frequencies evened out), fine height,
 roughness deviation, stacked top to bottom. Read by `js/render/textures/scan.js`.

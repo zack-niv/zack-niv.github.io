@@ -10,6 +10,7 @@
 // All of it is merged into the per-chunk GeoBatches (three extra materials in
 // total: arch_kit, arch_exit, arch_wear).
 // =============================================================================
+import { look } from '../../core/params.js?v=a764b33';
 import { CELL, EDGE } from '../world.js?v=a764b33';
 import { styleOf } from './styles.js?v=a764b33';
 import { rng, hash } from '../../core/rng.js?v=a764b33';
@@ -226,6 +227,7 @@ export function wallKit(K) {
 // wear decals
 // ---------------------------------------------------------------------------
 export function wearKit(K) {
+  if (look('wear')) return 0;     // the scanned wear in the floor itself replaces them (and the traffic lane showed as a grey box on phones)
   const { world, L } = K;
   let n = 0;
   const grid = (lv) => world.grids[lv];

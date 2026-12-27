@@ -29,6 +29,8 @@ import { look } from '../core/params.js?v=a764b33';
 import { LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=a764b33';
 import { CELL } from '../world/world.js?v=a764b33';
 import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=a764b33';
+import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=a764b33';
+import { Slices, BAKE, REFL } from './lighting/slice.js?v=a764b33';
 import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=a764b33';
 import { EnvMaps } from './lighting/envmaps.js?v=a764b33';
 
@@ -63,10 +65,16 @@ export class Lighting {
     const r = engine.renderer;
     const q = engine.quality;
     // environment maps per mood
-    this.env = new EnvMaps(r, q.envSize || 128);
+    this.env = new EnvMaps(r, REFL ? Math.min(q.envSize || 128, 128) : q.envSize || 128);
     try { engine.scene.environment = this.env.build(); }
     catch (e) { console.error('[render] env build failed', e); }
     engine.scene.environmentIntensity = 1.0;
+    if (look('wear')) {
+      const kind = gpuKind(r, engine.mobile);
+      if (kind) loadGpuTexture(new URL('../../assets/wear/wear', import.meta.url).href, kind, { srgb: false, anisotropy: q.anisotropy || 1 })
+        .then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; U.nbWear.value = t; }).catch(e => console.warn('[wear]', e.message));
+    }
+    if (BAKE || REFL) this.slices = new Slices(this.ctx, this.env, U);
     // the sun — always present (stable shader permutation), masked & faded indoors
     const sun = this.sun = new THREE.DirectionalLight(0xfff2e0, 0);
     sun.position.set(40, 80, 30);
@@ -401,7 +409,8 @@ export class Lighting {
     if (sp && sp.outdoor && mood !== 'garden') mood = mood === 'street' ? 'street' : 'parks';
     if (sp && sp.style && sp.style.startsWith('city_')) mood = 'mall';
     if (mood !== this.mood) { this.mood = mood; events.emit('render:mood', { mood, zone: loc.zone }); }
-    if (this.env) { this.env.setMood(mood); this.env.update(dt); U.nbEnvRef.value = this.env.refLum; }
+    const local = this.slices ? this.slices.update(dt, b) : null;
+    if (this.env) { this.env.setMood(local || mood); this.env.update(dt); U.nbEnvRef.value = this.env.refLum; }
     // ---- sun & sky ----
     this._updateSun(dt);
     // ---- fog ----

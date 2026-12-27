@@ -1,0 +1,94 @@
+// =============================================================================
+// ?look=props: scanned merchandise (shoes, bread, cakes, plants…) in place of the coloured blocks.
+//
+// Shop builders call P.prop(type, a, y, d, yaw, scale, tint) while they paint; it returns false when scanned props are off
+// (or the shop is not in SLOTS yet) and the builder paints its old block instead. One geometry file and one texture atlas for
+// everything; every type is one InstancedMesh per detail level, re-sorted by distance as the player walks, so a wall of 200
+// shoes is 2-3 draw calls and only the ones within reach carry full detail.
+// =============================================================================
+import * as THREE from 'three';
+import { look } from '../core/params.js?v=a764b33';
+import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=a764b33';
+
+const ON = look('props');
+const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '1';
+const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+
+class Props {
+  constructor() { this.ready = false; this.sets = new Map(); this.types = new Map(); this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
+  // before the shops are built; a failure leaves the painted blocks in place
+  async load(ctx) {
+    if (!ON) return;
+    const { engine } = ctx, kind = gpuKind(engine.renderer, engine.mobile);
+    this.ctx = ctx; this.low = engine.mobile || engine.qualityName === 'low';
+    if (!kind) { console.warn('[props] no compressed texture support: painted goods stay'); return; }
+    try {
+      const small = this.low || kind === 'astc', aniso = engine.quality.anisotropy || 1;
+      const [geo, col, nrm] = await Promise.all([gunzip(`${BASE}props.bin?v=${VER}`), loadGpuTexture(BASE + 'col', kind, { anisotropy: aniso, version: VER }),
+        small ? null : loadGpuTexture(BASE + 'nrm', kind, { srgb: false, anisotropy: aniso, version: VER })]);
+      this.stats.bytes = geo.byteLength + col.userData.bytes + (nrm ? nrm.userData.bytes : 0);
+      const n = new DataView(geo).getUint32(0, true); this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))); this.buf = geo; this.base = 4 + n;
+      const mat = this.mat = new THREE.MeshStandardMaterial({ name: 'props_scan', map: col, roughness: nrm ? 1 : 0.62, normalMap: nrm, roughnessMap: nrm });
+      // the second picture holds the normal's x and y, and roughness in blue
+      if (nrm) mat.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( roughnessMap, vRoughnessMapUv ).b;')
+          .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/(vec3 mapN = [^;]+;)/, '$1\n\tmapN.z = sqrt( max( 0.0, 1.0 - dot( mapN.xy, mapN.xy ) ) );'));
+      };
+      this.ready = true;
+    } catch (e) { console.warn('[props] not loaded, painted goods stay:', e.message); }
+  }
+  uses(slot) { return this.ready && SLOTS.has(slot); }
+  begin(slot, level) { this.cur = this.uses(slot) ? { level, items: [] } : null; }
+  end(slot) { if (this.cur) { this.sets.set(slot, this.cur); this.cur = null; this.last = null; } }
+  add(frame, type, a, y, d, yaw, sc, tint, tilt = 0) {
+    if (!this.cur || !this.meta[type]) return false;
+    _p.set(frame.x(a, d), frame.oy + y, frame.z(a, d)); _e.set(0, frame.rot + yaw, tilt, 'YXZ'); _q.setFromEuler(_e); _s.setScalar(sc);
+    this.cur.items.push({ type, m: _m.compose(_p, _q, _s).toArray(), t: tint || null }); return true;
+  }
+  _geo(type, i) {
+    const M = this.meta[type]; let L = M.lod[i]; if (i && L[1] < 60) L = M.lod[i - 1];
+    const [nv, ni, op, on, ou, oi] = L, g = new THREE.BufferGeometry(), b = this.base, pos = new Float32Array(nv * 3), src = new Uint16Array(this.buf.slice(b + op, b + op + nv * 6));
+    for (let k = 0; k < nv * 3; k++) pos[k] = M.lo[k % 3] + src[k] / 65535 * (M.hi[k % 3] - M.lo[k % 3]);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.buf.slice(b + on, b + on + nv * 3)), 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(this.buf.slice(b + ou, b + ou + nv * 4)), 2, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(this.buf.slice(b + oi, b + oi + ni * 2)), 1));
+    return g;
+  }
+  _mesh(level, type, lod, n) {
+    const k = `${level}|${type}|${lod}`; let m = this.types.get(k);
+    if (m && m.instanceMatrix.count >= n) return m;
+    const geo = m ? m.geometry : this._geo(type, lod);
+    if (m) { m.removeFromParent(); m.dispose(); }
+    m = new THREE.InstancedMesh(geo, this.mat, Math.ceil(n * 1.3) + 4); m.name = 'prop:' + type; m.count = 0; m.receiveShadow = false;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
+    this.types.set(k, m); this.ctx.engine.levelRoot(level).add(m); return m;
+  }
+  update() {
+    if (!this.ready || !this.sets.size) return;
+    const c = this.ctx.engine.camera.position, l = this.last;
+    if (l && Math.abs(l.x - c.x) + Math.abs(l.y - c.y) + Math.abs(l.z - c.z) < 0.4) return;
+    this.last = c.clone();
+    const near = this.low ? 2.2 : 3.2, far = this.low ? 26 : 45, bins = new Map(); let items = 0;
+    for (const [slot, s] of this.sets) {
+      const rec = this.ctx.shops.recs.get(slot); if (rec && !rec.group) { this.sets.delete(slot); continue; }     // the interior was released
+      for (const it of s.items) {
+        items++;
+        const d = Math.hypot(it.m[12] - c.x, it.m[13] - c.y, it.m[14] - c.z); if (d > far) continue;
+        const lod = (d < near ? 0 : d < (this.low ? 7 : 14) ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
+        let b = bins.get(k); if (!b) bins.set(k, b = { level: s.level, type: it.type, lod, l: [] }); b.l.push(it);
+      }
+    }
+    for (const m of this.types.values()) m.count = 0;
+    let drawn = 0, tris = 0;
+    for (const b of bins.values()) {
+      const m = this._mesh(b.level, b.type, b.lod, b.l.length); m.count = b.l.length;
+      b.l.forEach((it, i) => { m.instanceMatrix.array.set(it.m, i * 16); m.instanceColor.array.set(it.t || [1, 1, 1], i * 3); });
+      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); drawn += b.l.length; tris += b.l.length * m.geometry.index.count / 3;
+    }
+    for (const m of this.types.values()) m.visible = m.count > 0;
+    Object.assign(this.stats, { items, drawn, tris });
+  }
+}
+export const props = new Props();

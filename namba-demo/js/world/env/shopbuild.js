@@ -7,6 +7,7 @@
 // and merchandise inside goes to a per-shop batch (S.inner) that the Shops
 // system hides beyond ~45 m.
 // =============================================================================
+import { look } from '../../core/params.js?v=a764b33';
 import { rgb, mix, WHITE, protoUV } from './kit.js?v=a764b33';
 import * as D from './draw.js?v=a764b33';
 import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=a764b33';
@@ -168,7 +169,7 @@ function dressWalls(S, c) {
 // floor / walls / ceiling lights (always visible: part of the front batch)
 function finish(S, c) {
   const P = S.front, W = S.W, Dp = S.D;
-  const [fm, fc] = FLOORS[c.floor] || FLOORS.tile;
+  const [fm, fc] = look('scan') && c.floor === 'wood' ? ['floor_shopwood', c.group === 'bakery' ? [1, 0.93, 0.84] : [1, 1, 1]] : FLOORS[c.floor] || FLOORS.tile;
   if (c.group !== 'closed') P.qh(fm, 0.02, W - 0.02, 0.02, Dp - 0.02, 0.006, true, fc);
   // wall finishes (inside faces)
   const wc = S.wall, h = S.ceil - 0.02;
@@ -194,6 +195,7 @@ function finish(S, c) {
   }
   // skirting
   P.qd('env_matte', 0, W, 0, 0.08, Dp - 0.02, -1, [0.15, 0.15, 0.15]);
+  if (look('bake')) { P.qa('env_matte', 0, Dp, 0, 0.082, 0.028, 1, [0.3, 0.29, 0.28]); P.qa('env_matte', 0, Dp, 0, 0.082, W - 0.028, -1, [0.3, 0.29, 0.28]); }   // the side walls stop 8 cm above the floor
   // ceiling plane (Architecture leaves room ceilings to the shops): without it the interior opens to the sky/street
   const dk = c.group === 'kissa' || c.group === 'rtable' || c.group === 'rcounter' || c.group === 'sushi' || c.group === 'okonomiyaki';
   P.qh('env_matte', 0.02, W - 0.02, 0.02, Dp - 0.02, S.ceil - 0.006, false, dk ? [0.3, 0.22, 0.17] : [0.9, 0.9, 0.88]);
@@ -606,7 +608,8 @@ function packs(S, P, o, L) {
   const pr = rng(hash(S.slot.id + '|' + key));
   const front = na !== 0 ? (na > 0 ? 'e' : 'w') : (nd > 0 ? 's' : 'n');
   const faces = front + 't';
-  if (kind === 'shoes') { shoePairs(P, o, L, pal, pr); return; }
+  if (kind === 'shoes') { if (!scannedShoes(P, o, L, pr)) shoePairs(P, o, L, pal, pr); return; }
+  if (kind === 'bread' && scannedBread(P, o, L, pr)) return;
   if (kind === 'folded') { foldedStacks(P, o, L, pal, pr); return; }
   if (kind === 'zakka') { zakkaItems(P, o, L, pal, pr); return; }
   const n0 = depth - 0.036, n1 = depth + 0.024;
@@ -624,6 +627,47 @@ function packs(S, P, o, L) {
     }
     u = uu1 + 0.012;
   }
+}
+
+// scanned goods (?look=props, render/props.js): one style per spot, as a shop sets them out
+const SHOE_TINT = [null, null, [1, 0.72, 0.6], [0.72, 0.86, 1], [0.8, 0.95, 0.75], [1, 0.9, 0.62], [0.62, 0.62, 0.66]];
+function shoeStyle(pr) {
+  const t = Math.floor(pr() * 3), type = ['shoe_midnight', 'shoe_beach', 'shoe_street'][t];
+  return [type, t === 2 ? SHOE_TINT[Math.floor(pr() * SHOE_TINT.length)] : null];
+}
+function scannedShoes(P, o, L, pr) {
+  const { u0, u1, y, depth, na, nd } = o, yaw = Math.atan2(-nd, na);
+  let u = u0 + 0.09 + pr() * 0.05, any = false;
+  while (u < u1 - 0.16) {
+    const [type, tint] = shoeStyle(pr), gap = 0.128;
+    for (let k = 0; k < 2; k++) {
+      const q = L(u + k * gap, depth - 0.165 + (pr() - 0.5) * 0.012);
+      if (!P.prop(type, q.a, y, q.d, yaw + (pr() - 0.5) * 0.07, 0.94, tint)) return any;
+      any = true;
+    }
+    u += gap + 0.17 + pr() * 0.06;
+  }
+  return true;
+}
+const BREAD = [['melonpan', 0.125, 1], ['croissant', 0.105, 0.95], ['melonpan', 0.125, 1.05]];
+function scannedBread(P, o, L, pr) {
+  const { u0, u1, y, depth, na, nd } = o, [type, step, sc] = BREAD[Math.floor(pr() * 3)], yaw = Math.atan2(-nd, na);
+  if (!P.prop(type, L(u0 + 0.07, depth - 0.08).a, y, L(u0 + 0.07, depth - 0.08).d, yaw + pr(), sc)) return false;
+  for (let row = 0; row < 3; row++) for (let u = u0 + 0.07; u < u1 - 0.05; u += step) {
+    if ((row === 0 && u === u0 + 0.07) || pr() < 0.06 + row * 0.03) continue;       // a few have been sold
+    const n = depth - 0.08 - row * (type === 'croissant' ? 0.15 : 0.125); if (n < 0.08) break;
+    const q = L(u + (pr() - 0.5) * 0.015, n + (pr() - 0.5) * 0.012);
+    P.prop(type, q.a, y, q.d, type === 'croissant' ? yaw + (pr() - 0.5) * 0.3 : pr() * 6.3, sc * (0.94 + pr() * 0.12), null);
+  }
+  return true;
+}
+// a tray of bread on a table: rows by kind; false = no scans here
+function scannedTray(P, ta, td, y, pr) {
+  const type = ['croissant', 'melonpan', 'hamburger_buns'][Math.floor(pr() * 3)];
+  const put = (a, d, r, s) => P.prop(type, a, y, d, r, s);
+  if (type === 'hamburger_buns') { let ok = false; for (let i = 0; i < 3; i++) ok = put(ta, td - 0.12 + i * 0.12, (pr() - 0.5) * 0.1, 1) || ok; return ok; }
+  if (type === 'melonpan') { let ok = false; for (let i = 0; i < 9; i++) if (i < 2 || pr() > 0.15) ok = put(ta - 0.14 + (i % 3) * 0.14, td - 0.12 + Math.floor(i / 3) * 0.12, pr() * 6.3, 0.95 + pr() * 0.1) || ok; return ok; }
+  let ok = false; for (let i = 0; i < 8; i++) if (i < 2 || pr() > 0.15) ok = put(ta - 0.11 + (i % 2) * 0.22, td - 0.135 + Math.floor(i / 2) * 0.09, (pr() - 0.5) * 0.25, 0.95 + pr() * 0.12) || ok; return ok;
 }
 
 // shoes: pairs side by side, toes to the aisle, low (a shoe wall, not a bookcase)
@@ -979,7 +1023,13 @@ INTERIOR.shoes = (S, c) => {
   // display table at the front
   if (S.solid(W / 2 - 0.8, W / 2 + 0.8, 0.8, 1.5)) {
     P.box('env_gloss', W / 2 - 0.8, W / 2 + 0.8, 0, 0.6, 0.8, 1.5, [0.96, 0.96, 0.96]);
-    for (let k = 0; k < 4; k++) P.geo('env_gloss', 'sphere', W / 2 - 0.6 + k * 0.4, 0.66, 1.15, 0, [0.14, 0.07, 0.06], [[0.9, 0.9, 0.9], [0.1, 0.1, 0.1], [0.8, 0.2, 0.2], [0.3, 0.4, 0.6]][k]);
+    const pr = rng(hash(S.slot.id + '|table')); let real = false;
+    for (let k = 0; k < 4; k++) {
+      const [type, tint] = shoeStyle(pr), ca = W / 2 - 0.6 + k * 0.4, box = k % 2 ? 0 : 0.11;
+      real = P.prop(type, ca - 0.03, 0.6 + box, 1.0, Math.PI / 2 + 0.25, 1, tint) || real;
+      if (real) { P.prop(type, ca + 0.1, 0.6 + box, 1.04, Math.PI / 2 + 0.1, 1, tint); if (box) P.box('env_matte', ca - 0.16, ca + 0.17, 0.6, 0.6 + box, 0.84, 1.2, [0.86, 0.84, 0.8]); }
+    }
+    if (!real) for (let k = 0; k < 4; k++) P.geo('env_gloss', 'sphere', W / 2 - 0.6 + k * 0.4, 0.66, 1.15, 0, [0.14, 0.07, 0.06], [[0.9, 0.9, 0.9], [0.1, 0.1, 0.1], [0.8, 0.2, 0.2], [0.3, 0.4, 0.6]][k]);
   }
   register(S, P, W / 2 - 0.8, W / 2 + 0.8, Dm - 1.8, Dm - 1.2, [0.95, 0.95, 0.95]);
   S.solid(W / 2 - 0.8, W / 2 + 0.8, Dm - 1.8, Dm - 1.2, { pocket: 3 });
@@ -1433,6 +1483,7 @@ INTERIOR.bakery = (S, c) => {
         const ta = a - 0.27 + (k % 2) * 0.54, td = d + 0.27 + Math.floor(k / 2) * 0.46;
         P.box('env_wood', ta - 0.24, ta + 0.24, 0.8, 0.84, td - 0.2, td + 0.2, [0.5, 0.35, 0.2]);
         const reg = S.R.food('bread');
+        if (!P.isNull && scannedTray(P, ta, td, 0.842, rng(hash(`${S.slot.id}|tray|${row}|${a.toFixed(1)}|${k}`)))) continue;
         P.qh(reg.atlas.mat(reg), ta - 0.22, ta + 0.22, td - 0.18, td + 0.18, 0.842, true, WHITE, reg.atlas.uv(reg));
         for (let b = 0; b < 2; b++) P.geo('env_matte', 'blob', ta - 0.08 + b * 0.16, 0.87, td + (b % 2 - 0.5) * 0.12, b, [0.08, 0.045, 0.06], [0.75, 0.48, 0.2]);
       }
@@ -1450,6 +1501,23 @@ INTERIOR.bakery = (S, c) => {
   queuePoints(S, S.doorA0, S.doorA1, 2);
 };
 
+const ICE = ['ice_strawberry', 'ice_matcha', 'ice_blue', 'ice_mango'];
+function scannedSweet(S, P, f, a, k) {
+  const pr = rng(hash(`${S.slot.id}|case|${k}`));
+  const ice = (y, d, t, s) => {
+    if (!P.prop(t, a, y + 0.03, d, pr() * 6.3, s)) return false;
+    P.geo('env_gloss', 'bowl', a, y, d, 0, 0.056 * s, [0.9, 0.94, 0.97]); return true;
+  };
+  if (f === 'parfait') {
+    if (!ice(0.86, 1.02, ICE[(k * 3 + 1) % 4], 1.05)) return false;
+    ice(0.86, 0.76, ICE[k % 4], 1.12);
+    if (k % 4 === 1) P.prop('lemon', a + 0.11, 0.86, 0.66, pr() * 6, 0.9, null, 1.3);
+    return true;
+  }
+  if (f !== 'cake') return false;
+  return P.prop(k % 2 ? 'carrot_cake' : 'strawberry_chocolate_cake', a, 0.88, 0.9, pr() * 6.3, 0.82);
+}
+
 // sweets: case across the front, order from the corridor
 INTERIOR.sweets = (S, c) => {
   const P = S.inner, W = S.W;
@@ -1465,6 +1533,7 @@ INTERIOR.sweets = (S, c) => {
     for (let a = ca0 + 0.15; a < ca1 - 0.1; a += 0.22, k++) {
       const f = foods[Math.floor(S.r() * foods.length)];
       const reg = S.R.food(f);
+      if (!P.isNull && scannedSweet(S, P, f, a, k)) continue;
       P.qh(reg.atlas.mat(reg), a - 0.1, a + 0.1, 0.92, 1.12, 0.86, true, WHITE, reg.atlas.uv(reg));
       if (k % 3 === 0 && f !== 'wagashi' && f !== 'bread') foodItem(S, P, f, a, 0.86, 0.75, 0.07);
       else P.qh(reg.atlas.mat(reg), a - 0.1, a + 0.1, 0.65, 0.85, 0.86, true, WHITE, reg.atlas.uv(reg));

@@ -119,6 +119,12 @@ export class EnvMaps {
     this.ref[name] = this._measure(scene);
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(x => x.dispose()); });
   }
+  // ?look=refl: a photographed room (cube texture, linear HDR) next to the generic moods; same size, so the cross-fade works
+  addLocal(name, cube, ref) { this.maps[name] = this.pm.fromCubemap(cube); this.ref[name] = ref; cube.dispose(); }
+  dropLocal(name) {
+    const m = this.maps[name]; if (!m || this.from === name || this.to === name) return;
+    m.dispose(); delete this.maps[name]; delete this.ref[name];
+  }
   // Only the start mood is built at load; the others are built one per frame
   // afterwards (update()) so loading stays cheap.
   build(first = 'metro') {

@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { BUSINESSES, isOpen, canyonText } from './directory.js?v=a764b33';
 import { LAYOUT, LEVELS } from './layout.js?v=a764b33';
+import { props } from '../render/props.js?v=a764b33';
 import { GeoBatch } from '../render/geobatch.js?v=a764b33';
 import { interiorVariant } from '../render/lighting/inject.js?v=a764b33';
 import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=a764b33';
@@ -133,6 +134,7 @@ export class Shops {
     const t0 = performance.now();
     const env = envFor(ctx);
     this.env = env;
+    await props.load(ctx);
     if (!ctx.counters) ctx.counters = [];
     const bySlot = new Map(BUSINESSES.map(b => [b.slot, b]));
     const unitMap = new Map();
@@ -259,7 +261,9 @@ export class Shops {
     const ctx = this.ctx, S = rec.S;
     try {
       const gb = new GeoBatch();
+      props.begin(S.slot.id, rec.level);
       S.begin(null, gb); this._run(S, this.env.R); S.end();
+      props.end(S.slot.id);
       const group = new THREE.Group();
       group.name = 'shop:' + S.slot.id;
       group.userData.chunk = { level: rec.level, x: S.cx, z: S.cz, r: Math.hypot(S.W, S.D) / 2 + 1 };
@@ -496,6 +500,7 @@ export class Shops {
   }
 
   update(dt) {
+    props.update();
     if (!this._shutterReady && this.ctx.nav) this._applyShutters(this.ctx.clock.minutes, true);
     if (!this._spotsValid && this.ctx.nav) { this._validateSpots(); this._forceNear(); }
     const cam = this.ctx.engine.camera.position;
