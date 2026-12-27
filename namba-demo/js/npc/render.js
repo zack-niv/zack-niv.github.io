@@ -19,11 +19,12 @@
 // =============================================================================
 import * as THREE from 'three';
 import { buildBlob } from './humanGeo.js?v=a764b33';
+import { look } from '../core/params.js?v=a764b33';
 import { makeBlobMaterial } from './humanMat.js?v=a764b33';
 import { POSE } from './sim.js?v=a764b33';
 import { BIT } from './looks.js?v=a764b33';
 import { setFade, FADE_ON, markFade } from '../render/fade.js?v=a764b33';
-import { variantFor, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=a764b33';
+import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=a764b33';
 
 const FAR_CAP = 320, FADE_CAP = 64;
 const CROWD_FADE_FROM = 0.72;   // v24: far people start to dissolve at this fraction of the crowd draw distance (70 m on a phone: 50 to 70 m)
@@ -73,7 +74,7 @@ export class CrowdRenderer {
     this.blobB = new THREE.InstancedBufferAttribute(new Float32Array(bcap * 4), 4); this.blobB.setUsage(THREE.DynamicDrawUsage);
     bg.setAttribute('iBlob', this.blobA); bg.setAttribute('iBlobB', this.blobB);
     bg.instanceCount = 0; bg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-    this.blobMesh = new THREE.Mesh(bg, makeBlobMaterial());
+    this.blobMesh = new THREE.Mesh(bg, makeBlobMaterial({ soft: look('people') || look('bake'), linear: !!(this.ctx.engine && this.ctx.engine.quality.post) }));
     this.blobMesh.frustumCulled = false; this.blobMesh.renderOrder = 1; this.blobMesh.name = 'crowd_blobs';
     this.blobCap = bcap;
     this.group.add(this.blobMesh);
@@ -89,7 +90,7 @@ export class CrowdRenderer {
   _farMesh(v, lod, blend) {
     const base = v.geos[lod];
     const g = new THREE.InstancedBufferGeometry();
-    for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'aMat', 'aPart']) g.setAttribute(k, base.getAttribute(k));
+    for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'aMat', 'aPart']) if (base.getAttribute(k)) g.setAttribute(k, base.getAttribute(k));
     g.setIndex(base.getIndex());
     const cap = blend ? FADE_CAP : FAR_CAP;
     const attrs = {};
@@ -236,7 +237,7 @@ export class CrowdRenderer {
           if (a._sunV > 0.2) {
             const o3 = nb * 4, len = Math.min(3.8 * h, 1.5 * h * shL), wid = 0.5 * h;
             BA[o3] = a._rx + shX * (len * 0.5 - 0.1); BA[o3 + 1] = a.y; BA[o3 + 2] = a._rz + shZ * (len * 0.5 - 0.1); BA[o3 + 3] = wid;
-            BB[o3] = a.fade * hz * Math.min(0.7, 0.8 * a._sunV * sunI); BB[o3 + 1] = len / wid; BB[o3 + 2] = Math.atan2(shX, shZ); BB[o3 + 3] = 0;
+            BB[o3] = a.fade * hz * Math.min(0.7, 0.8 * a._sunV * sunI); BB[o3 + 1] = len / wid; BB[o3 + 2] = Math.atan2(shX, shZ); BB[o3 + 3] = 1;
             nb++;
           }
         }
@@ -265,11 +266,11 @@ export class CrowdRenderer {
     const lk = a.look;
     const { g, v } = variantFor(lk, a.kind);
     const rig = this.lib.rigs[g];
-    a._v = rig.variants[v] || Object.values(rig.variants)[0];
+    a._v = outfit(rig, v);
     a._rig = a._v.rig;
     a._lookRef = lk;
-    a._sc = lk.h * 1.7 / a._rig.height;
     const kid = (lk.flags >> BIT.KID) & 1;
+    a._sc = (kid && a._rig.textured ? Math.max(lk.h, 0.88) : lk.h) * 1.7 / a._rig.height;   // the textured models are adults: never shrink them to a child
     a._wsc = kid ? 0.92 : Math.max(0.88, Math.min(1.14, 1 + (lk.build - (lk.female ? 0.93 : 1.02)) * 0.8));
     // clothes must never read as bare skin: a top / bottom too close to the skin tone gets a darker shade
     a._colA = lk.colA.slice(); a._colB = lk.colB.slice();

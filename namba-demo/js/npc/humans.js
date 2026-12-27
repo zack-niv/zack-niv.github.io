@@ -28,6 +28,8 @@ import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { BIT } from './looks.js?v=a764b33';
 import { ESC_STAND_SIDE } from './sim.js?v=a764b33';
+import { look as lookOn } from '../core/params.js?v=a764b33';
+import { gpuKind, loadGpuTexture } from '../render/textures/gpu.js?v=a764b33';
 
 export const TINT = { KEEP: 0, SKIN: 1, HAIR: 2, TOP: 3, BOTTOM: 4, SHOES: 5, INNER: 6, ACC: 7, ACC2: 8, PACK: 9, CASE: 10, CORD: 11, SCREEN: 12, CAP: 13 };
 const MAX_MATS = 28;   // polish: + phone screen (was 23 / 24 used)
@@ -53,6 +55,9 @@ export const LOCO = { walk: 1, run: 1, phonewalk: 1, cart: 1, walkcase: 1 };
 // ---------------------------------------------------------------------------
 // variant choice from a crowd look (deterministic)
 const VARIANTS = { m: ['M_Suit', 'M_Casual', 'M_Hoodie', 'M_Backpacker'], f: ['F_Suit', 'F_Casual', 'F_Dress', 'F_Backpacker'] };
+// textured people (?look=people): three outfits per gender stand in for the four above
+const ALIAS = { M_Hoodie: 'M_Jacket', M_Backpacker: 'M_Jacket', F_Suit: 'F_Jacket', F_Dress: 'F_Skirt', F_Backpacker: 'F_Jacket' };
+export const outfit = (rig, v) => rig.variants[v] || rig.variants[ALIAS[v]] || Object.values(rig.variants)[0];
 export function variantFor(look, kind) {
   const f = look.flags, has = (b) => (f >> b) & 1;
   const g = look.female ? 'f' : 'm';
@@ -76,6 +81,17 @@ export function variantFor(look, kind) {
 export async function loadHumanLibrary(ctx, opts = {}) {
   const loader = new GLTFLoader();
   const lib = new HumanLibrary(ctx);
+  if (lookOn('people')) {
+    // textured people: replaces the flat-coloured files (nothing of the old set is downloaded unless this fails)
+    try {
+      const small = ctx.engine && ctx.engine.qualityName === 'low';
+      const gl = await Promise.all(['m', 'f'].map(g => loader.loadAsync(BASE + `people/people_${g}.glb`)));
+      const names = []; for (const x of gl) x.scene.traverse(o => { const a = o.userData && o.userData.atlas; if (a && !names.includes(a)) names.push(a); });
+      const tex = Object.fromEntries(await Promise.all(names.map(async n => [n, await loadAtlas(ctx, n, small)])));
+      ['m', 'f'].forEach((g, i) => lib.addRig(g, gl[i], tex));
+      return lib;
+    } catch (e) { console.warn('[crowd] textured people unavailable, using the plain ones:', e && e.message || e); lib.rigs = {}; }
+  }
   const res = await Promise.allSettled(['m', 'f'].map(g => loader.loadAsync(BASE + `humans_${g}.glb`).then(gl => lib.addRig(g, gl))));
   for (const r of res) if (r.status === 'rejected') console.warn('[crowd] human model failed to load:', r.reason && r.reason.message || r.reason);
   if (!lib.rigs.m && !lib.rigs.f) return null;
@@ -85,17 +101,38 @@ export async function loadHumanLibrary(ctx, opts = {}) {
   return lib;
 }
 
+// THE one place that loads an atlas. One colour atlas per person, power of two, sRGB colour, first row on top (flipY off). Alpha is
+// linear data (tint mask, hair cut-out), so it must never be premultiplied. GPU blocks when the GPU reads them, else the picture
+async function loadAtlas(ctx, name, small) {
+  const e = ctx.engine, kind = e && gpuKind(e.renderer, e.mobile || small), aniso = small ? 2 : 4; let t;
+  if (kind) try { t = await loadGpuTexture(`${BASE}people/${name}`, kind, { anisotropy: aniso }); } catch (er) { console.warn('[crowd]', er.message); }
+  if (!t) {
+    const url = `${BASE}people/${name}_${small ? 512 : 1024}.webp`, r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    t = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = aniso; t.needsUpdate = true;
+  }
+  t.name = 'crowd_atlas_' + name; return t;
+}
+
 export class HumanLibrary {
   constructor(ctx) { this.ctx = ctx; this.rigs = {}; }
 
-  addRig(g, gltf) {
+  addRig(g, gltf, atlases = null) {
     const t0 = performance.now();
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
     const meshes = {}; let skel = null;
     scene.traverse(o => { if (o.isSkinnedMesh) { meshes[o.name] = o; skel = skel || o.skeleton; } });
     if (!skel) throw new Error('no skin in humans_' + g);
+    // textured files store positions as int16 around (0, mid, 0)
+    if (atlases) for (const m of Object.values(meshes)) {
+      const P = m.geometry.attributes.position, a = new Float32Array(P.count * 3), mid = m.userData.mid;
+      for (let i = 0; i < P.count; i++) { a[i * 3] = P.getX(i); a[i * 3 + 1] = P.getY(i) + mid; a[i * 3 + 2] = P.getZ(i); }
+      m.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    }
+    const names = atlases ? Object.keys(meshes).filter(n => !/_lod2?$/.test(n)) : VARIANTS[g];
     const rig = {
+      names, textured: !!atlases, extra: scene.userData,
       g, bones: skel.bones, boneInverses: skel.boneInverses, nb: skel.bones.length,
       boneIdx: Object.fromEntries(skel.bones.map((b, i) => [b.name, i])),
       rootBone: skel.bones[0], clips: {}, info: {}, variants: {}, height: 1.8,
@@ -110,10 +147,10 @@ export class HumanLibrary {
     // accessory parts (need the idle pose)
     const acc = this._accessories(rig, meshes);
     // outfits
-    for (const name of VARIANTS[g]) {
+    for (const name of names) {
       const m0 = meshes[name]; if (!m0) continue;
       const mats = (m0.userData && m0.userData.mats) || [];
-      const table = mats.map(m => ({ color: new THREE.Color(m.color), tint: m.tint | 0, name: m.name }));
+      const table = mats.map(m => ({ color: m.gain ? new THREE.Color().setRGB(...m.gain) : new THREE.Color(m.color), tint: m.tint | 0, name: m.name }));
       const accBase = table.length;
       for (const e of ACC_MATS) table.push({ color: new THREE.Color(e.color), tint: e.tint, name: 'acc:' + e.name });
       const hasPack = name.endsWith('Backpacker');
@@ -127,10 +164,10 @@ export class HumanLibrary {
       const matU = Array.from({ length: MAX_MATS }, (_, i) => new THREE.Vector4(mat[i * 4], mat[i * 4 + 1], mat[i * 4 + 2], mat[i * 4 + 3]));
       // parts this outfit never shows (the backpacker already wears a pack)
       let mask = 0xffffff; if (hasPack) mask &= ~(1 << BIT.BACKPACK);
-      rig.variants[name] = { name, rig, geos, matU, mask, tris: geos.map(q => q.index.count / 3) };
+      rig.variants[name] = { name, rig, geos, matU, mask, atlas: atlases && atlases[m0.userData.atlas], tris: geos.map(q => q.index.count / 3) };
     }
     // standing height (top of the head in the idle pose)
-    rig.height = this._height(rig);
+    rig.height = rig.extra.height || this._height(rig);
     // natural speeds of the locomotion clips (feet planted => no sliding)
     for (const id of CLIP_IDS) { const c = rig.clips[id]; if (c) rig.info[id] = { dur: c.duration, speed: LOCO[id] ? this._clipSpeed(rig, c) : 0 }; }
     this._bakeBones(rig);
@@ -266,7 +303,8 @@ export class HumanLibrary {
         va.setFromMatrixPosition(kn.matrixWorld).addScaledVector(sd, shinLen[s]);
         ft.parent.worldToLocal(va); ft.position.copy(va); ft.updateMatrixWorld(true);
         aim('UpperArm' + s, 'LowerArm' + s, V(0.18 * sx, -0.9, 0.45));
-        aim('LowerArm' + s, 'Wrist' + s, V(-0.25 * sx, -0.38, 1));
+        aim('LowerArm' + s, 'Wrist' + s, rig.textured ? V(-0.12 * sx, -0.72, 1) : V(-0.25 * sx, -0.38, 1));
+        if (rig.textured) palmTo(s, 0.5, V(0, -1, 0));   // real hands: palms resting towards the thighs
       }
       bend('Abdomen', X, 0.05);
     };
@@ -535,7 +573,7 @@ export class HumanLibrary {
     // polish: shoulder bag = a soft bevelled satchel with a flap and a clasp on the left hip, and a cross-body strap that follows
     // the measured body surface: up across the chest to the right shoulder, over it, and down the back to the bag (~250 tris)
     {
-      const bx = hips.x + 0.2, by = hips.y + 0.03, bz = hips.z + 0.03, top = by + 0.1;
+      const bx = hips.x + 0.2, by = hips.y + 0.03, bz = hips.z + (rig.textured ? -0.06 : 0.03), top = by + 0.1;
       rbox(BIT.SHOULDERBAG, 'Hips', A.acc, bx, by, bz, 0.075, 0.2, 0.26, 0.022);
       rbox(BIT.SHOULDERBAG, 'Hips', A.acc, bx + 0.038, by + 0.035, bz, 0.012, 0.135, 0.268, 0.005);   // flap
       box(BIT.SHOULDERBAG, 'Hips', A.dark, bx + 0.046, by - 0.03, bz, 0.006, 0.026, 0.034);             // clasp
@@ -549,7 +587,7 @@ export class HumanLibrary {
     }
     // polish: tote = a soft, thin, wide bevelled bag at the left hip with two flat handles up over the left shoulder (~150 tris)
     {
-      const tx = hips.x + 0.25, ty = hips.y + 0.11, tz = hips.z - 0.02, top = ty + 0.165;
+      const tx = hips.x + 0.25, ty = hips.y + 0.11, tz = hips.z - (rig.textured ? 0.13 : 0.02), top = ty + 0.165;
       const tg = new RoundedBoxGeometry(0.06, 0.33, 0.32, 1, 0.016), tp = tg.attributes.position;   // tapered: wider at the mouth
       for (let i = 0; i < tp.count; i++) tp.setZ(i, tp.getZ(i) * (1 + 0.28 * tp.getY(i) / 0.33));
       parts.push({ bit: BIT.TOTE, bone: 'ShoulderL', mat: A.acc, g: tg, c: [tx, ty, tz], r: [0, 0, 0] });
@@ -623,8 +661,9 @@ export class HumanLibrary {
         parts.push({ bit: BIT.APRON, bone, mat: A.acc2, g, c: [0, 0, 0], r: [0, 0, 0] });
         return zs;
       };
-      const zb = panel('Chest', yTop, yW + 0.03, 0.105, 0.155, 0.016, 0.02, chest.z + chestZ, 4, 3);        // bib
-      const zk = panel('Hips', yW + 0.005, yHem, 0.168, 0.205, 0.022, 0.03, hips.z + hipZ, 8, 6);            // skirt (flared)
+      const ex = rig.textured ? 0.014 : 0;   // loose shirt hems
+      const zb = panel('Chest', yTop, yW + 0.03 - ex, 0.105, 0.155, 0.016, 0.02 + ex, chest.z + chestZ, 4, 3);        // bib
+      const zk = panel('Hips', yW + 0.005, yHem, 0.168, 0.205, 0.022 + ex, 0.03 + ex, hips.z + hipZ, 8, 6);            // skirt (flared)
       // waist tie: a band across the skirt top, side ties round the flanks to a back bow
       const bw = (x, y, o) => v3(x, y, fz(x, y, hips.z + hipZ) + o);
       const wb = yW - 0.012;
@@ -650,17 +689,17 @@ export class HumanLibrary {
       seg(BIT.APRON, 'Chest', A.acc2, pts[0], pts[1], 0.024, 0.008, v3(0, 0, -1));
     }
     // head (bind pose == idle pose for the head shape; author around the idle head)
-    const hz = this._frontZ(rig, headB.y + 0.08, true);
+    const hz = this._frontZ(rig, headB.y + 0.08, true), fit = rig.textured && rig.extra.cap;   // [base above the head joint, height, rx, rz, z offset]
     // polish: a baseball cap = a soft dome crown (hemisphere) + a curved-down front brim + a top button (~110 tris), not a slab
     {
-      const cy = headB.y + 0.205, cz = headB.z - 0.006;
-      const crown = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2); crown.scale(0.12, 0.1, 0.132);
+      const cy = headB.y + (fit ? fit[0] : 0.205), cz = headB.z + (fit ? fit[4] : -0.006), top = fit ? fit[1] + 0.012 : 0.1;
+      const crown = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2); if (fit) crown.scale(fit[2] + 0.012, top, fit[3] + 0.012); else crown.scale(0.12, 0.1, 0.132);
       parts.push({ bit: BIT.CAP, bone: 'Head', mat: A.cap, g: crown, c: [headB.x, cy, cz], r: [0, 0, 0] });
-      const brim = new THREE.CylinderGeometry(1, 1, 0.01, 10, 1, false, -Math.PI / 2, Math.PI); brim.scale(0.108, 1, hz * 0.5 + 0.16);
-      parts.push({ bit: BIT.CAP, bone: 'Head', mat: A.cap, g: brim, c: [headB.x, cy + 0.006, cz + 0.01], r: [0.2, 0, 0] });
-      cyl(BIT.CAP, 'Head', A.cap, headB.x, cy + 0.102, cz, 0.012, 0.012);
+      const brim = new THREE.CylinderGeometry(1, 1, 0.01, 10, 1, false, -Math.PI / 2, Math.PI); if (fit) brim.scale(fit[2] + 0.004, 1, fit[3] + 0.075); else brim.scale(0.108, 1, hz * 0.5 + 0.16);
+      parts.push({ bit: BIT.CAP, bone: 'Head', mat: A.cap, g: brim, c: [headB.x, cy + (fit ? 0.03 : 0.006), cz + 0.01], r: [0.2, 0, 0] });
+      cyl(BIT.CAP, 'Head', A.cap, headB.x, cy + top + 0.002, cz, 0.012, 0.012);
     }
-    box(BIT.MASK, 'Head', A.white, headB.x, headB.y + 0.055, headB.z + hz + 0.012, 0.12, 0.075, 0.03);
+    if (!rig.textured) box(BIT.MASK, 'Head', A.white, headB.x, headB.y + 0.055, headB.z + hz + 0.012, 0.12, 0.075, 0.03);
     // to bind space
     const out = [];
     const mInv = new THREE.Matrix4(), mOne = new THREE.Matrix4(), e = new THREE.Euler();
@@ -685,10 +724,12 @@ export class HumanLibrary {
     const mats = S.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, rig.boneInverses[i]));
     const skipB = new Set(['Head', 'Neck'].map(n => rig.boneIdx[n]).filter(i => i !== undefined));
     const v = new THREE.Vector3();
-    for (const name of VARIANTS[rig.g] || []) {
+    for (const name of rig.names) {
       const m = meshes[name]; if (!m || name.endsWith('Backpacker')) continue;
       const P = m.geometry.attributes.position, I = m.geometry.attributes.skinIndex, W = m.geometry.attributes.skinWeight;
+      const M = rig.textured ? m.geometry.attributes._mat : null;   // long hair is not a place for straps
       for (let i = 0; i < P.count; i++) {
+        if (M && M.getX(i) === TINT.HAIR) continue;
         let bi = I.getX(i), bw = W.getX(i);
         for (const k of [1, 2, 3]) { const w = W.getComponent(i, k); if (w > bw) { bw = w; bi = I.getComponent(i, k); } }
         if (skipB.has(bi)) continue;
@@ -723,7 +764,8 @@ export class HumanLibrary {
     if (plain(I) && I.itemSize === 4 && (I.array instanceof Uint8Array)) si.set(I.array.subarray(0, n0 * 4)); else for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) si[i * 4 + k] = I.getComponent(i, k);
     if (plain(Wt) && Wt.itemSize === 4 && Wt.array instanceof Uint8Array && Wt.normalized) { const a = Wt.array; for (let i = 0; i < n0 * 4; i++) sw[i] = a[i] / 255; }
     else for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) sw[i * 4 + k] = Wt.getComponent(i, k);
-    if (M) { const a = M.array; if (plain(M) && M.itemSize === 1) for (let i = 0; i < n0; i++) mat[i] = a[i]; else for (let i = 0; i < n0; i++) mat[i] = M.getX(i); }
+    if (M && src.attributes.uv) for (let i = 0; i < n0; i++) { part[i] = M.getY(i); mat[i] = part[i] ? base + ACC_IDX.white : M.getX(i); }   // textured: (tint class, part)
+    else if (M) { const a = M.array; if (plain(M) && M.itemSize === 1) for (let i = 0; i < n0; i++) mat[i] = a[i]; else for (let i = 0; i < n0; i++) mat[i] = M.getX(i); }
     const idx = [];
     const src0 = src.index.array; for (let i = 0; i < src0.length; i++) idx.push(src0[i]);
     let o = n0;
@@ -740,6 +782,20 @@ export class HumanLibrary {
       o += c;
     }
     const g = new THREE.BufferGeometry();
+    if (src.attributes.uv) {   // textured: compact vertex (32 bytes instead of 52)
+      const uv = new Uint16Array(n * 2), U = src.attributes.uv;
+      for (let i = 0; i < n0; i++) { uv[i * 2] = Math.round(U.getX(i) * 65535); uv[i * 2 + 1] = Math.round(U.getY(i) * 65535); }
+      const n8 = new Int8Array(n * 4), w8 = new Uint8Array(n * 4), m8 = new Uint8Array(n * 4);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { if (k < 3) n8[i * 4 + k] = Math.round(nor[i * 3 + k] * 127); w8[i * 4 + k] = Math.round(sw[i * 4 + k] * 255); }
+      for (let i = 0; i < n; i++) { m8[i * 4] = mat[i]; m8[i * 4 + 1] = part[i]; }
+      const mp = new THREE.InterleavedBuffer(m8, 4);
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w8, 4, true));
+      g.setAttribute('aMat', new THREE.InterleavedBufferAttribute(mp, 1, 0)); g.setAttribute('aPart', new THREE.InterleavedBufferAttribute(mp, 1, 1));
+      g.setIndex(new THREE.Uint16BufferAttribute(idx, 1));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
+      return g;
+    }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -807,6 +863,10 @@ uniform float crMask;
 varying vec3 vCrowdCol;
 varying float vCrowdFade;
 varying float vCrowdGlow;
+#ifdef CROWD_TEX
+varying vec2 vCrowdUv;
+varying float vCrowdTex;   // 1 + tint class on the body, 0 on the untextured accessories
+#endif
 float crowdGlow() { return int(crMat[int(aMat + 0.5)].w + 0.5) == 12 ? 1.0 : 0.0; }
 vec3 crowdUnpack(float v) {
   float r = floor(v / 65536.0);
@@ -846,6 +906,14 @@ vec3 crowdColour(vec4 cA, vec4 cB) {
   }
   return crowdUnpack(cB.w);
 }
+#ifdef CROWD_TEX
+// body: per-person tint x the atlas' normalisation; the fragment shader multiplies it where the atlas alpha says "tint me"
+void crowdTex() {
+  vec4 m = crMat[int(aMat + 0.5)];
+  vCrowdUv = uv; vCrowdTex = 0.0;
+  if (aPart < 0.5) { vCrowdTex = 1.0 + m.w; vCrowdCol = m.w < 0.5 ? vec3(1.0) : vCrowdCol * m.rgb; }
+}
+#endif
 // v4 hotfix ROOT CAUSE of "no phone / bag / briefcase on anybody": the old code did int(crMask + 0.5). crMask is 0xffffff
 // (16777215) for every outfit but the backpackers; 16777215.5 is not a float32, it rounds (ties-to-even) to 16777216 = 1 << 24,
 // so the mask became 0 in bits 0..23 and EVERY accessory was collapsed (near and far). Flags / masks are exact integers in
@@ -867,6 +935,9 @@ const NEAR_VERT_BEGIN = /* glsl */`
 vCrowdCol = crowdColour(crColA, crColB);
 vCrowdFade = crMisc.x;
 vCrowdGlow = crowdGlow();
+#ifdef CROWD_TEX
+crowdTex();
+#endif
 vec3 transformed = vec3(position);
 if (crowdHidden(crMisc.y)) transformed = vec3(0.0);
 `;
@@ -899,6 +970,9 @@ const FAR_VERT_BODY = /* glsl */`
   vCrowdCol = crowdColour(iColA, iColB);
   vCrowdFade = iMisc.x;
   vCrowdGlow = crowdGlow();
+  #ifdef CROWD_TEX
+  crowdTex();
+  #endif
   vec3 crP = crowdHidden(iMisc.y) ? vec3(0.0) : position;
   mat4 crM = crSkin(int(iAnim.x + 0.5));
   if (iAnim.z > 0.001) crM = crM * (1.0 - iAnim.z) + crSkin(int(iAnim.y + 0.5)) * iAnim.z;
@@ -916,6 +990,11 @@ const FRAG_HEAD = /* glsl */`
 varying vec3 vCrowdCol;
 varying float vCrowdFade;
 varying float vCrowdGlow;
+#ifdef CROWD_TEX
+varying vec2 vCrowdUv;
+varying float vCrowdTex;
+uniform sampler2D crAtlas;
+#endif
 `;
 // polish: a phone screen is a dim diffuse surface plus a low self-glow, so it reads as a lit phone against a dark suit
 const FRAG_GLOW = /* glsl */`
@@ -923,11 +1002,29 @@ const FRAG_GLOW = /* glsl */`
 totalEmissiveRadiance += vCrowdCol * (0.55 * vCrowdGlow);
 `;
 const FRAG_COLOR = /* glsl */`
+  #ifdef CROWD_TEX
+  if (vCrowdTex > 0.5) {
+    vec4 crT = texture2D(crAtlas, vCrowdUv);
+    #ifdef CROWD_CUT
+      if (crT.a < 0.4) discard;
+    #endif
+    diffuseColor.rgb *= crT.rgb * mix(vec3(1.0), vCrowdCol, abs(vCrowdTex - 3.0) < 0.5 ? 1.0 : clamp((crT.a - 0.6) * 2.5, 0.0, 1.0));   // hair (class 2) is always tinted
+  } else
+  #endif
   diffuseColor.rgb *= vCrowdCol * (1.0 - 0.7 * vCrowdGlow);
   #ifdef CROWD_BLEND
     diffuseColor.a *= clamp(vCrowdFade, 0.0, 1.0);
   #endif
 `;
+
+// ?look=people: same materials plus one atlas sample (and, near only, the cut-out of the hair's edges)
+function textured(m, variant, U, near) {
+  if (!variant.atlas) return;
+  m.defines = { ...m.defines, CROWD_TEX: 1, ...(near ? { CROWD_CUT: 1 } : {}) };
+  U.crAtlas = { value: variant.atlas };
+  if (near) m.side = THREE.DoubleSide;   // collars, hems and hair show their inside
+  const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key() + '_tex';
+}
 
 export function makeNearMaterial(variant, blend) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.0, envMapIntensity: 0.55 });
@@ -943,6 +1040,7 @@ export function makeNearMaterial(variant, blend) {
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_GLOW);
   };
   m.customProgramCacheKey = () => blend ? 'namba_people_near_blend_v1' : 'namba_people_near_v1';
+  textured(m, variant, U, true);
   m.name = blend ? 'crowd_person_fade' : 'crowd_person';
   return m;
 }
@@ -971,6 +1069,7 @@ export function makeFarMaterial(variant, blend) {
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_GLOW);
   };
   m.customProgramCacheKey = () => blend ? 'namba_people_far_blend_v1' : 'namba_people_far_v1';
+  textured(m, variant, U, false);
   m.name = blend ? 'crowd_people_far_fade' : 'crowd_people_far';
   return m;
 }

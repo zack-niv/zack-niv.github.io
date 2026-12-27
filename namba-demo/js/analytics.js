@@ -69,7 +69,7 @@ const flightProps = (r) => { const f = (r && r.fr) || {}, i = (r && r.ri) || {},
 const auProps = (a) => { const n = (x) => (x != null ? x : null); a = a || {}; return { audio_buffers: n(a.b), audio_mb: n(a.mb), audio_pending: n(a.p), audio_jobs: n(a.j), audio_last: a.last || null, audio_cur: a.cur || null, audio_state: a.st || null, audio_clips: n(a.c), audio_clip_mb: n(a.cmb) }; };
 
 // v19: the debug switches in the URL, for comparing runs in PostHog
-const flagList = (q) => { try { const f = ['noaudio', 'nomusic', 'nopa', 'noclips', 'nocrowd', 'nohaze', 'noshell'].filter(k => q.has(k)); if (q.has('fps')) f.push('fps=' + (Math.max(0, +q.get('fps') || 0))); return f.length ? f.join(',') : null; } catch (e) { return null; } };
+const flagList = (q) => { try { const f = ['noaudio', 'nomusic', 'nopa', 'noclips', 'nocrowd', 'nohaze', 'noshell'].filter(k => q.has(k)); if (q.has('look')) f.push('look=' + q.get('look').slice(0, 60)); if (q.has('fps')) f.push('fps=' + (Math.max(0, +q.get('fps') || 0))); return f.length ? f.join(',') : null; } catch (e) { return null; } };
 
 export function setupAnalytics(ctx) {
   const q = new URLSearchParams(location.search);
