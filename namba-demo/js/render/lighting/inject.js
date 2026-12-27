@@ -28,6 +28,7 @@ export const U = {
   nbOutside: { value: new THREE.Vector3(1.0, 1.0, 1.0) },    // multiplier for geometry outside every level map (exteriors)
   nbParams: { value: new THREE.Vector4(1, 1, 1, 0) },        // x: AO strength, y: bake gain, z: env strength, w: debug mode
   nbEnvRef: { value: 1.0 },                                  // luminance of the env map's diffuse irradiance
+  nbFloorEnv: { value: 1 },                                  // ?look=floor: share of the env map left on floors the SSR pass already covers
   nbEmissiveGain: { value: 3.0 },                            // HDR MeshBasic fixtures
   nbDynPos: { value: Array.from({ length: NB_DYN }, () => new THREE.Vector4(0, -1000, 0, 0)) }, // xyz, range
   nbDynCol: { value: Array.from({ length: NB_DYN }, () => new THREE.Vector4(0, 0, 0, 0.3)) },   // rgb, radius
@@ -48,6 +49,7 @@ uniform vec3 nbAmbient;
 uniform vec3 nbOutside;
 uniform vec4 nbParams;
 uniform float nbEnvRef;
+uniform float nbFloorEnv;
 uniform vec4 nbDynPos[${NB_DYN}];
 uniform vec4 nbDynCol[${NB_DYN}];
 uniform vec4 nbDynDir[${NB_DYN}];
@@ -120,7 +122,7 @@ const POST = /* glsl */`
 #if defined( RE_IndirectSpecular )
   {
     float envScale = clamp( nbLum( nbE ) / max( nbEnvRef, 1e-3 ), 0.03, 6.0 ) * nbParams.z;
-    radiance *= envScale * mix( 1.0, nbAO, 0.7 );
+    radiance *= envScale * mix( 1.0, nbAO, 0.7 ) * mix( 1.0, nbFloorEnv, smoothstep( 0.82, 0.97, nbWN.y ) );
   }
 #endif
 #ifdef STANDARD

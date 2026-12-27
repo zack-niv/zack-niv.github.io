@@ -10,6 +10,10 @@
 //   ?debug          show debug overlay (fps, position, level, zone)
 //   ?freeze         don't advance simulation (for stable screenshots)
 //   ?seed=n         random seed
+//   ?look=next      visual experiments, off by default; or pick: ?look=scan,floor,sun
+//                   scan: real stone grain in the floor / wall textures (render/textures/scan.js)
+//                   floor: polished floors reflect the room (SSR), not the generic env map on top of it (needs SSR: high, ultra)
+//                   sun: Namba Parks exposed for shade (the meter took every open-air cell to be in full sun), calmer outdoor colour
 const q = new URLSearchParams(location.search);
 export const params = {
   skip: q.has('skip') || q.has('test'),
@@ -29,3 +33,5 @@ export const params = {
   get(k) { return q.get(k); },
   has(k) { return q.has(k); },
 };
+const looks = new Set((q.get('look') || '').split(',').filter(Boolean));
+export const look = (name) => looks.has('next') || looks.has(name);

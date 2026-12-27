@@ -25,6 +25,7 @@
 //      map only updated near outdoors; sky irradiance follows ctx.exterior.sun.
 // =============================================================================
 import * as THREE from 'three';
+import { look } from '../core/params.js?v=a764b33';
 import { LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=a764b33';
 import { CELL } from '../world/world.js?v=a764b33';
 import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=a764b33';
@@ -336,7 +337,7 @@ export class Lighting {
     const sky = U.nbSky.value;
     const skyL = 0.2126 * sky.x + 0.7152 * sky.y + 0.0722 * sky.z;
     const sunL = this._sunE || 0;
-    return 0.5 * (0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b) + 0.5 * s.side + s.sky * skyL * 0.75 + s.sun * sunL * 0.6;
+    return 0.5 * (0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b) + 0.5 * s.side + s.sky * skyL * 0.75 + s.sun * sunL * (look('sun') && this.mood === 'parks' ? 0.12 : 0.6);
   }
   // Exposure metering: average log luminance of what the camera is looking at,
   // estimated from the light field along a fan of view rays.
@@ -384,6 +385,7 @@ export class Lighting {
   update(dt) {
     const { player, engine, events } = this.ctx;
     if (!player) return;
+    if (look('floor')) U.nbFloorEnv.value = engine.quality.ssr && this.ctx.post && this.ctx.post.enabled ? 0.12 : 1;
     const b = player.body;
     // ---- mood (env map, fog, grading) ----
     let loc = this.ctx.world.locate(b);

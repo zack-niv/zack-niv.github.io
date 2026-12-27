@@ -19,7 +19,7 @@
 // ?nopost or quality.post=false → renderer tone mapping only (exposure still adapts).
 // =============================================================================
 import * as THREE from 'three';
-import { params } from '../core/params.js?v=a764b33';
+import { params, look } from '../core/params.js?v=a764b33';
 import { VERT, DOWN, UP, SSAO, AOBLUR, SSR, SSRBLUR, TEMPORAL, TAA, SHARPEN, COMPOSITE, FXAA } from './shaders/post.glsl.js?v=a764b33';
 
 // subtle per-district looks: gain = white balance, lift = shadow tint
@@ -35,6 +35,12 @@ const GRADES = {
   parks:      { gain: [1.02, 1.0, 0.97], lift: [0.0, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.12, contrast: 1.09, bloom: 0.045 },
   garden:     { gain: [1.02, 1.0, 0.97], lift: [0.0, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.14, contrast: 1.09, bloom: 0.045 },
 };
+// ?look=sun: open-air moods graded closer to neutral (strong sat + vibrance pushed Parks' sandstone to neon). The canyon is a slot
+// that mostly lies in shade, so it is also exposed for shade; the roof garden sits in open sun and only gets a small lift.
+if (look('sun')) {
+  Object.assign(GRADES.parks, { sat: 0.86, contrast: 1.02, vib: 0.08, ev: 0.55 });
+  Object.assign(GRADES.garden, { sat: 1.02, contrast: 1.06, vib: 0.2, ev: 0.3 });
+}
 const TONEMAP = { agx: 0, neutral: 1, aces: 2 };
 
 export class Post {
@@ -182,7 +188,7 @@ export class Post {
       const L = Math.max(1e-3, lum);
       // brighter places stay a little brighter after adaptation (key compensation)
       const comp = Math.max(-0.6, Math.min(1.1, 0.42 * Math.log2(L / 0.5)));
-      this.evTarget = Math.log2(0.16 / L) + comp - 0.15 + (engine.quality.evBias || 0);
+      this.evTarget = Math.log2(0.16 / L) + comp - 0.15 + (engine.quality.evBias || 0) + ((GRADES[lighting.mood] || {}).ev || 0);
       this.evTarget = Math.max(-6, Math.min(4, this.evTarget));
       if (!this._evInit) { this.ev = this.evTarget; this._evInit = true; }
       const brighter = this.evTarget < this.ev; // scene got brighter → exposure goes down
@@ -197,6 +203,7 @@ export class Post {
     const g = this.grade;
     for (const key of ['gain', 'lift', 'gamma']) for (let i = 0; i < 3; i++) g[key][i] += (G[key][i] - g[key][i]) * k;
     for (const key of ['sat', 'contrast', 'bloom']) g[key] += (G[key] - g[key]) * k;
+    this.vib = (this.vib == null ? 0.35 : this.vib) + ((G.vib != null ? G.vib : 0.35) - (this.vib == null ? 0.35 : this.vib)) * k;
     this.flashAmt *= Math.exp(-dt * 2.5);
   }
 
@@ -278,7 +285,7 @@ export class Post {
     u.uGain.value.set(g.gain[0], g.gain[1], g.gain[2]);
     u.uLift.value.set(g.lift[0], g.lift[1], g.lift[2]);
     u.uGamma.value.set(g.gamma[0], g.gamma[1], g.gamma[2]);
-    u.uSat.value = g.sat; u.uContrast.value = g.contrast;
+    u.uSat.value = g.sat; u.uContrast.value = g.contrast; if (this.vib != null) u.uVib.value = this.vib;
     u.uTime.value = (u.uTime.value + dt) % 1000;
     u.uFlash.value = this.flashAmt * 0.6;
     if (q.taa) {

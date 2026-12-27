@@ -18,6 +18,7 @@
 // are generated once per family and shared between materials (clones share the
 // GPU texture; only repeat differs).
 import * as THREE from 'three';
+import { look } from '../core/params.js?v=a764b33';
 import { TEX, diffuserCanvas, radialCanvas, aoCanvas } from './textures/library.js?v=a764b33';
 import { kitCanvas, wearCanvas } from './textures/kitatlas.js?v=a764b33';
 // (generation runs in ./textures/worker.js; see texSet())
@@ -280,7 +281,7 @@ export class Materials {
     let best = pool[0];
     for (const p of pool) if (p.busy < best.busy) best = p;
     best.busy++;
-    best.w.postMessage({ id: key, key, N });
+    best.w.postMessage({ id: key, key, N, scan: look('scan') });
   }
   _onResult(d) {
     if (!this._pending || !this._pending.has(d.key)) return;
