@@ -7,16 +7,16 @@
 // and merchandise inside goes to a per-shop batch (S.inner) that the Shops
 // system hides beyond ~45 m.
 // =============================================================================
-import { look } from '../../core/params.js?v=32ea19c';
-import { rgb, mix, WHITE, protoUV } from './kit.js?v=32ea19c';
-import * as D from './draw.js?v=32ea19c';
-import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=32ea19c';
-import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=32ea19c';
-import { rng, hash } from '../../core/rng.js?v=32ea19c';
-import { cafeInterior } from './cafe.js?v=32ea19c';
-import { bakeryInterior, canDress } from './bakery.js?v=32ea19c';
-import { diningInterior } from './dining.js?v=32ea19c';
-import { Cells, scatter } from './seating.js?v=32ea19c';
+import { look } from '../../core/params.js?v=8ebf0f4';
+import { rgb, mix, WHITE, protoUV } from './kit.js?v=8ebf0f4';
+import * as D from './draw.js?v=8ebf0f4';
+import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=8ebf0f4';
+import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=8ebf0f4';
+import { rng, hash } from '../../core/rng.js?v=8ebf0f4';
+import { cafeInterior } from './cafe.js?v=8ebf0f4';
+import { bakeryInterior, canDress } from './bakery.js?v=8ebf0f4';
+import { diningInterior } from './dining.js?v=8ebf0f4';
+import { Cells, scatter } from './seating.js?v=8ebf0f4';
 
 const K = (hex, k = 1) => rgb(hex, k);
 const GLOW = 2.0;   // lit atlas multiplier (keep band colours in step)

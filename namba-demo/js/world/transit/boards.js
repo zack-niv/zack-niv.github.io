@@ -9,9 +9,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvas, canvasTex, JP, EN, fitText } from './textures.js?v=32ea19c';
-import { LINES, TYPES, DESTS, hhmm } from './timetable.js?v=32ea19c';
-import { LEVELS } from '../layout.js?v=32ea19c';
+import { canvas, canvasTex, JP, EN, fitText } from './textures.js?v=8ebf0f4';
+import { LINES, TYPES, DESTS, hhmm } from './timetable.js?v=8ebf0f4';
+import { LEVELS } from '../layout.js?v=8ebf0f4';
 
 const LCD_NAVY = '#0b1830';
 

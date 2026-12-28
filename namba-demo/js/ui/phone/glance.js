@@ -14,8 +14,8 @@
 // Data comes from LodestoneApp.glanceInfo() / MapApp.glanceInfo(); this file
 // only renders (DOM rewrites only when the text changes; the arrow rotates).
 // =============================================================================
-import { icon, logo } from './lodestone.js?v=32ea19c';
-import { levelLabel, zoneShort } from './destinations.js?v=32ea19c';
+import { icon, logo } from './lodestone.js?v=8ebf0f4';
+import { levelLabel, zoneShort } from './destinations.js?v=8ebf0f4';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // v23: a text shows as the big card for about 6 s, then shrinks to the small badge on the peeking phone (still tappable)

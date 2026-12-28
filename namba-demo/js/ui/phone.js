@@ -48,15 +48,15 @@
 //   the player picks from the "Where to?" list (both apps; 1–9 / ↑↓ Enter / click; / focuses the search box).
 //   listens 'phone:message' {id?,from,text,time,link?,replies?}, 'phone:typing' {from,on}, 'quest:update', 'demo:arrive'
 // =============================================================================
-import { Positioning } from './phone/positioning.js?v=32ea19c';
-import { MapApp } from './phone/mapapp.js?v=32ea19c';
-import { HomeApp, NotesApp, MessagesApp, TransitApp } from './phone/apps.js?v=32ea19c';
-import { LodestoneApp } from './phone/lodestone.js?v=32ea19c';
-import { PhoneStats } from './phone/stats.js?v=32ea19c';
-import { Glance } from './phone/glance.js?v=32ea19c';
-import { buzzSound } from './phone/track.js?v=32ea19c';
-import { Destinations, DEST_KEYS } from './phone/destinations.js?v=32ea19c';
-import { CameraMode } from './phone/camera.js?v=32ea19c';
+import { Positioning } from './phone/positioning.js?v=8ebf0f4';
+import { MapApp } from './phone/mapapp.js?v=8ebf0f4';
+import { HomeApp, NotesApp, MessagesApp, TransitApp } from './phone/apps.js?v=8ebf0f4';
+import { LodestoneApp } from './phone/lodestone.js?v=8ebf0f4';
+import { PhoneStats } from './phone/stats.js?v=8ebf0f4';
+import { Glance } from './phone/glance.js?v=8ebf0f4';
+import { buzzSound } from './phone/track.js?v=8ebf0f4';
+import { Destinations, DEST_KEYS } from './phone/destinations.js?v=8ebf0f4';
+import { CameraMode } from './phone/camera.js?v=8ebf0f4';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -222,7 +222,7 @@ export class Phone {
     const { ctx } = this;
     // stylesheet
     if (!document.querySelector('link[data-namba="phone-css"]')) {
-      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/phone.css?v=32ea19c'; l.dataset.namba = 'phone-css';
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/phone.css?v=8ebf0f4'; l.dataset.namba = 'phone-css';
       document.head.appendChild(l);
     }
     this.lowQ = ctx.engine && ctx.engine.qualityName === 'low';
