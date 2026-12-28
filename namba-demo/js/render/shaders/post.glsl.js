@@ -431,6 +431,20 @@ uniform sampler2D tSrc;
 uniform vec2 uTexel;
 varying vec2 vUv;
 float L( vec2 uv ) { return texture2D( tSrc, uv ).a; }
+#ifdef NB_SHARP
+uniform float uSharp;
+// contrast-adaptive sharpen, as a colour difference to add to the anti-aliased result
+vec3 nbCas( vec3 c ) {
+  vec3 n = texture2D( tSrc, vUv + vec2( 0, uTexel.y ) ).rgb, s = texture2D( tSrc, vUv - vec2( 0, uTexel.y ) ).rgb;
+  vec3 e = texture2D( tSrc, vUv + vec2( uTexel.x, 0 ) ).rgb, w = texture2D( tSrc, vUv - vec2( uTexel.x, 0 ) ).rgb;
+  vec3 mn = min( c, min( min( n, s ), min( e, w ) ) ), mx = max( c, max( max( n, s ), max( e, w ) ) );
+  vec3 wgt = -sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, vec3( 1e-3 ) ), 0.0, 1.0 ) ) * mix( 0.125, 0.2, uSharp );
+  return ( c + ( n + s + e + w ) * wgt ) / ( 1.0 + 4.0 * wgt ) - c;
+}
+#define NB_OUT( col ) vec4( clamp( ( col ) + nbCas( c.rgb ), 0.0, 1.0 ), 1.0 )
+#else
+#define NB_OUT( col ) vec4( col, 1.0 )
+#endif
 void main() {
   vec4 c = texture2D( tSrc, vUv );
   float lM = c.a;
@@ -438,7 +452,7 @@ void main() {
   float lE = L( vUv + vec2( uTexel.x, 0 ) ), lW = L( vUv - vec2( uTexel.x, 0 ) );
   float mx = max( max( lN, lS ), max( max( lE, lW ), lM ) ), mn = min( min( lN, lS ), min( min( lE, lW ), lM ) );
   float range = mx - mn;
-  if ( range < max( 0.0312, mx * 0.125 ) ) { gl_FragColor = vec4( c.rgb, 1.0 ); return; }
+  if ( range < max( 0.0312, mx * 0.125 ) ) { gl_FragColor = NB_OUT( c.rgb ); return; }
   float lNE = L( vUv + uTexel ), lNW = L( vUv + vec2( -uTexel.x, uTexel.y ) ), lSE = L( vUv + vec2( uTexel.x, -uTexel.y ) ), lSW = L( vUv - uTexel );
   float filt = 2.0 * ( lN + lS + lE + lW ) + lNE + lNW + lSE + lSW;
   filt = abs( filt / 12.0 - lM );
@@ -469,6 +483,6 @@ void main() {
   float eb = ( ( lM - edgeL >= 0.0 ) == dsgn ) ? 0.0 : 0.5 - sd / ( pDist + nDist );
   float fb = max( eb, blend );
   vec2 fuv = vUv; if ( horz ) fuv.y += stepL * fb; else fuv.x += stepL * fb;
-  gl_FragColor = vec4( texture2D( tSrc, fuv ).rgb, 1.0 );
+  gl_FragColor = NB_OUT( texture2D( tSrc, fuv ).rgb );
 }
 `;

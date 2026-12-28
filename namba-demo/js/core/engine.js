@@ -61,7 +61,10 @@ export class Engine {
     this.quality = { ...QUALITY[this.qualityName] };
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: params.test });
     const r = this.renderer;
-    this.basePR = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
+    // ?px=<megapixels>: a ceiling on the canvas (0 = none, the default). The pixel ratio alone lets a big window grow without limit
+    // (2805x1382 at 1.5 = 8.7 MP), and dynamic resolution only shrinks the scene pass, not the finishing passes on the canvas.
+    this.pxBudget = params.has('px') ? Math.max(0, +params.get('px') || 0) * 1e6 : 0;
+    this.basePR = this._fitPR();
     this.drs = 1; // dynamic resolution scale (post pipeline internal size, or pixel ratio without post)
     r.setPixelRatio(this.basePR);
     r.setSize(innerWidth, innerHeight, false);
@@ -93,8 +96,17 @@ export class Engine {
     this._sceneInfo = null;
   }
   levelRoot(level) { return this.levels[level]; }
+  _fitPR() {
+    const pr = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
+    return this.pxBudget ? Math.min(pr, Math.sqrt(this.pxBudget / Math.max(1, innerWidth * innerHeight))) : pr;
+  }
   resize() {
     const w = innerWidth, h = innerHeight;
+    if (this.pxBudget) {   // the ceiling depends on the window size: refit whenever it changes
+      this.basePR = this._fitPR();
+      const post = this.ctx && this.ctx.post;
+      this.renderer.setPixelRatio(this.basePR * (post && post.enabled ? 1 : this.drs));
+    }
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     for (const f of this.onResize) f(w, h);
@@ -115,7 +127,7 @@ export class Engine {
     if (!QUALITY[name] || name === this.qualityName) return;
     this.qualityName = name;
     Object.assign(this.quality, QUALITY[name]);
-    this.basePR = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
+    this.basePR = this._fitPR();
     this.drs = 1;
     this.renderer.setPixelRatio(this.basePR);
     this.resize();
