@@ -74,6 +74,9 @@ vec3 nbWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
 vec3 nbE = vec3( 0.0 );
 float nbSunVis = 1.0;
 float nbAO = 1.0;
+${ BAKE ? `// inside a baked stretch its light replaces all of this: look it up first and skip the light field (and the sun: no sky there)
+vec4 nbS = nbSlice( nbWP, nbWN );
+if ( nbS.a >= 0.999 ) nbSunVis = 0.0; else` : '' }
 {
   float ys = nbWP.y + ( nbWN.y < -0.5 ? -0.3 : 0.3 );
   int lv = 0;
@@ -130,6 +133,7 @@ const POST = /* glsl */`
   }
 #endif
 #ifdef STANDARD
+  ${ BAKE && REFL ? 'if ( nbS.a < 0.999 || nbPrPos.w < 0.999 )' : '' }
   for ( int i = 0; i < ${NB_DYN}; i ++ ) {
     vec4 lp = nbDynPos[ i ];
     if ( lp.w <= 0.0 ) continue;
@@ -161,7 +165,9 @@ const POST = /* glsl */`
 
 // Sun (directional lights) masked to open-sky cells
 const SUNMASK_FIND = 'getDirectionalLightInfo( directionalLight, directLight );';
-const SUNMASK_REPL = 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= nbSunVis;';
+const SUNMASK_REPL = 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= nbSunVis;' + (BAKE ? '\n\t\tdirectLight.visible = nbSunVis > 0.0;' : '');
+// no sky above: no shadow lookup and no sunlight maths either (three asks for the shadow only when `visible`)
+const sunOnly = (chunk) => { if (!BAKE) return chunk; const i = chunk.indexOf(SUNMASK_FIND), j = chunk.indexOf('RE_Direct( directLight', i); return i < 0 || j < 0 ? chunk : chunk.slice(0, j) + 'if ( directLight.visible ) ' + chunk.slice(j); };
 
 // opaque output alpha = 1 - floor reflectivity (read by the SSR pass)
 const ALPHA = /* glsl */`
@@ -226,7 +232,7 @@ function patch(material, shader) {
     fs = fs.replace('#include <common>', '#include <common>\nuniform sampler2D nbWear;\nfloat nbWearR = 0.0;\n#define NB_WORN 1').replace('#include <roughnessmap_fragment>', WEAR_CODE);
   }
   // expand lights_fragment_begin so the directional loop can be masked
-  const begin = THREE.ShaderChunk.lights_fragment_begin.replace(SUNMASK_FIND, SUNMASK_REPL);
+  const begin = sunOnly(THREE.ShaderChunk.lights_fragment_begin).replace(SUNMASK_FIND, SUNMASK_REPL);
   fs = fs.replace('#include <lights_fragment_begin>', PRE + begin);
   fs = fs.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + POST);
   fs = fs.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + ALPHA);

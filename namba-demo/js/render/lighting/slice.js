@@ -72,7 +72,7 @@ vec3 nbParallax( vec3 r ) {
 
 export const SLICE_PRE = (BAKE ? /* glsl */`
 {
-  vec4 S = nbSlice( nbWP, nbWN );
+  vec4 S = nbS;
   S.rgb *= vec3( 1.10, 1.16, 1.26 );   // the camera: a little lift, and white balance for the warm bounce that the old light never had
   if ( S.a > 0.0 ) { nbE = mix( nbE, S.rgb + nbAmbient * 0.25, S.a ); nbAO = mix( nbAO, 1.0, S.a ); }
 }
