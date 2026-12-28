@@ -4,9 +4,9 @@
 // platforms with door markings, gates, ramps (escalator lanes + admission),
 // businesses (door points, queue slots, seats), gardens, landmarks, staff posts.
 // =============================================================================
-import { LEVELS, rampEnds, rampLength } from '../world/layout.js?v=e6aabc7';
-import { BUSINESSES, isOpen } from '../world/directory.js?v=e6aabc7';
-import { rng, hash } from '../core/rng.js?v=e6aabc7';
+import { LEVELS, rampEnds, rampLength } from '../world/layout.js?v=32ea19c';
+import { BUSINESSES, isOpen } from '../world/directory.js?v=32ea19c';
+import { rng, hash } from '../core/rng.js?v=32ea19c';
 
 // Extra portals at the edges of the modelled world ("the city continues").
 // Validated at runtime; missing ones are skipped.

@@ -18,13 +18,13 @@
 // (measured from the planted foot), so feet do not slide.
 // =============================================================================
 import * as THREE from 'three';
-import { buildBlob } from './humanGeo.js?v=e6aabc7';
-import { look } from '../core/params.js?v=e6aabc7';
-import { makeBlobMaterial } from './humanMat.js?v=e6aabc7';
-import { POSE } from './sim.js?v=e6aabc7';
-import { BIT } from './looks.js?v=e6aabc7';
-import { setFade, FADE_ON, markFade } from '../render/fade.js?v=e6aabc7';
-import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=e6aabc7';
+import { buildBlob } from './humanGeo.js?v=32ea19c';
+import { look } from '../core/params.js?v=32ea19c';
+import { makeBlobMaterial } from './humanMat.js?v=32ea19c';
+import { POSE } from './sim.js?v=32ea19c';
+import { BIT } from './looks.js?v=32ea19c';
+import { setFade, FADE_ON, markFade } from '../render/fade.js?v=32ea19c';
+import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=32ea19c';
 
 const FAR_CAP = 320, FADE_CAP = 64;
 const CROWD_FADE_FROM = 0.72;   // v24: far people start to dissolve at this fraction of the crowd draw distance (70 m on a phone: 50 to 70 m)

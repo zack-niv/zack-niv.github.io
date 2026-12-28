@@ -5,9 +5,9 @@
 // and crowd nav match. Keeps >= 6 m clear walking width.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=e6aabc7';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=e6aabc7';
-import { PALETTE } from './canyon.js?v=e6aabc7';
+import { rng } from '../../core/rng.js?v=32ea19c';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=32ea19c';
+import { PALETTE } from './canyon.js?v=32ea19c';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const M4 = () => new THREE.Matrix4();

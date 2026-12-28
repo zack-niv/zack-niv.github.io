@@ -6,12 +6,12 @@
 // sake shelf; the unused depth of long slots becomes the kitchen / back wall instead of a cavern.
 // Contract: S.service('chef', order, staff) -> ctx.counters.
 // =============================================================================
-import { mix, WHITE, protoUV } from './kit.js?v=e6aabc7';
-import { MENU, SAMPLES } from './catalog.js?v=e6aabc7';
-import { foodItem } from './shopbuild.js?v=e6aabc7';
-import { backWall } from './cafe.js?v=e6aabc7';
-import { Cells, tableSet, scatter } from './seating.js?v=e6aabc7';
-import { WOOD, FABRIC, GREENS, POTS, chair, barStool, plantPot, cup, glass, globeLamp, obox, frameOf } from './furnish.js?v=e6aabc7';
+import { mix, WHITE, protoUV } from './kit.js?v=32ea19c';
+import { MENU, SAMPLES } from './catalog.js?v=32ea19c';
+import { foodItem } from './shopbuild.js?v=32ea19c';
+import { backWall } from './cafe.js?v=32ea19c';
+import { Cells, tableSet, scatter } from './seating.js?v=32ea19c';
+import { WOOD, FABRIC, GREENS, POTS, chair, barStool, plantPot, cup, glass, globeLamp, obox, frameOf } from './furnish.js?v=32ea19c';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

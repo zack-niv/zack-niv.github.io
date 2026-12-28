@@ -5,8 +5,8 @@
 // table gets a small visual offset, chairs a yaw wobble, and the generators choose shape / size / orientation at random,
 // so the result never reads as a grid. RNG rule (see furnish.js): only S.r() and S.solid() answers steer the layout.
 // =============================================================================
-import { mix } from './kit.js?v=e6aabc7';
-import { WOODS, FABRIC, chair, roundTable, squareTable, cup, glass, globeLamp } from './furnish.js?v=e6aabc7';
+import { mix } from './kit.js?v=32ea19c';
+import { WOODS, FABRIC, chair, roundTable, squareTable, cup, glass, globeLamp } from './furnish.js?v=32ea19c';
 
 export class Cells {
   constructor(W, D) { this.W = W; this.D = Math.ceil(D); this.u = new Uint8Array(this.W * this.D); this.Dm = D; }

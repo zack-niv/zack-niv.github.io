@@ -11,7 +11,7 @@
 // Scan file: grey, 512 x 1536 = three stacked 512 px panels:
 //   luminance / mean (0.5 = mean) | fine height (0.5 = flat) | roughness deviation (0.5 = none)
 // =============================================================================
-import { tileAt, hash3 } from './procedural.js?v=e6aabc7';
+import { tileAt, hash3 } from './procedural.js?v=32ea19c';
 
 const S = 512;
 // family -> scan, m: metres one scan covers, col / nrm / rgh: strength of each channel,

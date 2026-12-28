@@ -11,7 +11,7 @@
 // Loaded when the player comes near, released when far. Until then (and outside the box) the normal light field applies.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../../core/params.js?v=e6aabc7';
+import { look } from '../../core/params.js?v=32ea19c';
 
 export const BAKE = look('bake'), REFL = look('refl');
 const BASE = new URL('../../../assets/bake/', import.meta.url).href;

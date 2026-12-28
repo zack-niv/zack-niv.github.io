@@ -10,10 +10,10 @@
 //  * Nature/street events: birds, crows, crossing signals, horns, buses,
 //    distant trains under the floor, distant PA.
 // =============================================================================
-import { ZONES } from '../world/layout.js?v=e6aabc7';
-import { AREA_PA, DINING_CALLS } from './phrases.js?v=e6aabc7';
-import { platformLeak } from './zones.js?v=e6aabc7';
-import { params } from '../core/params.js?v=e6aabc7';
+import { ZONES } from '../world/layout.js?v=32ea19c';
+import { AREA_PA, DINING_CALLS } from './phrases.js?v=32ea19c';
+import { platformLeak } from './zones.js?v=32ea19c';
+import { params } from '../core/params.js?v=32ea19c';
 
 // layer name → recipe, bus, base gain
 const LAYERS = {
