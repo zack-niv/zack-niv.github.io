@@ -14,6 +14,7 @@ import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=e6aabc7';
 import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=e6aabc7';
 import { rng, hash } from '../../core/rng.js?v=e6aabc7';
 import { cafeInterior } from './cafe.js?v=e6aabc7';
+import { bakeryInterior, canDress } from './bakery.js?v=e6aabc7';
 import { diningInterior } from './dining.js?v=e6aabc7';
 import { Cells, scatter } from './seating.js?v=e6aabc7';
 
@@ -131,7 +132,7 @@ const POSTER_KINDS = {
   bakery: ['autumn'], sweets: ['autumn', 'halloween'], takoyaki: ['ramenfair'], rcounter: ['ramenfair', 'beer'], rtable: ['beer', 'ramenfair'], sushi: ['travel'],
 };
 function dressWalls(S, c) {
-  if (S.b.key === 'tempura_great' || S.b.key === 'canyon_coffee' || c.group === 'cafe') return;   // hand-dressed
+  if (S.b.key === 'tempura_great' || S.b.key === 'canyon_coffee' || c.group === 'cafe' || S.dressed) return;   // hand-dressed
   const P = S.inner, R = S.R, r = S.r;
   const kinds = POSTER_KINDS[c.group];
   if (!kinds || c.group === 'closed') return;
@@ -1471,6 +1472,7 @@ export function standingLedges(S, P, cd, wood) {
 // bakery
 INTERIOR.bakery = (S, c) => {
   const P = S.inner, W = S.W;
+  if (canDress(S)) { S.dressed = true; bakeryInterior(S, P, { queuePoints }); return; }
   const Dm = Math.min(depthLimit(S), 12);
   if (S.D > Dm + 1.5) backOfHouse(S, P, Dm);
   const wood = [0.7, 0.52, 0.34];

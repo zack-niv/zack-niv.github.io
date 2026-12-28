@@ -11,12 +11,12 @@ import { look } from '../core/params.js?v=e6aabc7';
 import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=e6aabc7';
 
 const ON = look('props');
-const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '1';
+const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '2';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
 class Props {
-  constructor() { this.ready = false; this.sets = new Map(); this.types = new Map(); this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
+  constructor() { this.ready = false; this.print = null; this.sets = new Map(); this.types = new Map(); this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
   // before the shops are built; a failure leaves the painted blocks in place
   async load(ctx) {
     if (!ON) return;
@@ -25,9 +25,11 @@ class Props {
     if (!kind) { console.warn('[props] no compressed texture support: painted goods stay'); return; }
     try {
       const small = this.low || kind === 'astc', aniso = engine.quality.anisotropy || 1;
-      const [geo, col, nrm] = await Promise.all([gunzip(`${BASE}props.bin?v=${VER}`), loadGpuTexture(BASE + 'col', kind, { anisotropy: aniso, version: VER }),
-        small ? null : loadGpuTexture(BASE + 'nrm', kind, { srgb: false, anisotropy: aniso, version: VER })]);
-      this.stats.bytes = geo.byteLength + col.userData.bytes + (nrm ? nrm.userData.bytes : 0);
+      const [geo, col, nrm, print] = await Promise.all([gunzip(`${BASE}props.bin?v=${VER}`), loadGpuTexture(BASE + 'col', kind, { anisotropy: aniso, version: VER }),
+        small ? null : loadGpuTexture(BASE + 'nrm', kind, { srgb: false, anisotropy: aniso, version: VER }),
+        loadGpuTexture(BASE + 'print', kind, { anisotropy: Math.max(4, aniso), version: VER }).catch(e => { console.warn('[props] signs:', e.message); return null; })]);
+      this.print = print;      // the dressed shops' cards, boards and posters (materials shop_print*)
+      this.stats.bytes = geo.byteLength + col.userData.bytes + (nrm ? nrm.userData.bytes : 0) + (print ? print.userData.bytes : 0);
       const n = new DataView(geo).getUint32(0, true); this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))); this.buf = geo; this.base = 4 + n;
       const mat = this.mat = new THREE.MeshStandardMaterial({ name: 'props_scan', map: col, roughness: nrm ? 1 : 0.62, normalMap: nrm, roughnessMap: nrm });
       // the second picture holds the normal's x and y, and roughness in blue

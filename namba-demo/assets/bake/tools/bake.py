@@ -59,6 +59,10 @@ log('triangles', len(V))
 
 # --- lights -------------------------------------------------------------------------------------------------
 L = [l for l in D['L'] if l['level'] == 'B1']
+# small lamps the running game does not list (it lights a shop with one panel): baked only, so they cost nothing at play time.  [shop front x at a = 0, z at d = 0, [a, y, d, da, dd, power, reach]...], see js/world/env/bakery.js
+for ox, oz, lamps in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lamps.json'))):
+    for a, y, d, da, dd, p, rg in lamps:
+        v = np.array([-da, -1., -dd]); v /= np.linalg.norm(v); L.append(dict(x=ox - a, y=Y0 + y, z=oz - d, r=p, g=p * .82, b=p * .58, dir=v.tolist(), k=2.5, range=rg, kind='lamp', size=.06, fallback=False))
 LP = np.array([[l['x'], l['y'], l['z']] for l in L], np.float32)
 LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32)
 LD = np.array([l['dir'] for l in L], np.float32); LK = np.array([l['k'] for l in L], np.float32)

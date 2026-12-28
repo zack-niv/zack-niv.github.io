@@ -99,6 +99,12 @@ export function defineMaterials(materials) {
       .then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 0.45); m.map = t; m.needsUpdate = true; }).catch(er => console.warn('[scan]', er.message));
     return m;
   });
+  // ?look=props: the shops' printed cards, boards and posters (one GPU-native sheet, fetched with the scanned props)
+  const printed = (lit) => () => {
+    const px = props.print;
+    return lit ? new THREE.MeshBasicMaterial({ name: 'shop_print_lit', map: px, color: new THREE.Color(1.7, 1.7, 1.7) }) : boosted(new THREE.MeshStandardMaterial({ name: 'shop_print', roughness: 0.6, map: px }), 0.16);
+  };
+  materials.define('shop_print', printed(false)); materials.define('shop_print_lit', printed(true));
   materials.define('env_tile', () => boosted(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, map: tileTexture() }), 0.08));
   materials.define('env_water', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.15, transparent: true, opacity: 0.88, emissive: 0x1a4a66, emissiveIntensity: 0.5 }));
   materials.define('env_glow', () => new THREE.MeshBasicMaterial({ vertexColors: true }));

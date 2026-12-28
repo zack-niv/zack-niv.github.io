@@ -10,7 +10,7 @@ from meshoptimizer import simplifier as _s
 _s.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ctypes.POINTER(ctypes.c_ubyte), _z, ctypes.c_float, ctypes.c_uint, _f]
 _s.lib.meshopt_simplifyWithAttributes.restype = _z
 SRC, OUT = sys.argv[1:3]; os.makedirs(OUT, exist_ok=True)
-AT, T = 2048, 512; COL = Image.new('RGB', (AT, AT), (128, 128, 128)); NRM = Image.new('RGB', (AT, AT), (128, 128, 180)); slot = 0; props = {}
+AT, T = 2048, 512; COL = Image.new('RGB', (AT, AT), (128, 128, 128)); NRM = Image.new('RGB', (AT, AT), (128, 128, 180)); slot = sub = 0; props = {}
 
 def gltf(path):
     b = open(path, 'rb').read()
@@ -41,10 +41,14 @@ def mats(j):
         for c in n.get('children', []): go(c, M)
     for r in j['scenes'][j.get('scene', 0)]['nodes']: go(r, np.eye(4))
     return out
-def tile(col, nrm=None, rough=None, rgh=.6):
-    """put one picture set into the atlas; returns its offset"""
-    global slot
-    x, y = slot % 4 * T, slot // 4 * T; slot += 1
+def tile(col, nrm=None, rough=None, rgh=.6, half=False):
+    """put one picture set into the atlas; returns its offset. half: four of them share one tile"""
+    global slot, sub
+    if half:
+        if sub % 4 == 0: sub = slot * 4; slot += 1
+        x, y = sub // 4 % 4 * 512 + sub % 2 * 256, sub // 16 * 512 + sub % 4 // 2 * 256; sub += 1
+    else: x, y = slot % 4 * 512, slot // 4 * 512; slot += 1
+    T = 256 if half else 512
     COL.paste(col.convert('RGB').resize((T, T), Image.LANCZOS), (x, y))
     n = np.asarray(nrm.convert('RGB').resize((T, T), Image.LANCZOS)) if nrm else np.full((T, T, 3), 128, np.uint8)
     r = np.asarray(rough.convert('RGB').resize((T, T), Image.LANCZOS))[..., 1] if rough else np.full((T, T), int(rgh * 255), np.uint8)
@@ -56,7 +60,7 @@ def lod(P, N, U, I, tris, err):
         if k > tris * 3 * 1.25: k = mo.simplify_sloppy(d, I, P, target_index_count=tris * 3, target_error=1.)
         I = d[:k]
     u, inv = np.unique(I, return_inverse=True); return P[u], N[u], U[u], inv.astype(np.uint16)
-def add(name, P, N, U, I, off, lods, pad=3):
+def add(name, P, N, U, I, off, lods, pad=3, T=T):
     lo, hi = P.min(0), P.max(0); P = P - np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])      # centred, standing on y = 0
     U = np.clip(U, 0, 1); U = np.stack([off[0] + (U[:, 0] * (T - 2 * pad) + pad) / AT, off[1] + (U[:, 1] * (T - 2 * pad) + pad) / AT], 1)
     L = [lod(P, N, U, I, t, e) for t, e in zip(lods, (.02, .08, .3))]; props[name] = L
@@ -69,13 +73,13 @@ def load(path, only=None):
             a = p['attributes']; P = acc(a['POSITION']) @ M[:3, :3].T + M[:3, 3]; N = acc(a['NORMAL']) @ np.linalg.inv(M[:3, :3]); N = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
             Ps.append(P); Ns.append(N); Us.append(acc(a['TEXCOORD_0'])); Is.append(acc(p['indices']).ravel().astype(np.uint32) + n); n += len(P); m = p['material']
     return j, img, np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Us), np.concatenate(Is), j['materials'][m]
-def scan(name, lods, sc=1, part=None):
+def scan(name, lods, sc=1, part=None, half=False):
     f = glob.glob(f'{SRC}/ph/{name}/*.gltf')[0]; j, img, P, N, U, I, m = load(f)
     if part is not None:      # several objects side by side in one file: keep one (split on connected x ranges)
         lo, hi = part(P); keep = ((P >= lo) & (P <= hi)).all(1); I = I.reshape(-1, 3); I = I[keep[I].all(1)].ravel()
         u, inv = np.unique(I, return_inverse=True); P, N, U, I = P[u], N[u], U[u], inv.astype(np.uint32)
-    g = m['pbrMetallicRoughness']; off = tile(img(g['baseColorTexture']['index']), img(m['normalTexture']['index']), img(g['metallicRoughnessTexture']['index']))
-    add(name, P * sc, N, U, I, off, lods); return off
+    g = m['pbrMetallicRoughness']; off = tile(img(g['baseColorTexture']['index']), img(m['normalTexture']['index']), img(g['metallicRoughnessTexture']['index']), half=half)
+    add(name, P * sc, N, U, I, off, lods, T=256 if half else T); return off
 
 # --- shoes: one geometry, three colourways ---
 j, img, P, N, U, I, m = load(f'{SRC}/shoe/shoe.glb'); mm = j['materials']
@@ -86,7 +90,24 @@ scan('croissant', (900, 160, 40)); scan('carrot_cake', (1400, 260, 60)); scan('s
 scan('wicker_basket_01', (1800, 400, 70)); scan('cardboard_box_01', (300, 60, 24)); scan('wooden_cutting_board', (300, 80, 24))
 scan('potted_plant_04', (2600, 700, 160))
 buns = scan('hamburger_buns', (900, 240, 60))
-scan('lemon', (300, 80, 24))
+scan('lemon', (300, 80, 24), half=True)
+def bread(n, name, lods, sc=1, yaw=0, tone=(1, 1, 1)):
+    """ambientCG photo scan (OBJ, y up)"""
+    f = glob.glob(f'{SRC}/bread/lq/3DBread{n:03d}/*.obj')[0]; V, VT, VN, F = [], [], [], []
+    for l in open(f):
+        t = l.split()
+        if not t: continue
+        if t[0] == 'v': V.append(t[1:4])
+        elif t[0] == 'vt': VT.append(t[1:3])
+        elif t[0] == 'vn': VN.append(t[1:4])
+        elif t[0] == 'f': c = [q.split('/') for q in t[1:]]; F += [q for k in range(1, len(c) - 1) for q in (c[0], c[k], c[k + 1])]
+    F = np.array(F, int) - 1; u, I = np.unique(F, axis=0, return_inverse=True); V, VT, VN = (np.array(a, float) for a in (V, VT, VN))
+    P, U, N = V[u[:, 0]] * sc, VT[u[:, 1]], VN[u[:, 2]]; c, s = np.cos(yaw), np.sin(yaw); R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    m = f[:-4]; ao = np.asarray(Image.open(m + '_AmbientOcclusion.jpg').convert('L').resize((1024, 1024)), float) / 255; col = np.clip(np.asarray(Image.open(m + '_Color.jpg').convert('RGB').resize((1024, 1024)), float) * tone, 0, 255)
+    off = tile(Image.fromarray((col * (.55 + .45 * ao)[..., None]).astype(np.uint8)), Image.open(m + '_NormalGL.jpg'), rgh=.68, half=True)
+    add(name, P @ R.T, N @ R.T, np.stack([U[:, 0], 1 - U[:, 1]], 1), I.ravel().astype(np.uint32), off, lods, 2, 256)
+BL = (560, 170, 44)
+for n, nm, *k in ((2, 'pretzelbun'), (3, 'campagne'), (5, 'bagel', 1, 0, (1.15, 1.12, 1.05)), (7, 'milkroll'), (10, 'oatroll', 1, 0, (1.15, 1.1, 1)), (11, 'baguette', 2.6, 0, (1.32, 1.16, .88)), (12, 'applepie', 1, 0, (1.28, 1.27, 1.2)), (13, 'poppyroll')): bread(n, nm, BL, *k)
 
 # --- made here: melon pan (cracked sugar crust) and kakigori (shaved ice in a glass), no scan to be had ---
 rng = np.random.default_rng(7)
@@ -105,23 +126,66 @@ def dome(prof, seg=48, wob=0.):
     P = np.array(P); n = len(prof); I = []
     for i in range(n - 1):
         for s in range(seg):
-            a, b = i * (seg + 1) + s, (i + 1) * (seg + 1) + s; I += [a, b, a + 1, b, b + 1, a + 1]
+            a, b = i * (seg + 1) + s, (i + 1) * (seg + 1) + s; I += [a, a + 1, b, b, a + 1, b + 1]      # seen from outside
     I = np.array(I, np.uint32); F = P[I].reshape(-1, 3, 3); fn = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]); N = np.zeros_like(P); [np.add.at(N, I[k::3], fn) for k in range(3)]
     for i in range(n): a, b = i * (seg + 1), i * (seg + 1) + seg; N[a] = N[b] = N[a] + N[b]
     return P, N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None], I
-q = np.linspace(0, 1, T); X, Y = np.meshgrid(q, q); n1, n2 = noise(T), noise(T, 7)
-u1, v1 = (X + Y) * 5.2 + n1 * .5, (X - Y) * 5.2 + n2 * .5; line = np.minimum(np.abs(u1 - np.round(u1)), np.abs(v1 - np.round(v1)))
-crack = np.clip(1 - line / .1, 0, 1); R = np.hypot(X - .5, Y - .5) * 2
-base = np.array([226, 178, 98.]) * (1 - .25 * n1[..., None]) + np.array([20, 18, 10.]) * n2[..., None]
-c = base * (1 - .42 * crack[..., None]) * (1 - .35 * np.clip(R - .55, 0, 1)[..., None]); sugar = rng.random((T, T)) > .985; c[sugar] = c[sugar] * .4 + 150
-P, N, I = dome([(.001, .052), (.022, .051), (.038, .046), (.05, .036), (.057, .022), (.056, .01), (.048, .001), (.001, 0)], 40, .012)
-add('melonpan', P, N, np.stack([P[:, 0] / .118 + .5, P[:, 2] / .118 + .5], 1), I, tile(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)), nmap(-crack * 5 + n2 * 4, .8), rgh=.72), (640, 180, 48))
+# polar picture: distance from the centre follows the arc of the dome, so the sides are not stretched
+def polar(P, prof):
+    r, y = np.array(prof).T; arc = np.concatenate([[0], np.cumsum(np.hypot(np.diff(r), np.diff(y)))]); arc = arc / arc[-1]; seg = len(P) // len(prof); d = np.repeat(arc, seg) * .49; a = np.arctan2(P[:, 2], P[:, 0]); return np.stack([.5 + d * np.cos(a), .5 + d * np.sin(a)], 1)
+def melon(n):
+    """height and colour of the cookie crust: puffed diamonds, scored lines that opened in the oven, sugar"""
+    q = np.linspace(-1, 1, n); X, Y = np.meshgrid(q, q); R = np.hypot(X, Y); a, b, f = noise(n, 4), noise(n, 4), noise(n, 7)
+    u, v = (X + Y) * 2.35 + (a - .5) * .5 + .5, (X - Y) * 2.35 + (b - .5) * .5 + .5; du, dv = np.abs(u - np.round(u)), np.abs(v - np.round(v)); l = np.minimum(du, dv)
+    w = .055 + .05 * noise(n, 4); groove = np.clip(1 - l / w, 0, 1) ** .7 * np.clip((.86 - R) * 6, 0, 1); puff = np.clip(l / .5, 0, 1) ** .5
+    h = puff * .55 - groove * .5 + (f - .5) * .35; tan = np.clip(puff * 1.2 - .35 + (a - .5) * 1.1, 0, 1)
+    c = np.array([240, 205, 132.]) * (1 - tan[..., None]) + np.array([214, 158, 76.]) * tan[..., None]; g = groove[..., None]; c = c * (1 - g * .75) + np.array([196, 132, 62.]) * g * .75
+    e = np.clip((R - .62) * 3.2, 0, 1)[..., None]; c = c * (1 - e) + np.array([206, 142, 70.]) * e; c = c * (.86 + .28 * f[..., None])
+    s = np.asarray(Image.fromarray(((rng.random((n, n)) > .972) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(n / 900)), float)[..., None] / 255 * np.clip((.8 - R) * 4, 0, 1)[..., None] * 1.6; c = c * (1 - np.clip(s, 0, .8)) + np.array([255, 250, 238.]) * np.clip(s, 0, .8)
+    return h, Image.fromarray(np.clip(c, 0, 255).astype(np.uint8))
+MP = [(.0001, .052), (.012, .0517), (.024, .05), (.036, .0465), (.046, .04), (.0535, .031), (.0572, .021), (.056, .01), (.049, .0015), (.0001, 0)]
+h, c = melon(1024); Image.fromarray((np.clip(h + .5, 0, 1) * 65535).astype(np.uint16)).save(f'{SRC}/melon_h.png'); c.save(f'{SRC}/melon_c.png')
+hs = np.asarray(Image.fromarray(h.astype(np.float32)).resize((T, T), Image.BOX)); q = np.linspace(-1, 1, T); X, Y = np.meshgrid(q, q); P, N, I = dome(MP, 32, .012); U = polar(P, MP)
+hv = (np.asarray(Image.fromarray((np.clip(hs + .5, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5)), float) / 255 - .5)[(U[:, 1] * (T - 1)).astype(int), (U[:, 0] * (T - 1)).astype(int)]; top = N[:, 1] > .1; P = P + N * (hv * .0045 * top)[:, None]
+# in the game a melon pan is a few dozen pixels wide: the scored lines get their shadow painted in, or they vanish
+sh = np.clip((np.asarray(Image.fromarray((np.clip(h + .5, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), float) / 255 - .36) / .34, 0, 1)[..., None]; R = np.hypot(*np.meshgrid(np.linspace(-1, 1, 1024), np.linspace(-1, 1, 1024)))[..., None]
+sh = np.where(R < .84, sh, 1); cg = np.asarray(c, float); cg = cg * sh ** .5 + np.array([168, 100, 42.]) * (1 - sh ** .5); cg = cg * (1.08 + .1 * np.clip(R - .55, 0, 1))
+add('melonpan', P, N, U, I, tile(Image.fromarray(np.clip(cg, 0, 255).astype(np.uint8)), nmap(hs * 7, 1.), rgh=.7), (620, 180, 48))
+n1, n2 = noise(T), noise(T, 7); q = np.linspace(0, 1, T); X, Y = np.meshgrid(q, q)
+# shokupan (the tall sandwich loaf, three humps) and curry pan (fried crumbs), jam jar: made here too
+def uvbox(P, N):      # left half of the picture: sides, right half: top
+    a = np.abs(N); top = a[:, 1] > np.maximum(a[:, 0], a[:, 2]); s = np.ptp(P, 0); lo = P.min(0); q = (P - lo) / s
+    return np.where(top[:, None], np.stack([.52 + .46 * q[:, 0], q[:, 2]], 1), np.stack([.02 + .46 * np.where(a[:, 0] > a[:, 2], q[:, 2], q[:, 0]), 1 - q[:, 1]], 1))
+def grid(f, nu, nv):
+    P = np.array([f(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]); I = []
+    for j in range(nv):
+        for i in range(nu): a, b = j * (nu + 1) + i, (j + 1) * (nu + 1) + i; I += [a, a + 1, b, b, a + 1, b + 1]
+    I = np.array(I, np.uint32); F = P[I].reshape(-1, 3, 3); fn = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]); N = np.zeros_like(P); [np.add.at(N, I[k::3], fn) for k in range(3)]
+    for j in range(nv + 1): a, b = j * (nu + 1), j * (nu + 1) + nu; N[a] = N[b] = N[a] + N[b]
+    return P, N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None], I
+def loaf(u, v):
+    a, z = 2 * np.pi * u, 2 * v - 1; c, s = np.cos(a), np.sin(a); k = 1 / max(abs(c) ** 5 + abs(s) ** 5, 1e-9) ** .2; e = max(1 - abs(z) ** 9, 0) ** (1 / 4.)
+    x, y = c * k * .056 * e, s * k * .056 * e + .06; hump = .62 + .38 * abs(np.cos(z * np.pi * 1.5)) ** .5
+    if y > .07: y = .07 + (y - .07) * (1 + 1.1 * hump); x *= 1 + .1 * hump
+    return x, y, z * .1
+P, N, I = grid(loaf, 36, 30); n3 = noise(256, 7); n4 = noise(256, 4); yy = np.linspace(0, 1, 256)[:, None] * np.ones((1, 256)); xx = yy.T
+side = np.array([232, 188, 118.]) * np.ones((256, 256, 1)); brown = np.array([182, 112, 54.]); t = np.where(xx < .5, np.clip(1.25 - yy * 2.6, 0, 1) + np.clip(yy * 6 - 5.4, 0, .5), 1.)
+t = np.clip(t + (n4 - .5) * .5, 0.05, 1)[..., None]; c = (side * (1 - t) + brown * t) * (.74 + .5 * n3[..., None]) * (1 - .25 * (rng.random((256, 256, 1)) > .965))
+add('shokupan', P, N, uvbox(P, N), I, tile(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)), nmap(n3 * 5, .5), rgh=.5, half=True), (900, 220, 60), 2, 256)
+CP = [(.0001, .046), (.02, .0445), (.036, .039), (.046, .029), (.049, .018), (.045, .007), (.036, 0), (.0001, 0)]; P, N, I = dome(CP, 32, .015); CU = polar(P, CP); P = P * [1.32, 1, .92]
+g = rng.random((256, 256)); g = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1)), float); g = np.clip((g - g.mean()) / g.std() * .22 + .5, 0, 1)
+c = np.array([120, 58, 18.]) * (1 - g[..., None]) + np.array([224, 142, 58.]) * g[..., None]; c = c * (.85 + .3 * n4[..., None])
+add('currypan', P, N, CU, I, tile(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)), nmap(g * 5, 1.), rgh=.6, half=True), BL, 2, 256)
+prof = [(.0001, .1), (.033, .1), (.034, .098), (.034, .084), (.031, .082), (.036, .074), (.0375, .066), (.0375, .008), (.034, .001), (.001, 0)]; P, N, I = dome(prof, 24); ang = np.arctan2(P[:, 2], P[:, 0]) / (2 * np.pi) + .5
+c = np.tile(np.array([128, 14, 22.]), (256, 256, 1)) * (.7 + .6 * n4[..., None]); yv = 1 - yy; lid = yv > .82; ck = ((xx * 24).astype(int) + (yy * 24).astype(int)) % 2; c[lid] = np.where(ck[lid][:, None] == 1, [196, 34, 40.], [244, 238, 228.])
+lab = (yv > .16) & (yv < .58) & (np.abs(xx % .5 - .25) < .17); c[lab] = [246, 238, 220]; ln = lab & ((np.abs(yv - .46) < .03) | (np.abs(yv - .34) < .012) | (np.abs(yv - .26) < .012)) & (np.abs(xx % .5 - .25) < .11); c[ln] = [120, 60, 30]
+add('jam', P, N, np.stack([ang, 1 - P[:, 1] / .1], 1), I, tile(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)), rgh=.22, half=True), (260, 90, 40), 2, 256)
 # kakigori: u = around, v = height; four syrups side by side
 im = np.zeros((T, T, 3)); syr = np.array([[222, 32, 52], [92, 150, 40], [40, 140, 214], [246, 176, 30.]])
 band = (X * 4).astype(int).clip(0, 3); top = np.clip((.62 - Y + (n1 - .5) * .5) * 3, 0, 1)[..., None]; ice = np.array([236, 243, 250.]) * (.86 + .14 * n2[..., None])
 im = ice * (1 - top * .9) + syr[band] * (.8 + .3 * n2[..., None]) * top * .9
 off = tile(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)), nmap(noise(T, 7) * 8, .7), rgh=.45)
-prof = [(.001, .118), (.014, .114), (.03, .1), (.044, .08), (.054, .058), (.057, .046), (.05, .03), (.04, .006), (.03, 0), (.001, 0)]; P, N, I = dome(prof, 40, .05)
+prof = [(.0001, .118), (.014, .114), (.03, .1), (.044, .08), (.054, .058), (.057, .046), (.05, .03), (.04, .006), (.03, 0), (.001, 0)]; P, N, I = dome(prof, 40, .05)
 ang = np.arctan2(P[:, 2], P[:, 0]) / (2 * np.pi) + .5
 for k, nm in enumerate(('ice_strawberry', 'ice_matcha', 'ice_blue', 'ice_mango')):
     add(nm, P, N, np.stack([(k + .06 + .88 * np.abs(ang * 2 - 1)) / 4, 1 - P[:, 1] / .12], 1), I, off, (700, 200, 60))
@@ -140,4 +204,4 @@ for nm, L in props.items():
 h = json.dumps(meta, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
 z = gzip.compress(struct.pack('<I', len(h)) + h + blob, 9, mtime=0); open(f'{OUT}/props.bin', 'wb').write(z); print('geometry', len(blob), 'file', len(z))
 COL.save(f'{SRC}/props_col.png'); NRM.save(f'{SRC}/props_nrm.png')
-gputex.write(f'{OUT}/col', COL, True, 'bc7'); gputex.write(f'{OUT}/nrm', NRM, False, 'bc7', 1024); gputex.write(f'{OUT}/col', COL, True, 'astc', 1024)
+if '--fast' not in sys.argv: gputex.write(f'{OUT}/col', COL, True, 'bc7'); gputex.write(f'{OUT}/nrm', NRM, False, 'bc7', 1024); gputex.write(f'{OUT}/col', COL, True, 'astc', 1024)
