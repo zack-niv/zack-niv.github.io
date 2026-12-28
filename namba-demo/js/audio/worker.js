@@ -1,6 +1,6 @@
 // Synthesis worker: renders recipes off the main thread and transfers the
 // sample data back. Module worker (imports recipes.js).
-import { synthesize } from './recipes.js?v=a764b33';
+import { synthesize } from './recipes.js?v=e6aabc7';
 
 self.onmessage = (e) => {
   const { id, name, base } = e.data;
