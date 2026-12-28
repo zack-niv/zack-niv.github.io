@@ -3,9 +3,9 @@
 // that opens panels, plays lines, passes time and updates quests.
 // The game marks itself busy (player frozen) while one runs.
 // =============================================================================
-import { isOpen } from '../world/directory.js?v=8ebf0f4';
-import { MENUS, BARISTA, AFTERTASTE, PEEK } from './script.js?v=8ebf0f4';
-import { yen, esc } from './panel.js?v=8ebf0f4';
+import { isOpen } from '../world/directory.js?v=e2277fd';
+import { MENUS, BARISTA, AFTERTASTE, PEEK } from './script.js?v=e2277fd';
+import { yen, esc } from './panel.js?v=e2277fd';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const hhmm = (m) => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };

@@ -2,7 +2,7 @@
 // DSP toolkit for offline sample synthesis (runs in the synthesis worker or on
 // the main thread). Pure functions on Float32Arrays — no Web Audio, no DOM.
 // =============================================================================
-import { rng, hash } from '../core/rng.js?v=8ebf0f4';
+import { rng, hash } from '../core/rng.js?v=e2277fd';
 export { rng, hash };
 
 export const TAU = Math.PI * 2;

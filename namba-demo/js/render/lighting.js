@@ -25,14 +25,14 @@
 //      map only updated near outdoors; sky irradiance follows ctx.exterior.sun.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=8ebf0f4';
-import { LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=8ebf0f4';
-import { CELL } from '../world/world.js?v=8ebf0f4';
-import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=8ebf0f4';
-import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=8ebf0f4';
-import { Slices, BAKE, REFL } from './lighting/slice.js?v=8ebf0f4';
-import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=8ebf0f4';
-import { EnvMaps } from './lighting/envmaps.js?v=8ebf0f4';
+import { look } from '../core/params.js?v=e2277fd';
+import { LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=e2277fd';
+import { CELL } from '../world/world.js?v=e2277fd';
+import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=e2277fd';
+import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=e2277fd';
+import { Slices, BAKE, REFL } from './lighting/slice.js?v=e2277fd';
+import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=e2277fd';
+import { EnvMaps } from './lighting/envmaps.js?v=e2277fd';
 
 // install as early as possible: before any lit material compiles
 installMaterialHook();
@@ -166,7 +166,7 @@ export class Lighting {
     }
     const out = [];
     return Promise.all(buckets.filter(b => b.jobs.length).map(b => new Promise((resolve, reject) => {
-      const w = new Worker(new URL('./lighting/bakeworker.js?v=8ebf0f4', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./lighting/bakeworker.js?v=e2277fd', import.meta.url), { type: 'module' });
       const timer = setTimeout(() => { w.terminate(); reject(new Error('bake worker timeout')); }, 60000);
       w.onmessage = (ev) => {
         const d = ev.data;

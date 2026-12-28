@@ -14,16 +14,16 @@
 //   * PERFORMANCE: one visible canvas (box size x dpr, e.g. 600 x 510 px), floor-plan caches of 1-4 floors (ppm 2 on phones,
 //     3 on desktop), redrawn only when something changed (a gesture, the floor, the dot, the heading in 2-degree steps).
 // =============================================================================
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../../world/layout.js?v=8ebf0f4';
-import { BUSINESSES, searchBusinesses, isOpen, CATEGORIES, FEATURED } from '../../world/directory.js?v=8ebf0f4';
-import { businessBySlot } from '../../world/directory.js?v=8ebf0f4';
-import { drawFloor, drawRoads, THEMES, catGroup, ROADS } from './maprender.js?v=8ebf0f4';
-import { TRANSIT_PLACES, LINES, EXIT_INFO, FACILITIES, FACILITY_INFO, FLOOR_NAMES, areaOf } from './places.js?v=8ebf0f4';
-import { routeLegs, simplify, fieldNoEntry } from './routes.js?v=8ebf0f4';
-import { buildSteps, routeFloors } from './mapsteps.js?v=8ebf0f4';
-import { hash } from '../../core/rng.js?v=8ebf0f4';
-import { placeArt, reviewsFor, popularTimes } from './art.js?v=8ebf0f4';
-import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml, levelLabel } from './destinations.js?v=8ebf0f4';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../../world/layout.js?v=e2277fd';
+import { BUSINESSES, searchBusinesses, isOpen, CATEGORIES, FEATURED } from '../../world/directory.js?v=e2277fd';
+import { businessBySlot } from '../../world/directory.js?v=e2277fd';
+import { drawFloor, drawRoads, THEMES, catGroup, ROADS } from './maprender.js?v=e2277fd';
+import { TRANSIT_PLACES, LINES, EXIT_INFO, FACILITIES, FACILITY_INFO, FLOOR_NAMES, areaOf } from './places.js?v=e2277fd';
+import { routeLegs, simplify, fieldNoEntry } from './routes.js?v=e2277fd';
+import { buildSteps, routeFloors } from './mapsteps.js?v=e2277fd';
+import { hash } from '../../core/rng.js?v=e2277fd';
+import { placeArt, reviewsFor, popularTimes } from './art.js?v=e2277fd';
+import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml, levelLabel } from './destinations.js?v=e2277fd';
 
 const ZOOM_MIN = 0.5, ZOOM_MAX = 12;
 const MAX_BASE = 4;                  // floor-plan caches kept at once
