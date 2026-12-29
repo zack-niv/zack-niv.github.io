@@ -143,10 +143,11 @@ def direct(P, Nn, rng, spp, vol=False):
             E[j] += F
             if vol: M[j] += (F @ LUM)[:, None] * d[v]
     if SUN:
-        for s in range(spp):
+        q = 1 if spp == 1 and not vol else 32; j = np.float32([.3, .2, .3]) if vol else np.float32([A.floor, 0, A.floor]) * (q > 1)      # spread over the texel: straight, clean edges and frame lines instead of ragged ones
+        for s in range(q):
             d = SUND + (rng.random((n, 3), np.float32) - .5) * .02; d /= np.linalg.norm(d, axis=1)[:, None]; f = np.ones(n, np.float32) if vol else np.maximum((d * Nn).sum(1), 0); v = np.where(f > 0)[0]
             if not len(v): continue
-            v = v[~occluded(P[v] + (0 if vol else Nn[v] * .01), d[v], np.full(len(v), 1e3))]; F = f[v, None] * SUNC / spp; E[v] += F
+            v = v[~occluded(P[v] + (0 if vol else Nn[v] * .01) + (rng.random((len(v), 3), np.float32) - .5) * j, d[v], np.full(len(v), 1e3))]; F = f[v, None] * SUNC / q; E[v] += F
             if vol: M[v] += (F @ LUM)[:, None] * d[v]
     return (E, M) if vol else E
 
