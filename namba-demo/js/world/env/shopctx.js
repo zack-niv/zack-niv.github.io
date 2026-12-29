@@ -11,11 +11,11 @@
 // centre cell and door cells are reserved: the directory's (x,z) and door
 // points are always reachable.
 // =============================================================================
-import { GeoBatch } from '../../render/geobatch.js?v=6e9dec5';
-import { Frame, Painter, NullPainter } from './kit.js?v=6e9dec5';
-import { rng, hash } from '../../core/rng.js?v=6e9dec5';
-import { CELL } from '../world.js?v=6e9dec5';
-import { LEVELS, spaceById } from '../layout.js?v=6e9dec5';
+import { GeoBatch } from '../../render/geobatch.js?v=8566995';
+import { Frame, Painter, NullPainter } from './kit.js?v=8566995';
+import { rng, hash } from '../../core/rng.js?v=8566995';
+import { CELL } from '../world.js?v=8566995';
+import { LEVELS, spaceById } from '../layout.js?v=8566995';
 
 const FREE = 0, SOLID = 1, RESERVED = 2;
 

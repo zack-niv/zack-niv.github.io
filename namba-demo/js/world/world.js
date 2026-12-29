@@ -7,7 +7,7 @@
 // the same `edges` / `cells` data, so what you see is exactly what you collide
 // with.
 // =============================================================================
-import { LAYOUT, LEVELS, LEVEL_ORDER, rampProfile, rampLocal, rampLength } from './layout.js?v=6e9dec5';
+import { LAYOUT, LEVELS, LEVEL_ORDER, rampProfile, rampLocal, rampLength } from './layout.js?v=8566995';
 
 export const CELL = { SOLID: 0, WALK: 1, VOID: 2, TRACK: 3, RAMP: 4 };
 // edge kinds

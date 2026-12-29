@@ -22,15 +22,15 @@
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
 import * as THREE from 'three';
-import { envFor } from './shops.js?v=6e9dec5';
-import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=6e9dec5';
-import * as D from './env/draw.js?v=6e9dec5';
-import { CELL } from './world.js?v=6e9dec5';
-import { LAYOUT, LEVELS } from './layout.js?v=6e9dec5';
-import { GeoBatch } from '../render/geobatch.js?v=6e9dec5';
-import { rng, hash } from '../core/rng.js?v=6e9dec5';
-import { look } from '../core/params.js?v=6e9dec5';
-import { props } from '../render/props.js?v=6e9dec5';
+import { envFor } from './shops.js?v=8566995';
+import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=8566995';
+import * as D from './env/draw.js?v=8566995';
+import { CELL } from './world.js?v=8566995';
+import { LAYOUT, LEVELS } from './layout.js?v=8566995';
+import { GeoBatch } from '../render/geobatch.js?v=8566995';
+import { rng, hash } from '../core/rng.js?v=8566995';
+import { look } from '../core/params.js?v=8566995';
+import { props } from '../render/props.js?v=8566995';
 
 const CHUNK = 32;
 const BUILD_R = 90;

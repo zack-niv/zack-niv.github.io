@@ -2,8 +2,8 @@
 // Place-card "photos": small generated canvas illustrations per category, and
 // deterministic review snippets. No external images.
 // =============================================================================
-import { rng, hash } from '../../core/rng.js?v=6e9dec5';
-import { catGroup } from './maprender.js?v=6e9dec5';
+import { rng, hash } from '../../core/rng.js?v=8566995';
+import { catGroup } from './maprender.js?v=8566995';
 
 const cache = new Map();
 

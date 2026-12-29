@@ -8,8 +8,8 @@
 // Lane: { x0,z0,x1,z1 (centre line start→end), speed, stop: { s (metres along lane), group } | null, n (cars) }
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=6e9dec5';
-import { MeshAcc, lin } from './meshacc.js?v=6e9dec5';
+import { rng } from '../../core/rng.js?v=8566995';
+import { MeshAcc, lin } from './meshacc.js?v=8566995';
 
 const M4 = () => new THREE.Matrix4();
 function box(acc, cx, cy, cz, sx, sy, sz, col) {

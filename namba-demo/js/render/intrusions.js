@@ -18,8 +18,8 @@
 // them in place this pass finds nothing to do.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=6e9dec5';
-import { CELL } from '../world/world.js?v=6e9dec5';
+import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=8566995';
+import { CELL } from '../world/world.js?v=8566995';
 
 const TRANSIT_ZONES = new Set(['nankai', 'midosuji', 'sennichimae']);
 const RULES = [

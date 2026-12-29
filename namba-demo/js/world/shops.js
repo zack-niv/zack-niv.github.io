@@ -21,19 +21,19 @@
 // Events: emits 'shop:shutter' { slot, closed } when a shutter opens/closes.
 // =============================================================================
 import * as THREE from 'three';
-import { BUSINESSES, isOpen, canyonText } from './directory.js?v=6e9dec5';
-import { LAYOUT, LEVELS } from './layout.js?v=6e9dec5';
-import { props } from '../render/props.js?v=6e9dec5';
-import { shorten } from './env/citykit.js?v=6e9dec5';
-import { GeoBatch } from '../render/geobatch.js?v=6e9dec5';
-import { interiorVariant } from '../render/lighting/inject.js?v=6e9dec5';
-import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=6e9dec5';
-import { Atlas } from './env/atlas.js?v=6e9dec5';
-import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=6e9dec5';
-import { ShopCtx } from './env/shopctx.js?v=6e9dec5';
-import { POSTER_TEXT } from './env/posters.js?v=6e9dec5';
-import { buildShop, regions } from './env/shopbuild.js?v=6e9dec5';
-import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=6e9dec5';
+import { BUSINESSES, isOpen, canyonText } from './directory.js?v=8566995';
+import { LAYOUT, LEVELS } from './layout.js?v=8566995';
+import { props } from '../render/props.js?v=8566995';
+import { shorten } from './env/citykit.js?v=8566995';
+import { GeoBatch } from '../render/geobatch.js?v=8566995';
+import { interiorVariant } from '../render/lighting/inject.js?v=8566995';
+import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=8566995';
+import { Atlas } from './env/atlas.js?v=8566995';
+import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=8566995';
+import { ShopCtx } from './env/shopctx.js?v=8566995';
+import { POSTER_TEXT } from './env/posters.js?v=8566995';
+import { buildShop, regions } from './env/shopbuild.js?v=8566995';
+import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=8566995';
 
 // v2 counters contract: business category -> counter kind / staff role
 const COUNTER_KIND = {

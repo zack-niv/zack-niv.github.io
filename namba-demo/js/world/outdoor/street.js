@@ -8,13 +8,13 @@
 // world.addBox.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=6e9dec5';
-import { EDGE } from '../world.js?v=6e9dec5';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=6e9dec5';
-import { Frontages, prepareStorefrontTextures, updateStorefronts } from './storefront.js?v=6e9dec5';
-import { buildTraffic } from './traffic.js?v=6e9dec5';
-import { Vegetation } from './vegetation.js?v=6e9dec5';
-import { FACADE_U, facadeMat, FKIND } from './facade.js?v=6e9dec5';
+import { rng } from '../../core/rng.js?v=8566995';
+import { EDGE } from '../world.js?v=8566995';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=8566995';
+import { Frontages, prepareStorefrontTextures, updateStorefronts } from './storefront.js?v=8566995';
+import { buildTraffic } from './traffic.js?v=8566995';
+import { Vegetation } from './vegetation.js?v=8566995';
+import { FACADE_U, facadeMat, FKIND } from './facade.js?v=8566995';
 
 // ---- layout constants ---------------------------------------------------------
 export const SEN = { z0: -252, z1: -206 };           // Sennichimae-dori carriageway incl. bays
