@@ -18,7 +18,7 @@ export const NEXT = look('bake') && look('scan');
 const PHOTO = {
   floor_st_platform: ['platform', 1.8, 0xfffaf2, 0.92, [168, 166, 162], 6, 0.4],
   floor_st_granite: ['granite', 2.4, 0xfff5e6, 0.72, [168, 167, 163], 4, 0.14],
-  floor_st_metro: ['granite', 2.4, 0xc4b09a, 0.7, [168, 163, 152], 4, 0.06],
+  floor_st_metro: ['granite', 2.4, 0xc4ae94, 0.95, [168, 163, 152], 4, 0.06],
   wall_st_stone: ['limestone', 3.6, 0xfff4e4, 0.9, [194, 187, 176], 6, 0],
 };
 // The slabs are dealt out anew in every repeat (whole slabs, so the joints still meet), each a touch lighter or darker, and floors get the
@@ -49,6 +49,7 @@ function photo(ctx, name) {
       .replace('#include <map_fragment>', 'vec4 sampledDiffuseColor = stDeal( map, vMapUv ); diffuseColor.rgb *= sampledDiffuseColor.rgb;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor * sampledDiffuseColor.a + stR, 0.05, 1.0 );');
   };
+  if (use) m.defines.NB_WEAR = Math.min(0.55, 0.22 + 2 * use).toFixed(2);
   m.customProgramCacheKey = () => 'st-' + name;
   if (kind) {
     if (!files.has(file)) files.set(file, loadGpuTexture(new URL('../../../assets/scans/' + file, import.meta.url).href, kind, { anisotropy: e.quality.anisotropy || 1 }).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / size, 1 / size); return t; }));
@@ -96,7 +97,7 @@ export function defineStationMaterials(K) {
   M.define('light_st_line', () => new THREE.MeshBasicMaterial({ map: lineSign(), color: new THREE.Color(0.72, 0.72, 0.72) }));
   M.define('inlay_st_coping', M.pbr('concrete', { offset: true, color: 0xdedbd3, scale: 1.1 }));
   M.define('ballast_st', () => { const m = M.pbr('ballast', {})(); m.color.setRGB(1.7, 1.55, 1.36); return m; });      // sun-bleached, rusty stone, not coal
-  M.define('wall_st_wood', () => { const m = M.pbr('ceil_wood_slat', { scale: 1.2 })(); m.color.setRGB(1.9, 3.0, 2.7); return m; });      // the slats of Namba Parks are cedar red: oak here
+  M.define('wall_st_wood', () => { const m = M.pbr('ceil_wood_slat', { scale: 1.2 })(); m.color.setRGB(2.75, 3.5, 4.6); return m; });      // the slats of Namba Parks are cedar red: oak here
   M.define('wall_st_panel', M.pbr('panel_white', { color: 0xf6f6f3, normal: 0.7, rough: 0.9, metal: 0 }));
 }
 
@@ -122,7 +123,7 @@ export function shed(K, out) {
   for (const [z, zz] of Z) for (let i = 0; i < X.length; i += 2) {
     const b = K.B(lv, (X[i] + X[i + 1]) / 2, (z + zz) / 2);
     // cross slots of glass over each platform, two in every bay: the late morning sun (from the right, behind) lays them on the floor as bright bands
-    const xc = (X[i] + X[i + 1]) / 2, on = plats.some(p => xc > p.rect[0] && xc < p.rect[2]), s0 = xc - 1.5, s1 = xc + 4.3, cuts = on ? [1, 7].filter(q => z + q + 1.5 < zz).map(q => [z + q, z + q + 1.5]) : [];
+    const xc = (X[i] + X[i + 1]) / 2, on = plats.some(p => xc > p.rect[0] && xc < p.rect[2]), s0 = xc - 1.5, s1 = xc + 4.3, cuts = on ? [0.8, 6.8].filter(q => z + q + 2.4 < zz).map(q => [z + q, z + q + 2.4]) : [];
     const deck = (xa, za, xb, zb) => { if (zb - za > 0.01) { b.rectH('ceiling_st_deck', xa, za, xb, zb, R, false); b.rectH('roof_deck', xa, za, xb, zb, R + 0.12, true); } };
     if (!cuts.length) deck(X[i], z, X[i + 1], zz); else {
       deck(X[i], z, s0, zz); deck(s1, z, X[i + 1], zz); let q = z; for (const [a, c] of cuts) { deck(s0, q, s1, a); q = c; } deck(s0, q, s1, zz);
@@ -235,13 +236,13 @@ function clock(K, lv, x, y, z) {
 // Midosuji, the last hall of the quest: a lit red header over the whole south gate line, facing the arriving player (the other face is seen from inside)
 export function lineHeader(K) {
   const g = K.L.gates.find(q => q.id === 'g_m_south'); if (!g) return;
-  const lv = g.level, y = K.y(lv), a = g.from - 1, b = g.to + 1, z = g.at + 0.9, y0 = y + 2.6, y1 = y0 + 0.68, D = 0.16, mid = Math.floor((-116 - a) / 12);
-  for (let x = a; x < b - 0.01; x += 12) {
-    const e = Math.min(b, x + 12), B = K.B(lv, (x + e) / 2, z), f = (e - x) / 12, plain = e - x < 8 || (Math.round((x - a) / 12) - mid) % 2, u0 = plain ? 0.7 : 0, u1 = plain ? 0.9 : f;
+  const lv = g.level, y = K.y(lv), a = g.from - 1.5, b = g.to + 1, z = g.at + 0.9, y0 = y + 2.6, y1 = y0 + 0.68, D = 0.16;      // 8 m pieces, a name in every other one: centred between two rows of columns
+  for (let x = a; x < b - 0.01; x += 8) {
+    const e = Math.min(b, x + 8), B = K.B(lv, (x + e) / 2, z), f = (e - x) / 12, plain = Math.round((x - a) / 8) % 2, u0 = plain ? 0.7 : 0, u1 = plain ? 0.9 : f;
     B.quad('light_st_line', [x, y0, z + D], [e, y0, z + D], [e, y1, z + D], [x, y1, z + D], { uv: [[u0, 0], [u1, 0], [u1, 1], [u0, 1]] });
     B.quad('light_st_line', [e, y0, z - D], [x, y0, z - D], [x, y1, z - D], [e, y1, z - D], { uv: [[u0, 0], [u1, 0], [u1, 1], [u0, 1]] });
     B.box('steel_st_satin', (x + e) / 2, y1 + 0.02, z, e - x, 0.04, D * 2 + 0.06, 0, { faces: 'nst' }); B.box('steel_st_satin', (x + e) / 2, y0 - 0.02, z, e - x, 0.04, D * 2 + 0.06, 0, { faces: 'nsb' });
-    for (const u of [x + 3, e - 3]) B.box('steel_st_satin', u, (y1 + y + 3.4) / 2, z, 0.05, y + 3.4 - y1, 0.05, 0, { faces: 'nsew' });
+    for (const u of [x + 2, e - 2]) B.box('steel_st_satin', u, (y1 + y + 3.4) / 2, z, 0.05, y + 3.4 - y1, 0.05, 0, { faces: 'nsew' });
     K.light({ level: lv, x: (x + e) / 2, y: y0 - 0.05, z: z + 0.3, color: 0xffd9d2, intensity: 0.9, range: 7, kind: 'strip', len: e - x, axis: 'x' });
   }
   for (const [x, s] of [[a, -1], [b, 1]]) K.B(lv, x, z).box('steel_st_satin', x + s * 0.02, (y0 + y1) / 2, z, 0.04, y1 - y0 + 0.08, D * 2 + 0.06);

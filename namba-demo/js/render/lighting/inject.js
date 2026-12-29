@@ -198,6 +198,9 @@ const WEAR_CODE = /* glsl */`
   vec3 w1 = texture2D( nbWear, wp / 6.0 ).rgb;
   vec3 w2 = texture2D( nbWear, vec2( wp.y, - wp.x ) / 17.3 + 0.37 ).rgb;
   float dirt = w1.r * 0.45 + w2.r * 0.75;
+  #ifdef NB_WEAR
+  dirt *= NB_WEAR;      // a floor that brings marks of its own
+  #endif
   diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.70, 0.67, 0.62 ), clamp( dirt * dirt, 0.0, 1.0 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.12, 0.11 ), 0.45 * w1.b );
   nbWearR = 0.20 * w1.g * w2.g + 0.10 * w2.r + 0.35 * w1.b;

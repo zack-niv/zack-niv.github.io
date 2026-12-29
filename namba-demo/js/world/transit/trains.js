@@ -77,7 +77,7 @@ export class TrainRenderer {
     const glass = patchTrainMaterial(new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }), this.uniforms);
     glass.name = 'transit_train_glass';
     if (NEXT) body.envMapIntensity = 1.7;      // the roof lights run along the paint
-    if (NEXT) { glass.color.set(0x0b1216); glass.opacity = 0.5; glass.roughness = 0.03; glass.metalness = 0; }      // tinted glass that mirrors the hall
+    if (NEXT) { glass.color.set(0x0b1216); glass.opacity = 0.68; glass.roughness = 0.03; glass.metalness = 0; }      // tinted glass that mirrors the hall
     const int = patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms);
     int.name = 'transit_train_interior';
     int.userData.nbUnlit = true;
