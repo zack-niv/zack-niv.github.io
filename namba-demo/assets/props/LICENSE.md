@@ -30,3 +30,14 @@ levels, re-centred, atlased. Read by `js/render/props.js` with `?look=props`.
 | fold3, fold5, bag_hand, bag_tote, bag_small | made for this game (`tools/pack_city.py`) | ours |
 | `signs*.bin` (invented shop names) | made for this game. Typefaces from Google Fonts: Jost, Playfair Display, Bebas Neue, Cormorant Garamond, Montserrat, Josefin Sans, Cinzel, Italiana, Outfit, DM Serif Display, Shippori Mincho, Quicksand, Oswald, Zen Maru Gothic, Noto Sans JP | SIL OFL 1.1 |
 | the same, in Yellowtail | Google Fonts | Apache 2.0 |
+
+## Namba Parks 6F restaurant set (`dine/`)
+
+`dine/props.bin` and `dine/col.*` are packed by `tools/pack_dine.py`, `dine/surf.*` (walls, floors, wood, cloth) by `tools/surf.py`, `dine/signs*.bin` by `tools/signs_dine.js` and `tools/signs.py`. Read by `js/render/props.js`, `js/render/dinemat.js` and `js/world/env/dinekit.js`.
+
+| Part | Source | Licence |
+|---|---|---|
+| pot_copper (brass_pot_02), pan_copper (brass_pan_01), bowl_wood (wooden_bowl_02), pot_clay (ceramic_pot), jug_metal (metal_jug), ginger (food_ginger_01), lime (food_lime_01), sweet_potato | **Poly Haven**, https://polyhaven.com/models | CC0 1.0 |
+| surfaces: ash_veneer, japanese_cedar_planks, smoked_walnut_veneer, white_oak_veneer, clay_plaster, granite_tile, rough_linen, tatami_mat_borderless, rectangular_facade_tiles, stone_tile_wall | **Poly Haven**, https://polyhaven.com/textures | CC0 1.0 |
+| all dishes (`d_*`), the pieces of tempura (`t_*`), the paper surface | made for this game (`tools/food.py`, `tools/dishes.py`, `tools/surf.py`) | ours |
+| printed menus and wall strips (invented dishes and prices), names of the restaurants (invented) | made for this game (`tools/menu.js`, `tools/signs_dine.js`). Typefaces from Google Fonts: Yuji Syuku, Shippori Mincho, Dela Gothic One, Kaisei Decol, Zen Maru Gothic, Potta One, Jost | SIL OFL 1.1 |

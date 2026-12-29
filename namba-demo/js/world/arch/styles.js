@@ -12,6 +12,9 @@
 //   col        column type (arch/columns.js) or null
 //   fascia     bulkhead material over shop openings (sign band)
 // =============================================================================
+import { look } from '../../core/params.js?v=8566995';
+import { DINE_STYLE } from './dinehall.js?v=8566995';
+
 export const LINE_BAND = { midosuji: 'band_midosuji', sennichimae: 'band_sennichimae', nankai: 'band_nankai', nambawalk: 'band_walk', city: 'band_city', parks: 'band_parks', link: 'band_grey', takashimaya: 'band_grey' };
 
 const S = (o) => Object.assign({ floor: 'floor_tile_grey', wall: 'wall_panel_white', ceil: 'ceiling_plaster', light: 'light_panel', mood: 'passage', border: null, skirt: ['steel_dark', 0.1], dado: null, band: null, upper: null, ceilSys: 'flat', col: null, fascia: 'wall_panel_white' }, o);
@@ -45,7 +48,8 @@ export const STYLE = {
   garden:             S({ floor: 'floor_paving_warm', wall: 'wall_strata', ceil: null, light: null, ceilSys: null, skirt: null }),
   garden_deck:        S({ floor: 'floor_deck', wall: 'wall_strata', ceil: null, light: null, ceilSys: null, skirt: null }),
 };
-export function styleOf(space) { return STYLE[space && space.style] || STYLE.default; }
+const DINE_6F = look('props') && { ...STYLE.parks_dining, ...DINE_STYLE };      // the restaurant floor of Namba Parks (arch/dinehall.js)
+export function styleOf(space) { return DINE_6F && space && space.id === 'parks_6F_dining' ? DINE_6F : STYLE[space && space.style] || STYLE.default; }
 export function bandMat(style, space) {
   if (!style.band) return null;
   return style.band.mat === 'line' ? (LINE_BAND[space && space.zone] || 'band_grey') : style.band.mat;

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { GeoBatch } from '../render/geobatch.js?v=8566995';
 import { params } from '../core/params.js?v=8566995';
 import { LEVELS } from '../world/layout.js?v=8566995';
+import { canServe, serve } from './lunchset.js?v=8566995';
 
 const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
@@ -183,7 +184,8 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     S.look = { yaw: me.yaw + d * 0.6, pitch: -0.17 };
     p.yaw = S.look.yaw; p.pitch = S.look.pitch;
     game.lookYaw(S.look.yaw, S.look.pitch, 6);
-    set = buildSet(ctx, biz.level, me, her);
+    if (canServe()) try { set = serve(ctx, biz.level, me, her); } catch (e) { log(e, 'dishes'); }      // ?look=props: the real dishes
+    set = set || buildSet(ctx, biz.level, me, her);
   };
 
   // -- back out of the door, facing the way you came

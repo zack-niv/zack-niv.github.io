@@ -106,7 +106,7 @@ export function buildSurfaces(K) {
       const inThis = (c) => c.si === si && c.t === CELL.WALK;
       // joints across every 18 m
       for (let p = Math.ceil((ax === 'x' ? x0 : z0) / 18) * 18; p < (ax === 'x' ? x1 : z1); p += 18) {
-        const rs = K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
+        const rs = st.line ? [] : K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
         for (const [a, c] of rs) {
           if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH('inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
           else K.B(lv, (a + c) / 2, p).rectH('inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
@@ -182,7 +182,7 @@ export function buildSurfaces(K) {
         // floor border continues across the opening on the corridor side
         if (cst.border) strip(b, cst.border[0], dx0, dz0, dx1, dz1, nx, nz, cst.border[1], y + 0.002);
         // threshold strip
-        strip(b, 'inlay_steel', dx0, dz0, dx1, dz1, nx, nz, 0.05, y + 0.003, -0.025);
+        strip(b, cst.line || 'inlay_steel', dx0, dz0, dx1, dz1, nx, nz, 0.05, y + 0.003, -0.025);
         // shop-side face end returns are covered by the partition pilasters
         const shopId = sp.id;
         fascia[shopId] = { level: lv, ax: dx0, az: dz0, bx: dx1, bz: dz1, nx, nz, y0: y + hh + 0.05, y1: y + ch - 0.05, corridor: cor.id };

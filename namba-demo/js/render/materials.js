@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { look } from '../core/params.js?v=8566995';
 import { TEX, diffuserCanvas, radialCanvas, aoCanvas } from './textures/library.js?v=8566995';
 import { kitCanvas, wearCanvas } from './textures/kitatlas.js?v=8566995';
+import { defineDine } from './dinemat.js?v=8566995';
 // (generation runs in ./textures/worker.js; see texSet())
 
 const HDR = (r, g, b, k) => new THREE.Color(r, g, b).multiplyScalar(k);
@@ -66,6 +67,7 @@ export class Materials {
     D('floor_marble', P('marble', {}));
     D('floor_stone_dark', P('granite_dark', {}));
     D('floor_granite', P('granite_dark', {}));
+    if (look('props')) defineDine(this);      // Namba Parks 6F
     D('floor_wood', P('wood', look('bake') ? { color: 0xc4ccd2 } : {}));    // true bounced light makes the old orange stain far too strong
     D('floor_deck', P('deck', {}));
     D('floor_paving', P('paving', {}));

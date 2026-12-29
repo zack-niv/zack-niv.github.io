@@ -17,6 +17,7 @@ import { cafeInterior } from './cafe.js?v=8566995';
 import { bakeryInterior, canDress } from './bakery.js?v=8566995';
 import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=8566995';
 import { inKit, kitStyle, kitFinish, kitFront, KIT } from './citykit.js?v=8566995';
+import { inDine, dineBuild } from './dinekit.js?v=8566995';
 import { diningInterior } from './dining.js?v=8566995';
 import { Cells, scatter } from './seating.js?v=8566995';
 import { leafy } from './furnish.js?v=8566995';
@@ -117,6 +118,7 @@ export function buildShop(S, R) {
   S.st = S.styleOverride ? { ...S.styleOverride } : styleFor(S);
   S.wall = wallCol(S, c);
   const kit = c.group !== 'closed' && inKit(S.slot.id);
+  if (c.group !== 'closed' && inDine(S.slot.id)) { dineBuild(S, c, { finish, front, inner: INTERIOR['key:tempura_great'] }); S.light(S.W / 2, S.ceil - 0.3, Math.min(S.D / 2, 6), LIGHT[c.light] || LIGHT.warm, 1.8, Math.max(S.W, Math.min(S.D, 14)) * 0.8, 'panel'); return; }      // Namba Parks 6F, ?look=props
   if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
   const kf = kit && (S.b.cat === 'outdoor' ? KIT.fashion : KIT[S.b.cat] || KIT[c.group]);
   const fn = kf ? (S) => kf(S, S.inner) : (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
