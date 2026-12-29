@@ -79,6 +79,7 @@ const AD_BY = {
 };
 // new look: more kinds per zone and never the same one twice in a row (below: deal)
 const DEAL = { nankai: ['travel', 'cosme', 'museum', 'beer', 'movie', 'expo', 'ramenfair', 'phone', 'drink', 'concert'] }, dealt = {};
+const calm = (zone, ad) => look('props') && zone === 'midosuji' && ad === 'beer' ? 'phone' : ad;      // no red poster on a red column
 const deal = (zone, ad) => { if (!look('props')) return ad; const set = [...new Set((DEAL[zone] || adSet(zone)).map(k => ({ halloween: 'expo', autumn: 'museum' }[k] || k)))]; return set[(dealt[zone] = (dealt[zone] ?? hash(zone) % set.length) + 1) % set.length]; };
 const adSet = (zone) => AD_BY[zone === 'midosuji' || zone === 'sennichimae' ? 'metro' : zone === 'nambawalk' || zone === 'link' || zone === 'takashimaya' ? 'arcade' : zone === 'nankai' ? 'nankai' : zone === 'parks' || zone === 'parksGarden' ? 'parks' : 'city'];
 const VEND_BODY = [[0.9, 0.9, 0.9], [0.1, 0.3, 0.64], [0.17, 0.17, 0.17], [0.06, 0.54, 0.29], [0.95, 0.95, 0.95]];
@@ -409,7 +410,7 @@ export class Props {
       const r = rng(hash('col|' + (c.id || `${c.level}${c.x}${c.z}`)));
       if (r() > 0.55) continue;
       const ads = adSet(zone);
-      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: deal(zone, ads[Math.floor(r() * ads.length)]), seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
+      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: calm(zone, deal(zone, ads[Math.floor(r() * ads.length)])), seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
     }
     void LEVELS;
   }

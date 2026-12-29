@@ -257,6 +257,9 @@ for _ in range(3):
 # fireflies: a cell far brighter than the 27 around it is chance (one ray found a small lamp), and shows as a blob on the nearest wall
 lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]), 0); cut = np.minimum(1, 1.45 * med / np.maximum(lu, 1e-6)); S0 *= cut[..., None]; S1 *= cut[..., None]; log('fireflies cut', int((cut < .98).sum()), 'of', cut.size)
 
+if 'calm' in SITE:      # [z0, z1, from height]: cells high on a wall washed by lamps are too coarse for their pools and show as smudges: spread along x
+    z0, z1, h0 = SITE['calm']; a, b, h = int((z0 - Z0) / A.cell), int(np.ceil((z1 - Z0) / A.cell)), int(h0 / A.celly); kn = np.exp(-.5 * (np.arange(-9, 10) / 3.) ** 2); kn /= kn.sum()
+    for S in (S0, S1): S[h:, a:b] = np.apply_along_axis(lambda v: np.convolve(np.pad(v, 9, mode='edge'), kn, 'valid'), 2, S[h:, a:b])
 # --- match the game's own light level, so exposure and the seams at the ends stay put -----------------------------
 gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and CORR[0] + .5 < r[0] < CORR[2] - .5 and CORR[1] + .5 < r[1] < CORR[3] - .5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
 mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM)) * SITE.get('gain', 1)
