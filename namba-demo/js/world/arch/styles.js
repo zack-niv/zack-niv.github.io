@@ -14,6 +14,7 @@
 // =============================================================================
 import { look } from '../../core/params.js?v=8566995';
 import { DINE_STYLE } from './dinehall.js?v=8566995';
+import { cityStyle } from './cityfloors.js?v=8566995';
 
 export const LINE_BAND = { midosuji: 'band_midosuji', sennichimae: 'band_sennichimae', nankai: 'band_nankai', nambawalk: 'band_walk', city: 'band_city', parks: 'band_parks', link: 'band_grey', takashimaya: 'band_grey' };
 
@@ -63,6 +64,7 @@ if (look('bake') && look('scan')) {
 const CANYON_ROOM = look('canyon') ? { ...STYLE.parks_indoor, mood: 'mall', wall: 'wall_canyon_hall', fascia: 'wall_canyon_hall', ceil: 'ceiling_canyon' } : null;
 const CANYON_HALL = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_hall' }, CANYON_BRIDGE = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_bridge', wall: 'wall_canyon_bridge', fascia: 'wall_canyon_bridge', ceil: 'ceiling_canyon_bridge' };
 export function styleOf(space) {
+  const c = cityStyle(space, STYLE); if (c) return c;
   if (DINE_6F && space && space.id === 'parks_6F_dining') return DINE_6F;
   if (CANYON_ROOM && space && space.style === 'parks_indoor' && /^[2-5]F$/.test(space.level)) return space.id === 'parks_bridge' ? CANYON_BRIDGE : space.id === 'parks_2f_hall' ? CANYON_HALL : CANYON_ROOM;
   return (space && space.id === 'nankai_2f' && STYLE.terminal_2f) || STYLE[space && space.style] || STYLE.default;

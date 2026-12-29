@@ -17,6 +17,8 @@ const TYPES = {
   metro_next: { size: 0.9, pitch: 8, clad: 'line', guard: 0, band: false, sign: false, skirt: 'steel_st_satin', upper: 'wall_st_panel', upperY: 2.3 },
   terminal_next: { size: 1.2, pitch: 10, clad: 'wall_st_stone', guard: 0, band: true, sign: false, skirt: 'floor_granite', upper: 'wall_st_panel', upperY: 3.2 },
   stone:    { size: 0.8, pitch: 9, clad: 'wall_marble', guard: 0, band: false, sign: false, skirt: 'stainless' },
+  city1:    { size: 0.8, pitch: 9, clad: 'wall_marble', guard: 0, band: false, sign: false, skirt: 'stainless' },
+  cityB1:   { size: 0.8, pitch: 9, clad: 'wall_brick', guard: 0, band: false, sign: false, skirt: 'steel_dark' },
   white:    { size: 0.8, pitch: 9, clad: 'wall_panel_white', guard: 1.5, band: false, sign: true, skirt: 'stainless' },
 };
 const LINE_CLAD = { midosuji: 'wall_st_red', sennichimae: 'wall_st_rose' };      // ?look=next

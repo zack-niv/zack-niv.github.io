@@ -16,7 +16,7 @@ import { look } from '../../core/params.js?v=8566995';
 
 export const BAKE = look('bake'), REFL = look('refl');
 const BASE = new URL('../../../assets/bake/', import.meta.url).href;
-const SLICES = ['walk', 'city2', 'nankai3', 'gates', 'nankai2', ...(look('canyon') ? ['canyon'] : []), ...(look('props') ? ['parks6'] : [])];
+const SLICES = ['walk', 'city2', 'city1', 'cityb1', 'nankai3', 'gates', 'nankai2', ...(look('canyon') ? ['canyon'] : []), ...(look('props') ? ['parks6'] : [])];
 const NEAR = 60, FAR = 110;      // m from the box: load / release
 
 const d3 = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();
@@ -170,7 +170,7 @@ export class Slices {
         this.stats.bytes += f.byteLength + a.byteLength + b.byteLength + c.byteLength;
       }
       if (REFL && m.probes) {
-        this.probes = m.probes.map((p, i) => ({ i, pos: p.pos, ref: p.ref, name: `${this.name}${i}`, state: 0, cube: null }));
+        this.probes = m.probes.map((p, i) => ({ i, pos: p.pos, ref: p.ref, box: p.box, name: `${this.name}${i}`, state: 0, cube: null }));
       }
       this.state = 'on';
     } catch (e) { console.warn('[slice] not loaded, keeping the normal light field:', e.message); this.state = 'failed'; }
@@ -197,12 +197,14 @@ export class Slices {
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth
     const m = this.meta, P = this.probes;
-    const bx = m.open ? m.box2 : m.box, ax = m.axis === 'z' && !m.open ? 1 : 0, at = ax ? b.z : b.x, cr = m.open ? m.box2 : m.corridor, D = (p) => Math.abs(p.pos[ax * 2] - at);
-    const inside = b.level === m.level && at > bx[ax] - 2 && at < bx[ax + 2] + 2 && (m.open ? b.z > cr[1] - 1 && b.z < cr[3] + 3 : ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8);
+    const bx = m.open ? m.box2 : m.box, ax = m.axis === 'z' && !m.open ? 1 : 0, at = ax ? b.z : b.x, cr = m.open ? m.box2 : m.corridor, D = (p) => Math.abs(p.pos[ax * 2] - at) + (p.box ? Math.abs(p.pos[2 - ax * 2] - (ax ? b.x : b.z)) : 0);
+    // a side room (court, passage) has photos of its own, used only inside it
+    const hit = (q) => q && b.x > q[0] - 0.3 && b.x < q[2] + 0.3 && b.z > q[1] - 0.3 && b.z < q[3] + 0.3, room = P.some(p => p.state === 2 && hit(p.box)), fits = (p) => room ? hit(p.box) : !p.box;
+    const inside = b.level === m.level && at > bx[ax] - 2 && at < bx[ax + 2] + 2 && (m.open ? b.z > cr[1] - 1 && b.z < cr[3] + 3 : P.some(p => hit(p.box)) || (ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8));
     for (const p of P) { const d = D(p); if (d < 22 && !p.state) this._probe(p); else if (d > 34 && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
     if (!inside) { this.cur = null; SU.nbPrPos.value.w = Math.max(0, SU.nbPrPos.value.w - dt / 1.6); return null; }
-    let best = this.cur;
-    for (const p of P) if (p.state === 2 && (!best || D(p) < D(best) - 0.8)) best = p;
+    let best = this.cur && fits(this.cur) ? this.cur : null;
+    for (const p of P) if (p.state === 2 && fits(p) && (!best || D(p) < D(best) - 0.8)) best = p;
     if (!best) return null;
     if (best !== this.cur) {
       if (!this.env.maps[best.name]) this.env.addLocal(best.name, best.cube, best.ref);
@@ -212,7 +214,8 @@ export class Slices {
     const R = m.reach || 16;      // half the length of hall one photo stands for: its end shows as a line on a polished floor
     SU.nbPrPos.value.set(best.pos[0], best.pos[1], best.pos[2], Math.min(1, SU.nbPrPos.value.w + dt / 1.6));
     const q = best.pos, H = m.y + (m.open ? 5 : m.top || 3.6);
-    if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - R); SU.nbPrMax.value.set(c[2], H, q[2] + R); } else { SU.nbPrMin.value.set(q[0] - R, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + R, H, c[3]); }
+    if (best.box) { const B = best.box; SU.nbPrMin.value.set(B[0], m.y - 0.05, B[1]); SU.nbPrMax.value.set(B[2], m.y + (B[4] || 4), B[3]); }
+    else if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - R); SU.nbPrMax.value.set(c[2], H, q[2] + R); } else { SU.nbPrMin.value.set(q[0] - R, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + R, H, c[3]); }
     return best.name;
   }
 }

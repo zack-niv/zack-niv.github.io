@@ -257,12 +257,22 @@ def blur(I, r):
     k = np.exp(-.5 * (np.arange(-3 * r, 3 * r + 1) / r) ** 2); k /= k.sum()
     for ax in (0, 1): I = np.apply_along_axis(lambda v: np.convolve(np.pad(v, 3 * r, mode='edge'), k, 'valid'), ax, I)
     return I
-Fi = blur(Fi, 1).repeat(s, 0).repeat(s, 1)[:FH, :FW]; Fi = blur(Fi, 1); log('floor indirect', Fi.mean())
+# points inside a hollow column or a closed base (walls within 0.9 m on all four sides): black, and blurred outwards they would draw dark blots around it
+def boxed(p, y):
+    if not SITE.get('halls'): return np.zeros(len(p), bool)
+    o = p.copy(); o[:, 1] = y; r = np.ones(len(p), bool)
+    for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)): h = SC.run(o, np.tile(np.float32(d), (len(o), 1)), query='DISTANCE'); r &= (h > 0) & (h < .9)
+    return r
+def blur_in(I, m, r):      # blur that leaves the points in m out and fills them from around
+    if not m.any(): return blur(I, r)
+    w = (~m)[..., None].astype(np.float32); a, q = blur(I * w, r), blur(w, r); return np.where(q > .02, a / np.maximum(q, .02), I)
+Fi = blur_in(Fi, boxed(IP, Y0 + .3).reshape(Fi.shape[:2]), 1).repeat(s, 0).repeat(s, 1)[:FH, :FW]; Fi = blur(Fi, 1); log('floor indirect', Fi.mean())
 # texels inside furniture are black; spread their neighbours in so that filtering does not draw dark outlines
 F = Fd + Fi
 if OPEN: F = np.concatenate([F, Fs], -1)
 inside = SC.run(FP, UP, query='DISTANCE').reshape(FH, FW) < .03
-for _ in range(3):
+inside |= boxed(FP, Y0 + .3).reshape(FH, FW)
+for _ in range(4 if SITE.get('halls') else 3):
     S = np.zeros_like(F); W = np.zeros(F.shape[:2]); g = ~inside      # (six channels under the open sky: the last three are the direct sun)
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
@@ -277,7 +287,7 @@ QP = np.stack([G[:, 0], np.full(len(G), Y0 + 2.75), G[:, 1]], 1).astype(np.float
 up = SC.run(QP, np.tile(np.float32([0, 1, 0]), (len(QP), 1)), query='DISTANCE'); up = np.where((up > 0) & (up < (SITE.get('ceiling') or 1.5)), up, .55)
 QP[:, 1] += up - .03; DN = np.tile(np.float32([0, -1, 0]), (len(QP), 1))
 CE = np.concatenate(pmap(_gather_job, [QP, DN], (A.gather * 3,))).reshape(CH, CW, 3)
-CE = blur(CE, 1) * SITE.get('up', A.ceil); log('ceiling', CE.mean())
+CE = blur_in(CE, boxed(QP, QP[:, 1] - .1).reshape(CH, CW), 1) * SITE.get('up', A.ceil); log('ceiling', CE.mean())
 
 # --- volume -----------------------------------------------------------------------------------------------------
 NX, NZ, NY = round(AW / A.cell), round(AL / A.cell), round(A.height / A.celly)
@@ -291,6 +301,19 @@ for _ in range(3):
     for d in ((0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)):
         gg = np.roll(g, d, (0, 1, 2)); s0 += np.roll(S0, d, (0, 1, 2)) * gg[..., None]; s1 += np.roll(S1, d, (0, 1, 2)) * gg[..., None]; W += gg
     f = ~g & (W > 0); S0[f] = s0[f] / W[f][:, None]; S1[f] = s1[f] / W[f][:, None]; g = g | f
+
+if SITE.get('halls'):      # cells just behind a wall, in a closed space without light: they would show as dark smudges on its lit side, so they take over what the lit side has
+    for _ in range(2):
+        lu = S0 @ LUM; bst = np.zeros_like(lu); src = np.zeros(lu.shape, np.int8); D6 = [(0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (0, 1, 1), (0, 1, -1), (0, -1, 1), (0, -1, -1)]; VQ = VP.reshape(NY, NZ, NX, 3)
+        for i_, d in enumerate(D6):
+            nb = np.roll(lu, [-v for v in d], (0, 1, 2)); c = np.where((lu < .35 * nb) & (nb > bst)); 
+            if not len(c[0]): continue
+            o = VQ[c]; v = np.array([d[2], d[0], d[1]], np.float32) * A.cell; ln = float(np.linalg.norm(v)); b_ = occluded(o, np.tile(v / ln, (len(o), 1)), np.full(len(o), ln)); q = tuple(x[b_] for x in c); bst[q] = nb[q]; src[q] = i_ + 1
+        n0, n1 = S0.copy(), S1.copy()
+        for i_, d in enumerate(D6):
+            q = np.where(src == i_ + 1); p_ = tuple((q[k] + d[k]) % lu.shape[k] for k in range(3)); n0[q] = S0[p_]; n1[q] = S1[p_]
+        S0, S1 = n0, n1; log('dark cells behind walls', int((src > 0).sum()))
+    bad = bad | (S0 @ LUM < .05 * np.median((S0 @ LUM)[g])).reshape(-1)
 
 # fireflies: a cell far brighter than the 27 around it is chance (one ray found a small lamp), and shows as a blob on the nearest wall
 lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]), 0); cut = np.minimum(1, 1.45 * med / np.maximum(lu, 1e-6)); S0 *= cut[..., None]; S1 *= cut[..., None]; log('fireflies cut', int((cut < .98).sum()), 'of', cut.size)

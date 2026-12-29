@@ -16,8 +16,9 @@ import { rng, hash } from '../../core/rng.js?v=8566995';
 import { cafeInterior } from './cafe.js?v=8566995';
 import { bakeryInterior, canDress } from './bakery.js?v=8566995';
 import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=8566995';
-import { inKit, kitStyle, kitFinish, kitFront, KIT } from './citykit.js?v=8566995';
+import { inKit, kitStyle, kitFinish, kitFront, kitClosed, KIT } from './citykit.js?v=8566995';
 import { inDine, dineBuild } from './dinekit.js?v=8566995';
+import { inDine as inCityDine, dineStyle, dineFinish, dineFront, bottles } from './dinefront.js?v=8566995';
 import { diningInterior } from './dining.js?v=8566995';
 import { Cells, scatter } from './seating.js?v=8566995';
 import { leafy } from './furnish.js?v=8566995';
@@ -120,7 +121,8 @@ export function buildShop(S, R) {
   S.wall = wallCol(S, c);
   const kit = c.group !== 'closed' && inKit(S.slot.id);
   if (c.group !== 'closed' && inDine(S.slot.id)) { dineBuild(S, c, { finish, front, inner: INTERIOR['key:tempura_great'] }); S.light(S.W / 2, S.ceil - 0.3, Math.min(S.D / 2, 6), LIGHT[c.light] || LIGHT.warm, 1.8, Math.max(S.W, Math.min(S.D, 14)) * 0.8, 'panel'); return; }      // Namba Parks 6F, ?look=props
-  if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
+  if (inCityDine(S.slot.id)) { dineStyle(S); dineFinish(S); dineFront(S, c, glassFront); }
+  else if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
   const kf = kit && (S.b.cat === 'outdoor' ? KIT.fashion : KIT[S.b.cat] || KIT[c.group]);
   const fn = kf ? (S) => kf(S, S.inner) : (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
   fn(S, c);
@@ -234,6 +236,7 @@ function front(S, c) {
   const dt = S.doorTop, top = S.top;
   const bandTop = Math.min(top, S.outCeil);
   const lit = st.mode === 'lightbox';
+  if (c.group === 'closed' && inKit(S.slot.id)) { closedFront(S, true); return; }
   const bg = K(st.bg), fg = K(st.fg);
   // bulkhead (both faces) — inside face wall colour
   P.box('env_matte', 0, W, dt, top, -0.06, 0.12, mix(bg, [0.1, 0.1, 0.1], 0.5));
@@ -292,11 +295,13 @@ function front(S, c) {
   if (c.front === 'open') P.qh('env_matte', Math.max(da0, W / 2 - 1.2), Math.min(da1, W / 2 + 1.2), 0.15, 1.0, 0.012, true, [0.18, 0.18, 0.19]);
 }
 
-function closedFront(S) {
+function closedFront(S, kit) {
   const P = S.front, W = S.W, R = S.R;
   // full hoarding across the opening, slightly recessed
   const pil = S.doorA0;
   const d = 0.35;
+  if (kit) kitClosed(S);
+  else {
   P.box('env_matte', pil, W - pil, 0, S.doorTop, d - 0.05, d + 0.05, [0.95, 0.94, 0.9]);
   const reg = R.hoarding(S.b);
   const hw = Math.min(W - 2 * pil - 0.4, 3.2), hh = hw * reg.h / reg.w;
@@ -305,6 +310,7 @@ function closedFront(S) {
   const lr = R.label('改装中  CLOSED FOR RENOVATION', '#1c3f6e', '#ffffff', 512, 48);
   const lw = Math.min(W - 0.6, 3.0);
   P.tq(lr, W / 2 - lw / 2, W / 2 + lw / 2, S.doorTop + 0.08, S.doorTop + 0.08 + lw * 48 / 512, -0.07, -1);
+  }
   S.solid(pil, W - pil, d - 0.05, d + 0.05, { force: true });
   S.fillBehind = d + 0.05;
 }
@@ -346,8 +352,8 @@ function glassFront(S, c) {
   const nt = c.noren;
   if (nt) {
     const dark = S.st.mode === 'wood' || S.r() < 0.6;
-    const bgN = S.b.key === 'tempura_great' ? '#f4f1e8' : S.b.cat === 'yakiniku' ? '#3a0a0a' : dark ? '#1d2b4a' : '#7a1612';
-    const fgN = S.b.key === 'tempura_great' ? '#1a1a1a' : '#f5f1e8';
+    const bgN = S.kit && S.kit.dine ? S.kit.cloth : S.b.key === 'tempura_great' ? '#f4f1e8' : S.b.cat === 'yakiniku' ? '#3a0a0a' : dark ? '#1d2b4a' : '#7a1612';
+    const fgN = S.kit && S.kit.dine ? (S.kit.cloth === '#e9e3d4' ? '#2a2622' : '#f2ece0') : S.b.key === 'tempura_great' ? '#1a1a1a' : '#f5f1e8';
     const reg = R.noren(nt, S.b.key ? S.b.ja : null, bgN, fgN);
     const panels = 3, pw = (dA1 - dA0 - 0.06) / panels;
     const ny1 = dt - 0.03, ny0 = ny1 - Math.min(0.9, dt - 1.6);
@@ -408,7 +414,7 @@ function restaurantOutside(S, c, panes, dA0, dA1) {
     }
   }
   // --- nobori flags for casual places on wide corridors
-  if (['izakaya', 'kushikatsu', 'okonomiyaki', 'udon', 'curry', 'yakiniku'].includes(cat) && S.r() < 0.7) {
+  if (['izakaya', 'kushikatsu', 'okonomiyaki', 'udon', 'curry', 'yakiniku'].includes(cat) && !(S.kit && S.kit.dine) && S.r() < 0.7) {
     const words = { izakaya: ['生ビール', '宴会予約受付中'], kushikatsu: ['名物 串かつ', '昼飲み歓迎'], okonomiyaki: ['大阪名物', 'お好み焼'], udon: ['ランチ営業中', '手打ちうどん'], curry: ['ランチ営業中', 'カツカレー'], yakiniku: ['ランチ営業中', '黒毛和牛'] }[cat];
     const cols = [['#c8102e', '#ffffff'], ['#ffd400', '#c8102e'], ['#1d2b4a', '#ffffff'], ['#00703c', '#ffffff']];
     const na = dA1 + 0.9 < S.W - 0.2 ? dA1 + 0.9 : dA0 - 0.9;
@@ -428,7 +434,7 @@ function restaurantOutside(S, c, panes, dA0, dA1) {
         const a = side[1] > dA1 ? dA1 + 0.5 + k * 0.55 : dA0 - 0.5 - k * 0.55;
         if (a < 0.3 || a > S.W - 0.3) break;
         if (!S.outsideClear(a - 0.25, a + 0.25, -0.45, -0.05, 2.5)) break;
-        chair(P, a, -1.0 + 0.75, Math.PI, [0.2, 0.2, 0.22], [0.75, 0.2, 0.18]);
+        chair(P, a, -1.0 + 0.75, Math.PI, [0.2, 0.2, 0.22], S.kit ? [0.3, 0.2, 0.13] : [0.75, 0.2, 0.18]);
       }
     }
   }
@@ -821,7 +827,7 @@ INTERIOR.drug = (S, c) => {
   const P = S.inner, W = S.W, cat = S.b.cat;
   const Dm = depthLimit(S);
   const kinds = { drugstore: ['drug', 'cosme', 'drug', 'snack', 'drink'], hyakuen: ['zakka', 'stationery', 'toys', 'snack', 'drug'], stationery: ['stationery', 'stationery', 'zakka'], souvenir: ['souvenir', 'snack', 'souvenir'], electronics: ['gadget', 'gadget', 'stationery'] }[cat] || ['drug', 'snack'];
-  const frame = cat === 'souvenir' ? [0.55, 0.38, 0.22] : [0.96, 0.96, 0.95];
+  const frame = cat === 'souvenir' ? [0.55, 0.38, 0.22] : S.kit ? [0.5, 0.49, 0.47] : [0.96, 0.96, 0.95];      // white shelves drown the goods in true light
   // wall shelves
   shelfRun(S, P, { a: 0, d: 1.2, ra: 0, rd: 1, na: 1, nd: 0, len: Dm - 2.2, h: 2.0, kinds, frame });
   shelfRun(S, P, { a: W, d: 1.2, ra: 0, rd: 1, na: -1, nd: 0, len: Dm - 4.2, h: 2.0, kinds: kinds.slice().reverse(), frame });
@@ -1693,8 +1699,8 @@ INTERIOR['key:tempura_great'] = (S, c) => {
   for (let k = 0; k < 3; k++) {
     const y = 1.35 + k * 0.42;
     P.box('env_wood', 0.5, W - 0.5, y, y + 0.03, wallD - 0.28, wallD, hinoki2);
-    for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1);
-    for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
+    if (S.kit) bottles(P, 0.6, W - 0.6, y + 0.03, wallD - 0.12); else for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1);
+    for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) if (!S.kit) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
   }
   P.qh('env_glow', 0.55, W - 0.55, wallD - 0.28, wallD - 0.1, 1.33, false, [1.6, 1.15, 0.7]);
   const nr = S.R.noren('厨房', null, '#1d2b4a', '#f5f1e8');
@@ -1802,7 +1808,7 @@ INTERIOR.rtableOld = (S, c) => {
     S.service('chef', [1.5, kd - 0.5], [1.5, kd + 1.1]);
     // sake bottles / beer crates
     const bt = S.R.prod('bottles', 1);
-    for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1);
+    if (S.kit) bottles(P, 0.6, W - 0.7, 1.05, kd + 0.35); else for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1);
   }
   // tables of four
   for (let d = 1.6; d < kd - 1.4; d += 2.4) {

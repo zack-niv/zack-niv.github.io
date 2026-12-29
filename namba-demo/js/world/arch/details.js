@@ -156,6 +156,7 @@ export function wallKit(K) {
   }
   const types = ['hose', 'aed', 'door', 'notice', 'locker', 'exting', 'vent'];
   for (const run of runs.values()) {
+    if (styleOf(L.spaces[run.si]).own) continue;      // dressed by world/env/cityhalls.js
     run.iv.sort((p, q) => p[0] - q[0]);
     // merge touching intervals
     const merged = [];

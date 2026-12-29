@@ -10,7 +10,7 @@ const r=await p.evaluate(async({SITE,name})=>{window.requestAnimationFrame=()=>0
  const T=__namba.THREE,B={x0:SITE.dump[0],z0:SITE.dump[1],x1:SITE.dump[2],z1:SITE.dump[3]};const LV=SITE.level;
  // every prop in the box, in its middle version, however far from the camera
  const PR=(await import(new URL('js/render/props.js?v='+[...document.querySelectorAll('script[src]')].map(e=>(e.src.match(/v=(\w+)/)||[])[1]).find(Boolean),location.href).href)).props;
- if(name!=='walk')__namba.shops.buildSite(new RegExp(SITE.shops)); if(PR.ready)PR.exportAll();
+ if(name!=='walk'){__namba.shops.buildSite(new RegExp(SITE.shops)); if(SITE.halls)__namba.props.buildNear(LV,(B.x0+B.x1)/2,(B.z0+B.z1)/2,400)} if(PR.ready)PR.exportAll();
  const f32=async a=>{const u=new Uint8Array(new Float32Array(a).buffer);let t='';for(let i=0;i<u.length;i+=32766)t+=btoa(String.fromCharCode.apply(null,u.subarray(i,i+32766)));return nbPut(t)};
  const mats={},out=[];const va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3();
  let chunks={};

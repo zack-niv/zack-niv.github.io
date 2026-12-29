@@ -26,6 +26,7 @@ import { LAYOUT, LEVELS } from './layout.js?v=8566995';
 import { props } from '../render/props.js?v=8566995';
 import { shorten } from './env/citykit.js?v=8566995';
 import { shortenDine, inDine, dineDoors } from './env/dinekit.js?v=8566995';
+import { inDine as inCityDine, cityDoors } from './env/dinefront.js?v=8566995';
 import { GeoBatch } from '../render/geobatch.js?v=8566995';
 import { interiorVariant } from '../render/lighting/inject.js?v=8566995';
 import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=8566995';
@@ -245,7 +246,7 @@ export class Shops {
     if (u.frontBuilt) return;
     u.frontBuilt = true;
     const ctx = this.ctx, R = this.env.R;
-    const gb = new GeoBatch();
+    const gb = new GeoBatch(u.recs.every(r => props.thin(r.S.slot.id)) ? props.thin(u.recs[0].S.slot.id) : null);
     for (const rec of u.recs) {
       const S = rec.S;
       try { S.begin(gb, null); this._run(S, R); S.end(); }
@@ -262,7 +263,7 @@ export class Shops {
     if (rec.group || rec.intBusy) return;
     const ctx = this.ctx, S = rec.S;
     try {
-      const gb = new GeoBatch();
+      const gb = new GeoBatch(props.thin(S.slot.id));
       props.begin(S.slot.id, rec.level);
       S.begin(null, gb); this._run(S, this.env.R); S.end();
       props.end(S.slot.id);
@@ -440,6 +441,7 @@ export class Shops {
         m.compose(p.set(0, -1000, 0), q.identity(), s.set(0, 0, 0));
         mesh.setMatrixAt(i, m);
         if (inDine(S.slot.id)) rec.shutter.mesh = dineDoors(ctx, S, ctx.engine.levelRoot(level));      // the restaurant floor, ?look=props: lattice doors
+        if (inCityDine(S.slot.id)) rec.shutter.mesh = cityDoors(ctx, S, ctx.engine.levelRoot(level));      // Namba CITY dining street, ?look=props: lattice doors
       });
       mesh.instanceMatrix.needsUpdate = true;
       ctx.engine.levelRoot(level).add(mesh);

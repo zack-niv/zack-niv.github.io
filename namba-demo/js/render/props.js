@@ -15,11 +15,13 @@ const ON = look('props');
 const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
 // the shops built by world/env/citykit.js, one pattern per stretch
-const KITS = [/^city_2[ns][ew]\d/];
+const KITS = [/^city_2[ns][ew]\d/, /^city_1[we]\d/, /^city_b1[we]\d/, /^city_d[we]\d/];
 const DINE = /^parks_6Fd[we]\d/;      // the restaurants of Namba Parks 6F: world/env/dinekit.js
 export const dineShop = (id) => DINE.test(id);
+const SMALL = /^(croissant|hamburger|pretzel|campagne|bagel|milkroll|oatroll|baguette|applepie|poppyroll|melonpan|shokupan|currypan|lemon|fold|hat|bag_|watch|gamepad)/;      // a hand wide: few pixels from a few steps away
+const OWN = /^city_(1|b1|d)/, THIN = { env_metal: 'env_matte', env_gloss: 'env_matte', env_glass_case: 'env_glass', glass_show: 'env_glass' };
 export const kitShop = (id) => KITS.some(k => k.test(id));
-const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _f = new THREE.Vector3();
 
 class Props {
   constructor() { this.ready = false; this.print = null; this.sets = new Map(); this.types = new Map(); this.city = false; this.signs = null; this.dine = false; this.dsigns = null; this.rects = {}; this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
@@ -51,10 +53,12 @@ class Props {
   // second set: clothes, bags, vases… and the shop names of Namba CITY (world/env/citykit.js). Without it those shops stay as they were
   async _city(kind, small, aniso) {
     try {
-      const B = BASE + 'city/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
+      const B = BASE + 'city/', V = '1', [geo, col, sg, lw] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`), gunzip(`${B}signs_low${small ? '_s' : ''}.bin?v=${V}`).catch(() => null)]);
       const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg);
       const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_city', map: col, roughness: 0.74, side: THREE.DoubleSide }) }; for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; }
-      const t = s.tex = new THREE.DataTexture(new Uint8Array(sg, o), s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
+      let px = new Uint8Array(sg, o);
+      if (lw) { const [q, p] = json(lw), a = new Uint8Array(px.length + lw.byteLength - p); a.set(px); a.set(new Uint8Array(lw, p), px.length); for (const n in q.r) { for (const f in q.r[n]) q.r[n][f][1] += s.h; s.r[n] = q.r[n]; } s.h += q.h; px = a; }      // the later sheet goes under the first
+      const t = s.tex = new THREE.DataTexture(px, s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
       this.signs = s; this.city = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
     } catch (e) { console.warn('[props] city set:', e.message); }
   }
@@ -78,6 +82,8 @@ class Props {
       for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; } this.stand = true; this.stats.bytes += geo.byteLength + col.userData.bytes;
     } catch (e) { console.warn('[props] coffee stand:', e.message); }
   }
+  // phones: Namba CITY 1F and B1 make do with fewer materials (render/geobatch.js alias)
+  thin(id) { return this.low && this.city && OWN.test(id) ? THIN : null; }
   uses(slot) { return this.ready && (this.stand && slot === 'parks_cyn01' || SLOTS.has(slot) || this.city && kitShop(slot) || this.dine && dineShop(slot)); }
   begin(slot, level) { this.cur = this.uses(slot) ? { level, items: [] } : null; }
   // greenery in the halls (world/props.js): not part of a shop, seen twice as far
@@ -86,6 +92,8 @@ class Props {
     const id = x.toFixed(1) + '|' + z.toFixed(1); if (s.at.has(id)) return true; s.at.add(id);
     const was = this.cur; this.cur = s; this.add(frame, 'potted_plant_04', a, y, d, yaw, sc, null); this.cur = was; s.items[s.items.length - 1].f = 2; this.last = null; return true;
   }
+  // things that stand in the halls (world/env/cityhalls.js): a set each, never released, seen from further away
+  hall(id, level, fn, f = 1.5) { if (!this.city) return; const was = this.cur, s = this.cur = { level, items: [] }; fn(); this.cur = was; for (const i of s.items) i.f = f; if (s.items.length) this.sets.set(id, s); this.last = null; }
   end(slot) { if (this.cur) { this.sets.set(slot, this.cur); this.cur = null; this.last = null; } }
   add(frame, type, a, y, d, yaw, sc, tint, tilt = 0) {
     if (!this.cur || !this.meta[type]) return false;
@@ -114,17 +122,25 @@ class Props {
   exportAll() { this.all = true; this.last = null; this.update(); }      // assets/bake/tools/dump.js
   update() {
     if (!this.ready || !this.sets.size) return;
-    const c = this.ctx.engine.camera.position, l = this.last;
-    if (l && this.all || l && Math.abs(l.x - c.x) + Math.abs(l.y - c.y) + Math.abs(l.z - c.z) < 0.4) return;
-    this.last = c.clone();
+    const cam = this.ctx.engine.camera, c = cam.position, l = this.last, F = cam.getWorldDirection(_f);
+    if (l && this.all || l && Math.abs(l.x - c.x) + Math.abs(l.y - c.y) + Math.abs(l.z - c.z) < 0.4 && F.dot(this.dir) > 0.98) return;
+    this.last = c.clone(); this.dir = F.clone();
+    // half the picture's diagonal, and 0.3 rad to turn before the next look
+    const tv = Math.tan((cam.fov || 60) * Math.PI / 360), cone = Math.cos(Math.min(3, Math.atan(tv * Math.hypot(1, cam.aspect || 2)) + 0.3));
     const near = this.low ? 2.2 : 3.2, far = this.low ? 26 : 45, bins = new Map(); let items = 0;
     for (const [slot, s] of this.sets) {
       const rec = this.ctx.shops.recs.get(slot); if (rec && !rec.group) { this.sets.delete(slot); continue; }     // the interior was released
+      // from outside, the goods of a shop are seen only through its front: the rest is behind its side walls
+      const S = rec && rec.S, f = !this.all && S && S.f && kitShop(slot) && Math.abs(c.y - S.y - 1.6) < 1.5 ? S.f : null, ca = f ? (c.x - f.ox) * f.c - (c.z - f.oz) * f.s : 0, cd = f ? (c.x - f.ox) * f.s + (c.z - f.oz) * f.c : 0;
+      if (!this.all && S && kitShop(slot) && Math.abs(c.y - S.y - 1.6) > 3.8) continue;      // the shops of another storey are behind its floor
+      const own = OWN.test(slot) || slot.startsWith('hall|city');
       for (const it of s.items) {
         items++;
-        const d = Math.hypot(it.m[12] - c.x, it.m[13] - c.y, it.m[14] - c.z); if (d > far * (it.f || 1) && !this.all) continue;
-        const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : this.meta[it.type].dine ? 0.55 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
-        const lod = this.all ? 1 : (d < near * q ? 0 : d < (this.low ? 7 : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
+        const X = it.m[12] - c.x, Y = it.m[13] - c.y, Z = it.m[14] - c.z, d = Math.hypot(X, Y, Z); if (d > far * (it.f || 1) && !this.all) continue;
+        if (!this.all && d > 3 && X * F.x + Y * F.y + Z * F.z < cone * d) continue;
+        if (f && cd < -0.1) { const a = X * f.c - Z * f.s, e = X * f.s + Z * f.c; if (cd + e > 0.3) { const at = ca - a * cd / e; if (at < -0.8 || at > S.W + 0.8) continue; } }
+        const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : own && SMALL.test(it.type) ? (this.low ? 0.4 : 0.6) : this.meta[it.type].dine ? 0.55 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
+        const lod = this.all ? 1 : (d < near * q ? 0 : d < (this.low ? (own ? 5.5 : 7) : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
         let b = bins.get(k); if (!b) bins.set(k, b = { level: s.level, type: it.type, lod, l: [] }); b.l.push(it);
       }
     }

@@ -25,8 +25,9 @@ let COMPACT = false;
 export function setGeoCompact(on) { COMPACT = !!on; }
 
 export class GeoBatch {
-  constructor() { this.lists = new Map(); }
+  constructor(alias = null) { this.lists = new Map(); this.alias = alias; }      // alias: { material: the one drawn in its place }, fewer meshes on phones
   _list(mat) {
+    if (this.alias) mat = this.alias[mat] || mat;
     let l = this.lists.get(mat);
     if (!l) { l = { p: [], n: [], uv: [], c: [], hasC: false }; this.lists.set(mat, l); }
     return l;

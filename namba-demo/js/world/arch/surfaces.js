@@ -119,15 +119,15 @@ export function buildSurfaces(K) {
       for (let p = Math.ceil((ax === 'x' ? x0 : z0) / 18) * 18; p < (ax === 'x' ? x1 : z1); p += 18) {
         const rs = st.line ? [] : K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
         for (const [a, c] of rs) {
-          if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH('inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
-          else K.B(lv, (a + c) / 2, p).rectH('inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
+          if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH(st.joint || 'inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
+          else K.B(lv, (a + c) / 2, p).rectH(st.joint || 'inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
         }
       }
       // decorative lane bands along the axis for corridors
       if (wide <= 14 && st.border) {
         const mid = ax === 'x' ? (z0 + z1) / 2 : (x0 + x1) / 2;
-        const offs = sp.style === 'city_mall' ? [[-0.6, 0.6, 'inlay_stone_light'], [-0.68, -0.6, 'inlay_granite'], [0.6, 0.68, 'inlay_granite']]
-          : sp.style === 'arcade' ? [[-2.15, -2.0, 'inlay_granite'], [2.0, 2.15, 'inlay_granite']] : [];
+        const offs = st.lanes || (sp.style === 'city_mall' ? [[-0.6, 0.6, 'inlay_stone_light'], [-0.68, -0.6, 'inlay_granite'], [0.6, 0.68, 'inlay_granite']]
+          : sp.style === 'arcade' ? [[-2.15, -2.0, 'inlay_granite'], [2.0, 2.15, 'inlay_granite']] : []);
         for (const [o0, o1, mat] of offs) {
           const rs = K.runs(lv, ax, mid + (o0 + o1) / 2, ax === 'x' ? x0 : z0, ax === 'x' ? x1 : z1, inThis);
           for (const [a, c] of rs) {
@@ -236,6 +236,7 @@ export function buildSurfaces(K) {
 // contact shadow).
 export function wallProgram(K, b, lv, ax, az, bx, bz, nx, nz, sp, y, h) {
   const st = styleOf(sp);
+  if (st.own || st.endZ && az === st.endZ && bz === st.endZ) { aoFloor(b, ax, az, bx, bz, nx, nz, y + 0.004, 0.5); return; }      // dressed by world/env/cityhalls.js
   const len = Math.hypot(bx - ax, bz - az);
   let y0 = y;
   const top = y + h;

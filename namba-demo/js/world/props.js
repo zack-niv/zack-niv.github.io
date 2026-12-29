@@ -32,6 +32,8 @@ import { GeoBatch } from '../render/geobatch.js?v=8566995';
 import { rng, hash } from '../core/rng.js?v=8566995';
 import { look } from '../core/params.js?v=8566995';
 import { props } from '../render/props.js?v=8566995';
+import { styleOf } from './arch/styles.js?v=8566995';
+import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=8566995';
 
 const CHUNK = 32;
 const BUILD_R = 90;
@@ -82,6 +84,7 @@ const AD_BY = {
 const DEAL = { nankai: ['travel', 'cosme', 'museum', 'beer', 'movie', 'expo', 'ramenfair', 'phone', 'drink', 'concert'] }, dealt = {};
 const calm = (zone, ad) => look('props') && zone === 'midosuji' && ad === 'beer' ? 'phone' : ad;      // no red poster on a red column
 const deal = (zone, ad) => { if (!look('props')) return ad; const set = [...new Set((DEAL[zone] || adSet(zone)).map(k => ({ halloween: 'expo', autumn: 'museum' }[k] || k)))]; return set[(dealt[zone] = (dealt[zone] ?? hash(zone) % set.length) + 1) % set.length]; };
+if (look('props')) for (const k in AD_BY) AD_BY[k] = AD_BY[k].filter(a => a !== 'autumn' && a !== 'halloween');      // no season: the game has no date
 const adSet = (zone) => AD_BY[zone === 'midosuji' || zone === 'sennichimae' ? 'metro' : zone === 'nambawalk' || zone === 'link' || zone === 'takashimaya' ? 'arcade' : zone === 'nankai' ? 'nankai' : zone === 'parks' || zone === 'parksGarden' ? 'parks' : 'city'];
 const VEND_BODY = [[0.9, 0.9, 0.9], [0.1, 0.3, 0.64], [0.17, 0.17, 0.17], [0.06, 0.54, 0.29], [0.95, 0.95, 0.95]];
 
@@ -105,6 +108,7 @@ export class Props {
     for (const lv in ctx.world.grids) { const g = ctx.world.grids[lv]; this.claim[lv] = new Uint8Array(g.w * g.h); }
     this._prepare();
     const guard = (name, fn) => { try { fn(); } catch (e) { console.error('[props]', name, e); ctx.errors.push(`props: ${name}: ${e.message}`); } };
+    if (look('props')) guard('city halls', () => planHalls(this, LAYOUT));
     guard('fountain', () => this._fountain());
     guard('display', () => this._plazaDisplay());
     guard('flags', () => this._flags());
@@ -221,7 +225,7 @@ export class Props {
         const si = g.spaceAt(mid[0], mid[1]);
         const sp = LAYOUT.spaces[si];
         if (!sp || sp.kind === 'room' || sp.outdoor) return;
-        const prof = PROFILE[sp.style]; if (!prof || !prof.dens) return;
+        const prof = PROFILE[sp.style]; if (!prof || !prof.dens || styleOf(sp).own) return;
         const r = rng(hash(`wf|${lv}|${ei}|${e.ax}|${e.az}`));
         const kinds = Object.entries(prof.kinds);
         const tot = kinds.reduce((a, [, w]) => a + w, 0);
@@ -293,7 +297,7 @@ export class Props {
     const W = this.world;
     for (const sp of LAYOUT.spaces) {
       if (sp.kind === 'room' || sp.outdoor || !sp.rect) continue;
-      const prof = PROFILE[sp.style]; if (!prof || !prof.free) continue;
+      const prof = PROFILE[sp.style]; if (!prof || !prof.free || styleOf(sp).own) continue;
       const [x0, z0, x1, z1] = sp.rect;
       const w = x1 - x0, h = z1 - z0;
       const alongX = w >= h, long = alongX ? w : h, short = alongX ? h : w;
@@ -360,7 +364,7 @@ export class Props {
         const mid = [(e.ax + e.bx) / 2 + n[0] * 0.5, (e.az + e.bz) / 2 + n[1] * 0.5];
         const sp = LAYOUT.spaces[g.spaceAt(mid[0], mid[1])];
         if (!sp || sp.kind === 'room' || sp.outdoor) return;
-        const prof = PROFILE[sp.style]; if (!prof || !prof.art) return;
+        const prof = PROFILE[sp.style]; if (!prof || !prof.art || styleOf(sp).own || mid[1] > styleOf(sp).endZ - 1) return;
         const r = rng(hash(`wa|${lv}|${ei}|${e.ax}|${e.az}`));
         const ads = adSet(sp.zone);
         let s = 0.8 + r() * 0.8;
@@ -407,7 +411,7 @@ export class Props {
     if (!A || !A.columns) return;
     for (const c of A.columns) {
       const zone = c.zone;
-      if (zone === 'parks' || zone === 'takashimaya' || c.round) continue;
+      if (zone === 'parks' || zone === 'takashimaya' || c.round || styleOf(LAYOUT.spaces.find(s => s.id === c.space)).own) continue;
       const r = rng(hash('col|' + (c.id || `${c.level}${c.x}${c.z}`)));
       if (r() > 0.55) continue;
       const ads = adSet(zone);
@@ -486,7 +490,7 @@ export class Props {
   _flags() {
     const STY = new Set(['arcade', 'city_mall', 'passage', 'dining_street', 'city_plaza']);
     for (const sp of LAYOUT.spaces) {
-      if (sp.kind === 'room' || sp.outdoor || !sp.rect || !STY.has(sp.style) || sp.ceil < 3.0) continue;
+      if (sp.kind === 'room' || sp.outdoor || !sp.rect || !STY.has(sp.style) || sp.ceil < 3.0 || styleOf(sp).flags === false) continue;
       const [x0, z0, x1, z1] = sp.rect, w = x1 - x0, h = z1 - z0, alongX = w >= h, long = alongX ? w : h, short = alongX ? h : w;
       if (short < 5.5 || long < 14) continue;
       const r = rng(hash('flag|' + sp.id));
@@ -515,7 +519,7 @@ export class Props {
     this._box(lv, x, z, 2.1, 2.1);
     const g = this.world.grids[lv];
     for (let dz = -3.5; dz <= 3.5; dz += 1) for (let dx = -3.5; dx <= 3.5; dx += 1) { const i = g.cellOf(x + dx, z + dz); if (i >= 0) this.claim[lv][i] |= 3; }
-    this._push({ k: 'display', level: lv, x, z, rot: 0, seed: 11 });
+    this._push({ k: look('props') ? 'cityplaza' : 'display', level: lv, x, z, rot: 0, seed: 11 });      // the new look has no season
     this._addLight(lv, x, 3.0, z, [1, 0.7, 0.35], 1.2, 9, 'lamp');
   }
   _rectFreeSimple(lv, x, z, hx, hz) {
@@ -564,7 +568,7 @@ export class Props {
         g.fillStyle = '#ffd36b'; D.fitText(g, '本日の運行情報  平常どおり', w * 0.7, h * 0.46, w * 0.5, h * 0.08, 700);
         g.fillStyle = '#16365e'; g.fillRect(0, h * 0.78, w, h * 0.22);
         g.fillStyle = '#fff'; const off = (time * 40) % 700;
-        D.fitText(g, '南海電車 · 御堂筋線 · 千日前線  ご利用ありがとうございます    Namba CITY  ハロウィンフェア開催中', w * 0.5 - off + 350, h * 0.89, 1400, h * 0.09, 700, undefined, 'center');
+        D.fitText(g, '南海電車 · 御堂筋線 · 千日前線  ご利用ありがとうございます    Namba CITY  ' + (look('props') ? '新作入荷・人気の品ぞくぞく' : 'ハロウィンフェア開催中'), w * 0.5 - off + 350, h * 0.89, 1400, h * 0.09, 700, undefined, 'center');
         }
         g.restore();
       } else {
@@ -586,7 +590,7 @@ export class Props {
     if (u.built) return;
     u.built = true;
     const ctx = this.ctx, env = this.env, R = env.R;
-    const gb = new GeoBatch();
+    const gb = new GeoBatch(u.items.some(it => it.k.startsWith('city')) ? props.thin('city_1') : null);
     try {
       for (const it of u.items) {
         const y = LEVELS[it.level].y;
@@ -972,6 +976,9 @@ const BUILD = {
     for (let k = 0; k < 10; k++) P.geo('env_matte', 'blob', -2.0 + k * 0.44, 3.35 + (k % 2) * 0.1, -2.0 + (k % 3) * 1.4, k, [0.1, 0.03, 0.18], [0.05, 0.02, 0.07]);
   },
 };
+
+Object.assign(BUILD, CITY_BUILD);
+if (look('props')) for (const k of ['bench2', 'planterbench']) { const old = BUILD[k]; BUILD[k] = (S, P, R, it) => it.zone === 'city' && it.level !== '2F' ? CITY_BUILD.citybench(S, P, R, it) : old(S, P, R, it); }
 
 // crop a landscape screen to its centre portrait strip so totems look right
 function uvCrop() {
