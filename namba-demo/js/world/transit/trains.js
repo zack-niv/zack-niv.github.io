@@ -104,6 +104,7 @@ export class TrainRenderer {
   // yaw: rotation about Y so that local +x points along (cos yaw, 0, -sin yaw)
   add(key, x, y, z, yaw, openP, openN, slot, lamp) {
     const m = this.models[key]; if (!m || m.n >= m.cap) return;
+    const V = this.ctx.visibility; if (V && V.sees && !V.sees(m.level, x, z, 12)) return;      // a car is about 20 m long
     const i = m.n++;
     _q.setFromAxisAngle(_up, yaw);
     _p.set(x, y, z);

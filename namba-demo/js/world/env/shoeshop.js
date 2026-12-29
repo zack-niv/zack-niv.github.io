@@ -9,6 +9,7 @@
 // =============================================================================
 import { WHITE } from './kit.js?v=6e9dec5';
 import { props } from '../../render/props.js?v=6e9dec5';
+import { letters } from './citykit.js?v=6e9dec5';
 import { rng, hash } from '../../core/rng.js?v=6e9dec5';
 
 // ---- printed sheet regions (px on the 1024 x 2048 sheet, y down; this shop's part starts at 1024) ----
@@ -104,7 +105,7 @@ export function shoeInterior(S, P) {
     const b = (a0, a1, d0, d1, y0, y1, c) => P.box('env_matte', mid + a0, mid + a1, y0, y1, d0, d1, c, 'nsewt');
     b(-1, 1, 1.1, 2.1, 0, 0.16, INK); b(-0.97, 0.97, 1.13, 2.07, 0.16, 0.2, FLAME);
     b(-0.92, -0.32, 1.42, 1.98, 0.2, 0.52, FLAME); b(-0.3, 0.34, 1.5, 2.02, 0.2, 0.84, CLAY); b(0.36, 0.92, 1.4, 1.96, 0.2, 0.62, FLAME);
-    print(SHEET.brand, mid - 0.26, mid + 0.3, 0.45, 0.45 + 0.56 * 88 / 232, 2.0215, 1);
+    if (!S.kit) print(SHEET.brand, mid - 0.26, mid + 0.3, 0.45, 0.45 + 0.56 * 88 / 232, 2.0215, 1);      // Namba CITY's shoe shops carry their own names
     pair('white', mid - 0.62, 0.52, 1.7, 2.3, 0.14); pair('tan', mid + 0.02, 0.84, 1.77, 2.25, 0.14); pair('ink', mid + 0.64, 0.62, 1.68, 0.95, 0.14); pair('navy', mid - 0.34, 0.2, 1.28, 0.3, 0.13); pair('mustard', mid + 0.36, 0.2, 1.27, 2.85, 0.13);
     for (const [a, y, d, c] of [[-0.8, 0.52, 1.43, 6], [0.2, 0.84, 1.51, 3], [0.78, 0.62, 1.41, 2], [0.02, 0.2, 1.14, 1]]) { print(CARD(c), mid + a - 0.07, mid + a + 0.07, y, y + 0.092, d + 0.006); P.box('env_metal', mid + a - 0.03, mid + a + 0.03, y, y + 0.05, d + 0.01, d + 0.018, STEEL); }
   }
@@ -141,12 +142,12 @@ export function shoeInterior(S, P) {
     P.box('env_matte', a0 + 0.03, a1 - 0.03, 0, 0.92, cd0 + 0.03, cd1, [0.1, 0.095, 0.09]); P.box('env_gloss', a0 - 0.02, a1 + 0.02, 0.92, 0.96, cd0 - 0.03, cd1 + 0.02, INK);
     for (let a = a0 + 0.03; a < a1 - 0.05; a += 0.062) P.box('env_wood', a, a + 0.042, 0.09, 0.92, cd0 + 0.004, cd0 + 0.03, OAK, 'new');
     for (const [a, f] of [[a0 + 0.004, 0], [a1 - 0.03, 1]]) for (let d = cd0 + 0.04; d < cd1 - 0.03; d += 0.062) P.box('env_wood', a, a + 0.026, 0.09, 0.92, d, d + 0.042, OAK, f ? 'nse' : 'nsw');
-    P.box('env_matte', mid - 0.62, mid + 0.62, 0.26, 0.75, cd0 - 0.012, cd0 + 0.004, INK); print(SHEET.brand, mid - 0.6, mid + 0.6, 0.277, 0.732, cd0 - 0.0135);
+    P.box('env_matte', mid - 0.62, mid + 0.62, 0.26, 0.75, cd0 - 0.012, cd0 + 0.004, INK); if (S.kit) letters(S, P, 'a', mid, 0.505, cd0 - 0.012, 0.12, 1.1, { lit: 1, dep: 0 }); else print(SHEET.brand, mid - 0.6, mid + 0.6, 0.277, 0.732, cd0 - 0.0135);
     const t = mid + 0.95; P.box('env_gloss', t - 0.17, t + 0.17, 0.96, 1.01, cd0 + 0.18, cd0 + 0.46, [0.93, 0.93, 0.92]); P.box('env_gloss', t - 0.16, t + 0.16, 1.05, 1.27, cd0 + 0.31, cd0 + 0.33, INK); P.qd('env_glow', t - 0.148, t + 0.148, 1.062, 1.258, cd0 + 0.332, 1, [0.55, 0.62, 0.66]); P.box('env_metal', t - 0.02, t + 0.02, 1.0, 1.08, cd0 + 0.33, cd0 + 0.35, STEEL);
     P.box('env_gloss', t + 0.27, t + 0.35, 0.96, 0.99, cd0 + 0.08, cd0 + 0.23, INK); P.box('env_gloss', t - 0.14, t + 0.1, 0.96, 0.972, cd0 + 0.03, cd0 + 0.17, [0.42, 0.12, 0.06]);
     print(SHEET.till, t - 0.46, t - 0.24, 0.965, 1.089, cd0 + 0.08); P.box('env_matte', t - 0.46, t - 0.24, 0.96, 1.089, cd0 + 0.0805, cd0 + 0.09, INK);
     for (let i = 0; i < 4; i++) P.box('env_matte', a0 + 0.16 + i * 0.014, a0 + 0.46 + i * 0.014, 0.96, 1.33 - i * 0.012, cd0 + 0.16 + i * 0.045, cd0 + 0.19 + i * 0.045, i % 2 ? [0.72, 0.56, 0.37] : INK);
-    print(SHEET.brand, a0 + 0.19, a0 + 0.43, 1.11, 1.201, cd0 + 0.158);
+    if (!S.kit) print(SHEET.brand, a0 + 0.19, a0 + 0.43, 1.11, 1.201, cd0 + 0.158);
     P.box('env_matte', mid - 0.68, mid - 0.32, 0.96, 1.08, cd0 + 0.12, cd0 + 0.34, FLAME); print(SHEET.box[3], mid - 0.6, mid - 0.4, 0.963, 1.077, cd0 + 0.119); single('ecru', mid - 0.5, 1.08, cd0 + 0.2, 0.1); P.prop('potted_plant_04', mid + 0.3, 0.96, cd0 + 0.3, 1, 0.95);
     print(SHEET.size, mid - 0.2, mid + 0.12, 0.965, 1.208, cd0 + 0.12); P.box('env_matte', mid - 0.2, mid + 0.12, 0.96, 1.208, cd0 + 0.1205, cd0 + 0.13, BOARD);
   }

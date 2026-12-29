@@ -16,8 +16,10 @@ import { rng, hash } from '../../core/rng.js?v=6e9dec5';
 import { cafeInterior } from './cafe.js?v=6e9dec5';
 import { bakeryInterior, canDress } from './bakery.js?v=6e9dec5';
 import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=6e9dec5';
+import { inKit, kitStyle, kitFinish, kitFront, KIT } from './citykit.js?v=6e9dec5';
 import { diningInterior } from './dining.js?v=6e9dec5';
 import { Cells, scatter } from './seating.js?v=6e9dec5';
+import { leafy } from './furnish.js?v=6e9dec5';
 
 const K = (hex, k = 1) => rgb(hex, k);
 const GLOW = 2.0;   // lit atlas multiplier (keep band colours in step)
@@ -114,9 +116,10 @@ export function buildShop(S, R) {
   S.R = R;
   S.st = S.styleOverride ? { ...S.styleOverride } : styleFor(S);
   S.wall = wallCol(S, c);
-  finish(S, c);
-  front(S, c);
-  const fn = (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
+  const kit = c.group !== 'closed' && inKit(S.slot.id);
+  if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
+  const kf = kit && (S.b.cat === 'outdoor' ? KIT.fashion : KIT[S.b.cat] || KIT[c.group]);
+  const fn = kf ? (S) => kf(S, S.inner) : (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
   fn(S, c);
   dressWalls(S, c);
   // shop light for the lighting system (aggregated)
@@ -578,11 +581,12 @@ export function shelfRun(S, P, o) {
       // v3 critic: shoes sit on open shelves (no printed product block behind them: with the upright packs in
       // front it read as a bookcase - "Sneaker Lab Kansai is furnished with bookshelves")
       if (kind !== 'shoes' && kind !== 'zakka') {
-        boxF('env_matte', u0, u1, y, y + ph, 0.05, depth - 0.03, [0.55, 0.52, 0.5]);
-        face(reg, u0, u1, y, y + ph, depth - 0.029);
+        // Namba CITY: a shadowed gap behind the goods, not a picture of other goods
+        boxF('env_matte', u0, u1, y, y + ph * (S.kit ? 0.5 : 1), 0.05, depth - (S.kit ? 0.13 : 0.03), S.kit ? [0.12, 0.11, 0.1] : [0.55, 0.52, 0.5]);
+        if (!S.kit) face(reg, u0, u1, y, y + ph, depth - 0.029);
       }
       if (!P.isNull) packs(S, P, { a, d, ra, rd, na, nd, kind, u0, u1, y, ph, depth, key: `${a.toFixed(1)}|${d.toFixed(1)}|${na}|${nd}|${lv}|${k}` }, L);
-      if (rail) face(R.rail(lv + k), u0, u1, y - 0.045, y - 0.003, depth + 0.012);
+      if (rail && !(S.kit && kind === 'book')) face(R.rail(lv + k), u0, u1, y - 0.045, y - 0.003, depth + 0.012);
     }
   }
   if (top) {
@@ -614,6 +618,7 @@ function packs(S, P, o, L) {
   if (kind === 'bread' && scannedBread(P, o, L, pr)) return;
   if (kind === 'folded') { foldedStacks(P, o, L, pal, pr); return; }
   if (kind === 'zakka') { zakkaItems(P, o, L, pal, pr); return; }
+  if (S.kit) { kitPacks(P, o, L, pr); return; }
   const n0 = depth - 0.036, n1 = depth + 0.024;
   let u = u0 + 0.02;
   while (u < u1 - 0.08) {
@@ -631,6 +636,22 @@ function packs(S, P, o, L) {
   }
 }
 
+// Namba CITY shops: the way a shelf is really filled. Goods: a few facings of the same pack, each with its label; books: spines, some covers turned to the front
+const COVER = [[0.8, 0.77, 0.69], [0.16, 0.2, 0.3], [0.55, 0.14, 0.12], [0.24, 0.34, 0.3], [0.86, 0.66, 0.3], [0.62, 0.68, 0.7], [0.1, 0.1, 0.11], [0.75, 0.42, 0.3], [0.9, 0.88, 0.84], [0.35, 0.28, 0.4]];
+const GOODS = [[0.88, 0.88, 0.85], [0.3, 0.5, 0.66], [0.36, 0.55, 0.44], [0.8, 0.55, 0.58], [0.88, 0.74, 0.4], [0.7, 0.24, 0.2], [0.85, 0.85, 0.8], [0.18, 0.26, 0.42], [0.78, 0.7, 0.58]];
+function kitPacks(P, o, L, pr) {
+  const { kind, u0, u1, y, ph, depth, na, nd } = o, front = na !== 0 ? (na > 0 ? 'e' : 'w') : (nd > 0 ? 's' : 'n'), books = kind === 'book' || kind === 'magazine' || kind === 'manga';
+  const box = (a, b, y0, y1, n0, n1, c) => { const p = L(a, n0), q = L(b, n1); P.box('env_matte', Math.min(p.a, q.a), Math.max(p.a, q.a), y0, y1, Math.min(p.d, q.d), Math.max(p.d, q.d), c, front + 't'); };
+  const mark = (a, b, y0, y1, n, c) => { const p = L(a, n), q = L(b, n); if (na !== 0) P.qa('env_matte', Math.min(p.d, q.d), Math.max(p.d, q.d), y0, y1, p.a, na > 0 ? 1 : -1, c); else P.qd('env_matte', Math.min(p.a, q.a), Math.max(p.a, q.a), y0, y1, p.d, nd > 0 ? 1 : -1, c); };
+  const n1 = depth + 0.024, pick = (l) => l[Math.floor(pr() * l.length)]; let u = u0 + 0.01;
+  while (u < u1 - 0.05) {
+    const c = pick(books ? COVER : GOODS), dark = c[0] + c[1] + c[2] < 1.3, ink = dark ? [0.86, 0.83, 0.75] : [0.12, 0.12, 0.14];
+    if (books && pr() < 0.7) { const w = 0.02 + pr() * 0.022, h = ph * (0.72 + pr() * 0.24), b = Math.min(u1 - 0.01, u + w); box(u, b, y, y + h, depth - 0.12, n1, c); mark(u + 0.004, b - 0.004, y + h * 0.5, y + h * 0.88, n1 + 0.0015, ink); u = b + 0.0015; continue; }
+    const w = books ? 0.13 : 0.06 + pr() * 0.06, h = ph * (books ? 0.95 : 0.55 + pr() * 0.4), n = books ? 1 : 2 + Math.floor(pr() * 3), acc = pick(GOODS);
+    for (let i = 0; i < n && u < u1 - w; i++, u += w + 0.008) { box(u, u + w, y, y + h, depth - 0.06, n1, c); mark(u + w * 0.12, u + w * 0.88, y + h * 0.56, y + h * 0.84, n1 + 0.0015, ink); mark(u, u + w, y + h * 0.1, y + h * (books ? 0.42 : 0.3), n1 + 0.0015, acc); }
+    u += 0.006;
+  }
+}
 // scanned goods (?look=props, render/props.js): one style per spot, as a shop sets them out
 const SHOE_TINT = [null, null, [1, 0.72, 0.6], [0.72, 0.86, 1], [0.8, 0.95, 0.75], [1, 0.9, 0.62], [0.62, 0.62, 0.66]];
 function shoeStyle(pr) {
@@ -1169,7 +1190,7 @@ INTERIOR.zakka = (S, c) => {
     }
   }
   // plants
-  if (S.solid(0.5, 1.1, 0.4, 1.0)) { P.cyl('env_matte', 0.8, 0, 0.45, 0.7, 0.22, [0.85, 0.82, 0.78]); P.geo('env_matte', 'tallplant', 0.8, 0.3, 0.7, S.r() * 6, 0.9, [0.25, 0.45, 0.2]); }
+  if (S.solid(0.5, 1.1, 0.4, 1.0)) { P.cyl('env_matte', 0.8, 0, 0.45, 0.7, 0.22, [0.85, 0.82, 0.78]); leafy(P, 'tallplant', 0.8, 0.3, 0.7, S.r() * 6, 0.9, [0.25, 0.45, 0.2]); }
   // pendant lamps
   for (let d = 2; d < Dm - 1; d += 2.8) {
     P.box('env_metal', W / 2 - 0.004, W / 2 + 0.004, 2.1, S.ceil, d - 0.004, d + 0.004, [0.2, 0.2, 0.2]);
@@ -1339,7 +1360,7 @@ INTERIOR.cafeOld = (S, c) => {
     P.qh('env_glow', a - 0.1, a + 0.1, d - 0.1, d + 0.1, 2.08, false, [2.3, 1.9, 1.4]);
   }
   // plant at the entrance
-  if (S.solid(0.3, 0.8, 0.4, 0.9)) { P.cyl('env_matte', 0.55, 0, 0.4, 0.65, 0.2, [0.3, 0.3, 0.3]); P.geo('env_matte', 'tallplant', 0.55, 0.3, 0.65, 1, 0.8, [0.2, 0.42, 0.18]); }
+  if (S.solid(0.3, 0.8, 0.4, 0.9)) { P.cyl('env_matte', 0.55, 0, 0.4, 0.65, 0.2, [0.3, 0.3, 0.3]); leafy(P, 'tallplant', 0.55, 0.3, 0.65, 1, 0.8, [0.2, 0.42, 0.18]); }
   // A-frame outside
   const am = S.R.chalk('本日のおすすめ', MENU.cafe, hash(S.b.slot));
   const aa = right ? 0.7 : S.W - 0.7;
@@ -1730,7 +1751,7 @@ INTERIOR['key:tempura_great'] = (S, c) => {
   // ---- calligraphy panel, plant, warm light
   const cal = S.R.label('天', '#f4efe2', '#1a1a1a', 96, 96);
   P.ta(cal, 6.6, 7.6, 1.5, 2.5, 0.03, 1);
-  if (S.solid(W - 0.8, W - 0.2, 0.3, 0.9, { pocket: 3 })) P.geo('env_matte', 'tallplant', W - 0.5, 0.2, 0.6, 1, 0.9, [0.2, 0.42, 0.18]);
+  if (S.solid(W - 0.8, W - 0.2, 0.3, 0.9, { pocket: 3 })) leafy(P, 'tallplant', W - 0.5, 0.2, 0.6, 1, 0.9, [0.2, 0.42, 0.18]);
   S.light(W / 2, 2.2, 2.6, [1, 0.8, 0.55], 1.4, 7, 'panel');
   S.light(W / 2, 1.9, 5.7, [1, 0.74, 0.46], 1.2, 6, 'lamp');
 };

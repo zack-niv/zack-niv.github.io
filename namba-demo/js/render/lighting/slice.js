@@ -4,6 +4,7 @@
 //   assets/bake/<name>/  floor.bin  irradiance on the floor, 5 cm texels (soft shadows, light pools)
 //                        ceil.bin   the same for the ceiling, 20 cm
 //                        vol0/1.bin light volume, 25 cm cells: colour + main direction, for walls, furniture, props AND people
+//                        s_*.bin    a coarser set for phones (long stretches)
 //                        cube<N>_<size>.bin  what the room looks like from probe N (HDR), for reflections
 //   made by assets/bake/tools (dump.js exports the running game, bake.py traces it, probes.js photographs it).
 //
@@ -15,7 +16,7 @@ import { look } from '../../core/params.js?v=6e9dec5';
 
 export const BAKE = look('bake'), REFL = look('refl');
 const BASE = new URL('../../../assets/bake/', import.meta.url).href;
-const SLICES = ['walk'];
+const SLICES = ['walk', 'city2'];
 const NEAR = 60, FAR = 110;      // m from the box: load / release
 
 const d3 = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();
@@ -23,7 +24,7 @@ const d2 = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.
 export const SU = {
   nbS0: { value: d3 }, nbS1: { value: d3 }, nbSF: { value: d2 }, nbSC: { value: d2 },
   nbSBox: { value: new THREE.Vector4(0, 0, 0, 0) },     // x0, z0, x1, z1
-  nbSY: { value: new THREE.Vector4(0, 1, 0, 0) },       // floor y, height, on (0..1), -
+  nbSY: { value: new THREE.Vector4(0, 1, 0, 0) },       // floor y, height, on (0..1), 1: the corridor runs along z
   nbPrPos: { value: new THREE.Vector4(0, 0, 0, 0) },    // reflection probe position, weight
   nbPrMin: { value: new THREE.Vector3() }, nbPrMax: { value: new THREE.Vector3() },
 };
@@ -41,7 +42,8 @@ vec4 nbSlice( vec3 p, vec3 n ) {
   vec2 e = min( p.xz - nbSBox.xy, nbSBox.zw - p.xz );
   float h = p.y - nbSY.x;
   if ( e.x <= 0.0 || e.y <= 0.0 || h < -0.1 || h > nbSY.y + 0.25 ) return vec4( 0.0 );
-  float w = nbSY.z * smoothstep( 0.0, 2.5, e.x ) * smoothstep( 0.0, 0.6, e.y );
+  vec2 s = nbSY.w > 0.5 ? e / vec2( 0.6, 2.5 ) : e / vec2( 2.5, 0.6 );
+  float w = nbSY.z * smoothstep( 0.0, 1.0, s.x ) * smoothstep( 0.0, 1.0, s.y );
   vec2 d = nbSBox.zw - nbSBox.xy;
   if ( n.y > 0.8 && h < 0.04 ) return vec4( texture2D( nbSF, ( p.xz - nbSBox.xy ) / d ).rgb, w );
   if ( n.y < -0.8 && h > 2.4 ) return vec4( texture2D( nbSC, ( p.xz - nbSBox.xy ) / d ).rgb, w );
@@ -104,35 +106,38 @@ function setup(t, floatRGB) {
 export class Slices {
   constructor(ctx, env, U) {
     this.ctx = ctx; this.env = env; this.U = U; this.state = 'off'; this.on = 0; this.stats = { bytes: 0 };
-    this.name = SLICES[0];
-    fetch(`${BASE}${this.name}/bake.json`).then(r => r.json()).then(m => { this.meta = m; }).catch(e => console.warn('[slice]', e.message));
+    this.metas = {};
+    for (const n of SLICES) fetch(`${BASE}${n}/bake.json`).then(r => r.json()).then(m => { this.metas[n] = m; }).catch(e => console.warn('[slice]', n, e.message));
   }
-  _dist(b) {
-    const m = this.meta; if (!m || b.level !== m.level) return 1e9;
+  _dist(b, m) {
+    if (!m || b.level !== m.level) return 1e9;
     const [x0, z0, x1, z1] = m.box; return Math.hypot(Math.max(x0 - b.x, 0, b.x - x1), Math.max(z0 - b.z, 0, b.z - z1));
+  }
+  // reflections: a photo is fetched when the player comes within reach, and dropped again behind them
+  async _probe(p) {
+    p.state = 1; const m = this.meta, size = m.cubes.includes(this.env.size) ? this.env.size : m.cubes[m.cubes.length - 1];
+    try {
+      const d = new Uint32Array(await bin(`${BASE}${this.name}/cube${p.i}_${size}.bin?v=${m.v}`)), n = size * size; if (this.meta !== m || p.state !== 1) return;
+      const faces = [0, 1, 2, 3, 4, 5].map(k => { const t = setup(new THREE.DataTexture(d.subarray(k * n, k * n + n), size, size), true); t.onUpdate = null; return t; });
+      const c = setup(new THREE.CubeTexture(faces), true); c.onUpdate = null; c.flipY = false; c.colorSpace = THREE.LinearSRGBColorSpace; p.cube = c; p.state = 2;
+    } catch (e) { console.warn('[slice] probe', e.message); p.state = 3; }
   }
   async _load() {
     this.state = 'loading';
-    const m = this.meta, dir = `${BASE}${this.name}/`;
+    const M = this.meta, dir = `${BASE}${this.name}/`, small = this.env.size < 128 && M.small, m = small ? { ...M, ...M.small } : M, pre = small ? 's_' : '';
     try {
       if (BAKE) {
-        const [f, a, b, c] = await Promise.all(['floor', 'vol0', 'vol1', 'ceil'].map(n => bin(dir + n + '.bin?v=' + m.v)));
+        const [f, a, b, c] = await Promise.all(['floor', 'vol0', 'vol1', 'ceil'].map(n => bin(dir + pre + n + '.bin?v=' + m.v)));
         const [nx, nz, ny] = m.vol;
         this.tex = [setup(new THREE.DataTexture(new Uint32Array(f), m.floor[0], m.floor[1]), true),
           setup(new THREE.Data3DTexture(new Uint32Array(a), nx, nz, ny), true), setup(new THREE.Data3DTexture(new Uint8Array(b), nx, nz, ny), false),
           setup(new THREE.DataTexture(new Uint32Array(c), m.ceil[0], m.ceil[1]), true)];
         SU.nbSF.value = this.tex[0]; SU.nbS0.value = this.tex[1]; SU.nbS1.value = this.tex[2]; SU.nbSC.value = this.tex[3];
-        SU.nbSBox.value.set(...m.box); SU.nbSY.value.set(m.y, m.h, 0, 0);
+        SU.nbSBox.value.set(...m.box); SU.nbSY.value.set(m.y, m.h, 0, m.axis === 'z' ? 1 : 0);
         this.stats.bytes += f.byteLength + a.byteLength + b.byteLength + c.byteLength;
       }
       if (REFL && m.probes) {
-        const size = m.cubes.includes(this.env.size) ? this.env.size : m.cubes[m.cubes.length - 1];
-        this.probes = await Promise.all(m.probes.map(async (p, i) => {
-          const d = new Uint32Array(await bin(`${dir}cube${i}_${size}.bin?v=${m.v}`)), n = size * size;
-          const faces = [0, 1, 2, 3, 4, 5].map(k => { const t = setup(new THREE.DataTexture(d.subarray(k * n, k * n + n), size, size), true); t.onUpdate = null; return t; });
-          const c = setup(new THREE.CubeTexture(faces), true); c.onUpdate = null; c.flipY = false; c.colorSpace = THREE.LinearSRGBColorSpace;
-          return { cube: c, pos: p.pos, ref: p.ref, name: `local${i}` };
-        }));
+        this.probes = m.probes.map((p, i) => ({ i, pos: p.pos, ref: p.ref, name: `${this.name}${i}`, state: 0, cube: null }));
       }
       this.state = 'on';
     } catch (e) { console.warn('[slice] not loaded, keeping the normal light field:', e.message); this.state = 'failed'; }
@@ -140,31 +145,36 @@ export class Slices {
   _free() {
     SU.nbSF.value = SU.nbSC.value = d2; SU.nbS0.value = SU.nbS1.value = d3; SU.nbSY.value.z = 0; SU.nbPrPos.value.w = 0;
     for (const t of this.tex || []) t.dispose(); this.tex = null;
-    for (const p of this.probes || []) { p.cube.dispose(); this.env.dropLocal(p.name); } this.probes = null;
+    for (const p of this.probes || []) { p.state = 0; if (p.cube) p.cube.dispose(); this.env.dropLocal(p.name); } this.probes = null; this.cur = null;
     this.stats.bytes = 0; this.on = 0; this.state = 'off';
   }
+  // how much of the moving highlights of lamps is left (sites.json: pool)
+  pool() { const q = this.meta && this.meta.pool != null ? this.meta.pool : 1; return 1 - (1 - q) * SU.nbPrPos.value.w; }
   // returns the env map to use instead of the zone's generic one, or null
   update(dt, b) {
-    if (!this.meta || this.state === 'failed') return null;
-    const d = this._dist(b);
-    if (this.state === 'off') { if (d < NEAR) this._load(); return null; }
+    if (this.state === 'failed') return null;
+    if (this.state === 'off') { for (const n in this.metas) if (this._dist(b, this.metas[n]) < NEAR) { this.name = n; this.meta = this.metas[n]; this._load(); break; } return null; }
     if (this.state !== 'on') return null;
-    if (d > FAR) { this._free(); return null; }
+    if (this._dist(b, this.meta) > FAR) { this._free(); return null; }
     if (BAKE) { this.on = Math.min(1, this.on + dt / 0.6); SU.nbSY.value.z = this.on; }
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth
     const m = this.meta, P = this.probes;
-    const inside = b.level === m.level && b.x > m.box[0] - 2 && b.x < m.box[2] + 2 && b.z > m.corridor[1] - 10 && b.z < m.corridor[3] + 8;
+    const ax = m.axis === 'z' ? 1 : 0, at = ax ? b.z : b.x, cr = m.corridor, D = (p) => Math.abs(p.pos[ax * 2] - at);
+    const inside = b.level === m.level && at > m.box[ax] - 2 && at < m.box[ax + 2] + 2 && (ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8);
+    for (const p of P) { const d = D(p); if (d < 22 && !p.state) this._probe(p); else if (d > 34 && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
     if (!inside) { this.cur = null; SU.nbPrPos.value.w = Math.max(0, SU.nbPrPos.value.w - dt / 1.6); return null; }
-    let best = this.cur; const D = (p) => Math.abs(p.pos[0] - b.x);
-    for (const p of P) if (!best || D(p) < D(best) - 0.8) best = p;
+    let best = this.cur;
+    for (const p of P) if (p.state === 2 && (!best || D(p) < D(best) - 0.8)) best = p;
+    if (!best) return null;
     if (best !== this.cur) {
       if (!this.env.maps[best.name]) this.env.addLocal(best.name, best.cube, best.ref);
       this.cur = best;
     }
     const c = m.corridor;
     SU.nbPrPos.value.set(best.pos[0], best.pos[1], best.pos[2], Math.min(1, SU.nbPrPos.value.w + dt / 1.6));
-    SU.nbPrMin.value.set(best.pos[0] - 16, m.y - 0.05, c[1]); SU.nbPrMax.value.set(best.pos[0] + 16, m.y + 3.6, c[3]);
+    const q = best.pos, H = m.y + (m.top || 3.6);
+    if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - 16); SU.nbPrMax.value.set(c[2], H, q[2] + 16); } else { SU.nbPrMin.value.set(q[0] - 16, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + 16, H, c[3]); }
     return best.name;
   }
 }

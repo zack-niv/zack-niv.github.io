@@ -13,10 +13,11 @@ import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=6e9dec5';
 const ON = look('props');
 const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
+const CITY = /^city_2[ns][ew]\d/;
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
 class Props {
-  constructor() { this.ready = false; this.print = null; this.sets = new Map(); this.types = new Map(); this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
+  constructor() { this.ready = false; this.print = null; this.sets = new Map(); this.types = new Map(); this.city = false; this.signs = null; this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
   // before the shops are built; a failure leaves the painted blocks in place
   async load(ctx) {
     if (!ON) return;
@@ -32,6 +33,8 @@ class Props {
       this.stats.bytes = geo.byteLength + col.userData.bytes + (nrm ? nrm.userData.bytes : 0) + (print ? print.userData.bytes : 0);
       const n = new DataView(geo).getUint32(0, true); this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))); this.buf = geo; this.base = 4 + n;
       const mat = this.mat = new THREE.MeshStandardMaterial({ name: 'props_scan', map: col, roughness: nrm ? 1 : 0.62, normalMap: nrm, roughnessMap: nrm });
+      for (const k in this.meta) this.meta[k].k = this;
+      await this._city(kind, small, aniso);
       // the second picture holds the normal's x and y, and roughness in blue
       if (nrm) mat.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( roughnessMap, vRoughnessMapUv ).b;')
@@ -40,8 +43,24 @@ class Props {
       this.ready = true;
     } catch (e) { console.warn('[props] not loaded, painted goods stay:', e.message); }
   }
-  uses(slot) { return this.ready && SLOTS.has(slot); }
+  // second set: clothes, bags, vases… and the shop names of Namba CITY (world/env/citykit.js). Without it those shops stay as they were
+  async _city(kind, small, aniso) {
+    try {
+      const B = BASE + 'city/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
+      const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg);
+      const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_city', map: col, roughness: 0.74, side: THREE.DoubleSide }) }; for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; }
+      const t = s.tex = new THREE.DataTexture(new Uint8Array(sg, o), s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
+      this.signs = s; this.city = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
+    } catch (e) { console.warn('[props] city set:', e.message); }
+  }
+  uses(slot) { return this.ready && (SLOTS.has(slot) || this.city && CITY.test(slot)); }
   begin(slot, level) { this.cur = this.uses(slot) ? { level, items: [] } : null; }
+  // greenery in the halls (world/props.js): not part of a shop, seen twice as far
+  green(level, frame, a, y, d, yaw, sc) {
+    if (!this.ready) return false; const k = 'green|' + level, x = frame.x(a, d), z = frame.z(a, d); let s = this.sets.get(k); if (!s) this.sets.set(k, s = { level, items: [], at: new Set() });
+    const id = x.toFixed(1) + '|' + z.toFixed(1); if (s.at.has(id)) return true; s.at.add(id);
+    const was = this.cur; this.cur = s; this.add(frame, 'potted_plant_04', a, y, d, yaw, sc, null); this.cur = was; s.items[s.items.length - 1].f = 2; this.last = null; return true;
+  }
   end(slot) { if (this.cur) { this.sets.set(slot, this.cur); this.cur = null; this.last = null; } }
   add(frame, type, a, y, d, yaw, sc, tint, tilt = 0) {
     if (!this.cur || !this.meta[type]) return false;
@@ -50,12 +69,12 @@ class Props {
   }
   _geo(type, i) {
     const M = this.meta[type]; let L = M.lod[i]; if (i && L[1] < 60) L = M.lod[i - 1];
-    const [nv, ni, op, on, ou, oi] = L, g = new THREE.BufferGeometry(), b = this.base, pos = new Float32Array(nv * 3), src = new Uint16Array(this.buf.slice(b + op, b + op + nv * 6));
+    const [nv, ni, op, on, ou, oi] = L, g = new THREE.BufferGeometry(), { base: b, buf } = M.k, pos = new Float32Array(nv * 3), src = new Uint16Array(buf.slice(b + op, b + op + nv * 6));
     for (let k = 0; k < nv * 3; k++) pos[k] = M.lo[k % 3] + src[k] / 65535 * (M.hi[k % 3] - M.lo[k % 3]);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.buf.slice(b + on, b + on + nv * 3)), 3, true));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(this.buf.slice(b + ou, b + ou + nv * 4)), 2, true));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(this.buf.slice(b + oi, b + oi + ni * 2)), 1));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf.slice(b + on, b + on + nv * 3)), 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buf.slice(b + ou, b + ou + nv * 4)), 2, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(b + oi, b + oi + ni * 2)), 1));
     return g;
   }
   _mesh(level, type, lod, n) {
@@ -63,23 +82,24 @@ class Props {
     if (m && m.instanceMatrix.count >= n) return m;
     const geo = m ? m.geometry : this._geo(type, lod);
     if (m) { m.removeFromParent(); m.dispose(); }
-    m = new THREE.InstancedMesh(geo, this.mat, Math.ceil(n * 1.3) + 4); m.name = 'prop:' + type; m.count = 0; m.receiveShadow = false;
+    m = new THREE.InstancedMesh(geo, this.meta[type].k.mat, Math.ceil(n * 1.3) + 4); m.name = 'prop:' + type; m.count = 0; m.receiveShadow = false;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
     this.types.set(k, m); this.ctx.engine.levelRoot(level).add(m); return m;
   }
+  exportAll() { this.all = true; this.last = null; this.update(); }      // assets/bake/tools/dump.js
   update() {
     if (!this.ready || !this.sets.size) return;
     const c = this.ctx.engine.camera.position, l = this.last;
-    if (l && Math.abs(l.x - c.x) + Math.abs(l.y - c.y) + Math.abs(l.z - c.z) < 0.4) return;
+    if (l && this.all || l && Math.abs(l.x - c.x) + Math.abs(l.y - c.y) + Math.abs(l.z - c.z) < 0.4) return;
     this.last = c.clone();
     const near = this.low ? 2.2 : 3.2, far = this.low ? 26 : 45, bins = new Map(); let items = 0;
     for (const [slot, s] of this.sets) {
       const rec = this.ctx.shops.recs.get(slot); if (rec && !rec.group) { this.sets.delete(slot); continue; }     // the interior was released
       for (const it of s.items) {
         items++;
-        const d = Math.hypot(it.m[12] - c.x, it.m[13] - c.y, it.m[14] - c.z); if (d > far) continue;
+        const d = Math.hypot(it.m[12] - c.x, it.m[13] - c.y, it.m[14] - c.z); if (d > far * (it.f || 1) && !this.all) continue;
         const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
-        const lod = (d < near * q ? 0 : d < (this.low ? 7 : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
+        const lod = this.all ? 1 : (d < near * q ? 0 : d < (this.low ? 7 : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
         let b = bins.get(k); if (!b) bins.set(k, b = { level: s.level, type: it.type, lod, l: [] }); b.l.push(it);
       }
     }

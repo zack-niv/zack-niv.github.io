@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { BUSINESSES, isOpen, canyonText } from './directory.js?v=6e9dec5';
 import { LAYOUT, LEVELS } from './layout.js?v=6e9dec5';
 import { props } from '../render/props.js?v=6e9dec5';
+import { shorten } from './env/citykit.js?v=6e9dec5';
 import { GeoBatch } from '../render/geobatch.js?v=6e9dec5';
 import { interiorVariant } from '../render/lighting/inject.js?v=6e9dec5';
 import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=6e9dec5';
@@ -143,7 +144,7 @@ export class Shops {
       const b = bySlot.get(slot.id);
       if (!b) continue;
       try {
-        const S = new ShopCtx(env, slot, b);
+        const S = new ShopCtx(env, shorten(ctx.world, slot, b), b);
         if (b.key && FEATURED_STYLE[b.key]) S.styleOverride = FEATURED_STYLE[b.key];
         this._run(S, env.stubR);
         if (!S.counterPt) S.spot('counter', S.W / 2, Math.min(2, S.D - 1), 0, 1);
@@ -398,6 +399,12 @@ export class Shops {
     }
     this._instant = true;
     try { for (const rec of this.recs.values()) if (!rec.group && this._recDist2(rec, p) < ri * ri) this._buildInterior(rec); } finally { this._instant = false; }
+  }
+  // every shop whose slot matches, furnished and shown at any distance (assets/bake/tools)
+  buildSite(re) {
+    for (const u of this.units) if (u.kind !== 'hall' && !u.frontBuilt) this._buildFront(u);
+    this._instant = true;
+    try { for (const [id, rec] of this.recs) if (re.test(id)) { if (!rec.group) this._buildInterior(rec); if (rec.group) rec.group.visible = true; } } finally { this._instant = false; }
   }
   buildAll() {
     for (const u of this.units) this._buildUnit(u);

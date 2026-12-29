@@ -11,6 +11,7 @@
 // =============================================================================
 import { FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=6e9dec5';
 import { rng, hash } from '../../core/rng.js?v=6e9dec5';
+import { look } from '../../core/params.js?v=6e9dec5';
 
 // (local copies of the draw.js helpers: draw.js delegates drawAd() to this module, so no import cycle)
 function fitText(g, text, x, y, maxW, size, weight = 700, fam = FONT_JA, align = 'center') {
@@ -299,6 +300,7 @@ export const POSTER_TEXT = '南海電鉄特急こうや高野山へ、で。難�
 
 // Paint the poster `kind` over the whole canvas (aspect decides portrait/landscape).
 export function drawPoster(g, w, h, kind) {
+  if (look('props')) kind = { halloween: 'expo', autumn: 'museum' }[kind] || kind;      // nothing tied to a season
   const L = w > h;
   const DW = L ? 800 : 400, DH = L ? 450 : 600;
   const fn = DESIGNS[kind] || DESIGNS.autumn;

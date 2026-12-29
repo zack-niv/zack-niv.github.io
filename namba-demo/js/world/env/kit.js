@@ -105,6 +105,15 @@ export function defineMaterials(materials) {
     return lit ? new THREE.MeshBasicMaterial({ name: 'shop_print_lit', map: px, color: new THREE.Color(1.7, 1.7, 1.7) }) : boosted(new THREE.MeshStandardMaterial({ name: 'shop_print', roughness: 0.6, map: px }), 0.16);
   };
   materials.define('shop_print', printed(false)); materials.define('shop_print_lit', printed(true));
+  // raised letters and their glow, from the distance-field sheet of shop names
+  const sdf = (halo) => () => {
+    const m = new THREE.MeshBasicMaterial({ name: halo ? 'shop_halo' : 'shop_letters', vertexColors: true, map: props.signs && props.signs.tex, transparent: true, depthWrite: false });
+    m.defines = halo ? { NB_HALO: 1 } : { NB_LETTERS: 1 };
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', halo ? 'float sd = texture2D( map, vMapUv ).r; diffuseColor.a = smoothstep( 0.02, 0.6, sd ); diffuseColor.a *= diffuseColor.a * 0.8;'
+      : 'float sd = texture2D( map, vMapUv ).r; float sw = clamp( fwidth( sd ) * 0.8, 0.02, 0.45 ); diffuseColor.a = smoothstep( 0.47 - sw, 0.47 + sw, sd ); if ( diffuseColor.a < 0.02 ) discard;'); };
+    return m;
+  };
+  materials.define('shop_letters', sdf(false)); materials.define('shop_halo', sdf(true));
   materials.define('env_tile', () => boosted(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, map: tileTexture() }), 0.08));
   materials.define('env_water', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.15, transparent: true, opacity: 0.88, emissive: 0x1a4a66, emissiveIntensity: 0.5 }));
   materials.define('env_glow', () => new THREE.MeshBasicMaterial({ vertexColors: true }));

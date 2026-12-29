@@ -1,23 +1,24 @@
-// node probes.js <base url> <out dir>: photographs the running game from each probe point into HDR cube files (see bake.py, js/render/lighting/slice.js)
+// node probes.js <base url> <out dir> [site]: photographs the running game from each probe point into HDR cube files (see bake.py, js/render/lighting/slice.js)
 const { chromium } = require('playwright'), fs = require('fs'), zlib = require('zlib'), path = require('path');
-const [,, base, out] = process.argv, SIZES = [128, 64], XS = [48, 56, 64, 72], Z = -222, H = 1.65;
+const [,, base, out, name = 'walk'] = process.argv, SITE = JSON.parse(fs.readFileSync(path.join(__dirname, 'sites.json')))[name], SIZES = [128, 64], XS = SITE.probes, H = 1.65;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await (await b.newContext({ viewport: { width: 320, height: 180 } })).newPage();
   p.on('pageerror', e => console.log('PE', String(e).slice(0, 300)));
-  await p.goto(base + '?test&noaudio&nocrowd&novis&nodiet&quality=high&spawn=walk&look=bake,scan,wear,props', { waitUntil: 'domcontentloaded' });
+  await p.goto(base + '?test&noaudio&nocrowd&novis&nodiet&quality=high&' + SITE.start + '&look=' + SITE.look, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__namba && __namba.post && __namba.post.frame > 6 && __namba.lighting.slices && __namba.lighting.slices.on >= 1, null, { timeout: 100000 });
-  const res = await p.evaluate(({ XS, Z, H, N }) => {
-    const n = __namba, T = n.THREE, r = n.engine.renderer, y = n.player.body.y + H, out = [];
+  const res = await p.evaluate(async ({ XS, H, N, own }) => {
+    const n = __namba; if (own) { const PR = (await import(new URL('js/render/props.js?v=' + [...document.querySelectorAll('script[src]')].map(e => (e.src.match(/v=(\w+)/) || [])[1]).find(Boolean), location.href).href)).props; __namba.shops.buildSite(new RegExp(own)); if (PR.ready) PR.exportAll(); }
+    const T = n.THREE, r = n.engine.renderer, y = n.player.body.y + H, out = [];
     const rt = new T.WebGLCubeRenderTarget(N, { type: T.HalfFloatType, generateMipmaps: false }), cam = new T.CubeCamera(0.05, 200, rt); cam.layers.enableAll(); cam.children.forEach(c => c.layers.enableAll());
     n.scene.add(cam); const fog = n.scene.fog;
-    for (const x of XS) {
+    for (const [x, Z] of XS) {
       cam.position.set(x, y, Z); cam.update(r, n.scene);
       const f = []; for (let i = 0; i < 6; i++) { const a = new Uint16Array(N * N * 4); r.readRenderTargetPixels(rt, 0, 0, N, N, a, i); f.push(Array.from(a)); }
       out.push({ pos: [x, y, Z], f });
     }
     return out;
-  }, { XS, Z, H, N: SIZES[0] });
+  }, { XS, H, N: SIZES[0], own: name !== 'walk' && SITE.shops });
   await b.close();
   const half = h => { const e = h >> 10 & 31, m = h & 1023, s = h & 32768 ? -1 : 1; return s * (e ? (e === 31 ? 65504 : 2 ** (e - 15) * (1 + m / 1024)) : m * 2 ** -24); };
   const rgb9e5 = (r, g, bl) => { const m = Math.max(r, g, bl, 1e-9); let e = Math.max(-16, Math.floor(Math.log2(m))) + 16, d = 2 ** (e - 24); if (Math.floor(m / d + .5) === 512) { e++; d *= 2; } const q = v => Math.floor(v / d + .5); return (q(r) | q(g) << 9 | q(bl) << 18 | e << 27) >>> 0; };

@@ -30,21 +30,27 @@ ap.add_argument('--bounces', type=int, default=3)
 ap.add_argument('--ceil', type=float, default=1.6, help='diffusers also throw some light sideways and up, which the game lists as pure downlights')
 ap.add_argument('--shop', type=float, default=2.1, help='fixtures inside shops: the game made up for them with a flat fake bounce, real shops just have more light')
 ap.add_argument('--jobs', type=int, default=3)
-A = ap.parse_args()
+ap.add_argument('--ceilcell', type=float, default=.2)
+A = ap.parse_args(); D = json.load(open(A.scene)); SITE = D.get('site', {})
+for k in ('floor', 'cell', 'celly', 'height', 'shop', 'ceilcell'):      # the site's own settings win over the defaults (tools/sites.json)
+    if k in SITE: setattr(A, k, SITE[k])
+if 'box' in SITE: A.box = ','.join(map(str, SITE['box']))
+LEVEL, AXIS = SITE.get('level', 'B1'), SITE.get('axis', 'x'); CORR = SITE.get('corridor', [44, -226, 76, -218]); BIN = np.memmap(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'scene.bin'), np.uint8, 'r')
+arr = lambda o, k: np.frombuffer(BIN[o[k]:o[k] + o['n'] * (36 if k == 'tri' else 12)].tobytes(), np.float32)
 X0, Z0, X1, Z1 = map(float, A.box.split(','))
-D = json.load(open(A.scene)); Y0 = D['y']
+Y0 = D['y']
 t0 = time.time()
 def log(*a): print(f'[{time.time()-t0:6.1f}s]', *a, flush=True)
 
 # --- geometry ----------------------------------------------------------------------------------------------
-GUESS = {'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45}
+GUESS = {'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45, 'props': .35}
 V, C, EM = [], [], []
 for o in D['out']:
-    if o['transparent'] or o['name'] in ('glass', 'arch_wear'): continue
+    if o['n'] == 0 or o['transparent'] or o['name'] in ('glass', 'arch_wear'): continue
     # the fixtures themselves are represented by the light list: letting them block their own light would be wrong
     if o['name'] in ('nb_fixture', 'env_glow') or o['name'].startswith('light_'): continue
-    t = np.asarray(o['tri'], np.float32).reshape(-1, 3, 3)
-    c = np.asarray(o['col'], np.float32).reshape(-1, 3) * np.asarray(o['color'], np.float32)
+    t = arr(o, 'tri').reshape(-1, 3, 3)
+    c = arr(o, 'col').reshape(-1, 3) * np.asarray(o['color'], np.float32)
     k = o.get('mapKey')
     if k and k in D['fam']: c = c * np.asarray(D['fam'][k], np.float32)
     elif o['hasMap']:
@@ -58,12 +64,40 @@ SC = rtcs.EmbreeScene(); TriangleMesh(SC, V)
 log('triangles', len(V))
 
 # --- lights -------------------------------------------------------------------------------------------------
-L = [l for l in D['L'] if l['level'] == 'B1']
+L = [l for l in D['L'] if l['level'] == LEVEL]
 # small lamps the running game does not list (it lights a shop with one panel): baked only, so they cost nothing at play time.  [shop front x at a = 0, z at d = 0, [a, y, d, da, dd, power, reach]...], see js/world/env/bakery.js, shoeshop.js
 for ox, oz, lamps, *q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lamps.json'))):
     sg, tone = (q[0], q[1]) if q else (-1, [1, .82, .58])      # which way a and d run in the world (-1: front to the south), colour
     for a, y, d, da, dd, p, rg in lamps:
         v = np.array([sg * da, -1., sg * dd]); v /= np.linalg.norm(v); L.append(dict(x=ox + sg * a, y=Y0 + y, z=oz + sg * d, r=p * tone[0], g=p * tone[1], b=p * tone[2], dir=v.tolist(), k=2.5, range=rg, kind='lamp', size=.06, fallback=False))
+# every small light fitting drawn in the shops becomes a real lamp (world/env/citykit.js draws them, the game itself lights a shop with one panel): spots on their track lean to the wall beside them, LED lines glow along their length
+if SITE.get('glow'):
+    n0 = len(L)
+    for o in D['out']:
+        if o['name'] != 'env_glow' or not o['n']: continue
+        t = arr(o, 'tri').reshape(-1, 3, 3); c = arr(o, 'col').reshape(-1, 3); nn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); i = 0
+        while i < len(t) - 1:
+            q = t[i:i + 2].reshape(-1, 3); lo, hi = q.min(0), q.max(0); w, h, d = hi - lo
+            if h > .002 or nn[i, 1] >= 0 or nn[i + 1, 1] >= 0 or w * d > .2 * max(w, d): i += 1; continue      # not a flat pair facing down
+            i += 2; m = (lo + hi) / 2; tone = c[i - 1] / max(c[i - 1].max(), 1e-6); y = m[1] - Y0
+            if abs(m[0]) < 5.05: continue
+            def lamp(x, z, p, rg, k, dr=(0, -1, 0), size=.04, half=0, ax='x'): dr = np.array(dr, float); dr /= np.linalg.norm(dr); L.append(dict(x=float(x), y=float(m[1]) - .01, z=float(z), r=p * tone[0], g=p * tone[1], b=p * tone[2], dir=dr.tolist(), k=k, range=rg, kind='led' if half else 'lamp', size=size, fallback=False, half=half, ax=ax, own=True))
+            if max(w, d) < .15 and y > 3: lamp(m[0], m[2], 5.0, 5.5, 2.5, (0, -1, 0))
+            elif max(w, d) < .15: lamp(m[0], m[2], 2.2, 4, 2)
+            elif y > 3:                                       # a line of light on the ceiling
+                ax = 'x' if w > d else 'z'; ln = max(w, d); k = max(1, round(ln / 1.5))
+                for j in range(k): e = ((j + .5) / k - .5) * ln; lamp(m[0] + (e if ax == 'x' else 0), m[2] + (e if ax == 'z' else 0), 5.0 * ln / k / 1.5, 5.5, 1.2, half=ln / k / 2, ax=ax)
+            else:                                             # under a shelf, in a case, over the threshold
+                ax = 'x' if w > d else 'z'; ln = max(w, d); k = max(1, round(ln / 1.3))
+                for j in range(k): e = ((j + .5) / k - .5) * ln; lamp(m[0] + (e if ax == 'x' else 0), m[2] + (e if ax == 'z' else 0), (.32 if y < 2.4 else .8) * ln / k / 1.2, 1.5 if y < 2.4 else 3.0, 1, half=ln / k / 2, ax=ax)
+    # spots lean towards the nearest side wall of their shop
+    for l in L[n0:]:
+        if l['half'] or l['r'] < 3: continue
+        for sh in D['shops']:
+            r = sh['rect']
+            if r[0] < l['x'] < r[2] and r[1] < l['z'] < r[3]:
+                a, b = l['z'] - r[1], r[3] - l['z']; s_ = -1 if a < b else 1; v = np.array([0, -1., s_ * (.55 if min(a, b) < 2.6 else .15)]); l['dir'] = (v / np.linalg.norm(v)).tolist()
+    log('fittings as lamps', len(L) - n0)
 LP = np.array([[l['x'], l['y'], l['z']] for l in L], np.float32)
 LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32)
 LD = np.array([l['dir'] for l in L], np.float32); LK = np.array([l['k'] for l in L], np.float32)
@@ -73,8 +107,10 @@ _o = np.stack([LP[:, 0], np.full(len(LP), Y0 + 2.3), LP[:, 2]], 1).astype(np.flo
 _c = SC.run(_o, np.tile(np.float32([0, 1, 0]), (len(LP), 1)), query='DISTANCE'); _h = (_c > 0) & (_c < 1.6) & (LP[:, 1] > Y0 + 2.3 + _c - .04); LP[_h, 1] = Y0 + 2.3 + _c[_h] - .04
 log('lights seated under their ceiling', int(_h.sum()), 'of', len(LP))
 STRIP = np.array([l['kind'] == 'strip' for l in L]); LS = np.array([l['size'] * (2 if l['fallback'] and l['kind'] == 'panel' else 1) for l in L], np.float32)   # invented ceiling panels: broad and soft
-EXT = np.stack([np.where(STRIP, 4.6, LS), np.zeros(len(L)), np.where(STRIP, .06, LS)], 1).astype(np.float32)   # half extents of the glowing area
-SHOP = np.any([(LP[:, 0] > r[0]) & (LP[:, 0] < r[2]) & (LP[:, 2] > r[1]) & (LP[:, 2] < r[3]) for r in (q['rect'] for q in D['shops'])], 0); LC[SHOP] *= A.shop
+LX = np.array([l.get('half') or (4.6 if l['kind'] == 'strip' else 0) for l in L], np.float32); LONG = LX > 0; AXZ = np.array([(l.get('ax') or AXIS) == 'z' for l in L]); LS = np.where(LONG, np.where(STRIP, .06, .012), LS)
+EXT = np.stack([np.where(LONG & ~AXZ, LX, LS), np.zeros(len(L)), np.where(LONG & AXZ, LX, LS)], 1).astype(np.float32)   # half extents of the glowing area
+SHOP = np.any([(LP[:, 0] > r[0]) & (LP[:, 0] < r[2]) & (LP[:, 2] > r[1]) & (LP[:, 2] < r[3]) for r in (q['rect'] for q in D['shops'])], 0); OWN = np.array([bool(l.get('own')) for l in L]); FB = np.array([bool(l['fallback']) for l in L]); LC[SHOP & ~OWN] *= A.shop; LC[OWN] *= SITE.get('lamp', 1)
+if 'fill' in SITE: LC[FB & ~SHOP] *= SITE['fill']; LC[FB & SHOP] *= SITE['shopfill']      # lamps the game invented to fill the dark: with real bounced light only a little of them is needed
 LUM = np.array([.2126, .7152, .0722], np.float32)
 
 def occluded(o, d, dist):
@@ -83,13 +119,14 @@ def occluded(o, d, dist):
 def direct(P, Nn, rng, spp, vol=False):
     """irradiance at P with normal Nn, or (vol) the fluence and the first moment"""
     n = len(P); E = np.zeros((n, 3), np.float32); M = np.zeros((n, 3), np.float32)
-    for i in range(len(L)):
-        reach = LR[i] + (EXT[i, 0] if STRIP[i] else 0)
+    lo, hi = P.min(0), P.max(0); RE = LR + LX; near_ = np.where((np.maximum(np.maximum(lo - LP, LP - hi), 0) ** 2).sum(1) < RE * RE)[0]
+    for i in near_:
+        reach = RE[i]
         dc = P - LP[i]; near = np.where((dc * dc).sum(1) < reach * reach)[0]
         if not len(near): continue
         for s in range(spp):
             u = (rng.random((len(near), 3), np.float32) * 2 - 1)
-            u[:, 0] = ((s + rng.random(len(near))) / spp) * 2 - 1
+            u[:, 2 if AXZ[i] and LONG[i] else 0] = ((s + rng.random(len(near))) / spp) * 2 - 1
             lp = LP[i] + u * EXT[i]
             d = lp - P[near]; d2 = np.maximum((d * d).sum(1), 1e-4); r = np.sqrt(d2); d = d / r[:, None]
             cosE = np.maximum(-(d * LD[i]).sum(1), 0); q = d2 / LR[i] ** 2
@@ -147,10 +184,11 @@ def pmap(fn, arrs, extra, chunk=20000):
     with Pool(A.jobs) as p: return p.map(fn, jobs, chunksize=1)
 
 rng = np.random.default_rng(1)
-n = 1500000; T = rng.choice(len(V), n, p=area / area.sum())
+n = SITE.get('samples', 1500000); T = rng.choice(len(V), n, p=area / area.sum())
 a, b = rng.random(n), rng.random(n); s = a + b > 1; a[s], b[s] = 1 - a[s], 1 - b[s]
 P = (V[T, 0] + (V[T, 1] - V[T, 0]) * a[:, None] + (V[T, 2] - V[T, 0]) * b[:, None]).astype(np.float32); Nn = N[T].astype(np.float32)
 # both sides: many quads are seen from behind by rays only when they really are visible, so cache the two of them
+_o = np.argsort(np.floor(P[:, 2] / 3) * 1e3 + np.floor(P[:, 0] / 3)); P, Nn = P[_o], Nn[_o]      # neighbours together: each job then only looks at the lamps near it
 P = np.concatenate([P, P]); Nn = np.concatenate([Nn, -Nn])
 K = key(P, Nn); KEYS, first, inv = np.unique(K, return_index=True, return_inverse=True); cnt = np.bincount(inv).astype(np.float32)
 def avg(E): return np.stack([np.bincount(inv, E[:, c]) for c in range(3)], 1).astype(np.float32) / cnt[:, None]
@@ -184,13 +222,13 @@ for _ in range(3):
     f = inside & (W > 0); F[f] = S[f] / W[f][:, None]; inside = inside & ~f
 
 # --- ceiling: lit only by bounced light, so it gets its own coarse map (the volume is too crude next to the fixtures) ---
-CW, CH = round((X1 - X0) / .2), round((Z1 - Z0) / .2)
-G = np.stack(np.meshgrid(X0 + (np.arange(CW) + .5) * .2, Z0 + (np.arange(CH) + .5) * .2), -1).reshape(-1, 2)
+CW, CH = round((X1 - X0) / A.ceilcell), round((Z1 - Z0) / A.ceilcell)
+G = np.stack(np.meshgrid(X0 + (np.arange(CW) + .5) * A.ceilcell, Z0 + (np.arange(CH) + .5) * A.ceilcell), -1).reshape(-1, 2)
 QP = np.stack([G[:, 0], np.full(len(G), Y0 + 2.75), G[:, 1]], 1).astype(np.float32)
-up = SC.run(QP, np.tile(np.float32([0, 1, 0]), (len(QP), 1)), query='DISTANCE'); up = np.where((up > 0) & (up < 1.5), up, .55)
+up = SC.run(QP, np.tile(np.float32([0, 1, 0]), (len(QP), 1)), query='DISTANCE'); up = np.where((up > 0) & (up < (SITE.get('ceiling') or 1.5)), up, .55)
 QP[:, 1] += up - .03; DN = np.tile(np.float32([0, -1, 0]), (len(QP), 1))
 CE = np.concatenate(pmap(_gather_job, [QP, DN], (A.gather * 3,))).reshape(CH, CW, 3)
-CE = blur(CE, 1) * A.ceil; log('ceiling', CE.mean())
+CE = blur(CE, 1) * SITE.get('up', A.ceil); log('ceiling', CE.mean())
 
 # --- volume -----------------------------------------------------------------------------------------------------
 NX, NZ, NY = round((X1 - X0) / A.cell), round((Z1 - Z0) / A.cell), round(A.height / A.celly)
@@ -209,21 +247,39 @@ for _ in range(3):
 lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]), 0); cut = np.minimum(1, 1.45 * med / np.maximum(lu, 1e-6)); S0 *= cut[..., None]; S1 *= cut[..., None]; log('fireflies cut', int((cut < .98).sum()), 'of', cut.size)
 
 # --- match the game's own light level, so exposure and the seams at the ends stay put -----------------------------
-gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and -225.5 < r[1] < -218.5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
-mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM))
+gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and CORR[0] + .5 < r[0] < CORR[2] - .5 and CORR[1] + .5 < r[1] < CORR[3] - .5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
+mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM)) * SITE.get('gain', 1)
 log('corridor floor: game', gr[:, 3:6].mean(0), 'bake', mine.mean(0), 'gain', k)
 
+if AXIS == 'z':      # walls of the corridor: lamps close to them leave ragged patches in cells this large, so smooth along the wall
+    xs_ = X0 + (np.arange(NX) + .5) * A.cell; w_ = np.where((np.abs(np.abs(xs_) - 4.8) < .7))[0]
+    sh_ = np.where(np.abs(xs_) > 5.2)[0]      # and in the shops, one step in every direction, never through a wall
+    ok_ = ~bad.reshape(NY, NZ, NX); w0 = ok_[..., None].astype(np.float32)
+    for a_ in (S0, S1):
+        b_ = a_ * w0; c_ = w0.copy()
+        for ax in (0, 1, 2): b_, c_ = [x + .5 * (np.roll(x, 1, ax) + np.roll(x, -1, ax)) for x in (b_, c_)]
+        b_ = np.where(ok_[..., None], b_ / np.maximum(c_, 1e-6), a_); a_[:, :, sh_] = b_[:, :, sh_]
+    for a_ in (S0, S1):
+        for _ in range(2): a_[:, 1:-1, w_] = (a_[:, :-2, w_] + 2 * a_[:, 1:-1, w_] + a_[:, 2:, w_]) / 4
+BITS = SITE.get('bits', 0)      # long stretches: the last bits are only noise, and noise does not compress
 def rgb9e5(c):
     c = np.clip(c, 0, 65408.); m = np.maximum(c.max(-1), 1e-9); e = np.maximum(-16, np.floor(np.log2(m))) + 16
     d = 2. ** (e - 24); mm = np.floor(m / d + .5); e = np.where(mm == 512, e + 1, e); d = 2. ** (e - 24)
-    q = np.floor(c / d[..., None] + .5).astype(np.uint32); return (q[..., 0] | q[..., 1] << 9 | q[..., 2] << 18 | e.astype(np.uint32) << 27).astype('<u4')
+    q = np.floor(c / d[..., None] + .5).astype(np.uint32); q = np.minimum(((q + (1 << BITS >> 1)) >> BITS) << BITS, 511) if BITS else q; return (q[..., 0] | q[..., 1] << 9 | q[..., 2] << 18 | e.astype(np.uint32) << 27).astype('<u4')
 os.makedirs(A.out, exist_ok=True)
 def put(n, a):
+    if BITS and a.dtype == np.uint8: a = (((a.astype(np.uint16) + 2) >> 2) << 2).clip(0, 255).astype(np.uint8)
     b = gzip.compress(a.tobytes(), 9, mtime=0); open(os.path.join(A.out, n), 'wb').write(b); log(n, a.nbytes, '->', len(b))
 put('floor.bin', rgb9e5(F * k)); put('ceil.bin', rgb9e5(CE * k)); put('vol0.bin', rgb9e5(S0 * k / 4))
 r = S1 / np.maximum(S0 @ LUM, 1e-5)[..., None]; q = np.concatenate([np.clip(r * .5 + .5, 0, 1), g[..., None]], -1); put('vol1.bin', (q * 255 + .5).astype(np.uint8))
+small = {}
+if SITE.get('small'):      # phones: every 2 x 2 texels / 2 x 2 cells averaged
+    h2 = lambda a: (lambda b: (b[:, ::2] + b[:, 1::2]) / 2)((lambda c: (c[::2] + c[1::2]) / 2)(a[:a.shape[0] // 2 * 2, :a.shape[1] // 2 * 2]))
+    v2 = lambda a: np.stack([h2(x) for x in a]); f_, c_ = h2(F), h2(CE); s0, s1 = v2(S0), v2(S1); g_ = v2(g[..., None].astype(np.float32))[..., 0] > .5
+    put('s_floor.bin', rgb9e5(f_ * k)); put('s_ceil.bin', rgb9e5(c_ * k)); put('s_vol0.bin', rgb9e5(s0 * k / 4)); r = s1 / np.maximum(s0 @ LUM, 1e-5)[..., None]; put('s_vol1.bin', (np.concatenate([np.clip(r * .5 + .5, 0, 1), g_[..., None]], -1) * 255 + .5).astype(np.uint8))
+    small = {'small': {'floor': [f_.shape[1], f_.shape[0]], 'ceil': [c_.shape[1], c_.shape[0]], 'vol': [s0.shape[2], s0.shape[1], s0.shape[0]]}}
 J = os.path.join(A.out, 'bake.json'); old = json.load(open(J)) if os.path.exists(J) else {}
-json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': 'B1', 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], 'gain': k, 'corridor': [X0, -226, X1, -218], 'v': int(time.time())}, open(J, 'w'))
+json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': 4.0} if AXIS == 'z' else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), 'gain': k, 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
 from PIL import Image
 tm = lambda I: Image.fromarray((np.clip(I / 6, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
 tm(F * k).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'floor.png')); tm((S0 * k / 4)[6]).resize((NX * 5, NZ * 5)).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'vol.png')); log('done')

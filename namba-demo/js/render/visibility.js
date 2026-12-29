@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=6e9dec5';
 import { CELL } from '../world/world.js?v=6e9dec5';
-import { params } from '../core/params.js?v=6e9dec5';
+import { params, look } from '../core/params.js?v=6e9dec5';
 import { QUALITY_ORDER } from '../core/engine.js?v=6e9dec5';
 import * as visFan from './visfan.js?v=6e9dec5';
 import { clipIntrusions } from './intrusions.js?v=6e9dec5';
@@ -132,7 +132,7 @@ export class Visibility {
     this.visibleLevels = new Set();
     this.stats = { total: 0, shown: 0, shell: 0, level: 0, dist: 0, frustum: 0, occluded: 0, opening: 0 };
     const P = ctx.params || params;
-    this.shell = !!(P.has('noshell') ? false : (ctx.engine.mobile || P.has('shell')));
+    this.shell = !!(P.has('noshell') ? false : (ctx.engine.mobile || look('bake') || P.has('shell')));
     this.shellDist = this.shell ? SHELL_DIST : 0;
     this._shellRe = P.has('noshellx') ? SHELL_RE_V22 : null;
     this._nearKeep = !P.has('nonear');
@@ -264,6 +264,16 @@ export class Visibility {
   }
   _fanSees(rec, ox, oz) { return visFan.fanSees(this.fan, rec.x, rec.z, rec.re, ox, oz); }
 
+  // can anything at (x, z) on another level be seen from here? The rule the chunks of that level follow (an opening between the floors nearby),
+  // for things that are not chunks: a train on the platforms is 27k triangles, drawn through the ceiling of the shops below until v32
+  sees(level, x, z, r) {
+    if (!this.enabled || !this.visibleLevels || this._parks || level === this._own || level === this._dest) return true;
+    if (!this.visibleLevels.has(level)) return false;
+    const O = this._near || [];
+    for (let k = 0; k < O.length; k += 3) { const dx = O[k] - x, dz = O[k + 1] - z, lim = r + (O[k + 2] > 1 ? 22 : 40); if (dx * dx + dz * dz < lim * lim) return true; }
+    return false;
+  }
+
   _linkedLevels(b, outdoorish) {
     const set = new Set();
     const i = LEVEL_ORDER.indexOf(b.level);
@@ -300,6 +310,7 @@ export class Visibility {
     const dest = ramp ? (ramp.upper === own ? ramp.lower : ramp.upper) : null;
     if (dest) vis.add(dest);
     this.visibleLevels = vis;
+    this._own = own; this._dest = dest; this._parks = parks;
     // indoors the exp2 fog already swallows everything beyond ~130 m: draw less of it
     // draw-call governor: when the last frames needed more than the budget, pull the draw distance in
     // (farthest chunks first); creep back out when there is headroom. Budget is per quality tier.

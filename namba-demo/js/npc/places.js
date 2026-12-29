@@ -156,7 +156,7 @@ export class Places {
       const v = this.node(b.level, b.door.ox, b.door.oz);
       if (v < 0) continue;
       const info = b.info || {};
-      const rect = slot.rect;
+      const rect = b.rect || slot.rect;      // Namba CITY: only the front of the slot is a shop (world/env/citykit.js)
       const area = (rect[2] - rect[0]) * (rect[3] - rect[1]);
       const r = rng(hash('crowd:' + b.slot));
       const pop = Math.max(0.15, ((b.rating || 3.5) - 2.8) / 1.9) * (b.key === 'tempura_great' ? 2.2 : b.key === 'coffee_great' ? 1.8 : 1);

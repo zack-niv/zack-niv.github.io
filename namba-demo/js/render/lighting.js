@@ -26,7 +26,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { look } from '../core/params.js?v=6e9dec5';
-import { LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=6e9dec5';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=6e9dec5';
+import { inKit } from '../world/env/citykit.js?v=6e9dec5';
 import { CELL } from '../world/world.js?v=6e9dec5';
 import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=6e9dec5';
 import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=6e9dec5';
@@ -225,6 +226,11 @@ export class Lighting {
     });
   }
 
+  // shops that hang their own track lights (world/env/citykit.js) need no office panels
+  _ownLamps(f) {
+    if (!this._kit) this._kit = LAYOUT.shopSlots.filter(s => inKit(s.id));
+    return this._kit.some(s => f.level === s.level && f.x > s.rect[0] && f.x < s.rect[2] && f.z > s.rect[1] && f.z < s.rect[3]);
+  }
   // emissive geometry for synthesised fixtures (instanced, chunked for culling)
   _buildFallbackFixtures(fb) {
     if (!fb.length) return;
@@ -247,6 +253,7 @@ export class Lighting {
     const CH = 96;
     const groups = new Map();
     for (const f of fb) {
+      if (this._ownLamps(f)) continue;
       const key = `${f.level}|${Math.floor(f.x / CH)}|${Math.floor(f.z / CH)}|${f.kind}|${f.color}`;
       let g = groups.get(key); if (!g) groups.set(key, g = []);
       g.push(f);
@@ -442,7 +449,10 @@ export class Lighting {
       if (fog.isFog) { fog.color.copy(hc); fog.near = this.fogNear; fog.far = this.fogFar; }
       const bg = engine.scene.background;
       if (bg && bg.isColor) bg.copy(hc);
-    } else if (engine.scene.fog) { engine.scene.fog.color.copy(this.fogColor); engine.scene.fog.density = this.fogDensity; }
+    } else if (engine.scene.fog) {
+      engine.scene.fog.color.copy(this.fogColor); engine.scene.fog.density = this.fogDensity;
+      const bg = engine.scene.background; if (look('bake') && bg && bg.isColor) bg.copy(this.fogColor).multiplyScalar(0.6);      // the far end of a long corridor: dim haze instead of a black hole
+    }
     // ---- specular pool ----
     this._poolT -= dt;
     if (this._poolT <= 0 && this.baked) { this._poolT = 0.12; this._selectPool(); }
@@ -554,6 +564,7 @@ export class Lighting {
   }
   _fadePool(dt) {
     const k = Math.min(1, dt / 0.3);
+    const pr = this.slices ? this.slices.pool() : 1;      // where a photo of the room is reflected, the lamps are already in it
     this.pool.forEach((s, i) => {
       const P = U.nbDynPos.value[i], C = U.nbDynCol.value[i], D = U.nbDynDir.value[i];
       if (s.id < 0) { P.w = 0; return; }
@@ -561,7 +572,7 @@ export class Lighting {
       if (s.next === -2 && s.w < 0.02) { s.id = -1; P.w = 0; return; }
       const l = this.lights[s.id];
       P.set(l.x, l.y, l.z, l.range * 1.4);
-      C.set(l.r * s.w, l.g * s.w, l.b * s.w, Math.max(0.12, l.size));
+      C.set(l.r * s.w * pr, l.g * s.w * pr, l.b * s.w * pr, Math.max(0.12, l.size));
       D.set(l.dir[0], l.dir[1], l.dir[2], l.k);
     });
   }

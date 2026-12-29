@@ -29,6 +29,8 @@ import { CELL } from './world.js?v=6e9dec5';
 import { LAYOUT, LEVELS } from './layout.js?v=6e9dec5';
 import { GeoBatch } from '../render/geobatch.js?v=6e9dec5';
 import { rng, hash } from '../core/rng.js?v=6e9dec5';
+import { look } from '../core/params.js?v=6e9dec5';
+import { props } from '../render/props.js?v=6e9dec5';
 
 const CHUNK = 32;
 const BUILD_R = 90;
@@ -730,6 +732,13 @@ function planterTop(P, a0, a1, d0, d1, y, rim) {
   P.qh('env_matte', ia0, ia1, id0, id1, ys, true, [0.2, 0.14, 0.1]);
 }
 
+// photographed plants where the new look has them, the simple one otherwise. The scan is a small pot: it sits so deep that only its leaves
+// stand above the soil, and three of them make one bush; h = the simple plant's height in metres
+const green = (P, it, kind, a, y, d, yaw, sc, col, h) => {
+  const k = 2.2 + h; let ok = true;
+  for (let i = 0; i < 3; i++) { const w = yaw + i * 2.1, q = 0.05 * k; ok = props.green(it.level, P.f, a + Math.cos(w) * q * 1.6, y - 0.15 * k, d + Math.sin(w) * q * 0.7, w * 1.7, k * (1 - i * 0.12)) && ok; }
+  if (!ok) P.geo('env_matte', kind, a, y, d, yaw, sc, col);
+};
 const BUILD = {
   vend(S, P, R, it) {
     const n = it.count || 1; let a = -(n * 0.82 + 0.1) / 2 + 0.41 + 0.05;
@@ -764,12 +773,12 @@ const BUILD = {
     for (let i = 0; i < nn; i++) {
       const a = -h + 0.4 + (2 * h - 0.8) * (nn === 1 ? 0.5 : i / (nn - 1));
       const tall = r() < 0.5;
-      P.geo('env_matte', tall ? 'tallplant' : 'plant', a, 0.5 - SOIL_DROP, -0.31, r() * 6, 0.9 + r() * 0.5, [0.2 + r() * 0.1, 0.45 + r() * 0.25, 0.2 + r() * 0.1]);
+      green(P, it, tall ? 'tallplant' : 'plant', a, 0.5 - SOIL_DROP, -0.31, r() * 6, 0.9 + r() * 0.5, [0.2 + r() * 0.1, 0.45 + r() * 0.25, 0.2 + r() * 0.1], tall ? 1.15 : 0.75);
     }
   },
   plantpot(S, P, R, it) {
     P.geo('env_matte', 'cyl', 0, 0, 0, 0, [0.5, 0.55, 0.5], stone);
-    P.geo('env_matte', 'tallplant', 0, 0.55, 0, 1, 1.15, [0.22, 0.5, 0.22]);
+    green(P, it, 'tallplant', 0, 0.55, 0, 1, 1.15, [0.22, 0.5, 0.22], 1.2);
   },
   atm(S, P, R, it) {
     const lab = R.litLabel('ATM  24時間 · 365日', '#0b2f6b', '#ffffff', 256, 48);
@@ -820,8 +829,8 @@ const BUILD = {
     P.box('env_matte', -hx, hx, 0, 0.5, -0.45, 0.45, stone, 'nsew');
     planterTop(P, -hx, hx, -0.45, 0.45, 0.5, 0.05);
     const r = rng(it.seed);
-    P.geo('env_matte', 'tallplant', -hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 1.5, [0.2, 0.5, 0.2]);
-    P.geo('env_matte', 'tallplant', hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 1.3, [0.25, 0.5, 0.2]);
+    green(P, it, 'tallplant', -hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 1.5, [0.2, 0.5, 0.2], 1.35);
+    green(P, it, 'tallplant', hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 1.3, [0.25, 0.5, 0.2], 1.1);
     P.box('env_wood', -hx, hx, 0.4, 0.45, -hz, -0.45, wood); P.box('env_wood', -hx, hx, 0.4, 0.45, 0.45, hz, wood);
     P.box('env_metal', -hx, hx, 0, 0.4, -hz + 0.05, -hz + 0.1, steel); P.box('env_metal', -hx, hx, 0, 0.4, hz - 0.1, hz - 0.05, steel);
   },
@@ -905,7 +914,9 @@ const BUILD = {
   vflag(S, P, R, it) {
     const r = rng(it.seed);
     const TXT = ['秋の味覚フェア', 'セール開催中', '激安特価', 'ハロウィン', '数量限定', 'なんばウォーク', '人気'];
+    if (look('props')) TXT.splice(0, 7, '新作入荷', 'なんばCITY', '人気', 'NAMBA', '数量限定', 'なんばウォーク', '新作入荷');      // no season: the game has no date
     const COL = [['#c8102e', '#ffffff'], ['#1d2b4a', '#ffe08a'], ['#f39800', '#ffffff'], ['#2a0a3a', '#ff9a1f'], ['#00703c', '#ffffff'], ['#ffd400', '#c8102e']];
+    if (look('props')) COL.splice(0, 6, ['#efe9dc', '#23303f'], ['#1f3a34', '#efe9dc'], ['#23303f', '#efe9dc'], ['#b4553a', '#f6efe2'], ['#efe9dc', '#8a3b2c'], ['#7d8b80', '#f6f2e8']);
     const c = COL[Math.floor(r() * COL.length)];
     const reg = R.vbanner(TXT[Math.floor(r() * TXT.length)], c[0], c[1]);
     const y1 = it.ceil - 0.16, y0 = y1 - 1.0, hw = 0.24;
