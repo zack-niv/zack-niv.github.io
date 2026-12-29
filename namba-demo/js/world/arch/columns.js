@@ -13,6 +13,8 @@ import { face } from './surfaces.js?v=8566995';
 const TYPES = {
   metro:    { size: 0.9, pitch: 8, clad: 'wall_tile_metro', guard: 1.8, band: true, sign: true, skirt: 'rubber_dark' },
   terminal: { size: 1.2, pitch: 10, clad: 'wall_stone_warm', guard: 0, band: true, sign: true, skirt: 'floor_granite', upper: 'wall_panel_white', upperY: 3.2 },
+  metro_next: { size: 0.9, pitch: 8, clad: 'wall_st_panel', guard: 1.2, band: true, sign: false, skirt: 'stainless' },
+  terminal_next: { size: 1.2, pitch: 10, clad: 'wall_st_stone', guard: 0, band: true, sign: true, skirt: 'floor_granite', upper: 'wall_st_panel', upperY: 3.2 },
   stone:    { size: 0.8, pitch: 9, clad: 'wall_marble', guard: 0, band: false, sign: false, skirt: 'stainless' },
   white:    { size: 0.8, pitch: 9, clad: 'wall_panel_white', guard: 1.5, band: false, sign: true, skirt: 'stainless' },
 };

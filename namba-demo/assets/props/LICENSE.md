@@ -30,3 +30,12 @@ levels, re-centred, atlased. Read by `js/render/props.js` with `?look=props`.
 | fold3, fold5, bag_hand, bag_tote, bag_small | made for this game (`tools/pack_city.py`) | ours |
 | `signs*.bin` (invented shop names) | made for this game. Typefaces from Google Fonts: Jost, Playfair Display, Bebas Neue, Cormorant Garamond, Montserrat, Josefin Sans, Cinzel, Italiana, Outfit, DM Serif Display, Shippori Mincho, Quicksand, Oswald, Zen Maru Gothic, Noto Sans JP | SIL OFL 1.1 |
 | the same, in Yellowtail | Google Fonts | Apache 2.0 |
+
+## Stations (`../scans/platform.*`, `granite.*`, `limestone.*`)
+
+Floor and wall photographs, cut and toned by `../scans/tools/station.py`. Used by `js/world/arch/terminal.js`.
+
+| Texture | Source | Licence |
+|---|---|---|
+| platform (concrete_pavement_02) | **Poly Haven**, https://polyhaven.com/a/concrete_pavement_02 | CC0 1.0 |
+| granite (Granite005B, Granite002B), limestone (Tiles139) | **ambientCG**, https://ambientcg.com | CC0 1.0 |

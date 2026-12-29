@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GeoBatch } from '../../render/geobatch.js?v=8566995';
 import { MB } from './mesh.js?v=8566995';
+import { NEXT } from '../arch/terminal.js?v=8566995';
 
 
 export class ChunkBatches {
@@ -212,7 +213,7 @@ export function buildTrackEnv(ctx, cfgs) {
       const lo = Math.min(c0, c1), hi = Math.max(c0, c1);
       const roofY = y + cfg.platformCeil;
       const shedEnd = cfg.platformRange[1];
-      for (let s = r0; s < shedEnd; s += step) {
+      if (!NEXT) for (let s = r0; s < shedEnd; s += step) {      // the new hall draws its own roof (arch/terminal.js)
         const s1 = Math.min(shedEnd, s + step);
         const b = bAt((s + s1) / 2);
         const a = T.P(s, roofY, lo), bb = T.P(s1, roofY, lo), c = T.P(s1, roofY, hi), d = T.P(s, roofY, hi);
@@ -290,7 +291,7 @@ export function buildTrackEnv(ctx, cfgs) {
       }
     }
     // roof trusses across the shed
-    for (let z = s0 + 4; z < sEnd; z += 12) {
+    if (!NEXT) for (let z = s0 + 4; z < sEnd; z += 12) {
       const b = CB.get('3F', (xlo + xhi) / 2, z);
       b.box('steel_painted_white', (xlo + xhi) / 2, roofY - 0.3, z, xhi - xlo, 0.6, 0.35, 0, { faces: 'bnsew' });
     }

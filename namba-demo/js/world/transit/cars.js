@@ -10,6 +10,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { MB, roundRectPath, ellipsePath } from './mesh.js?v=8566995';
+import { look } from '../../core/params.js?v=8566995';
+
+const NEXT = look('bake');
 import { LIV, liv, swUV, iswUV, adRect, stripRect, eswUV, LED_BASE, ICON } from './textures.js?v=8566995';
 
 export const M = { BODY: 0, GLASS: 1, INT: 2, EMIT: 3 };
@@ -153,9 +156,11 @@ export function lampPoints(key) {
 }
 
 // ---- builder ----------------------------------------------------------------------------------
-export function buildCar(key) {
+// lo: the version for a car far away (?look=next): windows are panes in the colour of the lit interior, no interior, no wheels
+export function buildCar(key, lo = false) {
   const s = SPECS[key];
-  const mb = new MB(4);
+  const mb = new MB(4), OV = lo ? 4 : NEXT ? 12 : 0;      // OV: smoother round windows (0 = as before)
+  const pane = { uv: iswUV('ceiling'), colf: (p) => { const k = 0.1 + 0.3 * sstep(1.0, 1.95, p[1]); return [k, k * 0.98, k * 0.93]; } };
   const hw = s.W / 2, L2 = s.L / 2, inr = s.inner;
   const face = s.face ? FACES[s.face] : null;
   const roofY = (z) => s.cant + (s.H - s.cant) * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(z) / hw), s.roofP)), 1 / s.roofP);
@@ -228,12 +233,12 @@ export function buildCar(key) {
   for (const side of [1, -1]) {
     const zo = side * hw, zi = side * (hw - inr);
     // exterior skin
-    mb.shape(M.BODY, outline, (x, y) => [x, y, zo], [0, 0, side], LV(s.liv), side < 0);
+    mb.shape(M.BODY, outline, (x, y) => [x, y, zo], [0, 0, side], LV(s.liv), side < 0, OV || 6);
     // interior skin
-    mb.shape(M.INT, outline, (x, y) => [x, y, zi], [0, 0, -side], I(s.wallSw), side > 0);
+    if (!lo) mb.shape(M.INT, outline, (x, y) => [x, y, zi], [0, 0, -side], I(s.wallSw), side > 0, OV || 6);
     // reveals
-    for (const h of holes) {
-      const pts = h.path.getPoints(h.win && h.win.oval ? 10 : 3);
+    for (const h of lo ? [] : holes) {
+      const pts = h.path.getPoints(h.win && h.win.oval ? OV || 10 : OV ? 6 : 3);
       let cx = 0, cy = 0; pts.forEach(p => { cx += p.x; cy += p.y; }); cx /= pts.length; cy /= pts.length;
       for (let k = 0; k < pts.length - 1; k++) {
         const p = pts[k], q = pts[k + 1];
@@ -254,7 +259,12 @@ export function buildCar(key) {
     for (const w of wins) {
       const p = new THREE.Shape();
       if (w.oval) ellipsePath(p, w.cx, w.cy, w.rx, w.ry); else roundRectPath(p, w.x0, w.y0, w.x1, w.y1, w.r);
-      mb.shape(M.GLASS, p, (x, y) => [x, y, side * (hw - 0.025)], [0, 0, side], { uv: [0.5, 0.5] }, side < 0);
+      mb.shape(lo ? M.INT : M.GLASS, p, (x, y) => [x, y, side * (hw - 0.025)], [0, 0, side], lo ? pane : { uv: [0.5, 0.5] }, side < 0, OV || 6);
+      if (lo) continue;
+      if (NEXT && w.oval) for (let k = 0; k < 24; k++) {      // the pressed rim around each round window
+        const a0 = k / 24 * Math.PI * 2, a1 = (k + 1) / 24 * Math.PI * 2, P = (a, r, o) => [w.cx + Math.cos(a) * (w.rx + r), w.cy + Math.sin(a) * (w.ry + r), side * (hw + o)], Nn = (a, t) => { const n = new THREE.Vector3(Math.cos(a) * t, Math.sin(a) * t, side * 0.7).normalize(); return [n.x, n.y, n.z]; };
+        for (const [r0, o0, r1, o1, t] of [[0, 0.004, 0.022, 0.014, -0.7], [0.022, 0.014, 0.046, 0, 0.9]]) { const q = [P(a0, r0, o0), P(a0, r1, o1), P(a1, r1, o1), P(a1, r0, o0)], ns = [Nn(a0, t), Nn(a0, t), Nn(a1, t), Nn(a1, t)]; if (side < 0) { q.reverse(); ns.reverse(); } mb.quad(M.BODY, ...q, LV(s.liv, { ns })); }
+      }
       // above-window advert inside (passenger windows)
       if (!w.cab && !w.oval) {
         const a = adRect(Math.abs(Math.round(w.x0 * 7 + side * 3 + s.L * 13)) % 24);
@@ -275,9 +285,10 @@ export function buildCar(key) {
         shp.holes = [hole];
         const dd = { door: [lf.slide, side] };
         mb.shape(M.BODY, shp, (x, y) => [x, y, zl], [0, 0, side], LV(s.doorLiv, dd), side < 0);
-        mb.shape(M.BODY, shp, (x, y) => [x, y, zl - side * 0.02], [0, 0, -side], B('stainless', dd), side > 0);
+        if (!lo) mb.shape(M.BODY, shp, (x, y) => [x, y, zl - side * 0.02], [0, 0, -side], B('stainless', dd), side > 0);
         const gl = new THREE.Shape(); roundRectPath(gl, wx0, 0.98, wx1, s.dh - 0.2, 0.05);
-        mb.shape(M.GLASS, gl, (x, y) => [x, y, zl - side * 0.01], [0, 0, side], Object.assign({ uv: [0.5, 0.5] }, dd), side < 0);
+        mb.shape(lo ? M.INT : M.GLASS, gl, (x, y) => [x, y, zl - side * 0.01], [0, 0, side], lo ? pane : Object.assign({ uv: [0.5, 0.5] }, dd), side < 0);
+        if (lo) continue;
         // rubber meeting edge
         const me = lf.slide < 0 ? lf.x1 - 0.02 : lf.x0 + 0.02;
         mb.box(M.BODY, me, s.dh / 2, zl - side * 0.01, 0.022, s.dh, 0.03, B('gangway', dd));
@@ -291,6 +302,7 @@ export function buildCar(key) {
         if (side > 0) mb.quad(M.EMIT, [lx0, ly, zl2], [lx1, ly, zl2], [lx1, ly + 0.05, zl2], [lx0, ly + 0.05, zl2], { uv: eswUV('redtail'), col: [3, 0.3, 0.2], kind: 4, door: [0, side] });
         else mb.quad(M.EMIT, [lx1, ly, zl2], [lx0, ly, zl2], [lx0, ly + 0.05, zl2], [lx1, ly + 0.05, zl2], { uv: eswUV('redtail'), col: [3, 0.3, 0.2], kind: 4, door: [0, side] });
       }
+      if (lo) return;
       // door threshold plate + interior door frame
       mb.box(M.BODY, xd, 0.005, side * (hw - inr / 2), s.dw, 0.012, inr + 0.02, B('chrome', { faces: 't' }));
       // above-door LCD / route map (interior)
@@ -322,7 +334,7 @@ export function buildCar(key) {
 
   // ---- roof -----------------------------------------------------------------------------------
   {
-    const zsN = 16;
+    const zsN = lo ? 8 : 16;
     const zs = []; for (let i = 0; i <= zsN; i++) { const t = -1 + 2 * i / zsN; zs.push(Math.sign(t) * Math.pow(Math.abs(t), 0.7) * hw); }
     const nrm = (z) => { const e = 0.01; const d = (roofY(Math.min(hw, z + e)) - roofY(Math.max(-hw, z - e))) / (Math.min(hw, z + e) - Math.max(-hw, z - e)); const n = new THREE.Vector3(0, 1, -d).normalize(); if (Math.abs(z) > hw * 0.999) n.set(0, 0.2, Math.sign(z)).normalize(); return [n.x, n.y, n.z]; };
     for (let i = 0; i < zsN; i++) {
@@ -363,7 +375,7 @@ export function buildCar(key) {
   if (face) buildFace(mb, s, face, roofY, B, LV);
 
   // ---- interior -------------------------------------------------------------------------------
-  {
+  if (!lo) {
     const zi = hw - inr;
     const x0 = xRear + inr, x1 = face ? xCab : L2 - inr;
     mb.quad(M.INT, [x0, 0, zi], [x1, 0, zi], [x1, 0, -zi], [x0, 0, -zi], I(s.floorSw));
@@ -412,7 +424,7 @@ export function buildCar(key) {
       for (const sd of [1, -1]) {
         mb.box(M.BODY, cx, -0.52, sd * (g2 + 0.18), 2.5, 0.3, 0.14, B('bogie'));
         for (const ax of [-1.05, 1.05]) {
-          mb.cyl(M.BODY, [cx + ax, RAIL_TOP + s.wheelR, sd * (g2 - 0.07)], [cx + ax, RAIL_TOP + s.wheelR, sd * (g2 + 0.07)], s.wheelR, 10, B('wheel'));
+          if (!lo) mb.cyl(M.BODY, [cx + ax, RAIL_TOP + s.wheelR, sd * (g2 - 0.07)], [cx + ax, RAIL_TOP + s.wheelR, sd * (g2 + 0.07)], s.wheelR, 10, B('wheel'));
           mb.box(M.BODY, cx + ax, RAIL_TOP + s.wheelR, sd * (g2 + 0.28), 0.32, 0.26, 0.14, B('under'));
         }
         // spring / damper
@@ -431,7 +443,7 @@ export function buildCar(key) {
       x += len + 0.4;
     });
   }
-  const geo = mb.build();
+  const geo = NEXT ? mb.pack(mb.build()) : mb.build();
   geo.userData = { key, doors, spec: s };
   return geo;
 }

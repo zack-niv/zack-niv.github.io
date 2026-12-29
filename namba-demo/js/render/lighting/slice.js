@@ -16,7 +16,7 @@ import { look } from '../../core/params.js?v=8566995';
 
 export const BAKE = look('bake'), REFL = look('refl');
 const BASE = new URL('../../../assets/bake/', import.meta.url).href;
-const SLICES = ['walk', 'city2'];
+const SLICES = ['walk', 'city2', 'nankai3'];
 const NEAR = 60, FAR = 110;      // m from the box: load / release
 
 const d3 = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();
