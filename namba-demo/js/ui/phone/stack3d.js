@@ -25,8 +25,8 @@
 //   ?ldctx   force the old separate renderer on a touch device (A/B)   ?ldshared   force shared mode on desktop
 // =============================================================================
 import * as THREE from 'three';
-import { LAYOUT, LEVELS, LEVEL_ORDER } from '../../world/layout.js?v=9047332';
-import { CELL } from '../../world/world.js?v=9047332';
+import { LAYOUT, LEVELS, LEVEL_ORDER } from '../../world/layout.js?v=6e9dec5';
+import { CELL } from '../../world/world.js?v=6e9dec5';
 
 const K0 = 8;                      // default vertical explode factor (world y × K)
 const SLAB = 2.6;                  // slab thickness (scene metres)

@@ -5,8 +5,8 @@
 // Static geometry is batched per (level, 48 m chunk, material).
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=9047332';
-import { MB } from './mesh.js?v=9047332';
+import { GeoBatch } from '../../render/geobatch.js?v=6e9dec5';
+import { MB } from './mesh.js?v=6e9dec5';
 
 
 export class ChunkBatches {

@@ -6,9 +6,9 @@
 // Bread = scanned props (render/props.js); cards, boards and posters = one printed sheet (assets/props/print, tools/print.html).
 // Shops without scanned props keep the old interior (shopbuild.js INTERIOR.bakery).
 // =============================================================================
-import { WHITE } from './kit.js?v=9047332';
-import { props } from '../../render/props.js?v=9047332';
-import { rng, hash } from '../../core/rng.js?v=9047332';
+import { WHITE } from './kit.js?v=6e9dec5';
+import { props } from '../../render/props.js?v=6e9dec5';
+import { rng, hash } from '../../core/rng.js?v=6e9dec5';
 
 // ---- printed sheet regions (px on the 1024 x 2048 sheet, y down; the shoe shop has the lower half) ----
 const R = (x, y, w, h) => { const u0 = (x + 1) / 1024, u1 = (x + w - 1) / 1024, v0 = (y + h - 1) / 2048, v1 = (y + 1) / 2048; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };

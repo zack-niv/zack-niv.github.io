@@ -8,10 +8,10 @@
 //   F.emit(parent)  -> adds 5 meshes (facades, roofs, shopfronts, signs, solids)
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=9047332';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=9047332';
-import { FKIND, facadeMat } from './facade.js?v=9047332';
-import { lcanvas } from '../../render/canvasres.js?v=9047332';
+import { rng } from '../../core/rng.js?v=6e9dec5';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=6e9dec5';
+import { FKIND, facadeMat } from './facade.js?v=6e9dec5';
+import { lcanvas } from '../../render/canvasres.js?v=6e9dec5';
 
 const FONT = '"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
 
