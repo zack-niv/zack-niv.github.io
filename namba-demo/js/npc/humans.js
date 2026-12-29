@@ -55,6 +55,7 @@ export const LOCO = { walk: 1, run: 1, phonewalk: 1, cart: 1, walkcase: 1 };
 // ---------------------------------------------------------------------------
 // variant choice from a crowd look (deterministic)
 const VARIANTS = { m: ['M_Suit', 'M_Casual', 'M_Hoodie', 'M_Backpacker'], f: ['F_Suit', 'F_Casual', 'F_Dress', 'F_Backpacker'] };
+const PEOPLE_V = 2;      // raise it with every rebuild: a body and its picture must never come from different builds
 // textured people (?look=people): three outfits per gender stand in for the four above
 const ALIAS = { M_Hoodie: 'M_Jacket', M_Backpacker: 'M_Jacket', F_Suit: 'F_Jacket', F_Dress: 'F_Skirt', F_Backpacker: 'F_Jacket' };
 export const outfit = (rig, v) => rig.variants[v] || rig.variants[ALIAS[v]] || Object.values(rig.variants)[0];
@@ -85,7 +86,7 @@ export async function loadHumanLibrary(ctx, opts = {}) {
     // textured people: replaces the flat-coloured files (nothing of the old set is downloaded unless this fails)
     try {
       const small = ctx.engine && ctx.engine.qualityName === 'low';
-      const gl = await Promise.all(['m', 'f'].map(g => loader.loadAsync(BASE + `people/people_${g}.glb`)));
+      const gl = await Promise.all(['m', 'f'].map(g => loader.loadAsync(BASE + `people/people_${g}.glb?v=${PEOPLE_V}`)));
       const names = []; for (const x of gl) x.scene.traverse(o => { const a = o.userData && o.userData.atlas; if (a && !names.includes(a)) names.push(a); });
       const tex = Object.fromEntries(await Promise.all(names.map(async n => [n, await loadAtlas(ctx, n, small)])));
       ['m', 'f'].forEach((g, i) => lib.addRig(g, gl[i], tex));
@@ -105,9 +106,9 @@ export async function loadHumanLibrary(ctx, opts = {}) {
 // linear data (tint mask, hair cut-out), so it must never be premultiplied. GPU blocks when the GPU reads them, else the picture
 async function loadAtlas(ctx, name, small) {
   const e = ctx.engine, kind = e && gpuKind(e.renderer, e.mobile || small), aniso = small ? 2 : 4; let t;
-  if (kind) try { t = await loadGpuTexture(`${BASE}people/${name}`, kind, { anisotropy: aniso }); } catch (er) { console.warn('[crowd]', er.message); }
+  if (kind) try { t = await loadGpuTexture(`${BASE}people/${name}`, kind, { anisotropy: aniso, version: PEOPLE_V }); } catch (er) { console.warn('[crowd]', er.message); }
   if (!t) {
-    const url = `${BASE}people/${name}_${small ? 512 : 1024}.webp`, r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    const url = `${BASE}people/${name}_${small ? 512 : 1024}.webp?v=${PEOPLE_V}`, r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`);
     t = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
     t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = aniso; t.needsUpdate = true;
   }

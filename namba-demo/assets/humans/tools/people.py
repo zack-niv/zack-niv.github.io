@@ -1,4 +1,4 @@
-"""The six people: body, clothes, hair, skin and the tint class of every garment piece.
+"""The seven people: body, clothes, hair, skin and the tint class of every garment piece.
 kind of piece -> TINT id used by js/npc/humans.js (0 keep, 1 skin, 2 hair, 3 top, 4 bottom, 5 shoes, 6 inner)."""
 KEEP, SKIN, HAIR, TOP, BOTTOM, SHOES, INNER = range(7)
 
@@ -22,6 +22,11 @@ PEOPLE = {
     'F_Jacket': dict(g='f', age=.38, muscle=.40, weight=.50, skin='middleage_asian_female', brow='eyebrow010', hair='ponytail01',
                      clothes=[('male_casualsuit05', [TOP, BOTTOM, INNER, TOP], .5)], shoes='shoes04',
                      face={'head/head-round': .4, 'cheek/*-cheek-volume-incr': .2, 'chin/chin-height-decr': .2}),
+    # Aya, the friend who waits at Daikichi (js/game/demo.js dresses her: mustard jacket, navy trousers, red tote): nobody else wears this
+    'F_Aya': dict(g='f', age=.0, muscle=.34, weight=.33, skin='young_asian_female', brow='eyebrow001', hair='long01', blush=.9,
+                  clothes=[('male_casualsuit05', [TOP, BOTTOM, INNER, TOP], .12)], shoes='shoes05',
+                  face={'head/head-oval': .5, 'nose/nose-scale-vert-decr': .3, 'nose/nose-scale-horiz-decr': .15, 'mouth/mouth-angles-up': .3, 'mouth/mouth-scale-vert-decr': .15,
+                        'eyes/*-eye-scale-incr': .25, 'eyes/*-eye-corner2-up': .2, 'chin/chin-width-decr': .25, 'eyebrows/eyebrows-trans-up': .3}),
 }
 # everybody: a relaxed face instead of MakeHuman's neutral stare
 FACE = {'mouth/mouth-angles-up': .45, 'eyebrows/eyebrows-angle-up': .3, 'eyes/*-eye-height2-incr': .35}

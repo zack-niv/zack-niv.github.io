@@ -87,6 +87,10 @@ def skin_paint(H, P, p, n, c, a, pcs, gain):
     loc, ri, ti = I.intersects_location(o, n[idx], multiple_hits=False); near = np.linalg.norm(loc - o[ri], axis=1) < .022; loc, ri, ti = loc[near], ri[near], ti[near] % len(b.f)
     w = trimesh.triangles.points_to_barycentric(b.v[b.f[ti]], loc); s = bilinear(b.tex, np.einsum('ij,ijk->ik', w, b.t[b.ft[ti]])); k = np.zeros(len(p)); k[idx[ri]] = np.minimum(1, s[:, 3] * 1.6)
     c = c * (1 - .8 * k[:, None]) + np.array([.022, .016, .012]) * .8 * k[:, None]
+    if P.get('blush'):   # a little colour on the cheeks and lips
+        ey = next(q for q in pcs if q.name == 'low-poly').v
+        for sx in (-1, 1):
+            q = ey[np.sign(ey[:, 0]) == sx].mean(0) + [sx * .008, -.030, 0]; k = np.exp(-((p[:, 0] - q[0]) ** 2 + (p[:, 1] - q[1]) ** 2) / (2 * .013 ** 2)) * face * P['blush']; c = c * (1 - k[:, None] * np.array([0., .30, .26]))
     e = next(q for q in pcs if q.name == 'low-poly')   # soft lash line where the lids meet the eye
     for sx in (-1, 1):
         ev = e.v[np.sign(e.v[:, 0]) == sx]; ctr = (ev.min(0) + ev.max(0)) / 2; R = (ev.max(0) - ev.min(0)).max() / 2; d = np.linalg.norm(p - ctr, axis=1) - R; up = np.clip((p[:, 1] - ctr[1]) / .004 + .5, 0, 1); front = p[:, 2] > ctr[2]

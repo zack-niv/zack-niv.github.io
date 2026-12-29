@@ -1,6 +1,6 @@
 # People builder (`?look=people`)
 
-Builds the textured crowd in `../people/`: six adults (3 men, 3 women), one GLB per gender (three meshes x three LODs,
+Builds the textured crowd in `../people/`: seven adults (3 men, 3 women and Aya), one GLB per gender (three or four meshes x three LODs,
 one 60-bone skeleton, six clips) and one colour atlas per person (1024 px and 512 px webp).
 
     python -I build.py --anny <anny data> --mh <asset pack> --node-modules <dir with meshoptimizer> \
@@ -11,7 +11,7 @@ Needs Python with numpy, scipy, pillow, trimesh, embreex and xatlas, and Node wi
 
 | File | What it does |
 |---|---|
-| `people.py` | who the six people are: body shape, face, skin, hair, clothes, tint classes |
+| `people.py` | who the seven people are: body shape, face, skin, hair, clothes, tint classes |
 | `build.py` | MakeHuman body + fitted clothes, hidden-surface removal, retargeting of the old clips, LODs, face masks |
 | `bake.py` | atlas bake: skin, hair, cloth detail, ambient occlusion, brows, hairline shade |
 | `write.py` | quantised GLB and the atlas images |

@@ -18,7 +18,7 @@
 // Emits 'demo:arrive' and 'demo:end'.
 // =============================================================================
 import { businessBySlot } from '../world/directory.js?v=8566995';
-import { params } from '../core/params.js?v=8566995';
+import { params, look as lookOn } from '../core/params.js?v=8566995';
 import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT } from './script.js?v=8566995';
 import { Story } from './story.js?v=8566995';
 import { makeLook, BIT } from '../npc/looks.js?v=8566995';
@@ -459,6 +459,7 @@ export class Demo {
       L.flags = f; L.h = 0.935; L.build = 0.93; L.stride = 0.95;
       L.colA = [0xe3a41c, 0x1e2333, 0xf1efe9, 0x1d1714];      // mustard coat, navy legs, white sneakers, dark hair
       L.colB = [0xeed2bd, 0xf4f4f1, 0xc8283c, 0xc8283c];      // fair skin, white inner, RED tote
+      if (lookOn('people')) { L.own = 'F_Aya'; L.colB[0] = 0xe6bfa0; }      // her own body among the textured people (npc/humans.js)
       a.look = L; a.flags = f; a._aya = true;
     } catch (e) { /* cosmetic only */ }
   }

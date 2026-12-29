@@ -266,7 +266,7 @@ export class CrowdRenderer {
     const lk = a.look;
     const { g, v } = variantFor(lk, a.kind);
     const rig = this.lib.rigs[g];
-    a._v = outfit(rig, v);
+    a._v = (lk.own && rig.variants[lk.own]) || outfit(rig, v);     // someone with a body of their own (Aya, ?look=people)
     a._rig = a._v.rig;
     a._lookRef = lk;
     const kid = (lk.flags >> BIT.KID) & 1;

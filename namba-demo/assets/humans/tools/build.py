@@ -155,6 +155,16 @@ def load_person(P, names):
     fit(P['shoes'], 'clothes', SHOES, .8, contrast=1.0)
     h = fit(P['hair'], 'hair', HAIR, 1.25)
     hy = fix(J['Head'][None])[0, 1]; a = np.clip((h.v[:, 1] - (hy - .10)) / .12, 0, 1); h.W[:] = 0; h.W[:, idx['Head']] = a; h.W[:, idx['Chest']] = (1 - a) * .8; h.W[:, idx['Neck']] = (1 - a) * .2
+    if P.get('blush') is not None:   # long hair lies on the jacket's back instead of sinking into it
+        import scipy.spatial as sp
+        g = pieces[0]; N = np.zeros_like(g.v); fn = np.cross(g.v[g.f[:, 1]] - g.v[g.f[:, 0]], g.v[g.f[:, 2]] - g.v[g.f[:, 0]])
+        for i_ in range(3): np.add.at(N, g.f[:, i_], fn)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); low = np.where(h.v[:, 1] < hy + .02)[0]; T = sp.cKDTree(g.v); base = h.v[low].copy()
+        q = h.v[low]; o_ = q * [1, 1, 0] + [0, 0, -.5]   # the outermost cloth behind each point
+        for r_ in range(len(q)):
+            m_ = T.query_ball_point(q[r_], .14); m_ = [x for x in m_ if abs(g.v[x, 0] - q[r_, 0]) < .03 and abs(g.v[x, 1] - q[r_, 1]) < .03 and N[x, 2] < -.2]
+            if m_ and q[r_, 2] < .0: q[r_, 2] = min(q[r_, 2], g.v[m_, 2].min() - .012)
+        dz = q[:, 2] - base[:, 2]; K = sp.cKDTree(base); near_ = K.query(base, 9)[1]; h.v[low, 2] = base[:, 2] + np.minimum(dz, dz[near_].mean(1))   # keep neighbouring strands together
     lift = -min(p.v[:, 1].min() for p in pieces); hy += lift   # stand on the shoe soles
     for p in pieces: p.v[:, 1] += lift
     e = fit('low-poly', 'eyes', KEEP, 2.2, tex=image(A.mh + '/eyes/materials/brown_eye.png'))
