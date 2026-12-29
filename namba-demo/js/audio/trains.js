@@ -15,12 +15,12 @@
 // train:approach {etaSec|eta} / train:arrive / train:closing / train:depart,
 // with our own bilingual announcements (phrases.js).
 // =============================================================================
-import { LAYOUT, LEVELS } from '../world/layout.js?v=e2277fd';
-import { approach, arrival, doorsClosing, departure, firstSentences } from './phrases.js?v=e2277fd';
-import { platformGain, platformOf } from './zones.js?v=e2277fd';
-import { LINES } from '../world/transit/timetable.js?v=e2277fd';
-import { params } from '../core/params.js?v=e2277fd';
-import { rng, hash } from '../core/rng.js?v=e2277fd';
+import { LAYOUT, LEVELS } from '../world/layout.js?v=9047332';
+import { approach, arrival, doorsClosing, departure, firstSentences } from './phrases.js?v=9047332';
+import { platformGain, platformOf } from './zones.js?v=9047332';
+import { LINES } from '../world/transit/timetable.js?v=9047332';
+import { params } from '../core/params.js?v=9047332';
+import { rng, hash } from '../core/rng.js?v=9047332';
 
 // v25 slow-device guard: the recordings run on the AUDIO clock, the game on a clock that advances at most 0.05 s per frame, so below 20 fps they drift apart.
 // START test (frameEligible): over the last ~3 s of frames (at least 1 s of history) the MEDIAN raw frame time must be <= 0.048 s (a steady device of about 21 fps or more)

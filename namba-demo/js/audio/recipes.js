@@ -3,12 +3,12 @@
 // keys, e.g. 'fs:tile:sneaker:3', 'mus:bossa', 'bed:hvac:tile', 'ir:platform',
 // 'ir:platform'. Worker-safe (imported by worker.js). (No synthesized speech: the PA is recorded, see clips.js.)
 // =============================================================================
-import * as F from './foley.js?v=e2277fd';
-import * as M from './music.js?v=e2277fd';
-import * as B from './beds.js?v=e2277fd';
-import * as T from './trainsfx.js?v=e2277fd';
-import { impulse } from './ir.js?v=e2277fd';
-import { walla, formantVoice } from './formant.js?v=e2277fd';
+import * as F from './foley.js?v=9047332';
+import * as M from './music.js?v=9047332';
+import * as B from './beds.js?v=9047332';
+import * as T from './trainsfx.js?v=9047332';
+import { impulse } from './ir.js?v=9047332';
+import { walla, formantVoice } from './formant.js?v=9047332';
 
 const mono = (a) => [a];
 
