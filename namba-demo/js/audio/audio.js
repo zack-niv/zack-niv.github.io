@@ -20,18 +20,18 @@
 //   ic:tap, discover, game:pause/resume, settings:change, train:*, announce.
 // Events emitted: 'caption' { text, en, ja, kind, speaker, duration, distant, channel: 'ambient'|'speech' }
 // =============================================================================
-import { params } from '../core/params.js?v=95e199a';
-import { LAYOUT, LEVELS, rampLocal, rampEnds } from '../world/layout.js?v=95e199a';
-import { Bank } from './bank.js?v=95e199a';
-import { Mixer } from './mixer.js?v=95e199a';
-import { acousticFor } from './ir.js?v=95e199a';
-import { Announcer } from './announcer.js?v=95e199a';
-import { ClipBank } from './clips.js?v=95e199a';
-import { Ambience, moodOf } from './ambience.js?v=95e199a';
-import { AREA, platformGain, platformOf, pointGain } from './zones.js?v=95e199a';
-import { EXCUSE, CALLOUT } from './phrases.js?v=95e199a';
-import { Sources } from './sources.js?v=95e199a';
-import { Trains, pumpAudioTimers } from './trains.js?v=95e199a';
+import { params } from '../core/params.js?v=641bf13';
+import { LAYOUT, LEVELS, rampLocal, rampEnds } from '../world/layout.js?v=641bf13';
+import { Bank } from './bank.js?v=641bf13';
+import { Mixer } from './mixer.js?v=641bf13';
+import { acousticFor } from './ir.js?v=641bf13';
+import { Announcer } from './announcer.js?v=641bf13';
+import { ClipBank } from './clips.js?v=641bf13';
+import { Ambience, moodOf } from './ambience.js?v=641bf13';
+import { AREA, platformGain, platformOf, pointGain } from './zones.js?v=641bf13';
+import { EXCUSE, CALLOUT } from './phrases.js?v=641bf13';
+import { Sources } from './sources.js?v=641bf13';
+import { Trains, pumpAudioTimers } from './trains.js?v=641bf13';
 
 // name → [recipe, default gain, bus, extra]
 export const SOUNDS = {
@@ -152,7 +152,7 @@ export class Audio {
     this.trains = new Trains(this);
     let biz = (this.ctx.shops && (this.ctx.shops.businesses || this.ctx.shops.BUSINESSES)) || null;
     if (biz) this.sources.build(biz);
-    else import('../world/directory.js?v=95e199a').then((m) => this.sources.build(m.BUSINESSES)).catch((e) => { console.warn('[audio] no directory', e.message); this.sources.build([]); });
+    else import('../world/directory.js?v=641bf13').then((m) => this.sources.build(m.BUSINESSES)).catch((e) => { console.warn('[audio] no directory', e.message); this.sources.build([]); });
     // what you hear in the first seconds: render first
     this.bank.want(['ui:gate_ok', 'ui:phone_open', 'ui:phone_close', 'ui:notify', 'chime:pa'], 6);
     this._prefetchSteps('tile'); this._prefetchSteps('stone');

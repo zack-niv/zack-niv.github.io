@@ -3,7 +3,7 @@
 // Dark honed stone up to the shops; dim down the middle, pools of light along the fronts; a coffered timber ceiling whose middle bays are paper lights (washi behind a lattice);
 // small spots in front of the shops. Where the escalators come through (two wells) the ceiling stays as arch/ceilings.js makes it.
 // =============================================================================
-import { BOARDS, WASHI, CEDAR, SIZE } from '../../render/dinemat.js?v=95e199a';
+import { BOARDS, WASHI, CEDAR, SIZE } from '../../render/dinemat.js?v=641bf13';
 
 export const DINE_STYLE = { floor: 'dine_floor', wall: 'dine_wall', ceil: 'dine_ceil', fascia: 'dine_wall', border: null, line: 'dine_line', ceilSys: 'dine', skirt: ['dine_line', 0.1] };
 const enc = (l, u, v) => [256 * l + 128 + u / SIZE[l], v / SIZE[l]];

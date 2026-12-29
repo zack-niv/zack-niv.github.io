@@ -9,9 +9,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { WHITE } from './kit.js?v=95e199a';
-import { props, kitShop } from '../../render/props.js?v=95e199a';
-import { rng, hash } from '../../core/rng.js?v=95e199a';
+import { WHITE } from './kit.js?v=641bf13';
+import { props, kitShop } from '../../render/props.js?v=641bf13';
+import { rng, hash } from '../../core/rng.js?v=641bf13';
 
 const DEPTH = (cat, W) => cat === 'cafe' ? 10 : W <= 5 ? 6 : 8;
 export const inKit = (id) => props.city && kitShop(id);

@@ -8,9 +8,9 @@
 // The daylight itself is calculated offline: assets/bake/tools/sites.json "nankai3", keys sky and sun.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../../core/params.js?v=95e199a';
-import { KELVIN } from './kit.js?v=95e199a';
-import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=95e199a';
+import { look } from '../../core/params.js?v=641bf13';
+import { KELVIN } from './kit.js?v=641bf13';
+import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=641bf13';
 
 export const NEXT = look('bake') && look('scan');
 

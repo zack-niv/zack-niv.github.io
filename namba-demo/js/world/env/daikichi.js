@@ -5,9 +5,9 @@
 // the numbers below repeat its layout (a 0..12 along the front, d 0..11 into the room, counter top 1.04).
 // =============================================================================
 
-import { props } from '../../render/props.js?v=95e199a';
-import { HINOKI, OAK, PLASTER, GRANITE, LINEN, STONE, BOARDS } from '../../render/dinemat.js?v=95e199a';
-import { sd, sa, sh, sb, turned, letters, glow, drum, stool, chair, tableTop, place, cup, sticks, bottle, printA, print, stack, TOKKURI } from './dinekit.js?v=95e199a';
+import { props } from '../../render/props.js?v=641bf13';
+import { HINOKI, OAK, PLASTER, GRANITE, LINEN, STONE, BOARDS } from '../../render/dinemat.js?v=641bf13';
+import { sd, sa, sh, sb, turned, letters, glow, drum, stool, chair, tableTop, place, cup, sticks, bottle, printA, print, stack, TOKKURI } from './dinekit.js?v=641bf13';
 
 const CYP = [0.78, 0.63, 0.43], CYP2 = [0.66, 0.51, 0.33], POST = [0.5, 0.37, 0.23], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.76, 0.6, 0.41], IRON = [0.03, 0.028, 0.027], COPPER = [0.86, 0.5, 0.33], NAVY = [0.03, 0.045, 0.1];
 

@@ -6,8 +6,8 @@
 // of sight, always on the generous side, so nothing that could be seen is ever left out.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=95e199a';
-import { LAYOUT, LEVELS, LEVEL_ORDER } from '../world/layout.js?v=95e199a';
+import { look } from '../core/params.js?v=641bf13';
+import { LAYOUT, LEVELS, LEVEL_ORDER } from '../world/layout.js?v=641bf13';
 
 export const SIGHT = look('sight');
 const FLOORS = /^[2-5]F$/, HALL = [-20, 214, 4.2, 300], PASSAGES = [[236, 242], [276, 282]], SLAB = 1.8, M = 0.8;      // hall and west shops; slab: ceiling to next floor; margin, m

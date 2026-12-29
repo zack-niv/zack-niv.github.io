@@ -4,11 +4,11 @@
 // bridges and decks — plus the exterior faces of the stepped terrace building.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, LEVEL_ORDER } from '../layout.js?v=95e199a';
-import { rng } from '../../core/rng.js?v=95e199a';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=95e199a';
-import { PALETTE, TERRACE_Z } from './canyon.js?v=95e199a';
-import { canyonLook } from './stone.js?v=95e199a';
+import { LEVELS, LEVEL_ORDER } from '../layout.js?v=641bf13';
+import { rng } from '../../core/rng.js?v=641bf13';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=641bf13';
+import { PALETTE, TERRACE_Z } from './canyon.js?v=641bf13';
+import { canyonLook } from './stone.js?v=641bf13';
 
 const SEQ = ['sand', 'ochre', 'cream', 'terracotta', 'sand', 'blush', 'umber', 'cream', 'rust', 'ochre'];
 

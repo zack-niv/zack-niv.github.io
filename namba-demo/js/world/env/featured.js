@@ -2,17 +2,17 @@
 // Hand-built dressing: the quest businesses (directory FEATURED), the
 // Takashimaya depachika (B1 food hall) and the 1F cosmetics hall.
 // =============================================================================
-import { Frame, Painter, NullPainter, ChunkBatches, rgb, mix, WHITE, protoUV, FONT_EN, FONT_JA } from './kit.js?v=95e199a';
-import * as D from './draw.js?v=95e199a';
-import { MENU } from './catalog.js?v=95e199a';
-import { foodItem, aFrame, chair, standingLedges, queuePoints, showcase, mannequin } from './shopbuild.js?v=95e199a';
-import { rng, hash } from '../../core/rng.js?v=95e199a';
-import { CELL } from '../world.js?v=95e199a';
-import { LEVELS, spaceById } from '../layout.js?v=95e199a';
-import { STAND, CANYON } from '../directory.js?v=95e199a';
-import { cup, barStool, pendant } from './furnish.js?v=95e199a';
-import { canyonLook } from '../outdoor/stone.js?v=95e199a';
-import { strataCoffee } from './stratacoffee.js?v=95e199a';
+import { Frame, Painter, NullPainter, ChunkBatches, rgb, mix, WHITE, protoUV, FONT_EN, FONT_JA } from './kit.js?v=641bf13';
+import * as D from './draw.js?v=641bf13';
+import { MENU } from './catalog.js?v=641bf13';
+import { foodItem, aFrame, chair, standingLedges, queuePoints, showcase, mannequin } from './shopbuild.js?v=641bf13';
+import { rng, hash } from '../../core/rng.js?v=641bf13';
+import { CELL } from '../world.js?v=641bf13';
+import { LEVELS, spaceById } from '../layout.js?v=641bf13';
+import { STAND, CANYON } from '../directory.js?v=641bf13';
+import { cup, barStool, pendant } from './furnish.js?v=641bf13';
+import { canyonLook } from '../outdoor/stone.js?v=641bf13';
+import { strataCoffee } from './stratacoffee.js?v=641bf13';
 
 const K = (h, k = 1) => rgb(h, k);
 const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;

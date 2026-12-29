@@ -5,8 +5,8 @@
 // No collision, nothing here can be stepped on or over.
 // =============================================================================
 import * as THREE from 'three';
-import { MeshAcc } from './meshacc.js?v=95e199a';
-import { STU } from './stone.js?v=95e199a';
+import { MeshAcc } from './meshacc.js?v=641bf13';
+import { STU } from './stone.js?v=641bf13';
 
 const Y = 6, AP = 0.03;      // 2F; the apron lies 3 cm lower so that it never fights the real paving
 function footMaterial() {

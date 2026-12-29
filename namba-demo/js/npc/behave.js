@@ -19,10 +19,10 @@
 //   window  {B, dur}               stand at a shop window, looking in (v2)
 //   order   {B}                    café: line up at the counter (beside the player's order spot), order, then dine (v2)
 // =============================================================================
-import { MODE, POSE } from './sim.js?v=95e199a';
-import { BIT } from './looks.js?v=95e199a';
-import { Director } from './trips.js?v=95e199a';
-import { rng } from '../core/rng.js?v=95e199a';
+import { MODE, POSE } from './sim.js?v=641bf13';
+import { BIT } from './looks.js?v=641bf13';
+import { Director } from './trips.js?v=641bf13';
+import { rng } from '../core/rng.js?v=641bf13';
 
 export class Behave {
   constructor(sim, ctx) {

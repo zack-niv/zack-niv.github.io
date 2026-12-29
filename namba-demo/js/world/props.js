@@ -21,20 +21,20 @@
 //   buildNear(level,x,z,r)-> force-build geometry around a point
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
-import { canyonLook } from './outdoor/stone.js?v=95e199a';
+import { canyonLook } from './outdoor/stone.js?v=641bf13';
 import * as THREE from 'three';
-import { envFor } from './shops.js?v=95e199a';
-import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=95e199a';
-import * as D from './env/draw.js?v=95e199a';
-import { CELL } from './world.js?v=95e199a';
-import { LAYOUT, LEVELS } from './layout.js?v=95e199a';
-import { GeoBatch } from '../render/geobatch.js?v=95e199a';
-import { rng, hash } from '../core/rng.js?v=95e199a';
-import { look } from '../core/params.js?v=95e199a';
-import { props } from '../render/props.js?v=95e199a';
-import { settle } from '../render/materials.js?v=95e199a';
-import { styleOf } from './arch/styles.js?v=95e199a';
-import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=95e199a';
+import { envFor } from './shops.js?v=641bf13';
+import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=641bf13';
+import * as D from './env/draw.js?v=641bf13';
+import { CELL } from './world.js?v=641bf13';
+import { LAYOUT, LEVELS } from './layout.js?v=641bf13';
+import { GeoBatch } from '../render/geobatch.js?v=641bf13';
+import { rng, hash } from '../core/rng.js?v=641bf13';
+import { look } from '../core/params.js?v=641bf13';
+import { props } from '../render/props.js?v=641bf13';
+import { settle } from '../render/materials.js?v=641bf13';
+import { styleOf } from './arch/styles.js?v=641bf13';
+import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=641bf13';
 
 const CHUNK = 32;
 const BUILD_R = 90;

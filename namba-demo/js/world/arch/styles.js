@@ -12,9 +12,9 @@
 //   col        column type (arch/columns.js) or null
 //   fascia     bulkhead material over shop openings (sign band)
 // =============================================================================
-import { look } from '../../core/params.js?v=95e199a';
-import { DINE_STYLE } from './dinehall.js?v=95e199a';
-import { cityStyle } from './cityfloors.js?v=95e199a';
+import { look } from '../../core/params.js?v=641bf13';
+import { DINE_STYLE } from './dinehall.js?v=641bf13';
+import { cityStyle } from './cityfloors.js?v=641bf13';
 
 export const LINE_BAND = { midosuji: 'band_midosuji', sennichimae: 'band_sennichimae', nankai: 'band_nankai', nambawalk: 'band_walk', city: 'band_city', parks: 'band_parks', link: 'band_grey', takashimaya: 'band_grey' };
 

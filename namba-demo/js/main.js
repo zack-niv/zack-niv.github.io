@@ -12,20 +12,20 @@
 //   materials, player, and every system by name (ctx.crowd, ctx.audio, ...)
 // =============================================================================
 import * as THREE from 'three';
-import { Engine } from './core/engine.js?v=95e199a';
-import { Events } from './core/events.js?v=95e199a';
-import { Clock } from './core/clock.js?v=95e199a';
-import { Input } from './core/input.js?v=95e199a';
-import { params } from './core/params.js?v=95e199a';
-import { World } from './world/world.js?v=95e199a';
-import { Nav } from './world/nav.js?v=95e199a';
-import { LAYOUT } from './world/layout.js?v=95e199a';
-import { Loader } from './core/loader.js?v=95e199a';
-import { precompileVisible, precompileRest } from './render/precompile.js?v=95e199a';
-import { bootTouch, TouchUI } from './ui/touch.js?v=95e199a';
-import { setCanvasRes } from './render/canvasres.js?v=95e199a';
-import { readRecovery, armRecovery } from './core/resilience.js?v=95e199a';
-import { setGeoCompact } from './render/geobatch.js?v=95e199a';
+import { Engine } from './core/engine.js?v=641bf13';
+import { Events } from './core/events.js?v=641bf13';
+import { Clock } from './core/clock.js?v=641bf13';
+import { Input } from './core/input.js?v=641bf13';
+import { params } from './core/params.js?v=641bf13';
+import { World } from './world/world.js?v=641bf13';
+import { Nav } from './world/nav.js?v=641bf13';
+import { LAYOUT } from './world/layout.js?v=641bf13';
+import { Loader } from './core/loader.js?v=641bf13';
+import { precompileVisible, precompileRest } from './render/precompile.js?v=641bf13';
+import { bootTouch, TouchUI } from './ui/touch.js?v=641bf13';
+import { setCanvasRes } from './render/canvasres.js?v=641bf13';
+import { readRecovery, armRecovery } from './core/resilience.js?v=641bf13';
+import { setGeoCompact } from './render/geobatch.js?v=641bf13';
 
 // v24 (the empty station, owner's iPhone 30 Nov 2026): one module request of the first uncached load failed, import('./npc/crowd.js')
 // rejected, load() swallowed it and the game ran with no people and no counter staff (namba_beat crowd: null all session). A part
@@ -40,24 +40,24 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // phase 'build' systems run before the nav graph (they may register obstacles);
 // phase 'live' systems run after.
 const SYSTEMS = [
-  ['materials',    './render/materials.js?v=95e199a',   'Materials',    'build'],
-  ['lighting',     './render/lighting.js?v=95e199a',    'Lighting',     'build'],
-  ['architecture', './world/architecture.js?v=95e199a', 'Architecture', 'build'],
-  ['props',        './world/props.js?v=95e199a',        'Props',        'build'],
-  ['shops',        './world/shops.js?v=95e199a',        'Shops',        'build'],
-  ['exterior',     './world/exterior.js?v=95e199a',     'Exterior',     'build'],
-  ['parks',        './world/parks.js?v=95e199a',        'Parks',        'build'],
-  ['transit',      './world/transit.js?v=95e199a',      'Transit',      'build'],
-  ['signage',      './world/signage.js?v=95e199a',      'Signage',      'build'],
-  ['player',       './player/player.js?v=95e199a',      'Player',       'live'],
-  ['crowd',        './npc/crowd.js?v=95e199a',          'Crowd',        'live'],
-  ['audio',        './audio/audio.js?v=95e199a',        'Audio',        'live'],
-  ['phone',        './ui/phone.js?v=95e199a',           'Phone',        'live'],
-  ['hud',          './ui/hud.js?v=95e199a',             'Hud',          'live'],
-  ['game',         './game/game.js?v=95e199a',          'Game',         'live'],
-  ['visibility',   './render/visibility.js?v=95e199a',  'Visibility',   'live'],
-  ['post',         './render/post.js?v=95e199a',        'Post',         'live'],
-  ['memdiet',      './render/memdiet.js?v=95e199a',     'MemDiet',      'live'],   // v15: phones drop static geometry's CPU copy
+  ['materials',    './render/materials.js?v=641bf13',   'Materials',    'build'],
+  ['lighting',     './render/lighting.js?v=641bf13',    'Lighting',     'build'],
+  ['architecture', './world/architecture.js?v=641bf13', 'Architecture', 'build'],
+  ['props',        './world/props.js?v=641bf13',        'Props',        'build'],
+  ['shops',        './world/shops.js?v=641bf13',        'Shops',        'build'],
+  ['exterior',     './world/exterior.js?v=641bf13',     'Exterior',     'build'],
+  ['parks',        './world/parks.js?v=641bf13',        'Parks',        'build'],
+  ['transit',      './world/transit.js?v=641bf13',      'Transit',      'build'],
+  ['signage',      './world/signage.js?v=641bf13',      'Signage',      'build'],
+  ['player',       './player/player.js?v=641bf13',      'Player',       'live'],
+  ['crowd',        './npc/crowd.js?v=641bf13',          'Crowd',        'live'],
+  ['audio',        './audio/audio.js?v=641bf13',        'Audio',        'live'],
+  ['phone',        './ui/phone.js?v=641bf13',           'Phone',        'live'],
+  ['hud',          './ui/hud.js?v=641bf13',             'Hud',          'live'],
+  ['game',         './game/game.js?v=641bf13',          'Game',         'live'],
+  ['visibility',   './render/visibility.js?v=641bf13',  'Visibility',   'live'],
+  ['post',         './render/post.js?v=641bf13',        'Post',         'live'],
+  ['memdiet',      './render/memdiet.js?v=641bf13',     'MemDiet',      'live'],   // v15: phones drop static geometry's CPU copy
 ];
 
 // Fetch every system's module graph in parallel right away (no evaluation): the sequential
@@ -213,7 +213,7 @@ async function boot() {
   };
   // v24: analytics is imported once and shared: the end of boot as before, or earlier when a boot has to report that it is reloading
   let analyticsP = null;
-  const startAnalytics = () => analyticsP || (analyticsP = import('./analytics.js?v=95e199a').then((m) => m.setupAnalytics(ctx)));
+  const startAnalytics = () => analyticsP || (analyticsP = import('./analytics.js?v=641bf13').then((m) => m.setupAnalytics(ctx)));
   // v24: a system is missing and this page has not reloaded for that yet: say so calmly, report it, reload once. Never resolves
   // when it reloads (the rest of boot must not run). Without a working sessionStorage there is no loop guard, so no reload.
   const healBoot = async () => {
@@ -259,7 +259,7 @@ async function boot() {
   if (params.debug) setupDebug(ctx);
   // v21: a phone starts at drs 0.8 (not 1) so the first seconds are gentle, and the late-fraction governor (render/visibility.js) climbs from there. Not after a crash (safe tier).
   if (touchOnly && !engine.qualityForced && !recovery) engine.setDRS(0.8);
-  import('./ui/perf.js?v=95e199a').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
+  import('./ui/perf.js?v=641bf13').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
   startAnalytics().catch((e) => console.warn('[analytics]', e.message));   // v7.4 journey funnel (PostHog; off locally / in tests)
 
   ctx.start = () => {

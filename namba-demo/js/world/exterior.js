@@ -16,12 +16,12 @@
 // reads ctx.exterior.sun every frame (intensity 1 = clear midday).
 // =============================================================================
 import * as THREE from 'three';
-import { sunPosition, daylight } from './outdoor/sun.js?v=95e199a';
-import { createSky } from './outdoor/sky.js?v=95e199a';
-import { OutdoorMask } from './outdoor/outmask.js?v=95e199a';
-import { defineOutdoorMaterials } from './outdoor/mats.js?v=95e199a';
-import { canyonLook } from './outdoor/stone.js?v=95e199a';
-import { loadGreenery } from './outdoor/greenery.js?v=95e199a';
+import { sunPosition, daylight } from './outdoor/sun.js?v=641bf13';
+import { createSky } from './outdoor/sky.js?v=641bf13';
+import { OutdoorMask } from './outdoor/outmask.js?v=641bf13';
+import { defineOutdoorMaterials } from './outdoor/mats.js?v=641bf13';
+import { canyonLook } from './outdoor/stone.js?v=641bf13';
+import { loadGreenery } from './outdoor/greenery.js?v=641bf13';
 
 export const SHADOW_LAYER = 3;
 export const SKY_GAIN = 4.5; // sky radiance scale to match the light-field units (sun ≈ 18)
@@ -54,9 +54,9 @@ export class Exterior {
     this._updateSun(true);
     // --- the city & streets (optional modules, isolated) ---
     const mods = [
-      ['./outdoor/massing.js?v=95e199a', 'buildMassing'],
-      ['./outdoor/skyline.js?v=95e199a', 'buildSkyline'],
-      ['./outdoor/street.js?v=95e199a', 'buildStreets'],
+      ['./outdoor/massing.js?v=641bf13', 'buildMassing'],
+      ['./outdoor/skyline.js?v=641bf13', 'buildSkyline'],
+      ['./outdoor/street.js?v=641bf13', 'buildStreets'],
     ];
     for (const [path, fn] of mods) {
       try {

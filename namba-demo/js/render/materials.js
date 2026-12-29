@@ -18,11 +18,11 @@
 // are generated once per family and shared between materials (clones share the
 // GPU texture; only repeat differs).
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=95e199a';
-import { TEX, diffuserCanvas, radialCanvas, aoCanvas } from './textures/library.js?v=95e199a';
-import { kitCanvas, wearCanvas } from './textures/kitatlas.js?v=95e199a';
-import { defineDine } from './dinemat.js?v=95e199a';
-import { PANELS, panelMaterial } from './panels.js?v=95e199a';
+import { look } from '../core/params.js?v=641bf13';
+import { TEX, diffuserCanvas, radialCanvas, aoCanvas } from './textures/library.js?v=641bf13';
+import { kitCanvas, wearCanvas } from './textures/kitatlas.js?v=641bf13';
+import { defineDine } from './dinemat.js?v=641bf13';
+import { PANELS, panelMaterial } from './panels.js?v=641bf13';
 // (generation runs in ./textures/worker.js; see texSet())
 
 const HDR = (r, g, b, k) => new THREE.Color(r, g, b).multiplyScalar(k);
@@ -294,7 +294,7 @@ export class Materials {
     this._workers = null;
     try {
       const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
-      const url = new URL('./textures/worker.js?v=95e199a', import.meta.url);
+      const url = new URL('./textures/worker.js?v=641bf13', import.meta.url);
       this._workers = [];
       for (let i = 0; i < n; i++) {
         const w = new Worker(url, { type: 'module' });
