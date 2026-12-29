@@ -64,7 +64,7 @@ export function kitStyle(S) { const k = lookOf(S); S.wall = k.wall; S.dressed = 
 // Namba CITY's shops stand in calculated light, these floors do not: every wall had one flat tone from floor to ceiling. Once a shop is
 // painted, its vertices are shaded by height: the lamps wash the mall wall and the shop walls from above, and it gets darker towards the floor.
 const SHADE = ['env_matte', 'env_gloss', 'env_tile', 'env_metal', 'floor_shopwood', 'wall_stone_warm'], lists = (S) => [S.front, S.inner].map(p => p && !p.isNull && p.gb && p.gb.lists).filter(Boolean);
-export function kitMark(S) { return S.slot.id.startsWith('parks') ? lists(S).map(L => [L, new Map([...L].map(([m, l]) => [m, l.p.length]))]) : null; }
+export function kitMark(S) { return lists(S).map(L => [L, new Map([...L].map(([m, l]) => [m, l.p.length]))]); }
 export function kitShade(S, mark) {
   if (!mark) return; const f = S.f, H = S.ceil, st = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   // shelves and counters stand with their backs exactly in the party wall, where the stone of the hall behind it stands too: 12 mm inwards
@@ -72,6 +72,7 @@ export function kitShade(S, mark) {
     const X = l.p[i] - f.ox, Z = l.p[i + 2] - f.oz, a = X * f.c - Z * f.s; if (X * f.s + Z * f.c < 0.2) continue;
     const e = a < 0.012 ? 0.012 - a : a > S.W - 0.012 ? S.W - 0.012 - a : 0; if (e) { l.p[i] += e * f.c; l.p[i + 2] -= e * f.s; }
   }
+  if (!S.slot.id.startsWith('parks')) return;
   for (const [L, at] of mark) for (const m of SHADE) {
     const l = L.get(m); if (!l || !l.hasC) continue;
     for (let i = at.get(m) || 0; i < l.p.length; i += 3) {
@@ -88,7 +89,7 @@ export function kitFinish(S) {
   const P = S.front, W = S.W, D = S.D, H = S.ceil - 0.02, k = S.kit, [fm, fc] = FLOOR[k.floor], w2 = k.wall.map(v => v * 0.95);
   P.qh(fm, 0.02, W - 0.02, 0.02, D - 0.02, 0.006, true, fc);
   P.qd('env_matte', 0, W, 0, H, D - 0.015, -1, k.wall); P.qa('env_matte', 0, D, 0, H, 0.015, 1, w2); P.qa('env_matte', 0, D, 0, H, W - 0.015, -1, w2);
-  P.box('env_matte', 0, W, 0, 0.09, D - 0.03, D - 0.012, INK, 'n'); P.box('env_matte', 0.012, 0.03, 0, 0.09, 0, D, INK, 'e'); P.box('env_matte', W - 0.03, W - 0.012, 0, 0.09, 0, D, INK, 'w');
+  P.box('env_matte', 0, W, 0, 0.09, D - 0.023, D - 0.012, INK, 'n'); P.box('env_matte', 0.012, 0.023, 0, 0.09, 0, D, INK, 'e'); P.box('env_matte', W - 0.023, W - 0.012, 0, 0.09, 0, D, INK, 'w');      // furniture stands 3 cm off the wall: the skirting stays behind it
   P.qh('env_matte', 0.02, W - 0.02, 0.02, D - 0.02, H + 0.014, false, k.dark ? [0.07, 0.07, 0.075] : [0.84, 0.83, 0.8]);
   if (S.b.cat === 'shoes' && W >= 9 && W <= 11) return;      // shoeshop.js hangs its own
   if (['books', 'drugstore', 'gacha'].includes(S.b.cat)) letters(S, P, 'a', W / 2, 2.85, D - 0.02, 0.3, W * 0.55, { lit: 0 });
@@ -218,7 +219,7 @@ const BAY = {
   folded(w, r, u0, u1, g) { for (const y of [0.42, 0.8, 1.18, 1.56, 1.94]) { shelf(w, u0, u1, y, 0.38); const m = Math.max(2, Math.floor((u1 - u0) / 0.32)), c0 = Math.floor(r() * 5); for (let i = 0; i < m; i++) w.prop(r() < 0.75 ? 'fold5' : 'fold3', u0 + (i + 0.5) * (u1 - u0) / m, y, 0.2, 0, 1, (y < 0.6 ? DENIM : g.pal)[(c0 + (i >> 1)) % (y < 0.6 ? 4 : 5)]); } },
   outfit(w, r, u0, u1, g) { const m = (u0 + u1) / 2; for (const s of [-1, 1]) { const u = m + s * (u1 - u0) * 0.24, t = pick(r, g.top.concat(g.long)); w.box('env_metal', u - 0.2, u + 0.2, 1.93, 1.945, 0.1, 0.115, STEEL); w.prop(t, u, 1.9 - HT[t], 0.16, 0, 1, pick(r, g.pal)); w.prop(r() < 0.6 ? 'g_jeans' : 'g_skirt', u, r() < 0 ? 0 : 1.9 - HT[t] - 0.38, 0.13, 0, 1, pick(r, DENIM)); } shelf(w, u0, u1, 0.34, 0.36); w.prop('bag_hand', m, 0.34, 0.2, 0, 1, pick(r, LEATHER)); w.prop('bag_tote', m - 0.42, 0.34, 0.2, 0.2, 0.8, pick(r, LEATHER)); },
   bags(w, r, u0, u1, g) { for (const [y, t, st] of [[0.3, 'bag_tote', 0.46], [0.86, 'bag_hand', 0.42], [1.34, 'bag_small', 0.34], [1.82, 'bag_hand', 0.42]]) { shelf(w, u0, u1, y, 0.36); const m = Math.max(1, Math.floor((u1 - u0) / st)); for (let i = 0; i < m; i++) w.prop(t, u0 + (i + 0.5) * (u1 - u0) / m, y, 0.2, (r() - 0.5) * 0.3, 0.92, pick(r, LEATHER)); } },
-  mirror(w, r, u0, u1) { const m = (u0 + u1) / 2; w.box('env_metal', m - 0.42, m + 0.42, 0.15, 2.1, 0.03, 0.06, BLACK); w.quad('env_metal', m - 0.4, m + 0.4, 0.17, 2.08, 0.0605, [0.9, 0.92, 0.93]); },
+  mirror(w, r, u0, u1) { const m = (u0 + u1) / 2; w.box('env_metal', m - 0.42, m + 0.42, 0.15, 2.1, 0.03, 0.06, BLACK); w.quad('env_metal', m - 0.4, m + 0.4, 0.17, 2.08, 0.065, [0.9, 0.92, 0.93]); },
   ceramics(w, r, u0, u1) {
     const V = [['ceramic_vase_01', 0.8], ['ceramic_vase_02', 0.9], ['ceramic_vase_03', 0.72], ['ceramic_vase_04', 0.85], ['antique_ceramic_vase_01', 0.7], ['jug_01', 1], ['pot', 1], ['wooden_bowl_01', 0.9], ['wicker_basket_01', 0.6], ['planter', 0.9]];
     for (const y of [0.36, 0.78, 1.2, 1.62, 2.02]) { shelf(w, u0, u1, y, 0.38); let u = u0 + 0.2; while (u < u1 - 0.12) { const [t, s] = pick(r, V), k = r() < 0.4 ? 2 : 1; for (let i = 0; i < k && u < u1 - 0.12; i++, u += 0.27) w.prop(t, u, y, 0.2 + (r() - 0.5) * 0.06, r() * 6, s, t === 'planter' && r() < 0.6 ? [1.3, 1.25, 1.1] : null); u += 0.05; } }
@@ -272,7 +273,7 @@ const GLAZE = [[1.5, 0.75, 0.85], [0.42, 0.26, 0.2], [1.55, 1.5, 1.45], [0.85, 1
 
 // closed for renovation: a calm white hoarding with the mall's name
 export function kitClosed(S) {
-  const P = S.front, W = S.W, dt = S.doorTop, H = Math.min(S.top, S.outCeil), d = 0.08; P.qd('env_matte', 0, W, 0.1, H, d, -1, [0.82, 0.8, 0.76]); P.box('env_matte', 0, W, 0, 0.1, d - 0.02, d, [0.3, 0.29, 0.28], 'nt'); for (const a of [0.001, W - 0.001]) P.qa('env_matte', 0, d, 0, H, a, a < 1 ? 1 : -1, MALL);
+  const P = S.front, W = S.W, dt = S.doorTop, H = Math.min(S.top, S.outCeil), d = 0.08; P.qd('env_matte', 0, W, 0.1, H, d, -1, [0.82, 0.8, 0.76]); P.box('env_matte', 0, W, 0, 0.1, d - 0.02, d, [0.3, 0.29, 0.28], 'nt'); for (const a of [0.008, W - 0.008]) P.qa('env_matte', 0, d, 0, H, a, a < 1 ? 1 : -1, MALL);
   const n = Math.round(W / 1.2); for (let i = 1; i < n; i++) P.box('env_matte', W * i / n - 0.004, W * i / n + 0.004, 0.1, H, d - 0.002, d, [0.35, 0.34, 0.32], 'n');
   const Q = { b: { en: S.slot.id.startsWith('parks') ? 'Namba Parks' : 'Namba CITY' }, kit: { lit: 0 } }; letters(Q, P, 'a', W / 2, 2.05, d, 0.42, W * 0.6, { dep: 0.02, col: [0.16, 0.2, 0.26] }); const lr = S.R.label('ただいま改装中  Opening soon', '#d1ccc2', '#3c4a5a', 512, 48); P.tq(lr, W / 2 - 1.1, W / 2 + 1.1, 1.42, 1.42 + 2.2 * 48 / 512, d - 0.004, -1); void dt;
 }

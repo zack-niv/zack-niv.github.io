@@ -149,7 +149,7 @@ export class Ramps {
       // inner decking
       ribbon(b, 'esc_deck', ss, s => P(s, side * 0.505, prof(s) + 0.12), s => P(s, side * 0.6, prof(s) + 0.2), UP);
       // glass
-      ribbon(b, 'glass_rail', ssB, s => P(s, side * 0.6, prof(s) + 0.2), s => P(s, side * 0.6, prof(s) + 0.94), n);
+      ribbon(b, 'glass_rail', ssB, s => P(s, side * 0.6, prof(s) + 0.2), s => P(s, side * 0.6, prof(s) + (ESC ? 0.92 : 0.94)), n);      // up to the rail's guide, not into it
       // newel glass caps (half discs) at both ends
       for (const [sn, dirS] of [[sN0, -1], [sN1, 1]]) {
         const R = 0.4, yc = prof(sn) + 0.98 - R;

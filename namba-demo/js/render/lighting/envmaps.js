@@ -95,11 +95,15 @@ function buildOutdoor(m) {
   return scene;
 }
 
+// ?look=refl: the picture shown and the one it takes over from lie side by side in the texture instead of being mixed in it; the shader reads both, each from its own
+// position (slice.js nbPrPos), and mixes. Left: `to`, right: `from`.
+const DUAL = look('refl');
+
 export class EnvMaps {
   constructor(renderer, size = 128) {
     this.renderer = renderer;
     this.pm = new THREE.PMREMGenerator(renderer);
-    this.maps = {};
+    this.maps = {}; this.stale = new Set();
     this.ref = {};
     this.size = size;
     this.blendRT = null;
@@ -126,7 +130,8 @@ export class EnvMaps {
   // ?look=refl: a photographed room (cube texture, linear HDR) next to the generic moods; same size, so the cross-fade works
   addLocal(name, cube, ref) { this.maps[name] = this.pm.fromCubemap(cube); this.ref[name] = ref; cube.dispose(); }
   dropLocal(name) {
-    const m = this.maps[name]; if (!m || this.from === name || this.to === name) return;
+    const m = this.maps[name]; if (!m) return;
+    if (this.from === name || this.to === name) { this.stale.add(name); return; }      // still on show: dropped when its fade is over
     m.dispose(); delete this.maps[name]; delete this.ref[name];
   }
   // Only the start mood is built at load; the others are built one per frame
@@ -135,7 +140,7 @@ export class EnvMaps {
     this._make(first);
     this.queue = Object.keys(MOODS).filter(n => n !== first);
     const any = this.maps[first];
-    this.blendRT = new THREE.WebGLRenderTarget(any.width, any.height, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.blendRT = new THREE.WebGLRenderTarget(any.width * (DUAL ? 2 : 1), any.height, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
     this.blendRT.texture.mapping = THREE.CubeUVReflectionMapping;
     this.blendRT.texture.name = 'nb-env-blend';
     this.cur = first; this.from = first; this.to = first; this.t = 1;
@@ -170,21 +175,24 @@ export class EnvMaps {
     return Math.max(0.05, avgRad * Math.PI);
   }
   setMood(name) {
-    if (name === this.to) return;
+    if (name === this.to) { this.stale.delete(name); return; }
+    if (DUAL && this.t < 1) return;      // one fade at a time: breaking one off is a jump
     if (!this.maps[name]) { this._pump(name); if (!this.maps[name]) return; }
     // start a cross-fade from the currently displayed blend
     this.from = this.t >= 0.5 ? this.to : this.from;
-    this.to = name; this.t = 0;
+    this.to = name; this.t = 0; this.stale.delete(name); if (DUAL) this._render();
   }
+  get mix() { return this.t * this.t * (3 - 2 * this.t); }
   get refLum() {
     const a = this.ref[this.from] || 1, b = this.ref[this.to] || 1;
-    return a + (b - a) * this.t;
+    return a + (b - a) * (DUAL ? this.mix : this.t);
   }
   update(dt) {
     if (this.queue && this.queue.length && this.t >= 1 && (this._pt = (this._pt || 0) + dt) > 0.5) { this._pt = 0; this._pump(); }
     if (this.t >= 1) return false;
     this.t = Math.min(1, this.t + dt / 1.6);
-    this._render();
+    if (!DUAL) this._render();
+    else if (this.t >= 1) { this.from = this.to; for (const n of [...this.stale]) if (n !== this.to) { this.stale.delete(n); this.dropLocal(n); } }
     return true;
   }
   _render() {
@@ -194,7 +202,10 @@ export class EnvMaps {
     this.blendMat.uniforms.t.value = this.t * this.t * (3 - 2 * this.t);
     const prev = r.getRenderTarget(), pa = r.autoClear;
     r.setRenderTarget(this.blendRT);
-    r.render(this.qscene, this.qcam);
+    if (DUAL) {
+      const T = this.blendRT, w = T.width / 2, h = T.height; T.scissorTest = true;
+      for (const [k, n] of [[0, this.to], [1, this.from]]) { T.viewport.set(k * w, 0, w, h); T.scissor.set(k * w, 0, w, h); this.blendMat.uniforms.a.value = this.blendMat.uniforms.b.value = this.maps[n].texture; r.setRenderTarget(T); r.render(this.qscene, this.qcam); }
+    } else r.render(this.qscene, this.qcam);
     r.setRenderTarget(prev); r.autoClear = pa;
   }
 }

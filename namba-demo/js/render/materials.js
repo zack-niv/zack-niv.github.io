@@ -34,6 +34,16 @@ const two2 = (a, [p, q]) => { const n = a.length >> 2, o = new Uint8Array(n * 2)
 if (LEAN) THREE.ShaderChunk.metalnessmap_fragment = THREE.ShaderChunk.metalnessmap_fragment.replace('metalnessFactor *= texelMetalness.b;',
   '#ifdef NB_ORM2\n\tmetalnessFactor *= texelMetalness.r;\n\t#else\n\tmetalnessFactor *= texelMetalness.b;\n\t#endif');
 
+// Shop fronts, furniture and posters often lie in the very plane of the wall behind them, or a hair in front. Further off, or on the move, the depth buffer cannot tell the two
+// apart and the picture flips between them. A fixed order settles it: building < fronts and furniture < what stands inside a shop (interiorVariant) < what is printed or hung.
+// Units only, no slope: 1 unit is 0.3 mm at 10 m, 1 mm at 30 m
+const ORDER = { ceil_beam: -4, wall_st_panel: -4, dine_wall: -4, inlay_steel: -14, esc_skirt_light: -8 };
+export const settle = (m, n) => {
+  if (!look('scan')) return;
+  const u = /^(env_print|env_poster|env_sign|shop_print|shop_glaze|shop_letters|props_screen)/.test(n) ? -20 : /^env_/.test(n) ? -4 : ORDER[n]; if (!u) return;
+  if (!m.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = u; } else m.polygonOffsetUnits = Math.min(m.polygonOffsetUnits, u);
+};
+
 export class Materials {
   constructor(ctx) {
     this.ctx = ctx;
@@ -208,7 +218,7 @@ export class Materials {
     else {
       try { m = f(); } catch (e) { console.error('[materials] factory failed', name, e); m = new THREE.MeshStandardMaterial({ color: 0x888888 }); }
     }
-    m.name = name;
+    m.name = name; settle(m, name);
     this.cache.set(name, m);
     return m;
   }

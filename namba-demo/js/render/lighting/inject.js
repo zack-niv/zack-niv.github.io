@@ -128,12 +128,12 @@ const POST = /* glsl */`
 #if defined( RE_IndirectSpecular )
   {
     float envScale = clamp( nbLum( nbE ) / max( nbEnvRef, 1e-3 ), 0.03, 6.0 ) * nbParams.z;
-    ${ REFL ? 'envScale = mix( envScale, clamp( envScale, 0.12, 1.0 ), nbPrPos.w );' : '' }
+    ${ REFL ? 'envScale = mix( envScale, clamp( envScale, 0.12, 1.0 ), nbPrW() );' : '' }
     radiance *= envScale * mix( 1.0, nbAO, 0.7 ) * mix( 1.0, nbFloorEnv, smoothstep( 0.82, 0.97, nbWN.y ) );
   }
 #endif
 #ifdef STANDARD
-  ${ BAKE && REFL ? 'if ( nbS.a < 0.999 || nbPrPos.w < 0.999 )' : '' }
+  ${ BAKE && REFL ? 'if ( nbS.a < 0.999 || nbPrW() < 0.999 )' : '' }
   for ( int i = 0; i < ${NB_DYN}; i ++ ) {
     vec4 lp = nbDynPos[ i ];
     if ( lp.w <= 0.0 ) continue;
@@ -273,6 +273,7 @@ export function interiorVariant(m, slot) {
     if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) v.customProgramCacheKey = m.customProgramCacheKey;
     v.userData = Object.assign({}, m.userData, { nbIntOf: m.name || true, nbFlags: 0, nbFixed: false, nbFade: undefined });
     fixFade(v, k);
+    if (look('scan') && !(v.polygonOffset && v.polygonOffsetFactor)) { v.polygonOffset = true; v.polygonOffsetUnits -= 4; }      // in front of the shop front and the hall (materials.js settle)
     intVariants.set(key, v);
   }
   return v;

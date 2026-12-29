@@ -32,6 +32,7 @@ import { GeoBatch } from '../render/geobatch.js?v=95e199a';
 import { rng, hash } from '../core/rng.js?v=95e199a';
 import { look } from '../core/params.js?v=95e199a';
 import { props } from '../render/props.js?v=95e199a';
+import { settle } from '../render/materials.js?v=95e199a';
 import { styleOf } from './arch/styles.js?v=95e199a';
 import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=95e199a';
 
@@ -542,7 +543,7 @@ export class Props {
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       tex.userData.dynamicCanvas = true;     // v17 memdiet: redrawn every few seconds
       const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1, 1, 1).multiplyScalar(1.8) });
-      mat.name = 'props_screen' + i;
+      mat.name = 'props_screen' + i; settle(mat, mat.name);
       S.push({ c, g: c.getContext('2d'), tex, mat, slide: -1, t: 0 });
     }
     this.screens = S;

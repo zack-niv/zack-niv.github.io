@@ -33,8 +33,10 @@ export const SU = {
   // Two sites that open into each other: only one is loaded at a time, so the other one gets the mean colour of its baked light instead of the old, bluish light
   // (bake.json: far = rooms [x0, z0, x1, z1, factor on the old light r g b, ceiling r g b], two of CITY B1 and one of the passage)
   nbFarB: { value: [0, 1, 2].map(() => new THREE.Vector4(1e6, 0, 1e6, 0)) }, nbFarM: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, nbFarC: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
-  nbPrPos: { value: new THREE.Vector4(0, 0, 0, 0) },    // reflection probe position, weight
-  nbPrMin: { value: new THREE.Vector3() }, nbPrMax: { value: new THREE.Vector3() },
+  // two reflection photos side by side in one texture (envmaps.js): [0] the current one, [1] the one it takes over from. Each keeps its own position and room while they
+  // cross-fade: with one shared position every reflection jumped in a single frame, once per 16 m
+  nbPrPos: { value: [0, 1].map(() => new THREE.Vector4()) },    // where it was taken, weight (0: a generic room, no position)
+  nbPrMin: { value: [0, 1].map(() => new THREE.Vector3()) }, nbPrMax: { value: [0, 1].map(() => new THREE.Vector3()) }, nbPrT: { value: 1 },    // nbPrT: 0..1 from [1] to [0]
 };
 
 export const SLICE_PARS = (BAKE ? /* glsl */`
@@ -99,17 +101,23 @@ vec4 nbSlice( vec3 p, vec3 n ) {
   return vec4( R0 * ( a + ( 1.0 - a ) * ( k + 1.0 ) * pow( c, k ) ), w );
 }
 ` : '') + (REFL ? /* glsl */`
-uniform vec4 nbPrPos;
-uniform vec3 nbPrMin;
-uniform vec3 nbPrMax;
+uniform vec4 nbPrPos[2];
+uniform vec3 nbPrMin[2];
+uniform vec3 nbPrMax[2];
+uniform float nbPrT;
 vec3 nbPg = vec3( 0.0 );
+float nbEnvS = 0.0;     // which half of the texture is read
+float nbPrW() { return mix( nbPrPos[1].w, nbPrPos[0].w, nbPrT ); }
 // outside the corridor (in a shop) the corridor's photo is only good for a soft overall sheen
-float nbPrRough( float r ) { return ( nbPrPos.w > 0.0 && ( any( lessThan( nbPg, nbPrMin ) ) || any( greaterThan( nbPg, nbPrMax ) ) ) ) ? ( r > 0.72 ? 1.0 : max( r, 0.7 ) ) : r; }
+// how far inside a photo's room: soft, because fronts and headers stand exactly on its edge and flipped between the two on rounding alone
+float nbPrIn( vec3 A, vec3 B ) { vec3 d = min( nbPg - A, B - nbPg ); return smoothstep( -0.5, 0.3, min( d.x, min( d.y + 0.4, d.z ) ) ); }
+float nbPrRough( float r, vec4 P, vec3 A, vec3 B ) { return P.w > 0.0 ? mix( r > 0.72 ? 1.0 : max( r, 0.7 ), r, nbPrIn( A, B ) ) : r; }
 // the probe is a photo taken from one point: aim at where the ray meets the room instead of at infinity
-vec3 nbParallax( vec3 r ) {
-  if ( nbPrPos.w <= 0.0 || any( lessThan( nbPg, nbPrMin ) ) || any( greaterThan( nbPg, nbPrMax ) ) ) return r;
-  vec3 f = max( ( nbPrMax - nbPg ) / r, ( nbPrMin - nbPg ) / r );
-  return normalize( mix( r, normalize( nbPg + r * min( min( f.x, f.y ), f.z ) - nbPrPos.xyz ), nbPrPos.w ) );
+vec3 nbParallax( vec3 r, vec4 P, vec3 A, vec3 B ) {
+  if ( P.w <= 0.0 ) return r;
+  float k = nbPrIn( A, B ); if ( k <= 0.0 ) return r;
+  vec3 f = max( ( B - nbPg ) / r, ( A - nbPg ) / r );
+  return normalize( mix( r, normalize( nbPg + r * max( min( min( f.x, f.y ), f.z ), 0.0 ) - P.xyz ), k ) );
 }
 ` : '');
 
@@ -128,7 +136,12 @@ export function patchParallax(fs) {
   if (!REFL) return fs;
   const chunk = THREE.ShaderChunk.envmap_physical_pars_fragment;
   if (!chunk.includes(FIND)) { console.warn('[slice] three changed: no parallax reflections'); return fs; }
-  return fs.replace('#include <envmap_physical_pars_fragment>', chunk.replace(FIND, FIND.replace('* reflectVec, roughness', '* nbParallax( reflectVec ), nbPrRough( roughness )')));
+  const uv = THREE.ShaderChunk.cube_uv_reflection_fragment, UX = 'uv.x *= CUBEUV_TEXEL_WIDTH;';
+  if (!uv.includes(UX)) { console.warn('[slice] three changed: reflections off'); return fs; }
+  const one = (i) => `textureCubeUV( envMap, envMapRotation * nbParallax( reflectVec, nbPrPos[${i}], nbPrMin[${i}], nbPrMax[${i}] ), nbPrRough( roughness, nbPrPos[${i}], nbPrMin[${i}], nbPrMax[${i}] ) )`;
+  return fs.replace('#include <cube_uv_reflection_fragment>', uv.replace(UX, 'uv.x = uv.x * CUBEUV_TEXEL_WIDTH * 0.5 + nbEnvS;'))
+    .replace('#include <envmap_physical_pars_fragment>', chunk.replace(FIND, `vec4 envMapColor = ${one(0)};
+\t\tif ( nbPrT < 0.999 ) { nbEnvS = 0.5; envMapColor = mix( ${one(1)}, envMapColor, nbPrT ); nbEnvS = 0.0; }`));
 }
 
 async function bin(url) {
@@ -149,7 +162,7 @@ function setup(t, floatRGB) {
 export class Slices {
   constructor(ctx, env, U) {
     this.ctx = ctx; this.env = env; this.U = U; this.state = 'off'; this.on = 0; this.stats = { bytes: 0 };
-    this.metas = {};
+    this.metas = {}; this.geo = {}; this.pre = null;
     for (const n of SLICES) fetch(`${BASE}${n}/bake.json`).then(r => r.json()).then(m => {
       this.metas[n] = m; (m.far || []).forEach((F, k) => { const i = n === 'cityb1' ? k : 2; SU.nbFarB.value[i].set(F[0], F[1], F[2], F[3]); SU.nbFarM.value[i].set(F[4], F[5], F[6], m.y); SU.nbFarC.value[i].set(F[7], F[8], F[9]); });
     }).catch(e => console.warn('[slice]', n, e.message));
@@ -167,12 +180,32 @@ export class Slices {
       const c = setup(new THREE.CubeTexture(faces), true); c.onUpdate = null; c.flipY = false; c.colorSpace = THREE.LinearSRGBColorSpace; p.cube = c; p.state = 2;
     } catch (e) { console.warn('[slice] probe', e.message); p.state = 3; }
   }
+  // the four pictures of a stretch; also asked for ahead of time, so that the next hall's light is there when the player steps in
+  _files(name) {
+    if (this.pre && this.pre.name === name) return this.pre.p;
+    const M = this.metas[name], pre = this.env.size < 128 && M.small ? 's_' : '', p = Promise.all(['floor', 'vol0', 'vol1', 'ceil'].map(n => bin(`${BASE}${name}/${pre}${n}.bin?v=${M.v}`))); return p;
+  }
+  // where every photo was taken and the room it stands for; kept after the stretch is dropped, because its last photo still fades out
+  _place(m) {
+    const cr = m.open ? m.box2 : m.corridor, ax = m.axis === 'z' && !m.open ? 1 : 0, R = m.reach || 16, H = m.y + (m.open ? 5 : m.top || 3.6);      // R: half the length of hall one photo stands for: its end shows as a line on a polished floor
+    for (const p of this.probes) {
+      const q = p.pos, B = p.box, a = new THREE.Vector3(), b = new THREE.Vector3();
+      if (B) { a.set(B[0], m.y - 0.05, B[1]); b.set(B[2], m.y + (B[4] || 4), B[3]); } else if (ax) { a.set(cr[0], m.y - 0.05, q[2] - R); b.set(cr[2], H, q[2] + R); } else { a.set(q[0] - R, m.y - 0.05, cr[1]); b.set(q[0] + R, H, cr[3]); }
+      this.geo[p.name] = { q, a, b };
+    }
+  }
+  // after env.update: the positions that go with the two photos in the texture
+  aim() {
+    if (!REFL) return;
+    [this.env.to, this.env.from].forEach((n, i) => { const g = this.geo[n], P = SU.nbPrPos.value[i]; if (!g) { P.w = 0; return; } P.set(g.q[0], g.q[1], g.q[2], 1); SU.nbPrMin.value[i].copy(g.a); SU.nbPrMax.value[i].copy(g.b); });
+    SU.nbPrT.value = this.env.mix;
+  }
   async _load() {
     this.state = 'loading';
     const M = this.meta, dir = `${BASE}${this.name}/`, small = this.env.size < 128 && M.small, m = small ? { ...M, ...M.small } : M, pre = small ? 's_' : '';
     try {
       if (BAKE) {
-        const [f, a, b, c] = await Promise.all(['floor', 'vol0', 'vol1', 'ceil'].map(n => bin(dir + pre + n + '.bin?v=' + m.v)));
+        const [f, a, b, c] = await this._files(this.name); this.pre = null;
         const [nx, nz, ny] = m.vol;
         this.tex = [setup(new THREE.DataTexture(new Uint32Array(f), m.floor[0], m.floor[1]), true),
           setup(new THREE.Data3DTexture(new Uint32Array(a), nx, nz, ny), true), setup(new THREE.Data3DTexture(new Uint8Array(b), nx, nz, ny), false),
@@ -183,30 +216,39 @@ export class Slices {
         this.stats.bytes += f.byteLength + a.byteLength + b.byteLength + c.byteLength;
       }
       if (REFL && m.probes) {
-        this.probes = m.probes.map((p, i) => ({ i, pos: p.pos, ref: p.ref, box: p.box, name: `${this.name}${i}`, state: 0, cube: null }));
+        this.probes = m.probes.map((p, i) => ({ i, pos: p.pos, ref: p.ref, box: p.box, name: `${this.name}${i}`, state: 0, cube: null })); this._place(m);
       }
       this.state = 'on';
     } catch (e) { console.warn('[slice] not loaded, keeping the normal light field:', e.message); this.state = 'failed'; }
   }
   _free() {
-    SU.nbSF.value = SU.nbSC.value = d2; SU.nbS0.value = SU.nbS1.value = d3; SU.nbSY.value.z = 0; SU.nbPrPos.value.w = 0;
+    SU.nbSF.value = SU.nbSC.value = d2; SU.nbS0.value = SU.nbS1.value = d3; SU.nbSY.value.z = 0;
     for (const t of this.tex || []) t.dispose(); this.tex = null;
     for (const p of this.probes || []) { p.state = 0; if (p.cube) p.cube.dispose(); this.env.dropLocal(p.name); } this.probes = null; this.cur = null;
     this.stats.bytes = 0; this.on = 0; this.state = 'off';
   }
   // how much of the moving highlights of lamps is left (sites.json: pool)
-  pool() { const q = this.meta && this.meta.pool != null ? this.meta.pool : 1; return 1 - (1 - q) * SU.nbPrPos.value.w; }
-  // returns the env map to use instead of the zone's generic one, or null
+  pool() { const q = this.meta && this.meta.pool != null ? this.meta.pool : 1; const P = SU.nbPrPos.value, t = SU.nbPrT.value; return 1 - (1 - q) * (P[1].w + (P[0].w - P[1].w) * t); }
+  // returns the env map to use instead of the zone's generic one, '' while the right one is on its way (keep what is shown, 3 s at most), or null
   update(dt, b) {
+    this.wait = false; const r = this._update(dt, b);
+    if (r || !this.wait) { this._wt = 0; return r; }
+    return (this._wt = (this._wt || 0) + dt) < 3 && REFL ? '' : null;
+  }
+  _update(dt, b) {
     if (this.state === 'failed') return null;
     if (this.state === 'off') {      // the nearest stretch on this floor
       let best = null, bd = NEAR; for (const n in this.metas) { const d = this._dist(b, this.metas[n]); if (d < bd) { bd = d; best = n; } }
-      if (best) { this.name = best; this.meta = this.metas[best]; this._load(); } return null;
+      if (best) { this.name = best; this.meta = this.metas[best]; this._load(); this.wait = bd < 3; } return null;
     }
-    if (this.state !== 'on') return null;
+    if (this.state !== 'on') { this.wait = this.state === 'loading' && this._dist(b, this.meta) < 3; return null; }
     const own = this._dist(b, this.meta);
-    if (own > FAR || own > 3 && Object.values(this.metas).some(m => m !== this.meta && this._dist(b, m) === 0)) { this._free(); return null; }      // far away, or inside the next one
-    if (BAKE) { this.on = Math.min(1, this.on + dt / 0.6); SU.nbSY.value.z = this.on; if (this.meta.open) SU.nbSX.value.x = Math.max(0.02, this.U.nbSky.value.y / this.meta.sky); }
+    if (own > FAR || own > 3 && Object.values(this.metas).some(m => m !== this.meta && this._dist(b, m) === 0) || this.leave) {      // far away, or inside the next one: its light goes down first
+      this.leave = true; this.on = Math.max(0, this.on - dt / 0.35); SU.nbSY.value.z = this.on; if (this.on <= 0) { this.leave = false; this._free(); } this.wait = own <= FAR; return null;
+    }
+    if (this.pre && this._dist(b, this.metas[this.pre.name]) > 40) this.pre = null;
+    if (BAKE && !this.pre && (this._pt = (this._pt || 0) + dt) > 0.5) { this._pt = 0; for (const n in this.metas) if (n !== this.name && this._dist(b, this.metas[n]) < 24) { const p = this._files(n); p.catch(() => {}); this.pre = { name: n, p }; break; } }
+    if (BAKE) { this.on = Math.min(1, this.on + dt / 0.9); SU.nbSY.value.z = this.on; if (this.meta.open) SU.nbSX.value.x = Math.max(0.02, this.U.nbSky.value.y / this.meta.sky); }
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth
     const m = this.meta, P = this.probes;
@@ -215,20 +257,15 @@ export class Slices {
     const hit = (q) => q && b.x > q[0] - 0.3 && b.x < q[2] + 0.3 && b.z > q[1] - 0.3 && b.z < q[3] + 0.3, room = P.some(p => p.state === 2 && hit(p.box)), fits = (p) => room ? hit(p.box) : !p.box;
     const inside = b.level === m.level && at > bx[ax] - 2 && at < bx[ax + 2] + 2 && (m.open ? b.z > cr[1] - 1 && b.z < cr[3] + 3 : P.some(p => hit(p.box)) || (ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8));
     for (const p of P) { const d = D(p); if ((d < 22 || hit(p.box)) && !p.state) this._probe(p); else if (d > 34 && !hit(p.box) && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
-    if (!inside) { this.cur = null; SU.nbPrPos.value.w = Math.max(0, SU.nbPrPos.value.w - dt / 1.6); return null; }
+    if (!inside) { this.cur = null; this.wait = Object.values(this.metas).some(q => q !== m && this._dist(b, q) < 1); return null; }      // on the doorstep of the next stretch: keep this photo until that one's is here
     let best = this.cur && fits(this.cur) ? this.cur : null;
     for (const p of P) if (p.state === 2 && fits(p) && (!best || D(p) < D(best) - 0.8)) best = p;
-    if (!best) return null;
+    if (!best) { this.wait = P.some(p => p.state === 1); return null; }
+    this.env.stale.delete(best.name);
     if (best !== this.cur) {
       if (!this.env.maps[best.name]) this.env.addLocal(best.name, best.cube, best.ref);
       this.cur = best;
     }
-    const c = cr;      // (an open-air site has photos in its hall only)
-    const R = m.reach || 16;      // half the length of hall one photo stands for: its end shows as a line on a polished floor
-    SU.nbPrPos.value.set(best.pos[0], best.pos[1], best.pos[2], Math.min(1, SU.nbPrPos.value.w + dt / 1.6));
-    const q = best.pos, H = m.y + (m.open ? 5 : m.top || 3.6);
-    if (best.box) { const B = best.box; SU.nbPrMin.value.set(B[0], m.y - 0.05, B[1]); SU.nbPrMax.value.set(B[2], m.y + (B[4] || 4), B[3]); }
-    else if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - R); SU.nbPrMax.value.set(c[2], H, q[2] + R); } else { SU.nbPrMin.value.set(q[0] - R, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + R, H, c[3]); }
     return best.name;
   }
 }

@@ -426,7 +426,7 @@ export class Lighting {
     this.tint = look('props') && sp && /^city_(b1|d)/.test(sp.id) ? (mood === 'dining' ? 'cityB1dine' : 'cityB1') : null;
     if (mood !== this.mood) { this.mood = mood; events.emit('render:mood', { mood, zone: loc.zone }); }
     const local = this.slices ? this.slices.update(dt, b) : null;
-    if (this.env) { this.env.setMood(local || mood); this.env.update(dt); U.nbEnvRef.value = this.env.refLum; }
+    if (this.env) { if (local !== '') this.env.setMood(local || mood); this.env.update(dt); if (this.slices) this.slices.aim(); U.nbEnvRef.value = this.env.refLum; }
     // ---- sun & sky ----
     this._updateSun(dt);
     // ---- fog ----
