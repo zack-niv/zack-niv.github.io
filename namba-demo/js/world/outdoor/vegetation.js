@@ -242,7 +242,7 @@ export class Vegetation {
     this.models = new Map();
     this.time = 0; this._t = 1e9;
     this.q = ctx.engine.qualityName || 'high';
-    this.rangeMul = this.q === 'low' ? 0.55 : this.q === 'medium' ? 0.8 : this.q === 'ultra' ? 1.3 : 1;
+    this.rangeMul = this.q === 'low' ? (greenReady() ? 0.46 : 0.55) : this.q === 'medium' ? 0.8 : this.q === 'ultra' ? 1.3 : 1;
   }
   add(kind, x, y, z, scale = 1, rotY = 0, tint = null) {
     let l = this.items.get(kind); if (!l) this.items.set(kind, l = []);
