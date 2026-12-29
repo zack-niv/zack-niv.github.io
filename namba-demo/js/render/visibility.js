@@ -26,6 +26,7 @@
 //  ?novis disables chunk culling (for comparisons); ?visdbg logs culling stats.
 // =============================================================================
 import * as THREE from 'three';
+import { SIGHT, parkSight, hideOpenAir } from './parksight.js?v=8566995';
 import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=8566995';
 import { CELL } from '../world/world.js?v=8566995';
 import { params, look } from '../core/params.js?v=8566995';
@@ -332,6 +333,7 @@ export class Visibility {
     // camera frustum
     this._pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._pv);
+    if (SIGHT) { const shut = parks && this.enabled && !this.noSight && parkSight(vis, own, dest, cp, this._frustum); if (shut !== this._shut && this.ctx.exterior) { this._shut = shut; hideOpenAir(this.ctx.exterior, shut); } }
     // recompute the visibility fan / openings when the camera moved
     const fk = this._fanKey;
     const moved = Math.hypot(cp.x - fk.x, cp.z - fk.z) > 0.45 || fk.level !== own || fk.parks !== parks;
