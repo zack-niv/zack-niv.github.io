@@ -34,6 +34,8 @@ function define(M) {
   D('parks_strata', 'wall', { metres: 4, vertexColors: true });
   D('wall_canyon', 'wall');
   D('floor_paving_warm', 'floor');
+  // indoors the lamps are few: the same stone, washed and pale, and cooler under their yellow light
+  const pale = (n, mode, k) => M.define(n, () => { const m = stoneMaterial(mode); m.name = n; m.color.setRGB(...k); return m; }); pale('floor_canyon_hall', 'hall', [1.55, 1.78, 2.1]); pale('wall_canyon_hall', 'wall', [1.16, 1.45, 1.85]);
   D('parks_paving', 'floor', { offset: true });
   D('parks_vcol_stone', 'trim', { vertexColors: true });
   D('parks_vcol_rock', 'trim', { vertexColors: true });
@@ -41,6 +43,7 @@ function define(M) {
   D('parks_stone_edge', 'trim', { color: 0xd8ccb4 });
   D('parks_concrete', 'trim', { color: 0xb9b2a6 });
   D('parks_groundcover', 'soil');
+  M.define('stand_chrome', () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 1, envMapIntensity: 1.3 }); m.name = 'stand_chrome'; return m; });      // the coffee stand's metal: steel, brass, dark by vertex colour
 }
 
 const blank = (v, n) => { const a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set(v, i * 4); const t = new THREE.DataArrayTexture(a, 1, 1, n); t.needsUpdate = true; return t; };
@@ -149,10 +152,12 @@ const MODES = {
 }`,
 };
 // mode: wall | floor | trim | soil; metres: how many metres one unit of the mesh's texture coordinate is (wall only)
+// the same paving indoors: honed and sealed, it mirrors softly
+MODES.hall = MODES.floor.replace('stR = 0.66 + 0.25 * n.b + 0.1 * j;', 'stR = 0.25 + 0.22 * n.b + 0.35 * j + 0.10 * m;').replace('* 0.55 * fl;', '* 0.12 * fl;').replace('- 0.5 ) * 0.014;', '- 0.5 ) * 0.005;');
 export function stoneMaterial(mode, { metres = 1, vertexColors = false, color = 0xffffff, offset = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ color, vertexColors, roughness: mode === 'floor' ? 0.8 : 0.9, metalness: 0 });
   if (offset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
-  m.userData.nbReflect = 0;
+  if (mode !== 'hall') m.userData.nbReflect = 0;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, STU);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = uv * MET;');

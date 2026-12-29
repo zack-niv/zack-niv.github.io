@@ -47,8 +47,8 @@ export const STYLE = {
   garden_deck:        S({ floor: 'floor_deck', wall: 'wall_strata', ceil: null, light: null, ceilSys: null, skirt: null }),
 };
 // ?look=canyon: the Parks rooms around the canyon (2F-5F) get the canyon's own stone on their walls
-const CANYON_ROOM = look('canyon') ? { ...STYLE.parks_indoor, wall: 'wall_canyon', fascia: 'wall_canyon' } : null;
-export function styleOf(space) { return CANYON_ROOM && space && space.style === 'parks_indoor' && /^[2-5]F$/.test(space.level) ? CANYON_ROOM : STYLE[space && space.style] || STYLE.default; }
+const CANYON_ROOM = look('canyon') ? { ...STYLE.parks_indoor, wall: 'wall_canyon_hall', fascia: 'wall_canyon_hall' } : null, CANYON_HALL = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_hall' };
+export function styleOf(space) { return CANYON_ROOM && space && space.style === 'parks_indoor' && /^[2-5]F$/.test(space.level) ? (/^parks_(bridge|2f_hall)$/.test(space.id) ? CANYON_HALL : CANYON_ROOM) : STYLE[space && space.style] || STYLE.default; }
 export function bandMat(style, space) {
   if (!style.band) return null;
   return style.band.mat === 'line' ? (LINE_BAND[space && space.zone] || 'band_grey') : style.band.mat;

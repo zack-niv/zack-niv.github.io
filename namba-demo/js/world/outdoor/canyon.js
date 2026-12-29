@@ -15,6 +15,7 @@ import { rng } from '../../core/rng.js?v=8566995';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=8566995';
 import { STAND, CANYON } from '../directory.js?v=8566995';
 import { envFor } from '../shops.js?v=8566995';
+import { shopViewMaterial } from './shopview.js?v=8566995';
 import { canyonLook, setBands } from './stone.js?v=8566995';
 
 export const PALETTE = {
@@ -392,6 +393,10 @@ function buildShopfronts(ctx, parks, F, shops) {
     for (let i = sh.i0; i < sh.i1; i++) {
       const a = F[i], b = F[i + 1];
       const u0 = (variant + (i - sh.i0) / (sh.i1 - sh.i0)) / 4, u1 = (variant + (i + 1 - sh.i0) / (sh.i1 - sh.i0)) / 4;
+      if (canyonLook()) {      // the room behind the glass: metres along the front from its left end, as seen from outside
+        const e = F[sh.i1].s, w = e - F[sh.i0].s, c = [w / 20, variant / 4, (k * 7 % 61) / 64];
+        inter.quadAuto(V(b, -0.2, 6.0), V(a, -0.2, 6.0), V(a, -0.2, 9.2), V(b, -0.2, 9.2), [[e - b.s, 0], [e - a.s, 0], [e - a.s, 3.2], [e - b.s, 3.2]], c);
+      } else
       inter.quadAuto(V(b, -0.6, 6.0), V(a, -0.6, 6.0), V(a, -0.6, 9.7), V(b, -0.6, 9.7), [[u1, 0], [u0, 0], [u0, 1], [u1, 1]]);
       glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
       frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
@@ -404,6 +409,11 @@ function buildShopfronts(ctx, parks, F, shops) {
         frame.geometry(BOX, new THREE.Matrix4().makeTranslation(m[0], 7.6, m[2]).multiply(new THREE.Matrix4().makeScale(0.07, 3.2, 0.07)), lin(0x3c3a36));
       }
     }
+    // new look: the opening is one sample wider and half a metre higher than the window (you could see the sky through the gap): a bronze portal closes it
+    if (canyonLook()) for (let i = Math.max(0, sh.i0 - 1); i <= Math.min(F.length - 2, sh.i1); i++) {
+      const a = F[i], b = F[i + 1], side = i < sh.i0 || i >= sh.i1, y0 = side ? 6.0 : 9.68;
+      frame.quadAuto(V(b, -0.135, y0), V(a, -0.135, y0), V(a, -0.135, GROUND_TOP + 0.05), V(b, -0.135, GROUND_TOP + 0.05), null, lin(0x2e2a26));
+    }
     // jamb mullion at the end
     const e = V(fb, -0.14, 0);
     frame.geometry(BOX, new THREE.Matrix4().makeTranslation(e[0], 7.6, e[2]).multiply(new THREE.Matrix4().makeScale(0.08, 3.2, 0.08)), lin(0x3c3a36));
@@ -413,7 +423,7 @@ function buildShopfronts(ctx, parks, F, shops) {
   });
   parks.root.add(glass.mesh(M.get('parks_glass'), { cast: false, receive: false, name: 'parks:shopglass' }));
   parks.root.add(frame.mesh(vcolMat(ctx, 'parks_shopframe', 0xffffff, 0.6), { cast: false, name: 'parks:shopframe' }));
-  parks.root.add(inter.mesh(M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
+  parks.root.add(inter.mesh(canyonLook() ? shopViewMaterial() : M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
 }
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 

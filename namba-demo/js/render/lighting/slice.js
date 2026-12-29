@@ -42,6 +42,7 @@ uniform vec4 nbSY;
 uniform vec4 nbSX;
 uniform vec4 nbSB2;
 uniform vec4 nbSA;
+float nbSunB = 0.0;     // the same from the bake alone
 float nbSun = 0.0;      // how much of the sun the baked place sees (0 indoors)
 // under the open sky: light of the sky and all bounces by position, the sun itself from the shadow map near the camera and from the bake far away (phones: always)
 vec4 nbOpen( vec3 p, vec3 n ) {
@@ -54,7 +55,7 @@ vec4 nbOpen( vec3 p, vec3 n ) {
   vec3 q = p + n * nbSX.z; bool s2 = q.z < nbSB2.w;
   vec3 t = vec3( ( s2 ? vec2( q.z - nbSB2.y + nbSA.z, q.x - nbSB2.x + 0.5 ) : q.xz - nbSBox.xy ) * nbSA.xy, ( q.y - nbSY.x ) / nbSY.y );
   vec4 T1 = texture( nbS1, t );
-  nbSun = nbSX.y > 0.0 ? mix( 1.0, T1.a, smoothstep( 0.72, 0.92, distance( p, cameraPosition ) / nbSX.y ) ) : smoothstep( 0.12, 0.88, T1.a );
+  nbSunB = smoothstep( 0.12, 0.88, T1.a ); nbSun = nbSX.y > 0.0 ? mix( smoothstep( 0.0, 0.2, T1.a ), T1.a, smoothstep( 0.72, 0.92, distance( p, cameraPosition ) / nbSX.y ) ) : nbSunB;
   vec2 f = ( side ? vec2( p.z - nbSB2.y + nbSA.z, p.x - nbSB2.x + 0.5 ) : p.xz - nbSBox.xy ) * nbSA.xy;
   if ( n.y > 0.8 && h < 0.04 ) { if ( nbSX.w > 0.5 ) nbSun = 0.0; return vec4( texture2D( nbSF, f ).rgb, w ); }
   if ( side && n.y < -0.8 && h > 2.4 ) return vec4( texture2D( nbSC, f ).rgb, w );
@@ -102,7 +103,7 @@ vec3 nbParallax( vec3 r ) {
 export const SLICE_PRE = (BAKE ? /* glsl */`
 {
   vec4 S = nbS;
-  if ( nbSX.x > 0.0 ) { S.rgb *= nbSX.x; nbSunVis = mix( nbSunVis, nbSun, S.a ); }
+  if ( nbSX.x > 0.0 ) { S.rgb *= nbSX.x * vec3( 1.22, 1.30, 1.44 ); nbSunVis = mix( nbSunVis, receiveShadow ? nbSun : nbSunB, S.a ); }      // shops take no live shadows: without this the sun shone through the rock
   else S.rgb *= vec3( 1.10, 1.16, 1.26 );   // the camera: a little lift, and white balance for the warm bounce that the old light never had
   if ( S.a > 0.0 ) { nbE = mix( nbE, S.rgb + nbAmbient * 0.25, S.a ); nbAO = mix( nbAO, 1.0, S.a ); }
 }
@@ -193,8 +194,8 @@ export class Slices {
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth
     const m = this.meta, P = this.probes;
-    const ax = m.axis === 'z' ? 1 : 0, at = ax ? b.z : b.x, cr = m.corridor, D = (p) => Math.abs(p.pos[ax * 2] - at);
-    const inside = b.level === m.level && at > m.box[ax] - 2 && at < m.box[ax + 2] + 2 && (ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8);
+    const bx = m.open ? m.box2 : m.box, ax = m.axis === 'z' && !m.open ? 1 : 0, at = ax ? b.z : b.x, cr = m.open ? m.box2 : m.corridor, D = (p) => Math.abs(p.pos[ax * 2] - at);
+    const inside = b.level === m.level && at > bx[ax] - 2 && at < bx[ax + 2] + 2 && (m.open ? b.z > cr[1] - 1 && b.z < cr[3] + 3 : ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8);
     for (const p of P) { const d = D(p); if (d < 22 && !p.state) this._probe(p); else if (d > 34 && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
     if (!inside) { this.cur = null; SU.nbPrPos.value.w = Math.max(0, SU.nbPrPos.value.w - dt / 1.6); return null; }
     let best = this.cur;
@@ -204,9 +205,9 @@ export class Slices {
       if (!this.env.maps[best.name]) this.env.addLocal(best.name, best.cube, best.ref);
       this.cur = best;
     }
-    const c = m.corridor;
+    const c = cr;      // (an open-air site has photos in its hall only)
     SU.nbPrPos.value.set(best.pos[0], best.pos[1], best.pos[2], Math.min(1, SU.nbPrPos.value.w + dt / 1.6));
-    const q = best.pos, H = m.y + (m.top || 3.6);
+    const q = best.pos, H = m.y + (m.open ? 5 : m.top || 3.6);
     if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - 16); SU.nbPrMax.value.set(c[2], H, q[2] + 16); } else { SU.nbPrMin.value.set(q[0] - 16, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + 16, H, c[3]); }
     return best.name;
   }

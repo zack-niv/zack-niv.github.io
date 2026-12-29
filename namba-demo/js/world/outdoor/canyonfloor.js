@@ -54,7 +54,7 @@ export function canyonFloor(ctx, parks, veg) {
       const t = R.range(-len / 2 + 0.3, len / 2 - 0.3), d = R.range(-depth / 2 + 0.3, depth / 2 - 0.3);
       veg.add(R.pick(['shrub', 'azalea', 'flower', 'grass', 'fern']), cx + ux * t + nx * d, ys, cz + uz * t + nz * d, R.range(0.7, 1.1), R.range(0, 6.28));
     }
-    veg.add('hang', cx + nx * depth / 2, ys, cz + nz * depth / 2, R.range(0.7, 1.0), Math.atan2(nx, nz));
+    veg.add('hang', cx + nx * depth / 2, ys, cz + nz * depth / 2, R.range(0.7, 1.0) * (canyonLook() ? 0.42 : 1), Math.atan2(nx, nz));
     // bench on the free side of the planter, two of them every other planter
     if (k % 2 === 0) {
       const bx = cx + nx * (depth / 2 + 0.55), bz = cz + nz * (depth / 2 + 0.55);
@@ -73,6 +73,8 @@ export function canyonFloor(ctx, parks, veg) {
   parks.root.add(soil.mesh(M.get('parks_groundcover'), { name: 'parks:canyon_soil', cast: false }));
   if (!wood.empty) parks.root.add(wood.mesh(M.get('parks_bench_wood'), { name: 'parks:canyon_benches' }));
   if (!metal.empty) parks.root.add(metal.mesh(M.get('parks_steel_dark'), { name: 'parks:canyon_bench_legs' }));
+  // the stone trough beside the coffee stand (env/stratacoffee.js)
+  if (canyonLook() && C.stand) { const [sx, , , sz] = C.stand.slot.rect; for (const [k, a, d, sc, t] of [['olive', 9.55, -0.5, 0.42, 1], ['grass', 9.28, -0.75, 0.62, 2], ['fern', 9.72, -0.75, 0.6, 3], ['shrub', 9.35, -0.35, 0.5, 4], ['flower', 9.68, -0.36, 0.6, 5]]) veg.add(k, sx + d, yG + 0.55, sz - a, sc, t); }
   parks.canyonPlanters = n;
   if (canyonLook()) canyonFoot(ctx, parks);
 }

@@ -1,8 +1,7 @@
 // =============================================================================
 // ?look=canyon: where the canyon wall meets the ground.
 //   apron   the paving is laid on a 1 m grid and the wall is a curve: the paving goes on under the wall (without this you look through the gap at the street 6 m below)
-//   gutter  a narrow channel of dark granite along the wall's foot
-//   foot    one thin layer of what collects there: the shade of the corner, damp stains, small fallen leaves; around the planters too
+//   foot    one thin layer of what collects there: the shade of the corner, a drain of dark granite, damp stains, small fallen leaves; around the planters too
 // No collision, nothing here can be stepped on or over.
 // =============================================================================
 import * as THREE from 'three';
@@ -21,13 +20,16 @@ varying vec2 vFt; varying vec2 vFw;
 vec3 ftHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yxz + 33.33 ); return fract( ( q.xxy + q.yzz ) * q.zyx ); }`)
       .replace('#include <map_fragment>', `{
   float d = vFt.y, e = smoothstep( 0.0, 0.35, 1.7 - d ), n1 = texture( nbStC, vec3( vFw * 0.19, 1.0 ) ).g, n2 = texture( nbStC, vec3( vFw.yx * 0.071 + 0.3, 1.0 ) ).g;
-  float a = 0.62 * exp( - d * 7.0 ) + 0.55 * exp( - d * 2.0 ) * smoothstep( 0.52, 0.40, n1 ) + 0.16 * exp( - d * 1.1 ) * smoothstep( 0.51, 0.45, n2 );
+  float a = 0.78 * exp( - d * 5.5 ) + 0.55 * exp( - d * 2.0 ) * smoothstep( 0.52, 0.40, n1 ) + 0.16 * exp( - d * 1.1 ) * smoothstep( 0.51, 0.45, n2 );
   vec3 c = vec3( 0.045, 0.038, 0.028 );
+  // the drain: a strip of dark granite with a slot (only along the wall: uv.x runs 2..3 there)
+  if ( vFt.x > 1.5 ) { float w = max( fwidth( d ), 0.002 ), g = smoothstep( 0.05 - w, 0.05, d ) * ( 1.0 - smoothstep( 0.21, 0.21 + w, d ) ), sl = smoothstep( 0.118 - w, 0.118, d ) * ( 1.0 - smoothstep( 0.142, 0.142 + w, d ) );
+    c = mix( c, mix( vec3( 0.115, 0.108, 0.10 ) * ( 0.7 + 0.6 * n1 ), vec3( 0.008 ), sl ), g ); a = mix( a, 0.96, g ); }
   // small leaves, blown into the corner
-  float px = length( fwidth( vFw ) ), far = 1.0 - smoothstep( 0.012, 0.035, px ), dens = 0.42 * exp( - d * 3.2 ) * smoothstep( 0.44, 0.54, n2 ) + 0.035 * exp( - d * 0.9 );
+  float px = length( fwidth( vFw ) ), far = 1.0 - smoothstep( 0.02, 0.06, px ), dens = 0.5 * exp( - d * 2.6 ) * ( 0.25 + 0.75 * smoothstep( 0.44, 0.54, n2 ) ) + 0.035 * exp( - d * 0.9 );
   if ( far > 0.0 ) for ( int k = 0; k < 2; k ++ ) {
-    vec2 g = vFw / 0.085 + float( k ) * 0.47, id = floor( g ); vec3 h = ftHash( id + float( k ) * 71.0 );
-    if ( h.x < dens ) { float t = h.y * 6.283, C = cos( t ), S = sin( t ); vec2 q = ( fract( g ) - 0.5 - ( h.yz - 0.5 ) * 0.4 ) * 0.085; q = vec2( q.x * C + q.y * S, q.y * C - q.x * S ) / vec2( 0.019 + 0.012 * h.z, 0.0085 ); float r = q.x * q.x + abs( q.y ) * ( 1.0 + 0.4 * abs( q.x ) ), l = 1.0 - smoothstep( 0.8, 1.0 + px * 60.0, r );
+    vec2 g = vFw / 0.13 + float( k ) * 0.47, id = floor( g ); vec3 h = ftHash( id + float( k ) * 71.0 );
+    if ( h.x < dens ) { float t = h.y * 6.283, C = cos( t ), S = sin( t ); vec2 q = ( fract( g ) - 0.5 - ( h.yz - 0.5 ) * 0.4 ) * 0.13; q = vec2( q.x * C + q.y * S, q.y * C - q.x * S ) / vec2( 0.028 + 0.016 * h.z, 0.013 ); float r = q.x * q.x + abs( q.y ) * ( 1.0 + 0.4 * abs( q.x ) ), l = 1.0 - smoothstep( 0.8, 1.0 + px * 60.0, r );
       c = mix( c, mix( vec3( 0.085, 0.12, 0.03 ), h.z > 0.8 ? vec3( 0.17, 0.12, 0.06 ) : vec3( 0.13, 0.15, 0.05 ), h.y ) * ( 0.75 + 0.5 * step( 0.0, q.y ) ), l * far ); a = max( a, l * far * 0.95 ); }
   }
   diffuseColor = vec4( c, clamp( a, 0.0, 0.95 ) * e );
@@ -37,7 +39,7 @@ vec3 ftHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.
 }
 
 export function canyonFoot(ctx, parks) {
-  const { F, gOpen, shopAt } = parks.canyon, apron = new MeshAcc(), gut = new MeshAcc(), foot = new MeshAcc(), up = [0, 1, 0];
+  const { F, gOpen, shopAt } = parks.canyon, apron = new MeshAcc(), foot = new MeshAcc(), up = [0, 1, 0];
   const V = (f, o, y) => [f.x + f.nx * o, y, f.z + f.nz * o];
   const strip = (acc, a, b, o0, o1, y, col, uv) => acc.quad(V(a, o0, y), V(b, o0, y), V(b, o1, y), V(a, o1, y), up, uv || null, col);
   // the outline may run either way round: let the first corner decide which order faces up
@@ -47,8 +49,7 @@ export function canyonFoot(ctx, parks) {
     const a = F[i], b = F[i + 1], open = gOpen[i] || gOpen[i + 1], shop = shopAt[i] >= 0 || shopAt[i + 1] >= 0;
     S(apron, a, b, open === 'ramp' ? 0 : shop ? -0.7 : open ? -1.2 : -0.35, 2.3, Y - AP);
     if (open) continue;
-    if (!shop) { S(gut, a, b, 0.05, 0.21, Y + 0.004, [0.30, 0.285, 0.265]); S(gut, a, b, 0.115, 0.145, Y + 0.006, [0.03, 0.03, 0.03]); }
-    S(foot, a, b, -0.02, 1.7, Y + 0.009, null, [[0, 0], [1, 0], [1, 1.72], [0, 1.72]]);
+    S(foot, a, b, -0.02, 1.7, Y + 0.009, null, shop ? [[0, 0], [1, 0], [1, 1.72], [0, 1.72]] : [[2, 0], [3, 0], [3, 1.72], [2, 1.72]]);
   }
   for (const p of parks.canyonBeds || []) {      // four sides of a planter: [cx, cz, ux, uz, nx, nz, half length, half depth]
     const [cx, cz, ux, uz, nx, nz, hl, hd] = p;
@@ -58,6 +59,6 @@ export function canyonFoot(ctx, parks) {
     }
   }
   const M = ctx.materials;
-  parks.root.add(apron.mesh(M.get('floor_paving_warm'), { name: 'parks:apron', cast: false })); parks.root.add(gut.mesh(M.get('parks_vcol_stone'), { name: 'parks:gutter', cast: false }));
+  parks.root.add(apron.mesh(M.get('floor_paving_warm'), { name: 'parks:apron', cast: false }));
   const f = foot.mesh(footMaterial(), { name: 'parks:foot', cast: false }); f.renderOrder = 1; parks.root.add(f);
 }

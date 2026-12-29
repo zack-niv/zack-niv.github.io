@@ -36,7 +36,7 @@ class Props {
       const n = new DataView(geo).getUint32(0, true); this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))); this.buf = geo; this.base = 4 + n;
       const mat = this.mat = new THREE.MeshStandardMaterial({ name: 'props_scan', map: col, roughness: nrm ? 1 : 0.62, normalMap: nrm, roughnessMap: nrm });
       for (const k in this.meta) this.meta[k].k = this;
-      await this._city(kind, small, aniso);
+      await Promise.all([this._city(kind, small, aniso), look('canyon') ? this._stand(kind, aniso) : null]);
       // the second picture holds the normal's x and y, and roughness in blue
       if (nrm) mat.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( roughnessMap, vRoughnessMapUv ).b;')
@@ -55,7 +55,15 @@ class Props {
       this.signs = s; this.city = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
     } catch (e) { console.warn('[props] city set:', e.message); }
   }
-  uses(slot) { return this.ready && (SLOTS.has(slot) || this.city && kitShop(slot)); }
+  // third set: the goods of the coffee stand in the canyon (world/env/stratacoffee.js)
+  async _stand(kind, aniso) {
+    try {
+      const B = new URL('../../assets/canyon/stand/', import.meta.url).href, V = '1', [geo, col] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V })]);
+      const n = new DataView(geo).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))), k = { buf: geo, base: 4 + n, mat: new THREE.MeshStandardMaterial({ name: 'props_stand', map: col, roughness: 0.5 }) };
+      for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; } this.stand = true; this.stats.bytes += geo.byteLength + col.userData.bytes;
+    } catch (e) { console.warn('[props] coffee stand:', e.message); }
+  }
+  uses(slot) { return this.ready && (this.stand && slot === 'parks_cyn01' || SLOTS.has(slot) || this.city && kitShop(slot)); }
   begin(slot, level) { this.cur = this.uses(slot) ? { level, items: [] } : null; }
   // greenery in the halls (world/props.js): not part of a shop, seen twice as far
   green(level, frame, a, y, d, yaw, sc) {

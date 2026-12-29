@@ -21,6 +21,7 @@
 //   buildNear(level,x,z,r)-> force-build geometry around a point
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
+import { canyonLook } from './outdoor/stone.js?v=8566995';
 import * as THREE from 'three';
 import { envFor } from './shops.js?v=8566995';
 import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=8566995';
@@ -736,6 +737,10 @@ function planterTop(P, a0, a1, d0, d1, y, rim) {
 // stand above the soil, and three of them make one bush; h = the simple plant's height in metres
 const green = (P, it, kind, a, y, d, yaw, sc, col, h) => {
   const k = 2.2 + h; let ok = true;
+  if (canyonLook() && it.level === '2F' && P.f.oz > 186) {      // the narrow troughs around the canyon: more and smaller, or the pots stick out of the stone
+    for (let i = 0; i < 4; i++) ok = props.green(it.level, P.f, a + (i - 1.5) * 0.17, y - 0.2, d + (i % 2 ? 0.03 : -0.03), yaw + i * 1.9, 1.5 + h * 0.3 - (i % 3) * 0.15) && ok;
+    if (ok) return;
+  }
   for (let i = 0; i < 3; i++) { const w = yaw + i * 2.1, q = 0.05 * k; ok = props.green(it.level, P.f, a + Math.cos(w) * q * 1.6, y - 0.15 * k, d + Math.sin(w) * q * 0.7, w * 1.7, k * (1 - i * 0.12)) && ok; }
   if (!ok) P.geo('env_matte', kind, a, y, d, yaw, sc, col);
 };
