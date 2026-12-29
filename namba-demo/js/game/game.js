@@ -6,7 +6,7 @@
 // demo.js; the words in script.js; the closing card in endcard.js.
 // See notes/game.md and notes/demo-flow.md for the API other systems can use.
 // =============================================================================
-import { params } from '../core/params.js?v=8566995';
+import { params, look } from '../core/params.js?v=8566995';
 import { LAYOUT, LEVEL_ORDER, spaceById } from '../world/layout.js?v=8566995';
 import { BUSINESSES } from '../world/directory.js?v=8566995';
 import { Interactions } from './interact.js?v=8566995';
@@ -242,7 +242,9 @@ export class Game {
       <ul>${qs.map(q => `<li class="${q.state}"><span class="p-check"></span><div><b>${esc(q.text)}</b><small>${esc(q.textJa)}</small><p>${esc(q.detail || '')}</p></div></li>`).join('')}</ul>
       ${this.orders.length ? `<h3 class="p-sub">Ordered <small>注文</small></h3><div class="p-orders">${this.orders.map(o => `<div class="p-order"><span>${esc(o.icon || '☕')}</span><b>${esc(o.item)}</b><i>${esc(o.name)}</i><small>${esc(o.at)}</small></div>`).join('')}</div>` : ''}
       <p class="p-hint">Q lifts and lowers your phone (or hold right-click for a quick look); Tab switches apps, 1 2 3 reply. Mouse looks, WASD walks, E interacts. Esc brings this menu back.</p>
-      ${hasContact() ? `<div class="p-talk"><h3 class="p-sub">Built by Zack Niv <small>${esc(ENDCARD.invite || '')}</small></h3><div class="e-links">${contactLinks()}</div></div>` : ''}`;
+      ${hasContact() ? `<div class="p-talk"><h3 class="p-sub">Built by Zack Niv <small>${esc(ENDCARD.invite || '')}</small></h3><div class="e-links">${contactLinks()}</div></div>` : ''}
+      ${look('props') ? `<p class="p-credits" style="margin:14px 0 0;max-width:520px;font-size:11px;line-height:1.45;opacity:.6">Trainers in the shoe shop: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe" target="_blank" rel="noopener">Materials Variants Shoe</a> © 2021 Shopify, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Scans: Poly Haven and ambientCG. People: MakeHuman and Quaternius.</p>` : ''}`;
+    d.querySelectorAll('.p-credits a').forEach(x => { x.style.color = 'inherit'; x.addEventListener('click', (ev) => ev.stopPropagation()); });
     d.querySelectorAll('.e-link').forEach(x => x.addEventListener('click', (ev) => ev.stopPropagation()));
     return d;
   }

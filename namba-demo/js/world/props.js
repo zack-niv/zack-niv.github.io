@@ -500,7 +500,7 @@ export class Props {
         const x = alongX ? x0 + u : x0 + lat, z = alongX ? z0 + lat : z0 + u;
         const i = g.cellOf(x, z);
         if (i < 0 || g.type[i] !== CELL.WALK || LAYOUT.spaces[g.space[i]].kind === 'room') continue;
-        this._push({ k: 'vflag', level: sp.level, x, z, rot: alongX ? Math.PI / 2 : 0, ceil: sp.ceil, seed: Math.floor(r() * 1e9) });
+        this._push({ k: 'vflag', zone: sp.zone, level: sp.level, x, z, rot: alongX ? Math.PI / 2 : 0, ceil: sp.ceil, seed: Math.floor(r() * 1e9) });
       }
     }
   }
@@ -947,7 +947,7 @@ const BUILD = {
   vflag(S, P, R, it) {
     const r = rng(it.seed);
     const TXT = ['秋の味覚フェア', 'セール開催中', '激安特価', 'ハロウィン', '数量限定', 'なんばウォーク', '人気'];
-    if (look('props')) TXT.splice(0, 7, '新作入荷', 'なんばCITY', '人気', 'NAMBA', '数量限定', 'なんばウォーク', '新作入荷');      // no season: the game has no date
+    if (look('props')) TXT.splice(0, 7, '新作入荷', it.zone === 'city' ? 'なんばCITY' : '人気', '人気', 'NAMBA', '数量限定', it.zone === 'nambawalk' ? 'なんばウォーク' : it.zone === 'city' ? 'なんばCITY' : '人気', '新作入荷');      // no season: the game has no date
     const COL = [['#c8102e', '#ffffff'], ['#1d2b4a', '#ffe08a'], ['#f39800', '#ffffff'], ['#2a0a3a', '#ff9a1f'], ['#00703c', '#ffffff'], ['#ffd400', '#c8102e']];
     if (look('props')) COL.splice(0, 6, ['#efe9dc', '#23303f'], ['#1f3a34', '#efe9dc'], ['#23303f', '#efe9dc'], ['#b4553a', '#f6efe2'], ['#efe9dc', '#8a3b2c'], ['#7d8b80', '#f6f2e8']);
     const c = COL[Math.floor(r() * COL.length)];
