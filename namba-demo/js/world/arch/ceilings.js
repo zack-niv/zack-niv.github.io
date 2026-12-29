@@ -16,6 +16,7 @@ import { CELL } from '../world.js?v=8566995';
 import { styleOf } from './styles.js?v=8566995';
 import { KELVIN } from './kit.js?v=8566995';
 import { face } from './surfaces.js?v=8566995';
+import { CITY_CEIL } from './cityfloors.js?v=8566995';
 import { serviceKit } from './details.js?v=8566995';
 
 // ceiling rect facing down; rot=true rotates the texture 90° (strips along z)
@@ -64,6 +65,8 @@ export function buildCeilings(K) {
       const ins = Math.min(3, Math.min(W, D) / 4);
       raise = (x, z) => (x > bx0 + ins && x < bx1 - ins && z > bz0 + ins && z < bz1 - ins) ? 0.8 : 0;
     }
+    const city = CITY_CEIL[prog];      // Namba CITY 1F / B1 (arch/cityfloors.js)
+    if (city) raise = city.raise({ midL, wide, axis, bx0, bz0, bx1, bz1, has });
     // never raise a coffer into the floor slab of the level above (it pokes through into the shops up there)
     {
       const upl = K.above(lv);
@@ -89,7 +92,7 @@ export function buildCeilings(K) {
       flush(Math.ceil(bx1));
     }
     // vertical faces where the raised zone steps (with cove light)
-    if (prog === 'arcade' || prog === 'mall' || prog === 'court') {
+    if (prog === 'arcade' || prog === 'mall' || prog === 'court' || city) {
       for (let z = Math.floor(bz0); z < bz1; z++) for (let x = Math.floor(bx0); x < bx1; x++) {
         if (!has(x + 0.5, z + 0.5)) continue;
         const r0 = raise(x + 0.5, z + 0.5);
@@ -106,7 +109,7 @@ export function buildCeilings(K) {
           face(b, 'ceiling_plaster', ax, az, bx, bz, H + r0, H + r1, dx, dz, 0);
           // cove: glowing band tucked behind a lip on the low side
           const cove = sp.id === 'walk_main' ? (ex < 30 ? 'light_cove_green' : ex < 120 ? 'light_cove_orange' : 'light_cove_blue') : mood === 'mall' || mood === 'arcade' ? 'light_cove_warm' : 'light_cove_cool';
-          face(b, cove, ax, az, bx, bz, H + r1 - 0.14, H + r1 - 0.02, dx, dz, 0.02);
+          if (!city || city.cove) face(b, cove, ax, az, bx, bz, H + r1 - 0.14, H + r1 - 0.02, dx, dz, 0.02);
         }
       }
     }
@@ -244,7 +247,7 @@ export function buildCeilings(K) {
         for (const o of wide > 6 ? [-(wide / 2 - 1.5), wide / 2 - 1.5] : [0]) for (const a of along(2.4, 1.2)) { const [x, z] = at(a, midL + o); downlight(x, z, H, 'light_down_warm', 0.1, Math.round(a / 2.4) % 2 === 0, 0.6); }
         if (wide > 6) line(midL, 0.12, 'light_line_warm', H, 'strip', 0.6);
       }); break;
-      default: break;
+      default: if (city) city.draw({ K, lv, si, sp, H, W, D, bx0, bz0, bx1, bz1, axis, midL, wide, has, raise, along, at, line, downlight, troffer, lines, col });
     }
     serviceKit(K, { lv, sp, H, has, raise, bx0, bz0, bx1, bz1 });
   });

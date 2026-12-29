@@ -55,7 +55,7 @@ export function normLight(l) {
     level: l.level, x: l.x, y, z: l.z, kind: l.kind || 'panel',
     r: col[0] * I, g: col[1] * I, b: col[2] * I, I, col,
     range: l.range || K.range, k: K.k, dir: d, size: l.size || K.size,
-    fallback: !!l.fallback,
+    fallback: !!l.fallback, ax: l.ax || l.axis,      // ax: which way a strip runs, for the offline bake
   };
 }
 

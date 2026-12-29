@@ -58,6 +58,7 @@ export class Materials {
     const inlay = { offset: true };
     // ---- floors -------------------------------------------------------------
     D('floor_terrazzo', P('terrazzo', {}));
+    D('floor_marble_pale', P('marble', { scale: 1.2, color: 0xfffaf0 }));      // Namba CITY 1F: polished slabs 1.44 x 0.72 m
     D('floor_tile_grey', P('tile_grey', {}));
     D('floor_tile_warm', P('tile_warm', {}));
     D('floor_polished', P('porcelain', {}));
@@ -81,6 +82,7 @@ export class Materials {
     D('inlay_stone_light', P('marble', { ...inlay, color: 0xe8e2d6 }));
     D('inlay_terrazzo_dark', P('terrazzo', { ...inlay, color: 0x5d5a58 }));
     D('inlay_brass', P('brushed', { ...inlay, color: 0xd6b26a, rough: 0.8 }));
+    D('inlay_brass_plain', () => new THREE.MeshStandardMaterial({ color: 0xa8874e, roughness: 0.34, metalness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));      // no brush marks: they flicker on a line 5 cm wide
     D('inlay_steel', P('brushed', { ...inlay }));
     D('grass', std(0x4f7d32, 0.95));
     D('soil', std(0x4a3a2a, 1.0));
@@ -97,6 +99,10 @@ export class Materials {
     D('wall_dark', P('panel_dark', {}));
     D('wall_shopfront', std(0x1d1e22, 0.5));
     D('wall_wood', P('ceil_wood_slat', { scale: 1.5 }));
+    D('wall_slats', P('ceil_wood_slat', { scale: 1.5, color: 0xa3b0ae }));      // the same slats in a paler oak, for walls under pre-calculated light
+    // Namba CITY B1
+    D('wall_brick', P('white_tile', { color: 0x9c6b54, rough: 2.2 })); D('inlay_brick', P('white_tile', { ...inlay, color: 0x80584a, rough: 1.8 })); D('floor_tile_honey', P('tile_warm', { scale: 1.33, color: 0xfff3e2 }));
+    D('floor_sett', P('paving', { scale: 0.7, color: 0x8f857b })); D('ceiling_slats', P('ceil_wood_slat', { scale: 1.2, color: 0xb4bfbc })); D('ceiling_dusk', std(0x2b2622, 0.9)); D('timber_dark', std(0x3a281d, 0.72));
     // line-colour bands (Osaka Metro / Nankai), slightly glossy enamel
     const band = (c) => () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.0 });
     D('band_midosuji', band(0xe5171f));
@@ -110,6 +116,9 @@ export class Materials {
     // ---- ceilings -----------------------------------------------------------
     D('ceiling_panel', P('ceil_grid', { scale: 1, color: 0xfafafa, normal: 0.6 }));
     D('ceiling_plaster', () => new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.9, emissive: 0x6c6e70 }));  // emissive lifts ceilings (they get little baked diffuse)
+    // ribs and beams next to stretched light: matt paint, evenly lit by it (the light volume is too coarse in there)
+    D('ceil_rib', () => new THREE.MeshStandardMaterial({ color: 0x4e4c48, roughness: 1, emissive: 0xc2bbae, envMapIntensity: 0 }));
+    D('ceil_beam', () => new THREE.MeshStandardMaterial({ color: 0xb9b5ac, roughness: 1, emissive: 0x7d776c, envMapIntensity: 0.2 }));
     D('ceiling_grid', () => { const m = this._pbrMat('ceil_grid', {}); m.emissive.setHex(0x5a5c5e); m.emissiveMap = m.map; return m; });
     D('ceiling_perforated', () => { const m = this._pbrMat('ceil_perf', {}); m.emissive.setHex(0x5a5c5e); m.emissiveMap = m.map; return m; });
     D('ceiling_linear', P('ceil_linear', {}));
@@ -128,6 +137,7 @@ export class Materials {
     D('steel_painted_dark', std(0x34383e, 0.55, 0.3));
     D('glass', () => new THREE.MeshPhysicalMaterial({ color: 0xbfd8e0, roughness: 0.05, metalness: 0, transmission: 0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.5 }));
     D('glass_rail', () => new THREE.MeshStandardMaterial({ color: 0xcfe6ea, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }));
+    D('glass_show', () => new THREE.MeshStandardMaterial({ color: 0x9fb0b0, roughness: 0.32, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false, envMapIntensity: 0.7 }));      // show windows: a soft sheen instead of hard lamps
     D('glass_edge', () => new THREE.MeshStandardMaterial({ color: 0x8fc4b8, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.55 }));
     D('glass_frosted', () => new THREE.MeshStandardMaterial({ color: 0xdfe8ec, roughness: 0.35, metalness: 0, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
     D('rubber_black', std(0x141414, 0.7));
@@ -155,6 +165,9 @@ export class Materials {
     D('light_cove_orange', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.6, 0.2, 3.6) }));
     D('light_cove_blue', () => new THREE.MeshBasicMaterial({ color: HDR(0.35, 0.65, 1.0, 3.6) }));
     D('light_cove_cool', () => new THREE.MeshBasicMaterial({ color: HDR(0.9, 0.95, 1.0, 3.5) }));
+    D('light_sky', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.97, 0.92, 1.75) }));      // a stretched light ceiling: wide, so softer than a lamp
+    D('light_drum', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.88, 0.7, 2.2), alphaMap: this.texture('radial', () => this._canvasTex(radialCanvas(64), false)), alphaTest: 0.35 }));
+    D('light_lantern', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.7, 0.42, 1.5) }));
     D('light_skylight', () => new THREE.MeshBasicMaterial({ color: HDR(0.86, 0.92, 1.0, 2.5) }));
     D('light_pendant', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.9, 0.75, 4.6) }));
     D('esc_skirt_light', () => new THREE.MeshBasicMaterial({ color: HDR(0.85, 0.93, 1.0, 3) }));

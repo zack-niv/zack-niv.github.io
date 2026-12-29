@@ -1,5 +1,5 @@
 // =============================================================================
-// ?look=props: the shops of Namba CITY as one family (first stretch: 2F).
+// ?look=props: the shops of Namba CITY as one family (2F, 1F, B1).
 //
 //   front    a calm mall wall, and in it a deep portal in the shop's own material (oak, plaster, steel, tile) with raised letters
 //   inside   8 m deep instead of 25, furnished by kind of shop from a few reusable pieces: rails, shelves, tables, counters, cases
@@ -36,16 +36,22 @@ const C = {
   lime: ['env_matte', [0.58, 0.49, 0.38], 1, [0.8, 0.77, 0.71], 'oak', 0], sage: ['env_matte', [0.2, 0.27, 0.22], 1, [0.74, 0.75, 0.69], 'oak', 0], steel: ['env_metal', [0.2, 0.205, 0.215], 1, [0.42, 0.42, 0.42], 'grey', 1],
   navy: ['env_matte', [0.035, 0.055, 0.105], 1, [0.77, 0.76, 0.74], 'oak', 0], white: ['env_gloss', [0.8, 0.8, 0.78], 0, [0.84, 0.84, 0.82], 'pale', 0], brick: ['env_tile', [0.42, 0.17, 0.1], 1, [0.78, 0.72, 0.63], 'grey', 0],
   green: ['env_tile', [0.075, 0.16, 0.125], 1, [0.78, 0.76, 0.69], 'oak', 0], blush: ['env_matte', [0.66, 0.46, 0.41], 1, [0.85, 0.78, 0.74], 'pale', 0], plum: ['env_matte', [0.17, 0.065, 0.085], 1, [0.8, 0.75, 0.72], 'oak', 0],
+  marble: ['wall_marble', WHITE, 0, [0.85, 0.83, 0.79], 'pale', 0], stone: ['wall_stone_warm', WHITE, 0, [0.83, 0.79, 0.72], 'oak', 0], brass: ['env_metal', [0.6, 0.45, 0.25], 0, [0.8, 0.76, 0.69], 'oak', 0],
 };
 const LOOKS = {
   fashion: ['ink', 'oak', 'lime', 'navy', 'walnut', 'white', 'sage', 'plum'], accessories: ['plum', 'lime', 'green', 'blush', 'navy', 'white'], eyewear: ['white', 'ink'], cafe: ['walnut', 'green', 'oak', 'sage'],
-  sweets: ['blush', 'oak', 'brick', 'lime', 'green'], lifestyle: ['oak', 'sage', 'lime'], outdoor: ['steel', 'walnut', 'sage'], electronics: ['steel', 'white', 'ink'], books: ['walnut', 'green'], shoes: ['ink', 'lime'], drugstore: ['white', 'navy'], gacha: ['navy'],
+  sweets: ['blush', 'oak', 'brick', 'lime', 'green'], lifestyle: ['oak', 'sage', 'lime'], outdoor: ['steel', 'walnut', 'sage'], electronics: ['steel', 'white', 'ink'], books: ['walnut', 'green'], shoes: ['ink', 'lime'], drugstore: ['white', 'navy'], gacha: ['navy'], cosmetics: ['blush', 'white'],
+};
+// each floor its own mix: 1F stone, marble and brass, the dressy one
+const BYFLOOR = {
+  '1F': { fashion: ['marble', 'ink', 'stone', 'blush', 'white', 'navy', 'lime', 'sage'], accessories: ['brass', 'marble', 'green', 'blush', 'stone', 'plum'], eyewear: ['white', 'marble'], cosmetics: ['blush', 'marble', 'white'], sweets: ['stone', 'blush', 'oak', 'sage'], shoes: ['stone', 'ink', 'marble'], lifestyle: ['oak', 'stone', 'sage'], outdoor: ['walnut', 'sage'] },
+  B1: { fashion: ['oak', 'sage', 'brick', 'navy', 'walnut', 'lime', 'green', 'blush'], accessories: ['green', 'oak', 'plum', 'lime'], sweets: ['brick', 'oak', 'green', 'blush'], books: ['walnut', 'green'], drugstore: ['white', 'green'], shoes: ['walnut', 'lime', 'sage'], lifestyle: ['oak', 'walnut'], electronics: ['steel', 'ink'], outdoor: ['walnut', 'sage', 'steel'] },
 };
 const FLOOR = { oak: ['floor_shopwood', [0.86, 0.8, 0.73]], pale: ['floor_shopwood', [1, 0.97, 0.92]], grey: ['env_tile', [0.5, 0.49, 0.47]] };
 let last = null;
 function lookOf(S) {
   if (S.kit) return S.kit;
-  const l = LOOKS[S.b.cat] || LOOKS.fashion; let i = hash('kit|' + S.slot.id) % l.length; if (l[i] === last) i = (i + 1) % l.length; last = l[i];      // two neighbours never look alike
+  const l = (BYFLOOR[S.slot.level] || LOOKS)[S.b.cat] || LOOKS[S.b.cat] || LOOKS.fashion; let i = hash('kit|' + S.slot.id) % l.length; if (l[i] === last) i = (i + 1) % l.length; last = l[i];      // two neighbours never look alike
   const [mat, col, lit, wall, floor, dark] = C[l[i]]; return (S.kit = { name: l[i], mat, col, lit, wall, floor, dark });
 }
 export function kitStyle(S) { const k = lookOf(S); S.wall = k.wall; S.dressed = true; }
@@ -108,7 +114,7 @@ export function kitFront(S, c, glassFront) {
   if (c.front === 'glass') glassFront(S, c); else if (c.front !== 'counter') vitrine(S, r);
 }
 // a glazed window bay beside the entrance, with something to look at in it (what: vitrineGoods)
-const HASWINDOW = ['fashion', 'outdoor', 'accessories', 'shoes', 'eyewear', 'lifestyle'];
+const HASWINDOW = ['fashion', 'outdoor', 'accessories', 'shoes', 'eyewear', 'lifestyle', 'cosmetics'];
 function vitrine(S, r) {
   const A0 = S.doorA0, A1 = S.doorA1, n = A1 - A0; if (n < 6 || !HASWINDOW.includes(S.b.cat)) return;
   const w = n >= 9 ? 3 : 2, right = r() < 0.5, a0 = right ? A1 - w : A0, a1 = a0 + w, P = S.front, k = S.kit, dt = S.doorTop - 0.02;
@@ -198,6 +204,20 @@ const BAY = {
   tv(w, r, u0, u1, g, S) { const m = (u0 + u1) / 2, q = (u1 - u0) / 2 - 0.05, h = q * 1.125; for (const [y, t] of [[1.15, 1]]) { w.box('env_gloss', m - q, m + q, y, y + h, 0.05, 0.09, BLACK); w.quad('env_glow', m - q + 0.015, m + q - 0.015, y + 0.02, y + h - 0.015, 0.0905, pick(r, [[0.16, 0.34, 0.6], [0.55, 0.3, 0.16], [0.12, 0.4, 0.34], [0.42, 0.18, 0.4]])); void t; } w.box('env_matte', u0, u1, 0.1, 0.62, 0.03, 0.42, [0.1, 0.1, 0.105]); w.box('env_gloss', m - 0.5, m + 0.5, 0.62, 0.72, 0.12, 0.24, BLACK); },
   gear(w, r, u0, u1, g, S) { for (const y of [0.36, 0.8, 1.24, 1.68, 2.1]) { shelf(w, u0, u1, y, 0.38, 'env_gloss', BOARD); let u = u0 + 0.05; while (u < u1 - 0.2) { const k = r(), q = 0.16 + r() * 0.16, h = 0.18 + r() * 0.14; if (k < 0.2 && u < u1 - 0.65) { w.prop('boombox', u + 0.3, y, 0.2, 0, 0.72); u += 0.62; } else if (k < 0.36) { w.box('env_matte', u, u + 0.17, y, y + 0.28, 0.1, 0.3, INK); for (const [yy, rr] of [[0.09, 0.06], [0.2, 0.035]]) w.geo('env_metal', disc(), u + 0.085, y + yy, 0.301, rr, STEEL); u += 0.22; } else { const c = pick(r, [[0.85, 0.85, 0.83], [0.09, 0.1, 0.12], [0.12, 0.3, 0.55], [0.7, 0.2, 0.12]]), m = 1 + Math.floor(r() * 3); for (let i = 0; i < m && u < u1 - q; i++, u += q + 0.012) { w.box('env_matte', u, u + q, y, y + h, 0.08, 0.32, c); w.tex(S.R.prod('gadget', i), u + 0.01, u + q - 0.01, y + 0.02, y + h * 0.7, 0.3205); } } u += 0.04; } } },
 };
+// bottles and boxes in rows of one product; wallets; umbrellas
+Object.assign(BAY, {
+  bottles(w, r, u0, u1) {
+    for (const y of [0.42, 0.8, 1.14, 1.48, 1.82]) {
+      shelf(w, u0, u1, y, 0.3, 'env_gloss', BOARD); let u = u0 + 0.06;
+      while (u < u1 - 0.14) { const c = pick(r, TINTS), q = 0.045 + r() * 0.04, h = 0.09 + r() * 0.11, m = 2 + Math.floor(r() * 4), cap = pick(r, [[0.62, 0.47, 0.26], INK, BOARD, STEEL]), jar = r() < 0.25; for (let i = 0; i < m && u < u1 - q - 0.03; i++, u += q + 0.018) for (const n of [0.24, 0.15]) { if (n < 0.2 && r() < 0.4) continue; w.box('env_gloss', u, u + q, y, y + (jar ? 0.06 : h), n - q / 2, n + q / 2, c); w.box('env_metal', u + q * 0.2, u + q * 0.8, y + (jar ? 0.06 : h), y + (jar ? 0.08 : h + 0.03), n - q * 0.3, n + q * 0.3, cap); } u += 0.05; }
+    }
+  },
+  wallets(w, r, u0, u1) { for (const y of [0.4, 0.76, 1.12, 1.48, 1.84]) { shelf(w, u0, u1, y, 0.32); for (let u = u0 + 0.06; u < u1 - 0.18; u += 0.215) { const c = pick(r, LEATHER); w.box('env_matte', u, u + 0.17, y, y + 0.1, 0.18, 0.205, c); w.box('env_metal', u + 0.07, u + 0.1, y + 0.045, y + 0.06, 0.2052, 0.207, [0.7, 0.55, 0.3]); w.box('env_matte', u + 0.01, u + 0.18, y, y + 0.022, 0.215, 0.305, pick(r, LEATHER)); } } },
+  umbrellas(w, r, u0, u1) { for (const y of [1.98, 1.0]) { w.box('env_metal', u0, u1, y - 0.01, y + 0.01, 0.25, 0.27, STEEL); const c = [pick(r, BROLLY), pick(r, BROLLY)]; let i = 0; for (let u = u0 + 0.09; u < u1 - 0.05; u += 0.105, i++) { w.geo('env_matte', 'cyl6', u, y - 0.78, 0.26, [0.024, 0.62, 0.024], c[(i >> 2) % 2]); w.box('env_wood', u - 0.009, u + 0.009, y - 0.16, y - 0.0, 0.251, 0.269, [0.45, 0.28, 0.16]); w.box('env_metal', u - 0.004, u + 0.004, y - 0.86, y - 0.78, 0.256, 0.264, STEEL); } } shelf(w, u0, u1, 2.15, 0.36); },
+});
+const TINTS = [[0.86, 0.72, 0.66], [0.9, 0.88, 0.83], [0.5, 0.6, 0.52], [0.72, 0.52, 0.32], [0.8, 0.84, 0.86], [0.84, 0.58, 0.54], [0.93, 0.9, 0.78], [0.2, 0.24, 0.22]];
+const BROLLY = [[0.08, 0.11, 0.2], [0.6, 0.14, 0.12], [0.78, 0.6, 0.24], [0.2, 0.33, 0.28], [0.82, 0.78, 0.7], [0.08, 0.08, 0.09], [0.58, 0.34, 0.42]];
+let _brolly; const brolly = () => _brolly || (_brolly = (() => { const g = new THREE.ConeGeometry(0.52, 0.2, 8, 1, true), b = g.clone(); b.index.array.reverse(); b.computeVertexNormals(); return mergeGeometries([g, b].map(x => x.toNonIndexed())); })());
 const FRAMES = [[0.03, 0.03, 0.032], [0.16, 0.08, 0.04], [0.62, 0.48, 0.25], [0.35, 0.36, 0.38], [0.4, 0.06, 0.06], [0.08, 0.13, 0.28]];
 let _specs, _disc;
 const specs = () => _specs || (_specs = mergeGeometries([-1, 1].map(s => new THREE.TorusGeometry(0.024, 0.0036, 3, 8).scale(1.05, 0.86, 1).translate(s * 0.033, 0, 0)).concat([new THREE.BoxGeometry(0.02, 0.005, 0.005).translate(0, 0.006, 0)], [-1, 1].map(s => new THREE.BoxGeometry(0.004, 0.006, 0.12).translate(s * 0.06, 0.006, -0.06))).map(g => g.index ? g.toNonIndexed() : g)));
@@ -219,6 +239,15 @@ function caseBox(S, P, a0, a1, d0, d1, r, fill) {
   P.box('env_glass_case', a0, a1, 0.76, 1.02, d0, d1, WHITE, 'nsewt'); for (const a of [a0, a1 - 0.012]) for (const d of [d0, d1 - 0.012]) P.box('env_metal', a, a + 0.012, 0.74, 1.02, d, d + 0.012, STEEL, 'nsew');
   P.qh('env_glow', a0 + 0.03, a1 - 0.03, d0 + 0.02, d0 + 0.035, 1.017, false, WARM); const w = { geo: (m, g, u, y, n, sc, c) => P.geo(m, g, a0 + u, y, d0 + n, Math.PI, sc, c), box: (m, u0, u1, y0, y1, n0, n1, c) => P.box(m, a0 + u0, a0 + u1, y0, y1, d0 + n0, d0 + n1, c, 'nsewt') };
   for (let u = 0.12; u < a1 - a0 - 0.08; u += 0.17) for (const n of [0.17, 0.4]) if (n < d1 - d0 - 0.08) fill(w, u, 0.76, n, r, a0 + u, d0 + n);
+}
+
+const GLAZE = [[1.5, 0.75, 0.85], [0.42, 0.26, 0.2], [1.55, 1.5, 1.45], [0.85, 1.05, 0.5], [1.35, 1.1, 0.62], [1.05, 0.72, 0.4], [0.62, 0.75, 0.36], [1.1, 0.8, 0.45], [0.7, 0.48, 0.36]];      // sugar, chocolate, matcha… over the plain scans
+
+// closed for renovation: a calm white hoarding with the mall's name
+export function kitClosed(S) {
+  const P = S.front, W = S.W, dt = S.doorTop, H = Math.min(S.top, S.outCeil), d = 0.08; P.qd('env_matte', 0, W, 0.1, H, d, -1, [0.82, 0.8, 0.76]); P.box('env_matte', 0, W, 0, 0.1, d - 0.02, d, [0.3, 0.29, 0.28], 'nt'); for (const a of [0.001, W - 0.001]) P.qa('env_matte', 0, d, 0, H, a, a < 1 ? 1 : -1, MALL);
+  const n = Math.round(W / 1.2); for (let i = 1; i < n; i++) P.box('env_matte', W * i / n - 0.004, W * i / n + 0.004, 0.1, H, d - 0.002, d, [0.35, 0.34, 0.32], 'n');
+  const Q = { b: { en: 'Namba CITY' }, kit: { lit: 0 } }; letters(Q, P, 'a', W / 2, 2.05, d, 0.42, W * 0.6, { dep: 0.02, col: [0.16, 0.2, 0.26] }); const lr = S.R.label('ただいま改装中  Opening soon', '#d1ccc2', '#3c4a5a', 512, 48); P.tq(lr, W / 2 - 1.1, W / 2 + 1.1, 1.42, 1.42 + 2.2 * 48 / 512, d - 0.004, -1); void dt;
 }
 
 // ---- the shops ----
@@ -244,24 +273,39 @@ export const KIT = {
     plant(P, m + (sm ? 1 : 2.1), 0, D - 0.55, 1.25);
   },
   accessory(S, P) {
-    const W = S.W, D = S.D, r = rng(hash('fit|' + S.slot.id)), m = W / 2, n = S.b.en, eye = S.b.cat === 'eyewear', kind = eye ? 'glasses' : /Sock/.test(n) ? 'socks' : /Tokei/.test(n) ? 'clocks' : /Moon|Hoshi|Pearl|Bijou|Kirari|Kanzashi/.test(n) ? 'jewels' : /Hat/.test(n) ? 'hats' : 'bags';
-    S.goods = { glasses: ['bag_small'], socks: ['shoe_white', 'canvas', 'loafer'], clocks: ['mantel_clock'], jewels: ['bag_small', 'bag_hand'], hats: ['hat'], bags: ['bag_hand', 'bag_tote', 'bag_small'] }[kind];
+    const W = S.W, D = S.D, r = rng(hash('fit|' + S.slot.id)), m = W / 2, n = S.b.en, eye = S.b.cat === 'eyewear', kind = eye ? 'glasses' : /Sock/.test(n) ? 'socks' : /Tokei/.test(n) ? 'clocks' : /Moon|Hoshi|Pearl|Bijou|Kirari|Kanzashi/.test(n) ? 'jewels' : /Hat/.test(n) ? 'hats' : /Umbrella/.test(n) ? 'umbrellas' : /Wallet/.test(n) ? 'wallets' : /Ribbon/.test(n) ? 'socks' : 'bags';
+    S.goods = { glasses: ['bag_small'], socks: ['shoe_white', 'canvas', 'loafer'], clocks: ['mantel_clock'], jewels: ['bag_small', 'bag_hand'], hats: ['hat'], umbrellas: ['bag_small', 'hat'], wallets: ['bag_small', 'bag_hand'], bags: ['bag_hand', 'bag_tote', 'bag_small'] }[kind];
     const s = [0, 1].map(i => S.solid(i ? W - 0.42 : 0, i ? W : 0.42, 1.1, D - 0.5, { pocket: 6 })), w = Math.min(2.2, W - 3.2), T = w >= 1 ? [[1.5, 2.1], [2.9, 3.5]].map(([a, b]) => S.solid(m - w / 2, m + w / 2, a, b)) : []; counter(S, P);
     for (const [a, d, fa, fd] of [[1.05, 2.6, -1, 0], [W - 1.05, 3.6, 1, 0], [m, 1.0, 0, 1], [m, 2.5, 0, 1], [1.05, 5.1, -1, 0]]) S.spot('browse', a, d, fa, fd);
     if (P.isNull) return; vitrineGoods(S, P, r, LEATHER);
     const g = { pal: PAL[2] }; s.forEach((ok, i) => { if (ok) bays(S, P, i, S.window && (S.window[0] > m) === !!i ? 1.15 : 0.5, D - 0.45, r, eye ? ['glasses', 'glasses', 'mirror'] : [kind, kind, kind === 'jewels' ? 'mirror' : kind], g); });
     T.forEach((ok, i) => {
       if (!ok) return; const d0 = i ? 2.9 : 1.5, d1 = d0 + 0.6;
-      if (kind === 'socks' || kind === 'bags' || kind === 'hats') { table(P, m - w / 2, m + w / 2, d0, d1, 0.8); for (let u = 0.2; u < w - 0.1; u += kind === 'socks' ? 0.19 : 0.4) { if (kind === 'socks') for (const q of [0.17, 0.42]) P.prop('fold5', m - w / 2 + u, 0.8, d0 + q, Math.PI, 0.52, pick(r, PAL[2].concat(PAL[1]))); else P.prop(kind === 'hats' ? 'hat' : pick(r, ['bag_hand', 'bag_small']), m - w / 2 + u, 0.8, d0 + 0.3, Math.PI, 0.95, kind === 'hats' ? null : pick(r, LEATHER)); } }
+      if (['socks', 'bags', 'hats', 'umbrellas', 'wallets'].includes(kind)) { table(P, m - w / 2, m + w / 2, d0, d1, 0.8); for (let u = 0.2; u < w - 0.1; u += kind === 'socks' ? 0.19 : 0.4) { if (kind === 'socks') for (const q of [0.17, 0.42]) P.prop('fold5', m - w / 2 + u, 0.8, d0 + q, Math.PI, 0.52, pick(r, PAL[2].concat(PAL[1]))); else P.prop(kind === 'hats' ? 'hat' : pick(r, ['bag_hand', 'bag_small']), m - w / 2 + u, 0.8, d0 + 0.3, Math.PI, 0.95, kind === 'hats' ? null : pick(r, LEATHER)); } }
       else caseBox(S, P, m - w / 2, m + w / 2, d0, d1, r, (c, u, y, nn, rr, a, d) => { if (kind === 'clocks') P.prop('watch', a, y + 0.01, d, Math.PI / 2, 0.9, pick(rr, [[1, 1, 1], [2.2, 1.8, 1.1], [1.8, 1.8, 1.9]])); else if (eye) c.geo('env_gloss', specs(), u, y + 0.03, nn, 1, pick(rr, FRAMES)); else bust(c, u, y, nn, rr); });
     });
+    if (kind === 'umbrellas') for (let i = 0; i < 7; i++) { const a = 1.7 + (W - 3.4) * (i % 4) / 3 + (i > 3 ? 0.9 : 0), d = i > 3 ? 4.1 : 2.2 + (i % 2) * 0.5; P.box('env_metal', a - 0.003, a + 0.003, 2.7, S.ceil, d - 0.003, d + 0.003, BLACK, 'nsew'); P.geo('env_matte', brolly(), a, 2.72, d, i, 1, BROLLY[i]); }      // a few open ones under the ceiling
     plant(P, W - 0.7, 0, D - 0.7, 1.2);
+  },
+  cosmetics(S, P) {      // shelves of light behind rows of bottles, a tall table to try them at, a mirror
+    const W = S.W, D = S.D, r = rng(hash('fit|' + S.slot.id)), m = W / 2, k = S.kit; S.goods = [['ceramic_vase_01', 0.9], ['bag_small', 0.9], ['ceramic_vase_04', 0.9]];
+    const s = [0, 1].map(i => S.solid(i ? W - 0.42 : 0, i ? W : 0.42, 1.1, D - 0.5, { pocket: 6 })), w = Math.min(2, W - 3.4), T = [[1.6, 2.3], [3.4, 4.1]].map(([a, b]) => S.solid(m - w / 2, m + w / 2, a, b)); counter(S, P);
+    for (const [a, d, fa, fd] of [[1.05, 2.6, -1, 0], [W - 1.05, 3.6, 1, 0], [m, 1.0, 0, 1], [m, 2.85, 0, 1], [1.05, 5.1, -1, 0]]) S.spot('browse', a, d, fa, fd);
+    if (P.isNull) return; vitrineGoods(S, P, r, LEATHER); s.forEach((ok, i) => { if (ok) bays(S, P, i, S.window && (S.window[0] > m) === !!i ? 1.15 : 0.5, D - 0.45, r, ['bottles', 'bottles', 'mirror', 'bottles'], {}); });
+    T.forEach((ok, i) => {
+      if (!ok) return; const d0 = i ? 3.4 : 1.6; P.box('env_gloss', m - w / 2, m + w / 2, 0.88, 0.94, d0, d0 + 0.7, BOARD); P.box(k.mat, m - w / 2 + 0.12, m + w / 2 - 0.12, 0, 0.88, d0 + 0.12, d0 + 0.58, k.col, 'nsew');
+      for (const f of [-1, 1]) { const x = m + f * w * 0.3; P.box('env_metal', x - 0.13, x + 0.13, 1.0, 1.34, d0 + 0.34, d0 + 0.36, [0.6, 0.45, 0.25]); P.qd('env_metal', x - 0.12, x + 0.12, 1.01, 1.33, d0 + 0.338, -1, [0.9, 0.92, 0.93]); P.box('env_metal', x - 0.01, x + 0.01, 0.94, 1.0, d0 + 0.34, d0 + 0.36, BLACK); }
+      for (let a = m - w / 2 + 0.12; a < m + w / 2 - 0.1; a += 0.09) if (r() < 0.8) { const c = pick(r, TINTS), h = 0.07 + r() * 0.1; P.box('env_gloss', a, a + 0.055, 0.94, 0.94 + h, d0 + 0.1, d0 + 0.155, c); P.box('env_metal', a + 0.012, a + 0.043, 0.94 + h, 0.965 + h, d0 + 0.112, d0 + 0.143, [0.62, 0.47, 0.26]); }
+      P.prop('potted_plant_04', m, 0.94, d0 + 0.45, i, 1.4);
+    });
+    for (const a of [m - 0.55, m + 0.55]) { P.box('env_metal', a - 0.004, a + 0.004, 2.25, S.ceil, 1.946, 1.954, BLACK, 'nsew'); P.geo('env_glow', 'sphere', a, 2.16, 1.95, 0, 0.11, [2.4, 2.1, 1.7]); }
+    plant(P, W - 0.7, 0, D - 0.7, 1.3);
   },
   zakka(S, P) {
     const W = S.W, D = S.D, r = rng(hash('fit|' + S.slot.id)), m = W / 2; S.goods = [['antique_ceramic_vase_01', 1], ['tea_set_01', 0.4], ['jug_01', 1.2]];
     const s = [0, 1].map(i => S.solid(i ? W - 0.42 : 0, i ? W : 0.42, 1.1, D - 0.5, { pocket: 6 })), T = [S.solid(m - 1.1, m + 1.1, 1.5, 2.6), S.solid(1.9, 3.1, 3.5, 5.0), S.solid(W - 3.1, W - 1.9, 3.5, 5.0)]; counter(S, P);
     for (const [a, d, fa, fd] of [[1.05, 2.6, -1, 0], [W - 1.05, 3.6, 1, 0], [m, 1.0, 0, 1], [1.05, 5.1, -1, 0]]) S.spot('browse', a, d, fa, fd);
-    if (P.isNull) return; vitrineGoods(S, P, r, LEATHER); const cloth = /Tenugui/.test(S.b.en), g = { pal: PAL[1] }; s.forEach((ok, i) => { if (ok) bays(S, P, i, S.window && (S.window[0] > m) === !!i ? 1.15 : 0.5, D - 0.45, r, cloth ? ['socks', 'folded', 'ceramics'] : ['ceramics', 'ceramics', 'folded'], g); });
+    if (P.isNull) return; vitrineGoods(S, P, r, LEATHER); const cloth = /Tenugui|Washi/.test(S.b.en), g = { pal: PAL[1] }; s.forEach((ok, i) => { if (ok) bays(S, P, i, S.window && (S.window[0] > m) === !!i ? 1.15 : 0.5, D - 0.45, r, cloth ? ['socks', 'folded', 'ceramics'] : ['ceramics', 'ceramics', 'folded'], g); });
     if (T[0]) { table(P, m - 1.1, m + 1.1, 1.5, 2.6, 0.74); P.prop('tea_set_01', m - 0.45, 0.74, 1.85, Math.PI, 1); P.prop('wooden_bowl_01', m + 0.6, 0.74, 1.85, 1, 1.1); P.prop('lemon', m + 0.58, 0.79, 1.84, 1, 1); P.prop('lemon', m + 0.65, 0.79, 1.88, 3, 1); P.prop('jug_01', m + 0.2, 0.74, 2.25, 2.6, 1); P.prop('antique_ceramic_vase_01', m - 0.2, 0.74, 2.3, 0, 0.85); P.prop('potted_plant_04', m - 0.75, 0.74, 2.3, 2, 1.8); P.prop('fold5', m + 0.85, 0.74, 2.3, Math.PI, 0.8, [0.36, 0.44, 0.56]); P.prop('wicker_basket_01', m - 0.6, 0.205, 2.05, 0, 0.9); P.prop('wicker_basket_01', m + 0.5, 0.205, 2.05, 1, 0.9); }
     for (const [ok, a] of [[T[1], 2.5], [T[2], W - 2.5]]) if (ok) { table(P, a - 0.6, a + 0.6, 3.5, 5, 0.62); if (a < m) { P.prop('throw_pillows_01', a, 0.62, 3.9, Math.PI, 0.95); P.prop('throw_pillows_01', a + 0.05, 0.62, 4.55, Math.PI + 0.2, 0.9, [0.6, 0.75, 0.9]); } else for (let i = 0; i < 10; i++) P.prop(pick(r, ['ceramic_vase_01', 'ceramic_vase_02', 'pot', 'planter', 'wooden_bowl_01', 'ceramic_vase_04']), a - 0.4 + (i % 3) * 0.38, 0.62, 3.7 + Math.floor(i / 3) * 0.36, r() * 6, 0.8); }
     for (const [a, h] of [[m - 1.6, 1.5], [m + 1.55, 1.2]]) plant(P, a, 0, D - 0.6, h);
@@ -287,8 +331,8 @@ export const KIT = {
     if (ok) {
       P.box(k.mat, a0, a1, 0.1, 0.72, 0.4, 1.15, k.col, 'nsew'); P.box('env_matte', a0 + 0.03, a1 - 0.03, 0, 0.1, 0.45, 1.1, BLACK, 'nsew'); P.box('env_gloss', a0 - 0.01, a1 + 0.01, 0.72, 0.75, 0.39, 1.16, BOARD, 'nsewt'); P.box('env_glass_case', a0 + 0.01, a1 - 0.01, 0.75, 1.3, 0.41, 0.95, WHITE, 'newt'); P.box('env_gloss', a0 - 0.01, a1 + 0.01, 1.3, 1.325, 0.7, 1.16, BOARD);
       P.box('env_glass_case', a0 + 0.02, a1 - 0.02, 1.02, 1.028, 0.5, 0.92, WHITE, 'nt'); for (const y of [1.298, 1.016]) P.qh('env_glow', a0 + 0.04, a1 - 0.04, 0.44, 0.455, y, false, WARM);
-      const M = /Matcha/.test(n) ? ['ice_matcha', 'melonpan', 'ice_matcha', 'milkroll'] : /Gelato/.test(n) ? ['ice_strawberry', 'ice_mango', 'ice_blue', 'ice_matcha'] : /Senbei/.test(n) ? ['oatroll', 'poppyroll', 'bagel'] : /Castella/.test(n) ? ['shokupan', 'milkroll', 'shokupan'] : /Sando/.test(n) ? ['shokupan', 'strawberry_chocolate_cake', 'lemon'] : /Choux/.test(n) ? ['milkroll', 'melonpan', 'applepie', 'strawberry_chocolate_cake'] : ['strawberry_chocolate_cake', 'carrot_cake', 'applepie', 'croissant'];
-      for (const [y, dd] of [[0.752, [0.56, 0.78]], [1.03, [0.6, 0.8]]]) { let i = Math.floor(r() * 4), c = 0, a = a0 + 0.16; while (a < a1 - 0.12) { const t = M[i % M.length], big = /cake/.test(t); if (big) { P.prop(t, a + 0.06, y, 0.69, r() * 6, 0.8); a += 0.29; c += 2; } else { for (const d of dd) P.prop(t, a, y, d, r() * 6, /ice/.test(t) ? 0.95 : 0.9); a += 0.155; c++; } if (c > 4) { c = 0; i++; P.box('env_matte', a - 0.06, a - 0.055, y, y + 0.05, 0.47, 0.5, BLACK); a += 0.03; } } }
+      const M = /Donut/.test(n) ? ['bagel#0', 'bagel#1', 'bagel#2', 'bagel', 'bagel#3'] : /Cheesecake/.test(n) ? ['melonpan#4', 'strawberry_chocolate_cake', 'melonpan#4'] : /Baumkuchen/.test(n) ? ['bagel#5', 'bagel#5', 'milkroll'] : /Warabi/.test(n) ? ['milkroll#6', 'milkroll#7', 'milkroll#8'] : /Taiyaki/.test(n) ? ['currypan#5', 'currypan', 'currypan#1'] : /Parfait/.test(n) ? ['ice_strawberry', 'ice_mango', 'ice_matcha', 'strawberry_chocolate_cake'] : /Mont Blanc/.test(n) ? ['melonpan#5', 'melonpan#8', 'applepie', 'melonpan#1'] : /Matcha/.test(n) ? ['ice_matcha', 'melonpan', 'ice_matcha', 'milkroll'] : /Gelato/.test(n) ? ['ice_strawberry', 'ice_mango', 'ice_blue', 'ice_matcha'] : /Senbei/.test(n) ? ['oatroll', 'poppyroll', 'bagel'] : /Castella/.test(n) ? ['shokupan', 'milkroll', 'shokupan'] : /Sando/.test(n) ? ['shokupan', 'strawberry_chocolate_cake', 'lemon'] : /Choux/.test(n) ? ['milkroll', 'melonpan', 'applepie', 'strawberry_chocolate_cake'] : ['strawberry_chocolate_cake', 'carrot_cake', 'applepie', 'croissant'];
+      for (const [y, dd] of [[0.752, [0.56, 0.78]], [1.03, [0.6, 0.8]]]) { let i = Math.floor(r() * 4), c = 0, a = a0 + 0.16; while (a < a1 - 0.12) { const [t, g] = M[i % M.length].split('#'), tn = g ? GLAZE[+g] : null, big = /cake/.test(t); if (big) { P.prop(t, a + 0.06, y, 0.69, r() * 6, 0.8); a += 0.29; c += 2; } else { for (const d of dd) P.prop(t, a, y, d, r() * 6, /ice/.test(t) ? 0.95 : tn && /melon/.test(t) ? 1.05 : 0.9, tn); a += 0.155; c++; } if (c > 4) { c = 0; i++; P.box('env_matte', a - 0.06, a - 0.055, y, y + 0.05, 0.47, 0.5, BLACK); a += 0.03; } } }
       const t = a1 - 0.4; P.box('env_gloss', t - 0.14, t + 0.14, 1.36, 1.56, 0.95, 0.97, INK); for (let i = 0; i < 3; i++) P.box('env_matte', a0 + 0.2 + i * 0.27, a0 + 0.44 + i * 0.27, 1.325, 1.325 + 0.07 + 0.07 * (i % 2), 0.85, 1.05, [BOARD, k.col, [0.6, 0.45, 0.28]][i]);
     }
     if (bk) { const w = wallOf(S, P, 2); w.box('floor_shopwood', 0.3, W - 0.3, 0, 0.88, 0.09, 0.6, OAK); w.box('env_gloss', 0.28, W - 0.28, 0.88, 0.91, 0.09, 0.62, BOARD); const col = [BOARD, k.lit ? k.col.map(v => v * 1.6 + 0.04) : [0.5, 0.2, 0.17], [0.7, 0.52, 0.32], CREAM]; for (const y of [0.91, 1.35, 1.8, 2.22]) { if (y > 1) shelf(w, 0.5, W - 0.5, y, 0.4); let u = 0.6; while (u < W - 0.8) { const q = 0.2 + r() * 0.12, m = 1 + Math.floor(r() * 3), c = pick(r, col), h = 0.07 + r() * 0.05; for (let i = 0; i < m; i++) { w.box('env_matte', u, u + q, y + i * h, y + (i + 1) * h - 0.004, 0.14, 0.34, c); w.box('env_gloss', u + q / 2 - 0.012, u + q / 2 + 0.012, y + i * h, y + (i + 1) * h - 0.003, 0.139, 0.3415, [0.62, 0.46, 0.2]); } u += q + 0.06 + (r() < 0.2 ? 0.3 : 0); } } }

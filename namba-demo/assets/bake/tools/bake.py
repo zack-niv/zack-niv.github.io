@@ -243,6 +243,19 @@ for _ in range(3):
         gg = np.roll(g, d, (0, 1, 2)); s0 += np.roll(S0, d, (0, 1, 2)) * gg[..., None]; s1 += np.roll(S1, d, (0, 1, 2)) * gg[..., None]; W += gg
     f = ~g & (W > 0); S0[f] = s0[f] / W[f][:, None]; S1[f] = s1[f] / W[f][:, None]; g = g | f
 
+if SITE.get('halls'):      # cells just behind a wall, in a closed space without light: they would show as dark smudges on its lit side, so they take over what the lit side has
+    for _ in range(2):
+        lu = S0 @ LUM; bst = np.zeros_like(lu); src = np.zeros(lu.shape, np.int8); D6 = [(0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (0, 1, 1), (0, 1, -1), (0, -1, 1), (0, -1, -1)]; VQ = VP.reshape(NY, NZ, NX, 3)
+        for i_, d in enumerate(D6):
+            nb = np.roll(lu, [-v for v in d], (0, 1, 2)); c = np.where((lu < .35 * nb) & (nb > bst)); 
+            if not len(c[0]): continue
+            o = VQ[c]; v = np.array([d[2], d[0], d[1]], np.float32) * A.cell; ln = float(np.linalg.norm(v)); b_ = occluded(o, np.tile(v / ln, (len(o), 1)), np.full(len(o), ln)); q = tuple(x[b_] for x in c); bst[q] = nb[q]; src[q] = i_ + 1
+        n0, n1 = S0.copy(), S1.copy()
+        for i_, d in enumerate(D6):
+            q = np.where(src == i_ + 1); p_ = tuple((q[k] + d[k]) % lu.shape[k] for k in range(3)); n0[q] = S0[p_]; n1[q] = S1[p_]
+        S0, S1 = n0, n1; log('dark cells behind walls', int((src > 0).sum()))
+    bad = bad | (S0 @ LUM < .05 * np.median((S0 @ LUM)[g])).reshape(-1)
+
 # fireflies: a cell far brighter than the 27 around it is chance (one ray found a small lamp), and shows as a blob on the nearest wall
 lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]), 0); cut = np.minimum(1, 1.45 * med / np.maximum(lu, 1e-6)); S0 *= cut[..., None]; S1 *= cut[..., None]; log('fireflies cut', int((cut < .98).sum()), 'of', cut.size)
 

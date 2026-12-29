@@ -16,7 +16,8 @@ import { rng, hash } from '../../core/rng.js?v=8566995';
 import { cafeInterior } from './cafe.js?v=8566995';
 import { bakeryInterior, canDress } from './bakery.js?v=8566995';
 import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=8566995';
-import { inKit, kitStyle, kitFinish, kitFront, KIT } from './citykit.js?v=8566995';
+import { inKit, kitStyle, kitFinish, kitFront, kitClosed, KIT } from './citykit.js?v=8566995';
+import { inDine, dineStyle, dineFinish, dineFront } from './dinefront.js?v=8566995';
 import { diningInterior } from './dining.js?v=8566995';
 import { Cells, scatter } from './seating.js?v=8566995';
 import { leafy } from './furnish.js?v=8566995';
@@ -117,7 +118,8 @@ export function buildShop(S, R) {
   S.st = S.styleOverride ? { ...S.styleOverride } : styleFor(S);
   S.wall = wallCol(S, c);
   const kit = c.group !== 'closed' && inKit(S.slot.id);
-  if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
+  if (inDine(S.slot.id)) { dineStyle(S); dineFinish(S); dineFront(S, c, glassFront); }
+  else if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
   const kf = kit && (S.b.cat === 'outdoor' ? KIT.fashion : KIT[S.b.cat] || KIT[c.group]);
   const fn = kf ? (S) => kf(S, S.inner) : (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
   fn(S, c);
@@ -231,6 +233,7 @@ function front(S, c) {
   const dt = S.doorTop, top = S.top;
   const bandTop = Math.min(top, S.outCeil);
   const lit = st.mode === 'lightbox';
+  if (c.group === 'closed' && inKit(S.slot.id)) { closedFront(S, true); return; }
   const bg = K(st.bg), fg = K(st.fg);
   // bulkhead (both faces) — inside face wall colour
   P.box('env_matte', 0, W, dt, top, -0.06, 0.12, mix(bg, [0.1, 0.1, 0.1], 0.5));
@@ -289,11 +292,13 @@ function front(S, c) {
   if (c.front === 'open') P.qh('env_matte', Math.max(da0, W / 2 - 1.2), Math.min(da1, W / 2 + 1.2), 0.15, 1.0, 0.012, true, [0.18, 0.18, 0.19]);
 }
 
-function closedFront(S) {
+function closedFront(S, kit) {
   const P = S.front, W = S.W, R = S.R;
   // full hoarding across the opening, slightly recessed
   const pil = S.doorA0;
   const d = 0.35;
+  if (kit) kitClosed(S);
+  else {
   P.box('env_matte', pil, W - pil, 0, S.doorTop, d - 0.05, d + 0.05, [0.95, 0.94, 0.9]);
   const reg = R.hoarding(S.b);
   const hw = Math.min(W - 2 * pil - 0.4, 3.2), hh = hw * reg.h / reg.w;
@@ -302,6 +307,7 @@ function closedFront(S) {
   const lr = R.label('改装中  CLOSED FOR RENOVATION', '#1c3f6e', '#ffffff', 512, 48);
   const lw = Math.min(W - 0.6, 3.0);
   P.tq(lr, W / 2 - lw / 2, W / 2 + lw / 2, S.doorTop + 0.08, S.doorTop + 0.08 + lw * 48 / 512, -0.07, -1);
+  }
   S.solid(pil, W - pil, d - 0.05, d + 0.05, { force: true });
   S.fillBehind = d + 0.05;
 }
@@ -343,8 +349,8 @@ function glassFront(S, c) {
   const nt = c.noren;
   if (nt) {
     const dark = S.st.mode === 'wood' || S.r() < 0.6;
-    const bgN = S.b.key === 'tempura_great' ? '#f4f1e8' : S.b.cat === 'yakiniku' ? '#3a0a0a' : dark ? '#1d2b4a' : '#7a1612';
-    const fgN = S.b.key === 'tempura_great' ? '#1a1a1a' : '#f5f1e8';
+    const bgN = S.kit && S.kit.dine ? S.kit.cloth : S.b.key === 'tempura_great' ? '#f4f1e8' : S.b.cat === 'yakiniku' ? '#3a0a0a' : dark ? '#1d2b4a' : '#7a1612';
+    const fgN = S.kit && S.kit.dine ? (S.kit.cloth === '#e9e3d4' ? '#2a2622' : '#f2ece0') : S.b.key === 'tempura_great' ? '#1a1a1a' : '#f5f1e8';
     const reg = R.noren(nt, S.b.key ? S.b.ja : null, bgN, fgN);
     const panels = 3, pw = (dA1 - dA0 - 0.06) / panels;
     const ny1 = dt - 0.03, ny0 = ny1 - Math.min(0.9, dt - 1.6);
@@ -405,7 +411,7 @@ function restaurantOutside(S, c, panes, dA0, dA1) {
     }
   }
   // --- nobori flags for casual places on wide corridors
-  if (['izakaya', 'kushikatsu', 'okonomiyaki', 'udon', 'curry', 'yakiniku'].includes(cat) && S.r() < 0.7) {
+  if (['izakaya', 'kushikatsu', 'okonomiyaki', 'udon', 'curry', 'yakiniku'].includes(cat) && !(S.kit && S.kit.dine) && S.r() < 0.7) {
     const words = { izakaya: ['生ビール', '宴会予約受付中'], kushikatsu: ['名物 串かつ', '昼飲み歓迎'], okonomiyaki: ['大阪名物', 'お好み焼'], udon: ['ランチ営業中', '手打ちうどん'], curry: ['ランチ営業中', 'カツカレー'], yakiniku: ['ランチ営業中', '黒毛和牛'] }[cat];
     const cols = [['#c8102e', '#ffffff'], ['#ffd400', '#c8102e'], ['#1d2b4a', '#ffffff'], ['#00703c', '#ffffff']];
     const na = dA1 + 0.9 < S.W - 0.2 ? dA1 + 0.9 : dA0 - 0.9;

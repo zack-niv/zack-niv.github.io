@@ -14,7 +14,7 @@ const ON = look('props');
 const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
 // the shops built by world/env/citykit.js, one pattern per stretch
-const KITS = [/^city_2[ns][ew]\d/];
+const KITS = [/^city_2[ns][ew]\d/, /^city_1[we]\d/, /^city_b1[we]\d/, /^city_d[we]\d/];
 export const kitShop = (id) => KITS.some(k => k.test(id));
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -48,10 +48,12 @@ class Props {
   // second set: clothes, bags, vases… and the shop names of Namba CITY (world/env/citykit.js). Without it those shops stay as they were
   async _city(kind, small, aniso) {
     try {
-      const B = BASE + 'city/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
+      const B = BASE + 'city/', V = '1', [geo, col, sg, lw] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`), gunzip(`${B}signs_low${small ? '_s' : ''}.bin?v=${V}`).catch(() => null)]);
       const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg);
       const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_city', map: col, roughness: 0.74, side: THREE.DoubleSide }) }; for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; }
-      const t = s.tex = new THREE.DataTexture(new Uint8Array(sg, o), s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
+      let px = new Uint8Array(sg, o);
+      if (lw) { const [q, p] = json(lw), a = new Uint8Array(px.length + lw.byteLength - p); a.set(px); a.set(new Uint8Array(lw, p), px.length); for (const n in q.r) { for (const f in q.r[n]) q.r[n][f][1] += s.h; s.r[n] = q.r[n]; } s.h += q.h; px = a; }      // the later sheet goes under the first
+      const t = s.tex = new THREE.DataTexture(px, s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
       this.signs = s; this.city = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
     } catch (e) { console.warn('[props] city set:', e.message); }
   }
@@ -63,6 +65,8 @@ class Props {
     const id = x.toFixed(1) + '|' + z.toFixed(1); if (s.at.has(id)) return true; s.at.add(id);
     const was = this.cur; this.cur = s; this.add(frame, 'potted_plant_04', a, y, d, yaw, sc, null); this.cur = was; s.items[s.items.length - 1].f = 2; this.last = null; return true;
   }
+  // things that stand in the halls (world/env/cityhalls.js): a set each, never released, seen from further away
+  hall(id, level, fn, f = 1.5) { if (!this.city) return; const was = this.cur, s = this.cur = { level, items: [] }; fn(); this.cur = was; for (const i of s.items) i.f = f; if (s.items.length) this.sets.set(id, s); this.last = null; }
   end(slot) { if (this.cur) { this.sets.set(slot, this.cur); this.cur = null; this.last = null; } }
   add(frame, type, a, y, d, yaw, sc, tint, tilt = 0) {
     if (!this.cur || !this.meta[type]) return false;
