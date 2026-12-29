@@ -137,7 +137,7 @@ export class Gates {
     const { ctx } = this;
     const M = ctx.materials;
     const std = (o) => () => new THREE.MeshStandardMaterial(o);
-    M.define('transit_gate_shell', NEXT ? M.pbr('brushed', { color: 0xf4f2ee, rough: 0.75, metal: 0.7 }) : std({ color: 0xe3e5e7, roughness: 0.36, metalness: 0.22 }));      // new look: brushed steel
+    M.define('transit_gate_shell', NEXT ? M.pbr('brushed', { color: 0xffffff, rough: 0.8, metal: 0.4 }) : std({ color: 0xe3e5e7, roughness: 0.36, metalness: 0.22 }));      // new look: brushed steel
     M.define('transit_gate_plinth', std({ color: 0x3a3e44, roughness: 0.6, metalness: 0.3 }));
     M.define('transit_gate_top', std({ color: 0x15171a, roughness: 0.18, metalness: 0.2 }));
     M.define('transit_gate_reader', std({ color: 0x2a2f36, roughness: 0.25, metalness: 0.35 }));

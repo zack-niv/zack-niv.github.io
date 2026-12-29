@@ -22,7 +22,8 @@ function sheet(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', SHEET_F)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 float tDust = smoothstep(0.55, -0.7, vTP.y + 0.35 * tN(vTP.xy * vec2(1.7, 3.0))) * 0.55 + 0.1 * tN(vec2(vTP.x * 9.0, vTP.y * 0.8));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), tDust * 0.5); roughnessFactor = mix(roughnessFactor * 0.72, 0.8, tDust);`)
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), tDust * 0.5); roughnessFactor = mix(roughnessFactor * 0.6, 0.8, tDust); diffuseColor.rgb *= 1.35;`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 0.6;')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float tF = exp(-length(vViewPosition) * 0.05); vec2 tw = vec2(tN(vTP.xy * vec2(0.9, 2.3)) - tN(vTP.xy * vec2(0.9, 2.3) + vec2(0.35, 0.0)), tN(vTP.xy * vec2(1.3, 1.9) + 7.0) - tN(vTP.xy * vec2(1.3, 1.9) + vec2(7.0, 7.35)));
   normal = normalize(normal + (viewMatrix * vec4(0.0, tw.y, tw.x, 0.0)).xyz * 0.045 * tF); }`);
@@ -75,6 +76,7 @@ export class TrainRenderer {
     body.name = 'transit_train_body';
     const glass = patchTrainMaterial(new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }), this.uniforms);
     glass.name = 'transit_train_glass';
+    if (NEXT) body.envMapIntensity = 1.7;      // the roof lights run along the paint
     if (NEXT) { glass.color.set(0x0b1216); glass.opacity = 0.5; glass.roughness = 0.03; glass.metalness = 0; }      // tinted glass that mirrors the hall
     const int = patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms);
     int.name = 'transit_train_interior';

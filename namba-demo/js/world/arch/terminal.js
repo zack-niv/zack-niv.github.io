@@ -16,9 +16,9 @@ export const NEXT = look('bake') && look('scan');
 
 // a photograph as a material: [file, metres it covers, tint, roughness factor, average colour until it has loaded, slabs along one side of the photograph, how trodden]
 const PHOTO = {
-  floor_st_platform: ['platform', 1.8, 0xfffaf2, 0.92, [168, 166, 162], 6, 0.75],
-  floor_st_granite: ['granite', 2.4, 0xfff5e6, 0.72, [168, 167, 163], 4, 0.3],
-  floor_st_metro: ['granite', 2.4, 0xfff3e2, 0.8, [168, 163, 152], 4, 0.3],
+  floor_st_platform: ['platform', 1.8, 0xfffaf2, 0.92, [168, 166, 162], 6, 0.4],
+  floor_st_granite: ['granite', 2.4, 0xfff5e6, 0.72, [168, 167, 163], 4, 0.14],
+  floor_st_metro: ['granite', 2.4, 0xc4b09a, 0.62, [168, 163, 152], 4, 0.14],
   wall_st_stone: ['limestone', 3.6, 0xfff4e4, 0.9, [194, 187, 176], 6, 0],
 };
 // The slabs are dealt out anew in every repeat (whole slabs, so the joints still meet), each a touch lighter or darker, and floors get the
@@ -31,8 +31,8 @@ vec4 stDeal(sampler2D t, vec2 uv) {
   vec2 b = floor(uv), o = floor(vec2(sH(b + 0.5), sH(b.yx + 7.5)) * ${n}.0) / ${n}.0, m = uv * ${size.toFixed(1)};
   vec4 c = textureGrad(t, uv + o, dFdx(uv), dFdy(uv)); vec2 s = floor(uv * ${n}.0 + 1e-3);
   c.rgb *= 0.93 + 0.14 * sH(s + 3.0);
-  ${use ? `float big = sN(m * 0.23) * 0.6 + sN(m * 0.71 + 9.0) * 0.4, fine = sN(m * 3.1) * 0.6 + sN(m * 9.0) * 0.4;
-  float tread = smoothstep(0.42, 0.78, big + 0.22 * (fine - 0.5)), spill = smoothstep(0.80, 0.86, sN(m * 0.55 + 31.0) + 0.10 * fine) * smoothstep(0.98, 0.88, sN(m * 0.55 + 31.0) + 0.10 * fine);
+  ${use ? `float big = ${n === 6 ? 'sN(m * vec2(0.8, 0.07)) * 0.6 + sN(m * vec2(2.1, 0.19) + 9.0) * 0.4' : 'sN(m * 0.23) * 0.6 + sN(m * 0.71 + 9.0) * 0.4'}, fine = sN(m * 3.1) * 0.6 + sN(m * 9.0) * 0.4;
+  float tread = smoothstep(0.30, 0.90, big + 0.22 * (fine - 0.5)), spill = smoothstep(0.80, 0.86, sN(m * 0.55 + 31.0) + 0.10 * fine) * smoothstep(0.98, 0.88, sN(m * 0.55 + 31.0) + 0.10 * fine);
   vec2 g = floor(m * 1.7), gc = (g + 0.2 + 0.6 * vec2(sH(g + 11.0), sH(g + 23.0))) / 1.7; float gum = step(0.80, sH(g + 41.0)) * smoothstep(0.030, 0.018, length(m - gc) * (0.8 + 0.5 * sH(g)));
   c.rgb *= mix(vec3(1.0), vec3(0.70, 0.665, 0.61), tread * ${use.toFixed(2)} * 0.8); c.rgb *= 1.0 - 0.12 * spill * ${use.toFixed(2)}; c.rgb = mix(c.rgb, vec3(0.075, 0.07, 0.066), gum * 0.6);
   stR = 0.16 * tread * ${use.toFixed(2)} - 0.10 * spill * ${use.toFixed(2)};
@@ -77,6 +77,13 @@ const sideView = () => canvas(1024, 256, (g, w, h) => {
   g.filter = 'none'; const d = g.createLinearGradient(0, h, 0, h - 40); d.addColorStop(0, 'rgba(90,90,84,.4)'); d.addColorStop(1, 'rgba(90,90,84,0)'); g.fillStyle = d; g.fillRect(0, h - 40, w, 40);
 });
 
+// the lit header over the south gates: the line's red, its name once every 12 m
+const lineSign = () => canvas(2048, 96, (g, w, h) => {
+  g.fillStyle = '#d8101c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, h - 7, w, 4);
+  g.beginPath(); g.arc(120, 46, 33, 0, 7); g.fill(); g.fillStyle = '#d8101c'; g.beginPath(); g.arc(120, 46, 25, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '800 34px Arial, sans-serif'; g.fillText('M', 120, 48);
+  g.textAlign = 'left'; g.font = '800 52px "Noto Sans JP", sans-serif'; g.fillText('御堂筋線', 180, 48); g.font = '700 36px Arial, sans-serif'; g.fillText('Midosuji Line', 410, 50);
+  g.font = '800 52px "Noto Sans JP", sans-serif'; g.fillText('なんば', 1240, 48); g.font = '700 36px Arial, sans-serif'; g.fillText('Namba  M20', 1420, 50);
+});
 export function defineStationMaterials(K) {
   const M = K.ctx.materials, sky = (map, k) => () => new THREE.MeshBasicMaterial({ map: map(), color: new THREE.Color(k, k, k) });
   for (const n in PHOTO) M.define(n, () => photo(K.ctx, n));
@@ -84,9 +91,13 @@ export function defineStationMaterials(K) {
   M.define('ceiling_st_deck', M.pbr('ceil_linear', { color: 0xf4f5f4, scale: 2.4, rough: 0.8, metal: 0 }));
   M.define('steel_st_white', () => new THREE.MeshStandardMaterial({ color: 0xe4e6e6, roughness: 0.42, metalness: 0 }));
   M.define('steel_st_grey', () => new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.45, metalness: 0.2 }));
+  M.define('steel_st_satin', () => new THREE.MeshStandardMaterial({ color: 0xa9abac, roughness: 0.38, metalness: 0.75 }));      // skirtings and thin trims: the brushed texture breaks up into teeth on a strip this narrow
+  M.define('wall_st_red', M.pbr('metro_tile', { color: 0xb3141b, scale: 1, rough: 1.5, metal: 0, normal: 0.18 }));      // Midosuji: glazed red tile
+  M.define('wall_st_rose', M.pbr('metro_tile', { color: 0xc2487d, scale: 1, rough: 1.5, metal: 0, normal: 0.18 }));
+  M.define('light_st_line', () => new THREE.MeshBasicMaterial({ map: lineSign(), color: new THREE.Color(0.72, 0.72, 0.72) }));
   M.define('inlay_st_coping', M.pbr('concrete', { offset: true, color: 0xdedbd3, scale: 1.1 }));
   M.define('ballast_st', () => { const m = M.pbr('ballast', {})(); m.color.setRGB(1.7, 1.55, 1.36); return m; });      // sun-bleached, rusty stone, not coal
-  M.define('wall_st_wood', M.pbr('ceil_wood_slat', { scale: 1.2, color: 0xefe2c2 }));
+  M.define('wall_st_wood', () => { const m = M.pbr('ceil_wood_slat', { scale: 1.2 })(); m.color.setRGB(1.9, 3.0, 2.7); return m; });      // the slats of Namba Parks are cedar red: oak here
   M.define('wall_st_panel', M.pbr('panel_white', { color: 0xf6f6f3, normal: 0.7, rough: 0.9, metal: 0 }));
 }
 
@@ -220,4 +231,19 @@ function clock(K, lv, x, y, z) {
   m.onBeforeCompile = (s) => { s.uniforms.uM = U.uM; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aH;\nuniform float uM;').replace('#include <begin_vertex>', 'float hA = aH > 0.5 ? uM / 60.0 * 6.2831853 : uM / 720.0 * 6.2831853; vec3 transformed = vec3( position.x * cos( hA ) + position.y * sin( hA ), position.y * cos( hA ) - position.x * sin( hA ), position.z );'); };
   m.customProgramCacheKey = () => 'st-hands';
   const hands = new THREE.Mesh(g, m); hands.onBeforeRender = () => { const c = K.ctx.clock; if (c) U.uM.value = c.minutes % 720; }; G.add(hands); K.ctx.engine.levelRoot(lv).add(G);
+}
+
+// Midosuji, the last hall of the quest: a lit red header over the whole south gate line, facing the arriving player (the other face is seen from inside)
+export function lineHeader(K) {
+  const g = K.L.gates.find(q => q.id === 'g_m_south'); if (!g) return;
+  const lv = g.level, y = K.y(lv), a = g.from - 1, b = g.to + 1, z = g.at + 0.9, y0 = y + 2.66, y1 = y0 + 0.56, D = 0.16;
+  for (let x = a; x < b - 0.01; x += 12) {
+    const e = Math.min(b, x + 12), B = K.B(lv, (x + e) / 2, z), f = (e - x) / 12, h = 0.5 * (y1 - y0 - 0.56) + 0;
+    B.quad('light_st_line', [x, y0, z + D], [e, y0, z + D], [e, y1, z + D], [x, y1, z + D], { uv: [[0, h], [f, h], [f, 1 - h], [0, 1 - h]] });
+    B.quad('light_st_line', [e, y0, z - D], [x, y0, z - D], [x, y1, z - D], [e, y1, z - D], { uv: [[0, h], [f, h], [f, 1 - h], [0, 1 - h]] });
+    B.box('steel_st_satin', (x + e) / 2, y1 + 0.02, z, e - x, 0.04, D * 2 + 0.06, 0, { faces: 'nst' }); B.box('steel_st_satin', (x + e) / 2, y0 - 0.02, z, e - x, 0.04, D * 2 + 0.06, 0, { faces: 'nsb' });
+    for (const u of [x + 3, e - 3]) B.box('steel_st_satin', u, (y1 + y + 3.4) / 2, z, 0.05, y + 3.4 - y1, 0.05, 0, { faces: 'nsew' });
+    K.light({ level: lv, x: (x + e) / 2, y: y0 - 0.05, z: z + 0.3, color: 0xffd9d2, intensity: 0.9, range: 7, kind: 'strip', len: e - x, axis: 'x' });
+  }
+  for (const [x, s] of [[a, -1], [b, 1]]) K.B(lv, x, z).box('steel_st_satin', x + s * 0.02, (y0 + y1) / 2, z, 0.04, y1 - y0 + 0.08, D * 2 + 0.06);
 }
