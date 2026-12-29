@@ -22,6 +22,7 @@ import { look } from '../core/params.js?v=8566995';
 import { TEX, diffuserCanvas, radialCanvas, aoCanvas } from './textures/library.js?v=8566995';
 import { kitCanvas, wearCanvas } from './textures/kitatlas.js?v=8566995';
 import { defineDine } from './dinemat.js?v=8566995';
+import { PANELS, panelMaterial } from './panels.js?v=8566995';
 // (generation runs in ./textures/worker.js; see texSet())
 
 const HDR = (r, g, b, k) => new THREE.Color(r, g, b).multiplyScalar(k);
@@ -151,6 +152,7 @@ export class Materials {
     D('esc_deck', P('brushed', { rough: 0.9 }));
     D('esc_cladding', P('brushed', { color: 0xdfe3e8, scale: 3, rough: 0.8 }));
     D('esc_cladding_white', std(0xf0f0ee, look('refl') ? 0.75 : 0.35, 0.05));
+    if (look('esc')) for (const n in PANELS) D(n, () => panelMaterial(n, PANELS[n]));      // escalators in satin steel and enamelled panel
     // ---- light emitters (HDR, picked up by bloom) ------------------------------
     D('light_panel', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.98, 0.94, 3.8) }));
     D('light_warm', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.82, 0.6, 3.8) }));
