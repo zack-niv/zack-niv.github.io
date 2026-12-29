@@ -59,10 +59,11 @@ log('triangles', len(V))
 
 # --- lights -------------------------------------------------------------------------------------------------
 L = [l for l in D['L'] if l['level'] == 'B1']
-# small lamps the running game does not list (it lights a shop with one panel): baked only, so they cost nothing at play time.  [shop front x at a = 0, z at d = 0, [a, y, d, da, dd, power, reach]...], see js/world/env/bakery.js
-for ox, oz, lamps in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lamps.json'))):
+# small lamps the running game does not list (it lights a shop with one panel): baked only, so they cost nothing at play time.  [shop front x at a = 0, z at d = 0, [a, y, d, da, dd, power, reach]...], see js/world/env/bakery.js, shoeshop.js
+for ox, oz, lamps, *q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lamps.json'))):
+    sg, tone = (q[0], q[1]) if q else (-1, [1, .82, .58])      # which way a and d run in the world (-1: front to the south), colour
     for a, y, d, da, dd, p, rg in lamps:
-        v = np.array([-da, -1., -dd]); v /= np.linalg.norm(v); L.append(dict(x=ox - a, y=Y0 + y, z=oz - d, r=p, g=p * .82, b=p * .58, dir=v.tolist(), k=2.5, range=rg, kind='lamp', size=.06, fallback=False))
+        v = np.array([sg * da, -1., sg * dd]); v /= np.linalg.norm(v); L.append(dict(x=ox + sg * a, y=Y0 + y, z=oz + sg * d, r=p * tone[0], g=p * tone[1], b=p * tone[2], dir=v.tolist(), k=2.5, range=rg, kind='lamp', size=.06, fallback=False))
 LP = np.array([[l['x'], l['y'], l['z']] for l in L], np.float32)
 LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32)
 LD = np.array([l['dir'] for l in L], np.float32); LK = np.array([l['k'] for l in L], np.float32)
@@ -203,6 +204,9 @@ for _ in range(3):
     for d in ((0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)):
         gg = np.roll(g, d, (0, 1, 2)); s0 += np.roll(S0, d, (0, 1, 2)) * gg[..., None]; s1 += np.roll(S1, d, (0, 1, 2)) * gg[..., None]; W += gg
     f = ~g & (W > 0); S0[f] = s0[f] / W[f][:, None]; S1[f] = s1[f] / W[f][:, None]; g = g | f
+
+# fireflies: a cell far brighter than the 27 around it is chance (one ray found a small lamp), and shows as a blob on the nearest wall
+lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]), 0); cut = np.minimum(1, 1.45 * med / np.maximum(lu, 1e-6)); S0 *= cut[..., None]; S1 *= cut[..., None]; log('fireflies cut', int((cut < .98).sum()), 'of', cut.size)
 
 # --- match the game's own light level, so exposure and the seams at the ends stay put -----------------------------
 gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and -225.5 < r[1] < -218.5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)

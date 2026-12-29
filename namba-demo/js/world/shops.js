@@ -189,7 +189,7 @@ export class Shops {
     for (const rec of this.recs.values()) {
       const S = rec.S, b = rec.b, cat = b.cat;
       if (cat === 'closed') continue;
-      const kind = COUNTER_KIND[cat] || (b.info && b.info.food ? 'food' : null);
+      const kind = COUNTER_KIND[cat] || (b.info && b.info.food ? 'food' : S.dressed && S.svc ? 'shop' : null);
       if (!kind) continue;
       let svc = S.svc;
       if (!svc) {

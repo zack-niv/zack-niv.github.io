@@ -11,7 +11,7 @@ import { look } from '../core/params.js?v=9047332';
 import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=9047332';
 
 const ON = look('props');
-const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '2';
+const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -78,7 +78,8 @@ class Props {
       for (const it of s.items) {
         items++;
         const d = Math.hypot(it.m[12] - c.x, it.m[13] - c.y, it.m[14] - c.z); if (d > far) continue;
-        const lod = (d < near ? 0 : d < (this.low ? 7 : 14) ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
+        const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
+        const lod = (d < near * q ? 0 : d < (this.low ? 7 : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
         let b = bins.get(k); if (!b) bins.set(k, b = { level: s.level, type: it.type, lod, l: [] }); b.l.push(it);
       }
     }

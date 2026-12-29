@@ -61,7 +61,7 @@ uniform vec3 nbPrMin;
 uniform vec3 nbPrMax;
 vec3 nbPg = vec3( 0.0 );
 // outside the corridor (in a shop) the corridor's photo is only good for a soft overall sheen
-float nbPrRough( float r ) { return ( nbPrPos.w > 0.0 && ( any( lessThan( nbPg, nbPrMin ) ) || any( greaterThan( nbPg, nbPrMax ) ) ) ) ? max( r, 0.7 ) : r; }
+float nbPrRough( float r ) { return ( nbPrPos.w > 0.0 && ( any( lessThan( nbPg, nbPrMin ) ) || any( greaterThan( nbPg, nbPrMax ) ) ) ) ? ( r > 0.72 ? 1.0 : max( r, 0.7 ) ) : r; }
 // the probe is a photo taken from one point: aim at where the ray meets the room instead of at infinity
 vec3 nbParallax( vec3 r ) {
   if ( nbPrPos.w <= 0.0 || any( lessThan( nbPg, nbPrMin ) ) || any( greaterThan( nbPg, nbPrMax ) ) ) return r;

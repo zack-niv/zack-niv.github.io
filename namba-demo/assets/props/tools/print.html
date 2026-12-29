@@ -1,9 +1,9 @@
 <!doctype html><meta charset="utf-8">
-<!-- The bakery's printed matter as one 1024 px sheet: node print.js <photos dir> <out.png>, then gputex. Regions: js/world/env/bakery.js (SHEET). -->
+<!-- The shops' printed matter as one 1024 x 2048 px sheet: bakery above, shoe shop below: node print.js <photos dir> <out.png>, then gputex. Regions: js/world/env/bakery.js, shoeshop.js (SHEET). -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;900&family=Klee+One:wght@600&family=Inter:wght@500;700;800&display=block" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{width:1024px;height:1024px;position:relative;background:#e9dcc3;font-family:"Noto Sans JP",sans-serif;color:#3b2412;overflow:hidden}
+body{width:1024px;height:2048px;position:relative;background:#e9dcc3;font-family:"Noto Sans JP",sans-serif;color:#3b2412;overflow:hidden}
 .r{position:absolute;overflow:hidden}
 .hero img{width:1024px;height:384px;display:block}
 .hero .g{position:absolute;inset:0;background:linear-gradient(90deg,rgba(38,16,4,.82) 0,rgba(38,16,4,.5) 30%,rgba(38,16,4,0) 52%)}
@@ -24,6 +24,12 @@ body{width:1024px;height:1024px;position:relative;background:#e9dcc3;font-family
 .poster img{width:198px;height:264px;object-fit:cover;display:block}
 .poster div{position:absolute;left:0;right:0;text-align:center}
 .chalk{background:#26332c;border:8px solid #b98a55;color:#f4f1e6;font-family:"Klee One";text-align:center}
+.sh h1{position:absolute;left:46px;top:92px;font:900 80px/1.06 "Noto Sans JP";color:#fff;letter-spacing:-.05em;white-space:nowrap}
+.sh p{position:absolute;left:50px;top:286px;font:800 21px/1.4 "Inter";color:#fff;letter-spacing:.1em}
+.sp img{width:264px;height:352px;display:block}.sp b{position:absolute;left:18px;top:20px;font:900 35px/1.16 "Noto Sans JP";color:#fff;letter-spacing:-.04em;white-space:nowrap}.sp u{position:absolute;left:19px;top:106px;font:800 13px/1 Inter;letter-spacing:.13em;color:#fff;text-decoration:none}
+.cat{background:#17181a;color:#fff;padding:20px 22px}.cat b{font:800 38px/1 Inter;letter-spacing:-.01em;white-space:nowrap}.cat i{display:block;font:700 17px/1 "Noto Sans JP";margin-top:9px;color:#c9ccd0}
+.pc{background:#fff;border-top:9px solid #17181a;padding:5px 8px;color:#17181a}.pc b{display:block;font:900 16px/1 "Noto Sans JP";white-space:nowrap;letter-spacing:-.05em}.pc u{display:block;text-decoration:none;font:800 29px/1 Inter;margin-top:5px;letter-spacing:-.04em}.pc i{font:700 10px/1 "Noto Sans JP";color:#777;display:block;margin-top:4px}.pc.s{background:#d5202b;color:#fff;border-color:#a3131d}.pc.s i{color:#ffd8d8}
+.bx{padding:9px 11px;font:800 20px/1 Inter;letter-spacing:.02em}.bx div{position:absolute;left:11px;right:11px;bottom:9px;height:36px;background:#fff;color:#111;font:800 17px/36px Inter;padding-left:6px}.bx div:after{content:"";position:absolute;right:6px;top:6px;width:52px;height:24px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 5px,#fff 5px 8px)}
 </style>
 <body><script>
 const Q = new URLSearchParams(location.search).get('p');
@@ -43,4 +49,16 @@ add(572, 848, 256, 88, '', '<div style="height:88px;background:#c0392b;color:#ff
 add(828, 760, 196, 176, '', '<div style="height:176px;background:#cfae7c;text-align:center;color:#5a2f12;padding-top:16px"><div style="font:900 44px/1 \'Noto Serif JP\'">小麦粉</div><div style="font:800 17px/1 Inter;margin-top:14px;letter-spacing:.12em">BREAD FLOUR</div><div style="margin:12px auto 0;width:150px;border-top:4px solid #5a2f12"></div><div style="font:800 34px/1 Inter;margin-top:14px">25 kg</div></div>');
 add(572, 936, 88, 88, '', '<div style="width:88px;height:88px;background:#fff3dc;text-align:center;color:#7a4a1e;font:900 23px/1.15 \'Noto Serif JP\';padding-top:17px;border:4px solid #7a4a1e">パン<br>工房</div>');
 add(660, 936, 364, 88, '', '<div style="height:88px;background:#7a4a1e;color:#fff3dc;text-align:center;font:800 27px/1 Inter;letter-spacing:.03em;padding-top:18px">MELON PAN FACTORY<div style="font:700 18px/1 \'Noto Sans JP\';margin-top:9px;letter-spacing:.3em">メロンパン工房</div></div>');
+// --- the shoe shop, 1024 px further down ---
+const sh = (x, y, ...a) => add(x, y + 1024, ...a);
+sh(0, 0, 1024, 384, 'sh', im('shhero') + '<h1>きょうも、<br>いい足音。</h1><p>GOOD STEPS, EVERY DAY<br>SINCE 1978 NAMBA</p>');
+[['shcanvas', 'キャンバス、<br>はじめよう。', 'CANVAS ¥4,900'], ['shleather', '長く履ける、<br>革の靴。', 'LEATHER FROM ¥14,800'], ['shrain', '雨の日が、<br>待ち遠しい。', 'RAIN BOOTS ¥6,900']].forEach(([p, t, e], i) => sh(i * 264, 384, 264, 352, 'sp', im(p) + `<b>${t}</b><u>${e}</u>`));
+sh(792, 384, 232, 88, '', '<div style="height:88px;background:#17181a;color:#fff;text-align:center;font:800 38px/1 Inter;letter-spacing:.02em;padding-top:17px">ASHIOTO<div style="font:700 15px/1 \'Noto Sans JP\';letter-spacing:.35em;margin-top:8px">足音シューズ</div></div>');
+sh(792, 472, 232, 176, '', '<div style="height:176px;background:#f4f1ea;color:#17181a;padding:15px 16px"><div style="font:900 20px/1 \'Noto Sans JP\';white-space:nowrap;letter-spacing:-.04em">足のサイズ、測ります</div><div style="font:700 13px/1.5 \'Noto Sans JP\';margin-top:9px;color:#555">スタッフにお声がけください</div>' + ['23.0', '24.5', '26.0', '27.5'].map((v, i) => `<div style="position:absolute;left:${16 + i * 51}px;top:104px;width:46px;height:52px;background:${i === 2 ? '#d5202b' : '#17181a'};color:#fff;font:800 17px/52px Inter;text-align:center">${v}</div>`).join('') + '</div>');
+sh(792, 648, 232, 88, '', '<div style="height:88px;background:#d5202b;color:#fff;text-align:center;font:900 33px/1 Inter;padding-top:16px;white-space:nowrap;letter-spacing:-.04em">2足で10%OFF<div style="font:700 15px/1 \'Noto Sans JP\';margin-top:8px">レジにて割引いたします</div></div>');
+[['SNEAKERS', 'スニーカー'], ['LEATHER', '革靴・ブーツ'], ['CANVAS & RAIN', 'キャンバス・レイン']].forEach(([a, b], i) => sh(Math.round(i * 341.33), 736, 342, 96, 'cat', `<b>${a}</b><i>${b}</i>`));
+[['ライトラン', '8,900', '22.5 - 29.0cm'], ['キャンバス', '4,900', '22.0 - 28.0cm'], ['コインローファー', '14,800', '本革・日本製'], ['サイドゴアブーツ', '18,900', '本革・防水'], ['やわらかパンプス', '9,900', 'ヒール 5cm'], ['レインブーツ', '6,900', '全4色'], ['ライトラン ニット', '9,900', '新作 NEW'], ['スペシャルプライス', '5,980', '表示価格より割引']].forEach(([a, b, c], i) => sh(i * 128, 832, 128, 84, i === 7 ? 'pc s' : 'pc', `<b style="font-size:${Math.min(16, Math.floor(114 / a.length))}px;line-height:16px">${a}</b><u>¥${b}</u><i>${c}</i>`));
+[['#c9a372', '#3b2412', '26.5'], ['#17181a', '#fff', '25.0'], ['#f3f1ec', '#d5202b', '24.0'], ['#d9562b', '#fff', '27.0']].forEach(([a, b, c], i) => sh(i * 160, 916, 160, 108, 'bx', `<style></style>ASHIOTO<div>${c}</div>`) || Object.assign(document.body.lastElementChild.style, { background: a, color: b }));
+sh(640, 916, 192, 108, '', '<div style="height:108px;background:#17181a;color:#fff;text-align:center;font:900 44px/1 \'Noto Sans JP\';padding-top:20px">レジ<div style="font:800 18px/1 Inter;margin-top:9px;letter-spacing:.12em">CASHIER</div></div>');
+sh(832, 916, 192, 108, '', '<div style="height:108px;background:#fff;color:#17181a;text-align:center;font:900 23px/1.25 \'Noto Sans JP\';padding-top:15px;border:5px solid #17181a">ご自由に<br>お試しください</div>');
 </script>

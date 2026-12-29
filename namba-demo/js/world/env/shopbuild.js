@@ -15,6 +15,7 @@ import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=9047332';
 import { rng, hash } from '../../core/rng.js?v=9047332';
 import { cafeInterior } from './cafe.js?v=9047332';
 import { bakeryInterior, canDress } from './bakery.js?v=9047332';
+import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=9047332';
 import { diningInterior } from './dining.js?v=9047332';
 import { Cells, scatter } from './seating.js?v=9047332';
 
@@ -1008,6 +1009,7 @@ function foldTable(S, P, ac, dc, w, dp, pal) {
 
 INTERIOR.shoes = (S, c) => {
   const P = S.inner, W = S.W, r = S.r;
+  if (canDressShoes(S)) { S.dressed = true; shoeInterior(S, P); return; }
   const Dm = depthLimit(S);
   for (const side of [0, 1]) {
     if (S.solid(side ? W - 0.4 : 0, side ? W : 0.4, 1.5, Dm - 1, { pocket: 4 }))

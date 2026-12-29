@@ -10,8 +10,8 @@ import { WHITE } from './kit.js?v=9047332';
 import { props } from '../../render/props.js?v=9047332';
 import { rng, hash } from '../../core/rng.js?v=9047332';
 
-// ---- printed sheet regions (px on a 1024 sheet, y down) ----
-const R = (x, y, w, h) => { const u0 = (x + 1) / 1024, u1 = (x + w - 1) / 1024, v0 = (y + h - 1) / 1024, v1 = (y + 1) / 1024; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
+// ---- printed sheet regions (px on the 1024 x 2048 sheet, y down; the shoe shop has the lower half) ----
+const R = (x, y, w, h) => { const u0 = (x + 1) / 1024, u1 = (x + w - 1) / 1024, v0 = (y + h - 1) / 2048, v1 = (y + 1) / 2048; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 const SHEET = { hero: R(0, 0, 1024, 384), menu: [0, 1, 2].map(i => R(Math.round(i * 341.33), 384, 341, 208)), croissant: R(0, 760, 198, 264), loaf: R(198, 760, 198, 264), chalk: R(396, 760, 176, 264),
   trays: R(572, 760, 256, 88), next: R(572, 848, 256, 88), flour: R(828, 760, 196, 176), logo: R(572, 936, 88, 88), name: R(660, 936, 364, 88) };
 const CARD = (i) => R(i % 8 * 128, 592 + (i >> 3) * 84, 128, 84);

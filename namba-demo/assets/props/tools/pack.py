@@ -3,7 +3,7 @@
 import ctypes, glob, gzip, io, json, os, struct, sys
 import numpy as np, meshoptimizer as mo
 from PIL import Image, ImageFilter
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import gputex
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import gputex, shoes
 # the binding leaves this one function's C signature undeclared, which crashes: declare it (meshoptimizer.h)
 _f, _u, _z = ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t
 from meshoptimizer import simplifier as _s
@@ -60,10 +60,10 @@ def lod(P, N, U, I, tris, err):
         if k > tris * 3 * 1.25: k = mo.simplify_sloppy(d, I, P, target_index_count=tris * 3, target_error=1.)
         I = d[:k]
     u, inv = np.unique(I, return_inverse=True); return P[u], N[u], U[u], inv.astype(np.uint16)
-def add(name, P, N, U, I, off, lods, pad=3, T=T):
+def add(name, P, N, U, I, off, lods, pad=3, T=T, err=(.02, .08, .3)):
     lo, hi = P.min(0), P.max(0); P = P - np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])      # centred, standing on y = 0
     U = np.clip(U, 0, 1); U = np.stack([off[0] + (U[:, 0] * (T - 2 * pad) + pad) / AT, off[1] + (U[:, 1] * (T - 2 * pad) + pad) / AT], 1)
-    L = [lod(P, N, U, I, t, e) for t, e in zip(lods, (.02, .08, .3))]; props[name] = L
+    L = [lod(P, N, U, I, t, e) for t, e in zip(lods, err)]; props[name] = L
     print(f'{name:12} size {np.round((hi - lo), 3)} source {len(I) // 3} ->', [len(l[3]) // 3 for l in L])
 def load(path, only=None):
     j, acc, img = gltf(path); Ps, Ns, Us, Is, n = [], [], [], [], 0; m = None
@@ -85,8 +85,22 @@ def scan(name, lods, sc=1, part=None, half=False):
 j, img, P, N, U, I, m = load(f'{SRC}/shoe/shoe.glb'); mm = j['materials']
 nr, rg = img(mm[0]['normalTexture']['index']), img(mm[0]['pbrMetallicRoughness']['metallicRoughnessTexture']['index'])
 for k, nm in enumerate(('shoe_midnight', 'shoe_beach', 'shoe_street')):
-    add(nm, P, N, U, I, tile(img(mm[k]['pbrMetallicRoughness']['baseColorTexture']['index']), nr, rg), (2400, 420, 90))
-scan('croissant', (900, 160, 40)); scan('carrot_cake', (1400, 260, 60)); scan('strawberry_chocolate_cake', (2600, 420, 80))
+    add(nm, P, N, U, I, tile(img(mm[k]['pbrMetallicRoughness']['baseColorTexture']['index']), nr, rg), (2000, 420, 90))
+# two more colourways, repainted from the pink one: upper, lining and net, sole kept
+src = np.asarray(img(mm[1]['pbrMetallicRoughness']['baseColorTexture']['index']).convert('RGB').resize((1024, 1024), Image.LANCZOS), float); mx, mn = src.max(2), src.min(2); sat = np.clip((mx - mn - 14) / 26, 0, 1)[..., None]; dark = np.clip((120 - mx) / 50, 0, 1)[..., None]
+for nm, A, B in (('shoe_white', (232, 231, 227), (186, 188, 190)), ('shoe_sand', (190, 158, 118), (92, 74, 58))):
+    c = src * (1 - np.maximum(sat, dark)) + np.array(A, float) * (mx / 185.)[..., None] * sat * (1 - dark) + np.array(B, float) * (.8 + mx / 200.)[..., None] * dark
+    add(nm, P, N, U, I, tile(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)), nr, rg, half=True), (2000, 420, 90), 2, 256)
+# rubber boots: the green made neutral so the game can tint them, the maker's name painted over
+j, acc, img = gltf(f'{SRC}/ph/rubber_boots/rubber_boots_1k.gltf'); a = j['meshes'][0]['primitives'][0]; q = a['attributes']; P, N, U, I = acc(q['POSITION']), acc(q['NORMAL']), acc(q['TEXCOORD_0']), acc(a['indices']).ravel().astype(np.uint32); g = j['materials'][0]
+c = np.asarray(img(g['pbrMetallicRoughness']['baseColorTexture']['index']).convert('RGB'), float).copy(); k = c.shape[0] / 512
+for x, y in ((222, 23), (322, 198)): x, y = int(x * k), int(y * k); w, h = int(32 * k), int(15 * k); c[y:y + h, x:x + w] = c[y + h + 2, x]
+gr = np.clip((c[..., 1] - c[..., 0] - 12) / 14, 0, 1)[..., None]; c = c * (1 - gr) + np.array([214, 213, 210.]) * (c[..., 1] / 50.)[..., None] * gr
+turn = lambda v: np.stack([v[:, 2], v[:, 1], -v[:, 0]], 1); add('rubber_boot', turn(P), turn(N), U, I, tile(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)), img(g['normalTexture']['index']), img(g['pbrMetallicRoughness']['metallicRoughnessTexture']['index']), half=True), (1800, 420, 90), 2, 256, (.004, .05, .3))
+for kind, kw in (('loafer', {}), ('boot', {}), ('pump', dict(up=(222, 210, 200), edge=(150, 128, 112))), ('canvas', dict(up=(34, 48, 88), white=(236, 234, 228), inside=(210, 205, 196)))):
+    P, N, U, I = shoes.build(kind); add(kind, P, N, U, I, tile(*shoes.paint(kind, **kw), half=True), (1500, 380, 84), 2, 256)
+add('canvas_white', P, N, U, I, tile(*shoes.paint('canvas', up=(226, 222, 210), white=(238, 236, 230), inside=(196, 186, 168)), half=True), (1500, 380, 84), 2, 256)
+scan('croissant', (900, 160, 40))
 scan('wicker_basket_01', (1800, 400, 70)); scan('cardboard_box_01', (300, 60, 24)); scan('wooden_cutting_board', (300, 80, 24))
 scan('potted_plant_04', (2600, 700, 160))
 buns = scan('hamburger_buns', (900, 240, 60))
