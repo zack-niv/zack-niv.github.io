@@ -10,7 +10,7 @@ import { WHITE } from './kit.js?v=8566995';
 import { rng } from '../../core/rng.js?v=8566995';
 
 const OAK = [1, 0.95, 0.87], OAK2 = [0.72, 0.64, 0.55], WALNUT = [0.42, 0.32, 0.25], INK = [0.05, 0.047, 0.045], CREAM = [0.86, 0.82, 0.74], STEEL = [0.78, 0.78, 0.77], BRASS = [0.86, 0.62, 0.32], PORC = [0.93, 0.91, 0.87];
-const WARM = [2.5, 1.85, 1.2], G = new Map(), geo = (k, f) => { let g = G.get(k); if (!g) { g = f(); if (g.index) g = g.toNonIndexed(); G.set(k, g); } return g; };
+const WARM = [2.6, 2.1, 1.55], G = new Map(), geo = (k, f) => { let g = G.get(k); if (!g) { g = f(); if (g.index) g = g.toNonIndexed(); G.set(k, g); } return g; };
 // box with soft edges (nothing real has a sharp one), centred
 const soft = (w, h, d, r) => geo(`s${w}|${h}|${d}|${r}`, () => {
   const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), P = g.attributes.position, N = g.attributes.normal, H = [w / 2, h / 2, d / 2], v = [0, 0, 0], c = [0, 0, 0];
@@ -29,21 +29,21 @@ export function strataCoffee(S, board) {
   const put = (B, m, g, a, y, d, col = WHITE, rl = 0, sc = 1) => B.geo(m, g, a, y, d, rl, sc, col);
 
   // ---- the room: canyon stone, the canyon's paving, an oak batten ceiling with the dark above it ----
-  F.qh('floor_paving_warm', 0.0, W, -0.04, D - 0.03, 0.017, true);
-  F.qd('wall_canyon', 0.0, W, 0, H, D - 0.056, -1); F.qa('wall_canyon', 0, D, 0, H, 0.056, 1); F.qa('wall_canyon', 0, D, 0, H, W - 0.056, -1);
+  F.qh('floor_canyon_stand', 0.0, W, -0.04, D - 0.03, 0.017, true);
+  F.qd('wall_canyon_bar', 0.0, W, 0, H, D - 0.056, -1); F.qa('wall_canyon_stand', 0, D, 0, H, 0.056, 1); F.qa('wall_canyon_stand', 0, D, 0, H, W - 0.056, -1);
   F.qh('env_matte', 0.02, W - 0.02, 0.02, D - 0.02, H - 0.082, false, INK);
   for (let a = 0.09; a < W - 0.06; a += 0.105) F.box('env_wood', a, a + 0.042, H - 0.135, H - 0.078, 0.05, D - 0.06, a * 9.5 % 3 < 1 ? [0.8, 0.72, 0.62] : OAK2, 'ewbn');
-  for (const a of [1.3, 3.7, 6.3, 8.7]) for (const d of [1.1, 2.7, 5.4]) { F.cyl('env_matte', a, H - 0.175, H - 0.08, d, 0.05, INK, 'cylOpen'); F.qh('env_glow', a - 0.036, a + 0.036, d - 0.036, d + 0.036, H - 0.155, false, [4.2, 3.2, 2.1]); }
+  for (const a of [1.3, 3.7, 6.3, 8.7]) for (const d of [1.1, 2.7, 5.4]) { F.cyl('env_matte', a, H - 0.175, H - 0.08, d, 0.05, INK, 'cylOpen'); F.qh('env_glow', a - 0.036, a + 0.036, d - 0.036, d + 0.036, H - 0.155, false, [4.4, 3.6, 2.7]); }
   // piers and fascia: stone and oak in place of painted board (the name panel stays where it was)
   const pil = S.doorA0, dt = S.doorTop;
-  for (const [a0, a1] of [[0, pil], [W - pil, W]]) if (pil > 0) F.box('wall_canyon', a0, a1, 0, dt, -0.11, 0.13, WHITE);
+  for (const [a0, a1] of [[0, pil + 0.03], [W - pil - 0.03, W]]) if (pil > 0) F.box('wall_canyon', a0, a1, 0, dt, -0.11, 0.17, WHITE);      // a little wider than the painted jambs below
   for (let a = 0.02; a < W - 0.03; a += 0.075) F.box('env_wood', a, a + 0.05, dt - 0.02, S.top, -0.1, -0.066, a * 13.3 % 4 < 1 ? OAK2 : [0.6, 0.52, 0.44], 'newb');
   F.box(ch, 0, W, dt - 0.035, dt - 0.02, -0.11, 0.13, [0.10, 0.085, 0.07], 'nsb');
 
   // ---- counter: fluted oak between stone ends, a thick honed slab, brass rail, light under the edge ----
   F.box('env_matte', 0, W, 0, 1.03, cd, cd + cw, INK, 'ns');
   for (let a = 0.46, i = 0; a < W - 0.48; a += 0.0545, i++) F.box('env_wood', a, a + 0.036, 0.1, 1.03, cd - 0.032, cd, i * 7 % 5 ? OAK : [0.88, 0.8, 0.7], 'new');
-  for (const [a0, a1] of [[0, 0.44], [W - 0.44, W]]) F.box('wall_canyon', a0, a1, 0, 1.03, cd - 0.05, cd + cw, WHITE, 'nsew');
+  for (const [a0, a1] of [[0, 0.44], [W - 0.44, W]]) F.box('wall_canyon_stand', a0, a1, 0, 1.03, cd - 0.05, cd + cw, WHITE, 'nsew');
   F.box('parks_coping', 0, W, 1.03, top, cd - 0.11, cd + cw + 0.03, WHITE, 'nstb');
   F.qh('env_glow', 0.5, W - 0.5, cd - 0.075, cd - 0.055, 1.028, false, WARM);
   F.geoT(ch, geo('rail', () => new THREE.CylinderGeometry(0.018, 0.018, W - 1, 10).rotateZ(Math.PI / 2)), W / 2, 0.17, cd - 0.13, 0, 0, 1, BRASS);
@@ -87,6 +87,7 @@ export function strataCoffee(S, board) {
     F.box('env_glass_case', a0, a1, y + 0.045, y + h, d0, d1, WHITE, 'newt'); put(F, 'env_wood', soft(a1 - a0 + 0.02, 0.022, d1 - d0 + 0.02, 0.006), (a0 + a1) / 2, y + h + 0.011, (d0 + d1) / 2, OAK);
     for (const a of [a0, a1]) for (const d of [d0, d1]) F.box(ch, a - 0.005, a + 0.005, y + 0.045, y + h, d - 0.005, d + 0.005, BRASS, 'nsew');
     F.box('env_glass_case', a0 + 0.01, a1 - 0.01, y + 0.245, y + 0.251, d0 + 0.12, d1, WHITE, 'ntb'); F.qh('env_glow', a0 + 0.04, a1 - 0.04, d0 + 0.03, d0 + 0.045, y + h - 0.001, false, WARM);
+    F.qd('env_glow', a0 + 0.02, a1 - 0.02, y + 0.06, y + h - 0.01, d1 - 0.008, -1, [0.92, 0.76, 0.55]);      // the case's back is a lit opal pane: the cakes stand out against it from across the canyon
     const plate = lathe('plate', [[0.0001, 0.004], [0.1, 0.004], [0.13, 0.016], [0.134, 0.016], [0.104, 0], [0.0001, 0]], 24), Y = y + 0.046, Z = y + 0.252;
     for (const [k, a, dd, sc, t] of [['carrot_cake', 6.72, 0.26, 0.95, 0.6], ['choco_cake', 7.08, 0.26, 0.95, 2.1]]) { put(P, 'env_gloss', plate, a, Y, d0 + dd, PORC); P.prop(k, a, Y + 0.006, d0 + dd, t, sc); }
     for (let i = 0; i < 8; i++) P.prop('croissant', 7.36 + (i % 4) * 0.115, Y + (i > 3 ? 0.0 : 0), d0 + 0.13 + (i >> 2) * 0.19, 1.57 + (r() - 0.5) * 0.2, 0.86);
@@ -134,7 +135,11 @@ export function strataCoffee(S, board) {
   // ---- outside: a slab of oak on stone, a high table, a stone trough (its plants: outdoor/canyonfloor.js) ----
   put(P, 'env_wood', soft(1.82, 0.065, 0.42, 0.016), 2.0, 0.4275, -0.73, OAK); for (const a of [1.36, 2.64]) P.box('parks_coping', a - 0.13, a + 0.13, 0, 0.396, -0.9, -0.56, WHITE, 'nsew');
   put(P, ch, disc(0.22, 0.014), 8.0, 0, -0.7, INK); P.cyl(ch, 8.0, 0.01, 1.0, -0.7, 0.024, INK); put(P, 'env_wood', disc(0.3, 0.034, 0.012, 36), 8.0, 1.0, -0.7, OAK);
-  for (const a of [7.35, 8.65]) if (!P.prop('bar_chair', a, 0, -0.7, a, 1.05)) put(P, 'env_wood', disc(0.17, 0.05), a, 0.75, -0.7, OAK); else put(P, 'env_wood', disc(0.155, 0.012), a, 0.782, -0.7, WALNUT);
+  for (const a of [7.35, 8.65]) {      // stools: a turned oak seat on four steel legs with a foot ring
+    put(P, 'env_wood', disc(0.17, 0.036, 0.012, 32), a, 0.762, -0.7, OAK); put(P, ch, disc(0.13, 0.008), a, 0.754, -0.7, INK);
+    for (const [u, v] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put(P, ch, tube(`leg${u}${v}`, [[u * 0.085, 0.757, v * 0.085], [u * 0.115, 0.38, v * 0.115], [u * 0.142, 0.0, v * 0.142]], 0.011, 4), a, 0, -0.7, INK);
+    put(P, ch, geo('ring', () => new THREE.TorusGeometry(0.176, 0.008, 7, 28).rotateX(Math.PI / 2)), a, 0.27, -0.7, INK);
+  }
   P.prop('ice_latte', 7.9, 1.034, -0.78, 1, 1.04); P.prop('ice_black', 8.12, 1.034, -0.62, 3, 1.04);
   F.box('parks_coping', 9.1, 9.92, 0, 0.5, -0.98, -0.12, WHITE, 'nsew'); F.box('parks_coping', 9.07, 9.95, 0.5, 0.56, -1.01, -0.115, WHITE); F.qh('parks_groundcover', 9.16, 9.86, -0.92, -0.18, 0.565, true);
 }

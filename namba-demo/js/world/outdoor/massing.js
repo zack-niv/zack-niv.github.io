@@ -6,6 +6,7 @@
 // elevated Nankai tracks (with the occasional train) running south.
 // All faces sit just OUTSIDE the walkable spaces, facing out.
 // =============================================================================
+import { canyonLook } from './stone.js?v=8566995';
 import * as THREE from 'three';
 import { rng } from '../../core/rng.js?v=8566995';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=8566995';
@@ -157,7 +158,7 @@ export function buildMassing(ctx, ex) {
   add(curtain, facadeMat(ctx, 'curtain'), 'mass:curtain');
   add(grid, facadeMat(ctx, 'grid'), 'mass:grid');
   add(stoneF, facadeMat(ctx, 'stone'), 'mass:stonefacade');
-  add(strata, M.get('parks_strata'), 'mass:strata');
+  add(strata, M.get(canyonLook() ? 'parks_strata_mass' : 'parks_strata'), 'mass:strata');
   add(roof, vc('out_roof', 0xffffff, 0.92, 0), 'mass:roofs', false);
   add(solid, vc('out_solid', 0xffffff, 0.85, 0), 'mass:solid');
   add(stoneCol, vc('out_stone', 0xffffff, 0.7, 0), 'mass:stone');

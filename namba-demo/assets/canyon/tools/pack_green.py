@@ -107,8 +107,9 @@ for t in range(16):      # no dark rims: every empty pixel takes the colour of t
     for M in (C, N): b = M[y:y + T, x:x + T]; f = b[ix[0], ix[1]]; k = 3 if M is C else 4; b[..., :k] = f[..., :k]
 C[..., :3] = np.clip(C[..., :3] * (.35 + .65 * N[..., 3:]), 0, 1) ** (1 / 2.2)      # leaves deep in a clump are darker
 def chain(a, n, cover=False):
+    if a.shape[0] % n: a = np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32), 'F').resize((n, n), Image.BOX)) for i in range(4)])
     k = a.shape[0] // n; a = a.reshape(n, k, n, k, -1).mean((1, 3)); L = [a]
-    while a.shape[0] > 1: h = a.shape[0] // 2; a = a.reshape(h, 2, h, 2, -1).mean((1, 3)); L.append(a)
+    while a.shape[0] > 1: h = a.shape[0] // 2; a = a[:h * 2, :h * 2].reshape(h, 2, h, 2, -1).mean((1, 3)); L.append(a)
     if cover:      # small mips keep each tile's coverage, or trees thin out with distance
         tile = lambda m, t: m[t // 4 * (m.shape[0] // 4):(t // 4 + 1) * (m.shape[0] // 4), t % 4 * (m.shape[0] // 4):(t % 4 + 1) * (m.shape[0] // 4), 3]
         want = [(tile(L[0], t) > .42).mean() for t in range(16)]
@@ -116,9 +117,9 @@ def chain(a, n, cover=False):
             if m.shape[0] < 16: break
             for t in range(16): b = tile(m, t); s = np.linspace(.6, 3, 60); c = [(np.clip(b * q, 0, 1) > .42).mean() for q in s]; b *= s[np.argmin(np.abs(np.array(c) - want[t]))]
     return [(np.clip(x, 0, 1) * 255 + .5).astype(np.uint8) for x in L]
-c, n = chain(C, 2048, True), chain(N, 1024); os.makedirs(OUT, exist_ok=True)
+c, p, n = chain(C, 1536, True), chain(C, 1024, True), chain(N, 512); os.makedirs(OUT, exist_ok=True)
 def write(name, ms, size, kind):
     raw = b'NBTX' + struct.pack('<4I', size, size, len(ms), kind == 'astc') + b''.join(G.bc7(ms) if kind == 'bc7' else G.astc(ms, name == 'green_c')); z = gzip.compress(raw, 9, mtime=0); f = f'{OUT}/{name}.{kind}.bin'; open(f, 'wb').write(z); print(f, size, 'gpu', len(raw), 'file', len(z))
-write('green_c', c, 2048, 'bc7'); write('green_n', n, 1024, 'bc7'); write('green_c', c[1:], 1024, 'astc')
+write('green_c', c, 1536, 'bc7'); write('green_n', n, 512, 'bc7'); write('green_c', p, 1024, 'astc')
 json.dump(out, open(f'{OUT}/green.json', 'w'), separators=(',', ':')); print('json', os.path.getsize(f'{OUT}/green.json'))
 if len(sys.argv) > 3: a = C[..., 3:]; Image.fromarray(np.uint8(255 * np.clip(C[..., :3] * a + .72 * (1 - a), 0, 1))[::2, ::2]).save(sys.argv[3])

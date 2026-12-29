@@ -51,10 +51,16 @@ export function canyonFoot(ctx, parks) {
     if (open) continue;
     S(foot, a, b, -0.02, 1.7, Y + 0.009, null, shop ? [[0, 0], [1, 0], [1, 1.72], [0, 1.72]] : [[2, 0], [3, 0], [3, 1.72], [2, 1.72]]);
   }
+  if (parks.canyon.stand) {      // the coffee stand's bench, table, stools and trough (env/stratacoffee.js)
+    const [sx, , , sz] = parks.canyon.stand.slot.rect, bed = (a, d, hl, hd, r) => parks.canyonBeds.push([sx + d, sz - a, 0, 1, -1, 0, hl, hd, r]);
+    bed(1.36, -0.73, 0.13, 0.17, 0.4); bed(2.64, -0.73, 0.13, 0.17, 0.4); bed(8, -0.7, 0.16, 0.16, 0.3); bed(7.35, -0.7, 0.1, 0.1, 0.28); bed(8.65, -0.7, 0.1, 0.1, 0.28); bed(9.51, -0.55, 0.41, 0.43, 0.6);
+    // the shade below the bench: the darkness of a point 0.25 m from a wall
+    const y = Y + 0.0085, x0 = sx - 0.95, x1 = sx - 0.51, z0 = sz - 2.92, z1 = sz - 1.08; foot.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], up, [[0, 0.22], [1, 0.22], [1, 0.22], [0, 0.22]]);
+  }
   for (const p of parks.canyonBeds || []) {      // four sides of a planter: [cx, cz, ux, uz, nx, nz, half length, half depth]
-    const [cx, cz, ux, uz, nx, nz, hl, hd] = p;
-    for (const [dx, dz, ex, ez, h, w] of [[nx, nz, ux, uz, hd, hl], [ux, uz, nx, nz, hl, hd], [-ux, -uz, nx, nz, hl, hd]]) {
-      const P = (o, t) => [cx + dx * (h + o) + ex * t, Y + 0.0075, cz + dz * (h + o) + ez * t], q = [P(0, -w), P(0, w), P(1.0, w + 0.3), P(1.0, -w - 0.3)], cross = (q[1][0] - q[0][0]) * (q[3][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[3][0] - q[0][0]), uv = [[0, 0], [1, 0], [1, 1.7], [0, 1.7]];
+    const [cx, cz, ux, uz, nx, nz, hl, hd, reach = 1] = p;      // reach: small things cast a smaller shade, and are seen from all sides
+    for (const [dx, dz, ex, ez, h, w] of [...(reach < 1 ? [[-nx, -nz, ux, uz, hd, hl]] : []), [nx, nz, ux, uz, hd, hl], [ux, uz, nx, nz, hl, hd], [-ux, -uz, nx, nz, hl, hd]]) {
+      const P = (o, t) => [cx + dx * (h + o) + ex * t, Y + 0.0075, cz + dz * (h + o) + ez * t], q = [P(0, -w), P(0, w), P(reach, w + 0.3 * reach), P(reach, -w - 0.3 * reach)], cross = (q[1][0] - q[0][0]) * (q[3][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[3][0] - q[0][0]), uv = [[0, 0], [1, 0], [1, 1.7], [0, 1.7]];
       if (cross < 0) foot.quad(q[0], q[1], q[2], q[3], up, uv); else foot.quad(q[1], q[0], q[3], q[2], up, uv);
     }
   }

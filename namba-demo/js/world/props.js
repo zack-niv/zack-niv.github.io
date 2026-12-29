@@ -857,6 +857,9 @@ const BUILD = {
     const sc = S._ensureScreens();
     const m = sc[it.src % 4].mat, w = it.w, h = it.y1 - it.y0;
     P.box('env_matte', -w / 2 - 0.04, w / 2 + 0.04, it.y0 - 0.04, it.y1 + 0.04, -0.09, 0, dark);
+    if (canyonLook() && it.level === '2F' && P.f.oz > 186) {      // around the canyon: a poster in the frame (the screen shows one flat colour there, and its adverts are for a season)
+      P.tq(R.poster(it.seed % 2 ? 'travel' : 'museum', false), -w / 2, w / 2, it.y0, it.y1, -0.093, -1); P.qh('env_glow', -w / 2, w / 2, -0.08, -0.01, it.y1 + 0.041, true, [1.5, 1.35, 1.15]); return;
+    }
     P.qd(m, -w / 2, w / 2, it.y0, it.y1, -0.093, -1);
     const u = S._unitOf(it); if (u) u.hasScreens = true;
     void h;

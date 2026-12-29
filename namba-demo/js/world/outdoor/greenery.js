@@ -10,7 +10,7 @@ import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=8566995'
 import { MeshAcc } from './meshacc.js?v=8566995';
 import { STU, barkPatch } from './stone.js?v=8566995';
 
-const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '1';
+const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2';
 let data = null, job = null, low = false;
 const blank = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
 const U = { nbGrN: { value: blank(128, 128, 255, 255) } };

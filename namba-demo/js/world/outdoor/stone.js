@@ -14,7 +14,7 @@ import { look } from '../../core/params.js?v=8566995';
 import { gpuKind, gunzip } from '../../render/textures/gpu.js?v=8566995';
 import { loadGreenery } from './greenery.js?v=8566995';
 
-const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '1';
+const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2';
 let ready = null;      // null: not asked yet
 // is the photographed canyon in use? (needs compressed textures, like every scan)
 // bark in the space of the tree itself, so that it sticks while the tree sways: two photographs across the trunk's sides
@@ -32,10 +32,16 @@ export function canyonLook(ctx) {
 function define(M) {
   const D = (n, ...a) => M.define(n, () => stoneMaterial(...a));
   D('parks_strata', 'wall', { metres: 4, vertexColors: true });
+  M.define('parks_strata_mass', () => { const m = stoneMaterial('wall', { metres: 4, vertexColors: true }); m.name = 'parks_strata_mass'; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 8; return m; });      // the building's outer mass lies in the same plane as walls of the hall: it steps back
   D('wall_canyon', 'wall');
   D('floor_paving_warm', 'floor');
-  // indoors the lamps are few: the same stone, washed and pale, and cooler under their yellow light
-  const pale = (n, mode, k) => M.define(n, () => { const m = stoneMaterial(mode); m.name = n; m.color.setRGB(...k); return m; }); pale('floor_canyon_hall', 'hall', [1.55, 1.78, 2.1]); pale('wall_canyon_hall', 'wall', [1.16, 1.45, 1.85]);
+  // indoors the lamps are few: the same stone, washed, paler and greyer. The bridge lies in Namba CITY's baked light, which still has the old yellow lamps: its stone leans to blue against them
+  const pale = (n, mode, k, wash) => M.define(n, () => { const m = stoneMaterial(mode, { wash }); m.name = n; m.color.setRGB(...k); return m; });
+  pale('floor_canyon_hall', 'hall', [1.72, 2.0, 2.55]); pale('wall_canyon_hall', 'wallIn', [1.34, 1.42, 1.56], [0.42, 0.38, 0.33, 11, 1.8]);
+  pale('floor_canyon_bridge', 'hall', [1.85, 2.5, 4.0]); pale('wall_canyon_bridge', 'wallIn', [1.26, 1.58, 2.2], [0.44, 0.36, 0.26, 10, 1.6]);
+  pale('wall_canyon_bar', 'wallIn', [1.26, 1.22, 1.12], [1.25, 1.0, 0.7, 9.6, 1.9]); pale('wall_canyon_stand', 'wallIn', [1.24, 1.2, 1.1], [0.26, 0.21, 0.145, 9.6, 1.5]); pale('floor_canyon_stand', 'hall', [2.1, 2.05, 1.95]);      // the coffee stand: behind the counter, its sides, its floor
+  const slats = (n, ...k) => M.define(n, () => { const m = M.pbr('ceil_wood_slat', {})(); m.name = n; m.color.setRGB(...k); return m; });      // the oak slats, greyed
+  slats('ceiling_canyon', 0.56, 0.74, 1.08); slats('ceiling_canyon_bridge', 0.78, 1.1, 1.8);
   D('parks_paving', 'floor', { offset: true });
   D('parks_vcol_stone', 'trim', { vertexColors: true });
   D('parks_vcol_rock', 'trim', { vertexColors: true });
@@ -152,9 +158,11 @@ const MODES = {
 }`,
 };
 // mode: wall | floor | trim | soil; metres: how many metres one unit of the mesh's texture coordinate is (wall only)
+MODES.wallIn = MODES.wall.replace('diffuseColor.rgb *= c * c * 4.0 * tint;', 'tint = mix( tint, vec3( dot( tint, vec3( 0.30, 0.45, 0.25 ) ) ), 0.42 ); diffuseColor.rgb *= c * c * 4.0 * tint;');
 // the same paving indoors: honed and sealed, it mirrors softly
 MODES.hall = MODES.floor.replace('stR = 0.66 + 0.25 * n.b + 0.1 * j;', 'stR = 0.25 + 0.22 * n.b + 0.35 * j + 0.10 * m;').replace('* 0.55 * fl;', '* 0.12 * fl;').replace('- 0.5 ) * 0.014;', '- 0.5 ) * 0.005;');
-export function stoneMaterial(mode, { metres = 1, vertexColors = false, color = 0xffffff, offset = false } = {}) {
+// wash: a row of small lamps along the top of an indoor wall that light it at a grazing angle, [r, g, b, height of the lamps in the world, metres the light reaches down]
+export function stoneMaterial(mode, { metres = 1, vertexColors = false, color = 0xffffff, offset = false, wash = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ color, vertexColors, roughness: mode === 'floor' ? 0.8 : 0.9, metalness: 0 });
   if (offset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
   if (mode !== 'hall') m.userData.nbReflect = 0;
@@ -165,7 +173,12 @@ export function stoneMaterial(mode, { metres = 1, vertexColors = false, color = 
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS)
       .replace('#include <map_fragment>', HEAD + MODES[mode])
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = min( 1.0, stR );')
-      .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( stN, 0.0 ) ).xyz );\ndiffuseColor.rgb *= stK;');
+      .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( stN, 0.0 ) ).xyz );\ndiffuseColor.rgb *= stK;')
+    if (wash) {      // what looks up catches it, what looks down stays dark: this is what shows the relief
+      s.uniforms.stWash = { value: new THREE.Vector3(...wash) }; s.uniforms.stWashY = { value: new THREE.Vector2(wash[3], wash[4]) };
+      s.fragmentShader = s.fragmentShader.replace('varying vec2 vSt;', 'varying vec2 vSt;\nuniform vec3 stWash; uniform vec2 stWashY;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float t = max( stWashY.x - sP.y, 0.0 ); totalEmissiveRadiance += diffuseColor.rgb * stWash * ( 0.22 + 0.78 * exp( - t / stWashY.y ) ) * smoothstep( 0.0, 0.18, t ) * clamp( 0.62 + 1.5 * stN.y, 0.12, 1.7 ) * ( 0.4 + 0.6 * ( 1.0 - abs( sG.y ) ) ); }');
+    }
   };
   return m;
 }
@@ -174,10 +187,10 @@ async function load(engine) {
   const kind = gpuKind(engine.renderer, engine.mobile) === 'astc' ? 'astc' : 'bc', aniso = engine.quality.anisotropy || 1;
   const one = async (name) => {
     const buf = await gunzip(`${BASE}${name}.${kind}.bin?v=${VER}`), dv = new DataView(buf); if (dv.getUint32(0, false) !== 0x4e425441) throw new Error('not a texture array: ' + name);
-    const [w, h, n, f, L] = [4, 8, 12, 16, 20].map(o => dv.getUint32(o, true)), b = f === 1 ? 6 : 4, by = f === 2 ? 8 : 16, mips = []; let o = 24;
+    const [w, h, n, f, L] = [4, 8, 12, 16, 20].map(o => dv.getUint32(o, true)), b = f === 1 ? 6 : f === 3 ? 8 : 4, by = f === 2 ? 8 : 16, mips = []; let o = 24;
     for (let i = 0, a = w, c = h; i < n; i++) { const size = Math.ceil(a / b) * Math.ceil(c / b) * by * L; mips.push({ data: new Uint8Array(buf, o, size), width: a, height: c }); o += size; a = Math.max(1, a >> 1); c = Math.max(1, c >> 1); }
     if (f === 2) engine.renderer.extensions.get('WEBGL_compressed_texture_s3tc');
-    const t = new THREE.CompressedArrayTexture(mips, w, h, L, f === 0 ? THREE.RGBA_BPTC_Format : f === 1 ? THREE.RGBA_ASTC_6x6_Format : THREE.RGBA_S3TC_DXT1_Format, THREE.UnsignedByteType);
+    const t = new THREE.CompressedArrayTexture(mips, w, h, L, f === 0 ? THREE.RGBA_BPTC_Format : f === 1 ? THREE.RGBA_ASTC_6x6_Format : f === 3 ? THREE.RGBA_ASTC_8x8_Format : THREE.RGBA_S3TC_DXT1_Format, THREE.UnsignedByteType);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name;
     t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; t.onUpdate = null; };
     return t;

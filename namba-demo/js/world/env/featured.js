@@ -33,9 +33,9 @@ export const FEATURED_STYLE = {
 };
 
 // hand-lettered chalk menu board for the stand's back wall (EN + JA, hot and iced columns); text from directory.js CANYON
-function drawStrataBoard(g, w, h) {
+function drawStrataBoard(g, w, h, lit) {
   const M = CANYON.menu, r = rng(hash(STAND.key));
-  g.fillStyle = '#1f2a24'; g.fillRect(0, 0, w, h);
+  g.fillStyle = lit ? '#1c211e' : '#1f2a24'; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,0.035)';
   for (let k = 0; k < 14; k++) g.fillRect(r() * w, r() * h, w * (0.1 + r() * 0.3), h * 0.012);       // chalk smears
   g.strokeStyle = '#8a6540'; g.lineWidth = w * 0.022; g.strokeRect(0, 0, w, h);
@@ -131,7 +131,7 @@ export const FEATURED_BUILD = {
     if (canyonLook()) {      // the new look (env/stratacoffee.js); what the game asks about: the same calls in the same order as below
       S.solid(0, W, 4.0, 4.6, { force: true });
       S.light(2.9, 1.9, 3.1, [1, 0.78, 0.5], 0.9, 4.5, 'lamp'); S.light(7.1, 1.9, 3.1, [1, 0.78, 0.5], 0.9, 4.5, 'lamp2');
-      const board = R.custom('strata|board', 680, 340, (g, w, h) => drawStrataBoard(g, w, h)); S.service('barista', [5.5, 3.5], [5.5, 5.3]);
+      const board = R.customLit('strata|board', 680, 340, (g, w, h) => drawStrataBoard(g, w, h, true)); S.service('barista', [5.5, 3.5], [5.5, 5.3]);
       const box = (a0, a1, d0, d1) => { if (!S.replay) S._addBox(a0, a1, d0, d1); };
       box(1.0, 3.0, -1.0, -0.45); S.spot('seat', 1.6, -0.74, 0, -1, { h: 0.46 }); S.spot('seat', 2.4, -0.74, 0, -1, { h: 0.46 });
       box(7.1, 8.9, -1.0, -0.4); S.spot('seat', 7.35, -0.7, 1, 0, { h: 0.8 }); S.spot('seat', 8.65, -0.7, -1, 0, { h: 0.8 }); box(9.1, 9.95, -1.0, -0.1);

@@ -3,7 +3,7 @@
 The canyon's stones as two texture arrays that a GPU reads directly (js/world/outdoor/stone.js):
   stone_c  colour divided by its own mean (0.5 = mean, stored as a square root), so that the colour of a stone band comes from the band and only the photograph's variation from here
   stone_n  normal x, normal y, roughness, cavity
-Layout: 'NBTA', u32 width, height, mips, format (0 bc7, 1 astc 6x6, 2 bc1), layers; then per mip all layers."""
+Layout: 'NBTA', u32 width, height, mips, format (0 bc7, 1 astc 6x6, 2 bc1, 3 astc 8x8), layers; then per mip all layers."""
 import gzip, importlib.util, os, struct, sys
 import numpy as np, etcpak
 from PIL import Image
@@ -34,18 +34,22 @@ for i, crop, keep in LAYERS:
         print(i, 'contrast', round(float(g.std()), 3))
     C.append(q); M.append(np.dstack([n[..., 0], n[..., 1], r[..., 0], ao[..., 0]]))
 def mips(a, n):
+    if a.shape[0] % n: a = np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32), 'F').resize((n, n), Image.BOX)) for i in range(a.shape[2])])
     k = a.shape[0] // n; a = a.reshape(n, k, n, k, -1).mean((1, 3)); out = [a]
-    while a.shape[0] > 1: h = a.shape[0] // 2; a = a.reshape(h, 2, h, 2, -1).mean((1, 3)); out.append(a)
+    while a.shape[0] > 1: h = a.shape[0] // 2; a = a[:h * 2, :h * 2].reshape(h, 2, h, 2, -1).mean((1, 3)); out.append(a)
     return [(np.clip(x, 0, 1) * 255 + .5).astype(np.uint8) for x in out]
 def rgba(m): return np.dstack([m, np.full(m.shape[:2], 255, np.uint8)]) if m.shape[2] == 3 else m
 def bc1(ms):
     out = []
     for m in ms: s = max(4, m.shape[0]); m = np.pad(m, ((0, s - m.shape[0]), (0, s - m.shape[1]), (0, 0)), 'edge'); out.append(bytes(etcpak.compress_bc1(m.tobytes(), s, s)))
     return out
+def astc8(ms):
+    c = G.ae.ASTCContext(G.ae.ASTCConfig(G.ae.ASTCProfile.LDR, 8, 8, 1, 90)); w = G.ae.ASTCSwizzle.from_str('RGBA')
+    return [bytes(c.compress(G.ae.ASTCImage(G.ae.ASTCType.U8, m.shape[1], m.shape[0], 1, m.tobytes()), w)) for m in ms]
 def write(name, layers, n, fmt):
-    L = [[rgba(m) for m in mips(a.astype(np.float64), n)] for a in layers]; enc = {'bc7': G.bc7, 'bc1': bc1, 'astc': lambda m: G.astc(m, False)}[fmt]; L = [enc(m) for m in L]
-    raw = b'NBTA' + struct.pack('<5I', n, n, len(L[0]), {'bc7': 0, 'astc': 1, 'bc1': 2}[fmt], len(L)) + b''.join(l[i] for i in range(len(L[0])) for l in L)
+    L = [[rgba(m) for m in mips(a.astype(np.float64), n)] for a in layers]; enc = {'bc7': G.bc7, 'bc1': bc1, 'astc': astc8 if name == 'stone_c' else lambda m: G.astc(m, False)}[fmt]; L = [enc(m) for m in L]
+    raw = b'NBTA' + struct.pack('<5I', n, n, len(L[0]), {'bc7': 0, 'astc': 3 if name == 'stone_c' else 1, 'bc1': 2}[fmt], len(L)) + b''.join(l[i] for i in range(len(L[0])) for l in L)
     z = gzip.compress(raw, 9, mtime=0); f = f'{OUT}/{name}.{"astc" if fmt == "astc" else "bc"}.bin'; open(f, 'wb').write(z); print(f, n, 'gpu', len(raw), 'file', len(z))
 flip = [x[::-1].copy() for x in C], [x[::-1].copy() for x in M]      # v grows upwards
-write('stone_c', flip[0], 1024, 'bc1'); write('stone_n', flip[1], 512, 'bc7'); write('stone_c', flip[0], 512, 'astc'); write('stone_n', flip[1], 256, 'astc')
+write('stone_c', flip[0], 1024, 'bc1'); write('stone_n', flip[1], 384, 'bc7'); write('stone_c', flip[0], 512, 'astc'); write('stone_n', flip[1], 256, 'astc')
 if len(sys.argv) > 3: Image.fromarray((np.concatenate([np.concatenate([x[::2, ::2] for x in C[:3]], 1), np.concatenate([x[::2, ::2] for x in C[3:]], 1)]) * 255).astype(np.uint8)).save(sys.argv[3])
