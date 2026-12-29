@@ -161,6 +161,15 @@ const MODES = {
 MODES.wallIn = MODES.wall.replace('diffuseColor.rgb *= c * c * 4.0 * tint;', 'tint = mix( tint, vec3( dot( tint, vec3( 0.30, 0.45, 0.25 ) ) ), 0.42 ); diffuseColor.rgb *= c * c * 4.0 * tint;');
 // the same paving indoors: honed and sealed, it mirrors softly
 MODES.hall = MODES.floor.replace('stR = 0.66 + 0.25 * n.b + 0.1 * j;', 'stR = 0.25 + 0.22 * n.b + 0.35 * j + 0.10 * m;').replace('* 0.55 * fl;', '* 0.12 * fl;').replace('- 0.5 ) * 0.014;', '- 0.5 ) * 0.005;');
+// Light and shade the coarse light field of these halls (one sample per metre) cannot hold: a soft pool under every ceiling lamp (3 x 29 over 10 x 86 m,
+// render/lighting/bake.js), dusk under the rising escalators (one flight per storey, each 18 m further south) and a dark foot along the shop fronts
+const ROOM_LIGHT = !look('depth') ? '' : /* glsl */`{
+    float hall = step( -6.0, p.x ) * step( p.x, 4.0 ) * step( 214.0, p.y ) * step( p.y, 300.0 );
+    vec2 lp = ( fract( vec2( ( p.x + 6.0 ) / 3.3333, ( p.y - 214.0 ) / 2.9655 ) ) - 0.5 ) * vec2( 3.3333, 2.9655 ); float pool = exp( - dot( lp, lp ) * 0.95 );
+    float up = max( p.y - ( 204.0 + 3.0 * floor( sP.y / 6.0 + 0.5 ) * 6.0 ), 0.0 ) * 0.4286, wx = abs( p.x + 2.0 ) - 2.1;      // height of the flight above, metres outside its edge
+    float dusk = up <= 0.0 || up > 5.9 ? 0.0 : ( 1.0 - smoothstep( - 0.25 - 0.3 * up, 0.1 + 0.55 * up, wx ) ) * exp( - up * 0.42 ) * smoothstep( 0.0, 0.25, up );
+    float foot = min( p.x + 6.0, ( p.y > 236.0 && p.y < 242.0 ) || ( p.y > 276.0 && p.y < 282.0 ) ? 9.0 : 4.0 - p.x );
+    stK = mix( 1.0, ( 0.72 + 0.82 * pool ) * ( 1.0 - 0.72 * dusk ) * ( 1.0 - 0.5 * exp( - max( foot, 0.0 ) * 2.0 ) ), hall ); }`;
 // the shop floors: long slabs of the same granite, honed, in half bond along the walk; quiet, so that the shops are what one looks at
 MODES.room = /* glsl */`{
   vec2 p = sP.xz, S = vec2( 0.6, 1.2 ); float k = floor( p.x / S.x ), sh = mod( k, 2.0 ) * 0.6; vec2 id = vec2( k, floor( ( p.y + sh ) / S.y ) ), f = ( vec2( p.x, p.y + sh ) / S - id - 0.5 ) * S;
@@ -172,6 +181,7 @@ MODES.room = /* glsl */`{
   vec2 d2 = S * 0.5 - abs( f ); float d = min( d2.x, d2.y ), fw = max( length( fwidth( p ) ), 1e-4 ), j = ( 1.0 - smoothstep( 0.0015, 0.0025 + fw, d ) ) * min( 1.0, 0.0045 / ( 0.0025 + fw * 0.6 ) );
   diffuseColor.rgb *= mix( mix( vec3( 1.0 ), c * c * 4.0, 0.42 ) * tint, vec3( 0.16, 0.145, 0.13 ), j * 0.8 );
   stR = 0.15 + 0.12 * n.b + 0.3 * j + 0.08 * m + 0.05 * h; stK = 1.0;
+  ${ROOM_LIGHT}
   vec2 e = ( n.xy * 2.0 - 1.0 ) * 0.06 * fl + ( vec2( h, h2 ) - 0.5 ) * 0.004; stN = normalize( vec3( e.x, 1.0, e.y ) );
 }`;
 // wash: a row of small lamps along the top of an indoor wall that light it at a grazing angle, [r, g, b, height of the lamps in the world, metres the light reaches down]

@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { BUSINESSES, isOpen, canyonText } from './directory.js?v=8566995';
 import { LAYOUT, LEVELS } from './layout.js?v=8566995';
 import { props } from '../render/props.js?v=8566995';
+import { mergeGlaze } from '../render/glass.js?v=8566995';
 import { shorten } from './env/citykit.js?v=8566995';
 import { shortenDine, inDine, dineDoors } from './env/dinekit.js?v=8566995';
 import { inDine as inCityDine, cityDoors } from './env/dinefront.js?v=8566995';
@@ -255,6 +256,7 @@ export class Shops {
     const grp = new THREE.Group();
     grp.name = 'shopfronts:' + u.key;
     grp.userData.chunk = { level: u.level, x: u.x, z: u.z, r: CHUNK * 0.8 };
+    if (props.low) mergeGlaze(gb, props.signs);
     for (const m of gb.build(ctx.materials, { name: 'shopfront' })) { m.receiveShadow = false; grp.add(m); }
     ctx.engine.levelRoot(u.level).add(grp);
     u.group = grp;
@@ -271,6 +273,7 @@ export class Shops {
       group.name = 'shop:' + S.slot.id;
       group.userData.chunk = { level: rec.level, x: S.cx, z: S.cz, r: Math.hypot(S.W, S.D) / 2 + 1 };
       // v24: interiors use their own dissolve class (render/fade.js 'i'): they are hidden at a fixed distance below, so they must be gone before it
+      if (props.low) mergeGlaze(gb, props.signs);
       for (const m of gb.build(ctx.materials, { name: 'shop' })) { m.receiveShadow = false; m.userData.nbBase = m.material; m.material = interiorVariant(m.material, null); group.add(m); }
       // in range: shown at once (v23) or, with the interior fade, dissolved in over 0.7 s (see _wantInterior); a teleport / forced build shows it at once
       group.visible = false; rec.want = false; rec.fd = null;
