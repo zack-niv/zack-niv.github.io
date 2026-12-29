@@ -18,6 +18,7 @@ export const NEXT = look('bake') && look('scan');
 const PHOTO = {
   floor_st_platform: ['platform', 1.8, 0xfffaf2, 0.92, [168, 166, 162], 6, 0.4],
   floor_st_granite: ['granite', 2.4, 0xfff5e6, 0.72, [168, 167, 163], 4, 0.14],
+  floor_st_hall: ['granite', 2.4, 0xfbe9d0, 0.72, [168, 167, 163], 4, 0.14],      // 2F: the same stone, warmer (it is seen from Namba CITY in plain game light)
   floor_st_metro: ['granite', 2.4, 0xc4ae94, 0.95, [168, 163, 152], 4, 0.06],
   wall_st_stone: ['limestone', 3.6, 0xfff4e4, 0.9, [194, 187, 176], 6, 0],
 };
@@ -49,6 +50,7 @@ function photo(ctx, name) {
       .replace('#include <map_fragment>', 'vec4 sampledDiffuseColor = stDeal( map, vMapUv ); diffuseColor.rgb *= sampledDiffuseColor.rgb;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor * sampledDiffuseColor.a + stR, 0.05, 1.0 );');
   };
+  if (name === 'wall_st_stone') { m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -16; }      // backs of shop shelves lie in the very plane of this wall (CITY 2F, first shop): the stone wins
   if (use) m.defines.NB_WEAR = Math.min(0.55, 0.22 + 2 * use).toFixed(2);
   m.customProgramCacheKey = () => 'st-' + name;
   if (kind) {
@@ -88,6 +90,7 @@ export function defineStationMaterials(K) {
   const M = K.ctx.materials, sky = (map, k) => () => new THREE.MeshBasicMaterial({ map: map(), color: new THREE.Color(k, k, k) });
   for (const n in PHOTO) M.define(n, () => photo(K.ctx, n));
   M.define('light_st_roof', sky(roofGlass, 1.35)); M.define('light_st_side', sky(sideView, 1.2));
+  M.define('ceiling_st_warm', () => new THREE.MeshStandardMaterial({ color: 0xf5eee3, roughness: 0.9, emissive: 0x70675b }));      // ceiling_plaster without its blue
   M.define('ceiling_st_deck', M.pbr('ceil_linear', { color: 0xf4f5f4, scale: 2.4, rough: 0.8, metal: 0 }));
   M.define('steel_st_white', () => new THREE.MeshStandardMaterial({ color: 0xe4e6e6, roughness: 0.42, metalness: 0 }));
   M.define('steel_st_grey', () => new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.45, metalness: 0.2 }));
@@ -246,4 +249,20 @@ export function lineHeader(K) {
     K.light({ level: lv, x: (x + e) / 2, y: y0 - 0.05, z: z + 0.3, color: 0xffd9d2, intensity: 0.9, range: 7, kind: 'strip', len: e - x, axis: 'x' });
   }
   for (const [x, s] of [[a, -1], [b, 1]]) K.B(lv, x, z).box('steel_st_satin', x + s * 0.02, (y0 + y1) / 2, z, 0.04, y1 - y0 + 0.08, D * 2 + 0.06);
+}
+
+// Nankai 2F, the edge to Namba CITY: the track pits of 3F hang 50 cm below this ceiling here (buffer stops, sleepers, the dark pit floor showed). A lower
+// bulkhead over the whole edge hides them and carries a line of warm light that washes the oak wall; the open end of CITY's raised ceiling gets its lid
+export function edge2F(K) {
+  const sp = K.L.spaces.find(q => q.id === 'nankai_2f'); if (!sp) return;
+  const lv = sp.level, y = K.y(lv), [x0, , x1, z1] = sp.rect, z0 = z1 - 3.4, yb = y + 4.68, yt = y + sp.ceil + 0.01, zl = z1 - 1.1;
+  for (let x = x0; x < x1; x += 10) {
+    const e = Math.min(x1, x + 10), b = K.B(lv, (x + e) / 2, z0);
+    b.rectH('ceiling_st_warm', x, z0, e, z1, yb, false);
+    b.quad('ceiling_st_warm', [e, yb, z0], [x, yb, z0], [x, yt, z0], [e, yt, z0]);
+    b.rectH('steel_st_satin', x + 0.3, zl - 0.12, e - 0.3, zl + 0.12, yb - 0.004, false); b.rectH('light_line_warm', x + 0.34, zl - 0.08, e - 0.34, zl + 0.08, yb - 0.008, false);
+    K.light({ level: lv, x: (x + e) / 2, y: yb - 0.05, z: zl, color: KELVIN.mall, intensity: 0.8, range: 8, kind: 'strip', len: e - x - 0.7, axis: 'x' });
+  }
+  const c = K.L.spaces.find(q => q.id === 'city_2f_north'), h = K.y(lv) + c.ceil;
+  K.B(lv, 0, z1 + 1).quad('ceiling_st_warm', [-2.4, h, z1 + 0.015], [2.4, h, z1 + 0.015], [2.4, h + 0.5, z1 + 0.015], [-2.4, h + 0.5, z1 + 0.015]);
 }
