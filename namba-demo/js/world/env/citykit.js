@@ -64,12 +64,17 @@ export function kitStyle(S) { const k = lookOf(S); S.wall = k.wall; S.dressed = 
 // Namba CITY's shops stand in calculated light, these floors do not: every wall had one flat tone from floor to ceiling. Once a shop is
 // painted, its vertices are shaded by height: the lamps wash the mall wall and the shop walls from above, and it gets darker towards the floor.
 const SHADE = ['env_matte', 'env_gloss', 'env_tile', 'env_metal', 'floor_shopwood', 'wall_stone_warm'], lists = (S) => [S.front, S.inner].map(p => p && !p.isNull && p.gb && p.gb.lists).filter(Boolean);
-export function kitMark(S) { return S.slot.id.startsWith('parks') ? lists(S).map(L => [L, new Map(SHADE.map(m => [m, L.get(m) ? L.get(m).p.length : 0]))]) : null; }
+export function kitMark(S) { return S.slot.id.startsWith('parks') ? lists(S).map(L => [L, new Map([...L].map(([m, l]) => [m, l.p.length]))]) : null; }
 export function kitShade(S, mark) {
   if (!mark) return; const f = S.f, H = S.ceil, st = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  // shelves and counters stand with their backs exactly in the party wall, where the stone of the hall behind it stands too: 12 mm inwards
+  for (const [L, at] of mark) for (const [m, l] of L) for (let i = at.get(m) || 0; i < l.p.length; i += 3) {
+    const X = l.p[i] - f.ox, Z = l.p[i + 2] - f.oz, a = X * f.c - Z * f.s; if (X * f.s + Z * f.c < 0.2) continue;
+    const e = a < 0.012 ? 0.012 - a : a > S.W - 0.012 ? S.W - 0.012 - a : 0; if (e) { l.p[i] += e * f.c; l.p[i + 2] -= e * f.s; }
+  }
   for (const [L, at] of mark) for (const m of SHADE) {
     const l = L.get(m); if (!l || !l.hasC) continue;
-    for (let i = at.get(m); i < l.p.length; i += 3) {
+    for (let i = at.get(m) || 0; i < l.p.length; i += 3) {
       const y = l.p[i + 1] - f.oy, d = (l.p[i] - f.ox) * f.s + (l.p[i + 2] - f.oz) * f.c, up = l.n[i + 1], out = d < 0.13;
       let k = out ? 0.72 + 0.28 * st(y / 1.5) + 0.16 * st((y - 2.9) / 1.1) : 0.62 + 0.3 * st(y / 1.3) + 0.14 * st((y - 1.3) / 1.6);      // the corridor side, inside
       if (up > 0.7) k = y < 0.05 ? (out ? 0.9 : 0.94) : 0.8 + 0.2 * st(y / 1.2); else if (up < -0.7) k = y > H - 0.1 ? 1 : 0.7;      // floors and tops, undersides
