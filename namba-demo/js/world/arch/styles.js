@@ -49,7 +49,20 @@ export const STYLE = {
   garden_deck:        S({ floor: 'floor_deck', wall: 'wall_strata', ceil: null, light: null, ceilSys: null, skirt: null }),
 };
 const DINE_6F = look('props') && { ...STYLE.parks_dining, ...DINE_STYLE };      // the restaurant floor of Namba Parks (arch/dinehall.js)
-export function styleOf(space) { return DINE_6F && space && space.id === 'parks_6F_dining' ? DINE_6F : STYLE[space && space.style] || STYLE.default; }
+// ?look=next: Nankai Namba in photographed stone, white steel and light granite (arch/terminal.js defines the materials)
+if (look('bake') && look('scan')) {
+  Object.assign(STYLE.terminal_platform, { floor: 'floor_st_platform' });
+  Object.assign(STYLE.terminal_concourse, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 3.0 }, col: 'terminal_next' });
+  // Nankai 2F below it: warmer and lower, oak slats over the stone, warm lamps in the coffers
+  STYLE.terminal_2f = { ...STYLE.terminal_concourse, wall: 'wall_st_wood', mood: 'mall', col: 'terminal_wood' };
+  // Osaka Metro after its refit: columns in the line's own glazed tile, a wide enamel band on white walls, warm dark granite; the passages to it in stone with long lines of light
+  Object.assign(STYLE.metro_concourse, { floor: 'floor_st_metro', wall: 'wall_st_panel', dado: null, band: { mat: 'line', y: 1.95, h: 0.62 }, col: 'metro_next', skirt: ['steel_st_satin', 0.14], border: null });
+  Object.assign(STYLE.passage, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 2.3 }, band: { mat: 'steel_st_satin', y: 2.3, h: 0.05 }, mood: 'arcade', ceil: 'ceiling_plaster', ceilSys: 'metro', skirt: ['steel_st_satin', 0.1] });
+}
+export function styleOf(space) {
+  if (DINE_6F && space && space.id === 'parks_6F_dining') return DINE_6F;
+  return (space && space.id === 'nankai_2f' && STYLE.terminal_2f) || STYLE[space && space.style] || STYLE.default;
+}
 export function bandMat(style, space) {
   if (!style.band) return null;
   return style.band.mat === 'line' ? (LINE_BAND[space && space.zone] || 'band_grey') : style.band.mat;

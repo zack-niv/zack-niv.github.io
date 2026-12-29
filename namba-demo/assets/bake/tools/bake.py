@@ -43,10 +43,10 @@ t0 = time.time()
 def log(*a): print(f'[{time.time()-t0:6.1f}s]', *a, flush=True)
 
 # --- geometry ----------------------------------------------------------------------------------------------
-GUESS = {'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45, 'props': .35}
+GUESS = {'ballast_st': .16, 'floor_st_platform': .37, 'floor_st': .39, 'wall_st_stone': .6, 'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45, 'props': .35}
 V, C, EM = [], [], []
 for o in D['out']:
-    if o['n'] == 0 or o['transparent'] or o['name'] in ('glass', 'arch_wear'): continue
+    if o['n'] == 0 or o['transparent'] or o['name'] in ('glass', 'arch_wear') or o['name'].startswith(tuple(SITE.get('skip', ()))): continue
     # the fixtures themselves are represented by the light list: letting them block their own light would be wrong
     if o['name'] in ('nb_fixture', 'env_glow') or o['name'].startswith('light_'): continue
     t = arr(o, 'tri').reshape(-1, 3, 3)
@@ -66,7 +66,7 @@ log('triangles', len(V))
 # --- lights -------------------------------------------------------------------------------------------------
 L = [l for l in D['L'] if l['level'] == LEVEL]
 # small lamps the running game does not list (it lights a shop with one panel): baked only, so they cost nothing at play time.  [shop front x at a = 0, z at d = 0, [a, y, d, da, dd, power, reach]...], see js/world/env/bakery.js, shoeshop.js
-for ox, oz, lamps, *q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lamps.json'))):
+for ox, oz, lamps, *q in [] if SITE.get('lamps') is False else json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lamps.json'))):
     sg, tone = (q[0], q[1]) if q else (-1, [1, .82, .58])      # which way a and d run in the world (-1: front to the south), colour
     for a, y, d, da, dd, p, rg in lamps:
         v = np.array([sg * da, -1., sg * dd]); v /= np.linalg.norm(v); L.append(dict(x=ox + sg * a, y=Y0 + y, z=oz + sg * d, r=p * tone[0], g=p * tone[1], b=p * tone[2], dir=v.tolist(), k=2.5, range=rg, kind='lamp', size=.06, fallback=False))
@@ -105,7 +105,7 @@ for x0, z0, x1, z1, k_ in SITE.get('boost', []):      # one shop brighter than i
     for l in L:
         if x0 < l['x'] < x1 and z0 < l['z'] < z1: l['r'] *= k_; l['g'] *= k_; l['b'] *= k_
 LP = np.array([[l['x'], l['y'], l['z']] for l in L], np.float32)
-LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32)
+LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32) * SITE.get('bulb', 1)
 LD = np.array([l['dir'] for l in L], np.float32); LK = np.array([l['k'] for l in L], np.float32)
 LR = np.array([l['range'] for l in L], np.float32)
 # some lights are declared a few centimetres above the ceiling that carries them: seat them just below it
@@ -118,6 +118,9 @@ EXT = np.stack([np.where(LONG & ~AXZ, LX, LS), np.zeros(len(L)), np.where(LONG &
 SHOP = np.any([(LP[:, 0] > r[0]) & (LP[:, 0] < r[2]) & (LP[:, 2] > r[1]) & (LP[:, 2] < r[3]) for r in (q['rect'] for q in D['shops'])], 0); OWN = np.array([bool(l.get('own')) for l in L]); FB = np.array([bool(l['fallback']) for l in L]); LC[SHOP & ~OWN] *= A.shop; LC[OWN] *= SITE.get('lamp', 1)
 if 'fill' in SITE: LC[FB & ~SHOP] *= SITE['fill']; LC[FB & SHOP] *= SITE['shopfill']      # lamps the game invented to fill the dark: with real bounced light only a little of them is needed
 LUM = np.array([.2126, .7152, .0722], np.float32)
+# daylight (stations with a glass roof): "sky": [from above, from the side] = what comes in along a ray that meets nothing; "sun": [direction to it, strength]. Glazing is drawn in light_* materials, which are not in the scene, so both pass through it
+SKY = np.array(SITE['sky'], np.float32) if 'sky' in SITE else None; SUN = SITE.get('sun')
+if SUN: SUND = np.array(SUN[0], np.float32); SUND /= np.linalg.norm(SUND); SUNC = np.array(SUN[1], np.float32)
 
 def occluded(o, d, dist):
     return SC.run(o.astype(np.float32), d.astype(np.float32), dists=dist.astype(np.float32), query='OCCLUDED') != -1
@@ -145,6 +148,13 @@ def direct(P, Nn, rng, spp, vol=False):
             v = v[vis]; F = f[v, None] * LC[i] / spp; j = near[v]
             E[j] += F
             if vol: M[j] += (F @ LUM)[:, None] * d[v]
+    if SUN:
+        q = 1 if spp == 1 and not vol else 32; j = np.float32([.3, .2, .3]) if vol else np.float32([A.floor, 0, A.floor]) * (q > 1)      # spread over the texel: straight, clean edges and frame lines instead of ragged ones
+        for s in range(q):
+            d = SUND + (rng.random((n, 3), np.float32) - .5) * .02; d /= np.linalg.norm(d, axis=1)[:, None]; f = np.ones(n, np.float32) if vol else np.maximum((d * Nn).sum(1), 0); v = np.where(f > 0)[0]
+            if not len(v): continue
+            v = v[~occluded(P[v] + (0 if vol else Nn[v] * .01) + (rng.random((len(v), 3), np.float32) - .5) * j, d[v], np.full(len(v), 1e3))]; F = f[v, None] * SUNC / q; E[v] += F
+            if vol: M[v] += (F @ LUM)[:, None] * d[v]
     return (E, M) if vol else E
 
 def onb(n):
@@ -156,7 +166,7 @@ def cosdirs(n, rng, i, m):
     return (t * (r * np.cos(ph))[:, None] + b * (r * np.sin(ph))[:, None] + n * np.sqrt(np.maximum(1 - u1, 0))[:, None]).astype(np.float32)
 
 # --- radiosity cache: outgoing light per (20 cm voxel, facing direction) --------------------------------------
-VX = .2; O = V.reshape(-1, 3).min(0) - 1; DIM = np.ceil((V.reshape(-1, 3).max(0) + 1 - O) / VX).astype(np.int64)
+VX = SITE.get('voxel', .2); O = V.reshape(-1, 3).min(0) - 1; DIM = np.ceil((V.reshape(-1, 3).max(0) + 1 - O) / VX).astype(np.int64)
 def key(p, n):
     c = np.clip(((p + n * .02 - O) / VX).astype(np.int64), 0, DIM - 1); a = np.abs(n).argmax(1); f = a * 2 + (n[np.arange(len(n)), a] < 0)
     return ((c[:, 0] * DIM[1] + c[:, 1]) * DIM[2] + c[:, 2]) * 6 + f
@@ -169,6 +179,7 @@ def shade(o, d):
     flip = (n * d[h]).sum(1) > 0; n = np.where(flip[:, None], -n, n); back[h] = flip
     k = np.searchsorted(KEYS, key(p, n)); k = np.minimum(k, len(KEYS) - 1); good = KEYS[k] == key(p, n)
     out[h] = np.where(good[:, None], RAD[k] * C[t], 0)
+    if SKY is not None: m = ~hit & (d[:, 1] > 0); w = np.clip(d[m, 1:2] * 2, 0, 1); out[m] = SKY[1] + (SKY[0] - SKY[1]) * w
     return out, back, np.where(hit, r['tfar'], 1e3)
 
 def _direct_job(a): P, Nn, seed, spp, vol = a; return direct(P, Nn, np.random.default_rng(seed), spp, vol)
@@ -252,9 +263,13 @@ for _ in range(3):
 # fireflies: a cell far brighter than the 27 around it is chance (one ray found a small lamp), and shows as a blob on the nearest wall
 lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]), 0); cut = np.minimum(1, 1.45 * med / np.maximum(lu, 1e-6)); S0 *= cut[..., None]; S1 *= cut[..., None]; log('fireflies cut', int((cut < .98).sum()), 'of', cut.size)
 
+if 'calm' in SITE:      # [z0, z1, from height]: cells high on a wall washed by lamps are too coarse for their pools and show as smudges: spread along x
+    z0, z1, h0 = SITE['calm']; a, b, h = int((z0 - Z0) / A.cell), int(np.ceil((z1 - Z0) / A.cell)), int(h0 / A.celly); kn = np.exp(-.5 * (np.arange(-9, 10) / 3.) ** 2); kn /= kn.sum()
+    for S in (S0, S1): S[h:, a:b] = np.apply_along_axis(lambda v: np.convolve(np.pad(v, 9, mode='edge'), kn, 'valid'), 2, S[h:, a:b])
 # --- match the game's own light level, so exposure and the seams at the ends stay put -----------------------------
 gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and CORR[0] + .5 < r[0] < CORR[2] - .5 and CORR[1] + .5 < r[1] < CORR[3] - .5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
 mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM)) * SITE.get('gain', 1)
+if 'tone' in SITE: k = k * np.array(SITE['tone'], np.float32)      # colour of the finished light: the shader's white balance leans to blue, right for warm lamps, too cold for daylight
 log('corridor floor: game', gr[:, 3:6].mean(0), 'bake', mine.mean(0), 'gain', k)
 
 if AXIS == 'z':      # walls of the corridor: lamps close to them leave ragged patches in cells this large, so smooth along the wall
@@ -285,7 +300,7 @@ if SITE.get('small'):      # phones: every 2 x 2 texels / 2 x 2 cells averaged
     put('s_floor.bin', rgb9e5(f_ * k)); put('s_ceil.bin', rgb9e5(c_ * k)); put('s_vol0.bin', rgb9e5(s0 * k / 4)); r = s1 / np.maximum(s0 @ LUM, 1e-5)[..., None]; put('s_vol1.bin', (np.concatenate([np.clip(r * .5 + .5, 0, 1), g_[..., None]], -1) * 255 + .5).astype(np.uint8))
     small = {'small': {'floor': [f_.shape[1], f_.shape[0]], 'ceil': [c_.shape[1], c_.shape[0]], 'vol': [s0.shape[2], s0.shape[1], s0.shape[0]]}}
 J = os.path.join(A.out, 'bake.json'); old = json.load(open(J)) if os.path.exists(J) else {}
-json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': 4.0} if AXIS == 'z' else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), **({'reach': SITE['reach']} if 'reach' in SITE else {}), 'gain': k, 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
+json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), **({'reach': SITE['reach']} if 'reach' in SITE else {}), **({'pit': 1} if SITE.get('pit') else {}), 'gain': float(np.mean(k)), 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
 from PIL import Image
 tm = lambda I: Image.fromarray((np.clip(I / 6, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
 tm(F * k).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'floor.png')); tm((S0 * k / 4)[6]).resize((NX * 5, NZ * 5)).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'vol.png')); log('done')

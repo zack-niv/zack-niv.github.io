@@ -14,3 +14,5 @@ Derived from **ambientCG** (https://ambientcg.com, Lennart Demes), released unde
 
 Each webp file is one grey 512 x 1536 picture: luminance over its mean (low frequencies evened out), fine height,
 roughness deviation, stacked top to bottom. Read by `js/render/textures/scan.js`.
+
+`platform.*`, `granite.*`, `limestone.*` (stations): see `../props/LICENSE.md`, section Stations.

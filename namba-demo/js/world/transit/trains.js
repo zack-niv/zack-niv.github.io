@@ -6,13 +6,34 @@
 // Draw calls are independent of the number of trains: ≤ 4 per model in view.
 // =============================================================================
 import * as THREE from 'three';
+import { look } from '../../core/params.js?v=8566995';
 import { buildCar, SPECS, lampPoints } from './cars.js?v=8566995';
 import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H } from './textures.js?v=8566995';
+
+const NEXT = look('bake');
+// ?look=next: real car bodies are welded sheet: long shallow waves in the reflection, brake dust that climbs from the skirt, rain streaks
+const SHEET_V = `#include <common>
+varying vec3 vTP;`, SHEET_F = `#include <common>
+varying vec3 vTP;
+float tH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float tN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(tH(i), tH(i + vec2(1.0, 0.0)), f.x), mix(tH(i + vec2(0.0, 1.0)), tH(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+function sheet(sh) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', SHEET_V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvTP = position;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', SHEET_F)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+float tDust = smoothstep(0.55, -0.7, vTP.y + 0.35 * tN(vTP.xy * vec2(1.7, 3.0))) * 0.55 + 0.1 * tN(vec2(vTP.x * 9.0, vTP.y * 0.8));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), tDust * 0.5); roughnessFactor = mix(roughnessFactor * 0.6, 0.8, tDust); diffuseColor.rgb *= 1.35;`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 0.6;')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ float tF = exp(-length(vViewPosition) * 0.05); vec2 tw = vec2(tN(vTP.xy * vec2(0.9, 2.3)) - tN(vTP.xy * vec2(0.9, 2.3) + vec2(0.35, 0.0)), tN(vTP.xy * vec2(1.3, 1.9) + 7.0) - tN(vTP.xy * vec2(1.3, 1.9) + vec2(7.0, 7.35)));
+  normal = normalize(normal + (viewMatrix * vec4(0.0, tw.y, tw.x, 0.0)).xyz * 0.045 * tF); }`);
+}
 
 export function patchTrainMaterial(mat, uniforms) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
+    if (NEXT && mat.name === 'transit_train_body') sheet(sh);
     sh.uniforms.uLang = uniforms.uLang; sh.uniforms.uRowH = uniforms.uRowH;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -34,7 +55,7 @@ if (aKind > 2.5 && aKind < 3.5) vColor.rgb *= ((iA.w > -0.5 && iA.w < 0.5) ? 1.0
 if (aKind > 3.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.06);
 #endif`);
   };
-  mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '');
+  mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '') + (NEXT && mat.name === 'transit_train_body' ? 's' : '');
   return mat;
 }
 
@@ -44,7 +65,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 export class TrainRenderer {
   constructor(ctx, slots) {
     this.ctx = ctx; this.slots = slots;
-    this.models = {};
+    this.models = {}; this.whole = ctx.params.has('novis'); this.near = ctx.engine.mobile ? 20 : 28;      // novis: every car, for the reflection photographs
     this.uniforms = { uLang: { value: 0 }, uRowH: { value: ROW_H } };
   }
   build(modelLevels, caps = {}) {
@@ -55,16 +76,19 @@ export class TrainRenderer {
     body.name = 'transit_train_body';
     const glass = patchTrainMaterial(new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }), this.uniforms);
     glass.name = 'transit_train_glass';
+    if (NEXT) body.envMapIntensity = 1.7;      // the roof lights run along the paint
+    if (NEXT) { glass.color.set(0x0b1216); glass.opacity = 0.68; glass.roughness = 0.03; glass.metalness = 0; }      // tinted glass that mirrors the hall
     const int = patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms);
     int.name = 'transit_train_interior';
     int.userData.nbUnlit = true;
+    if (NEXT) int.color.setScalar(0.62);      // the lamps inside are weaker than the daylight in the hall
     const emit = patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.emissiveTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms);
     emit.name = 'transit_train_emit';
     emit.userData.nbUnlit = true;
     this.mats = [body, glass, int, emit];
-    for (const [key, level] of Object.entries(modelLevels)) {
-      const geo = buildCar(key);
-      const cap = caps[key] || 48;
+    for (const [base, level] of Object.entries(modelLevels)) for (const lo of NEXT ? [false, true] : [false]) {
+      const geo = buildCar(base, lo), key = lo ? base + ':lo' : base;
+      const cap = caps[base] || 48;
       const iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       iA.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('iA', iA);
@@ -75,7 +99,7 @@ export class TrainRenderer {
       im.frustumCulled = true;
       im.castShadow = false; im.receiveShadow = false;
       this.ctx.engine.levelRoot(level).add(im);
-      this.models[key] = { im, iA, cap, n: 0, level, spec: SPECS[key], tris: geo.attributes.position.count / 3 };
+      this.models[key] = { im, iA, cap, n: 0, level, spec: SPECS[base], tris: geo.attributes.position.count / 3 };
     }
     this._buildGlow([...new Set(Object.values(modelLevels))]);
   }
@@ -98,11 +122,19 @@ export class TrainRenderer {
       this.glow[lv] = { im, n: 0 };
     }
     this.lampPts = {};
-    for (const k in this.models) this.lampPts[k] = lampPoints(k);
+    for (const k in this.models) this.lampPts[k] = lampPoints(k.replace(':lo', ''));
   }
-  begin() { for (const k in this.models) this.models[k].n = 0; if (this.glow) for (const lv in this.glow) this.glow[lv].n = 0; }
+  begin() { this._fresh = true; for (const k in this.models) this.models[k].n = 0; if (this.glow) for (const lv in this.glow) this.glow[lv].n = 0; }
   // yaw: rotation about Y so that local +x points along (cos yaw, 0, -sin yaw)
   add(key, x, y, z, yaw, openP, openN, slot, lamp) {
+    if (NEXT && !this.whole) {      // a car outside the picture is not drawn; one further away than a carriage and a half gets the plain version (3k triangles, not 27k)
+      const c = this.ctx.camera, s = SPECS[key]; if (!c || !s) return;
+      if (!this._fr) { this._fr = new THREE.Frustum(); this._sp = new THREE.Sphere(); }
+      if (this._fresh) { this._fr.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); this._fresh = false; }
+      this._sp.center.set(x, y + 1.4, z); this._sp.radius = s.L / 2 + 4; if (!this._fr.intersectsSphere(this._sp)) return;
+      const ca = Math.cos(yaw), sa = -Math.sin(yaw), dx = c.position.x - x, dz = c.position.z - z, al = dx * ca + dz * sa, cr = dx * sa - dz * ca, end = Math.max(0, Math.abs(al) - s.L / 2);
+      if (end * end + cr * cr > (this.near || 28) ** 2 && this.models[key + ':lo']) key += ':lo';
+    }
     const m = this.models[key]; if (!m || m.n >= m.cap) return;
     const V = this.ctx.visibility; if (V && V.sees && !V.sees(m.level, x, z, 12)) return;      // a car is about 20 m long
     const i = m.n++;

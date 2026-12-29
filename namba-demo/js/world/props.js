@@ -77,6 +77,10 @@ const AD_BY = {
   nankai: ['travel', 'museum', 'expo', 'drink', 'beer', 'ramenfair'],
   parks: ['autumn', 'cosme', 'concert', 'expo', 'halloween'],
 };
+// new look: more kinds per zone and never the same one twice in a row (below: deal)
+const DEAL = { nankai: ['travel', 'cosme', 'museum', 'beer', 'movie', 'expo', 'ramenfair', 'phone', 'drink', 'concert'] }, dealt = {};
+const calm = (zone, ad) => look('props') && zone === 'midosuji' && ad === 'beer' ? 'phone' : ad;      // no red poster on a red column
+const deal = (zone, ad) => { if (!look('props')) return ad; const set = [...new Set((DEAL[zone] || adSet(zone)).map(k => ({ halloween: 'expo', autumn: 'museum' }[k] || k)))]; return set[(dealt[zone] = (dealt[zone] ?? hash(zone) % set.length) + 1) % set.length]; };
 const adSet = (zone) => AD_BY[zone === 'midosuji' || zone === 'sennichimae' ? 'metro' : zone === 'nambawalk' || zone === 'link' || zone === 'takashimaya' ? 'arcade' : zone === 'nankai' ? 'nankai' : zone === 'parks' || zone === 'parksGarden' ? 'parks' : 'city'];
 const VEND_BODY = [[0.9, 0.9, 0.9], [0.1, 0.3, 0.64], [0.17, 0.17, 0.17], [0.06, 0.54, 0.29], [0.95, 0.95, 0.95]];
 
@@ -366,7 +370,8 @@ export class Props {
           // wall programme: a wall is never empty (hose cabinet, AED, staff door, poster frame, screen)
           const kind0 = screen ? 'screen' : rk < 0.1 ? 'hose' : rk < 0.16 ? 'aed' : rk < 0.26 ? 'staffdoor' : 'poster';
           // posters keep their exact 2:3 art ratio (never stretched): width follows the room height
-          const w = kind0 === 'screen' ? 1.8 : kind0 === 'hose' ? 0.75 : kind0 === 'aed' ? 0.34 : kind0 === 'staffdoor' ? 1.0 : Math.min(r() < 0.4 ? 0.95 : 1.2, (sp.ceil - 0.5 - 0.85) / 1.5);
+          const hall = sp.id === 'nankai_3f_concourse' && look('props');      // 9 m high: few and large there
+          const w = hall && kind0 === 'poster' ? 1.5 : kind0 === 'screen' ? 1.8 : kind0 === 'hose' ? 0.75 : kind0 === 'aed' ? 0.34 : kind0 === 'staffdoor' ? 1.0 : Math.min(r() < 0.4 ? 0.95 : 1.2, (sp.ceil - 0.5 - 0.85) / 1.5);
           const sc = s + w / 2;
           const q = [e.ax + t[0] * sc, e.az + t[1] * sc];
           // stay off shop frontage, doors, ramps, columns; wall cells in front must be free of tall claims
@@ -380,14 +385,14 @@ export class Props {
           if (!ok) { s += 1.2; continue; }
           const kind = kind0;
           const pr = r() < 0.5 ? 1.5 : 1.35;
-          const y0 = { screen: 1.55, hose: 0.55, aed: 1.2, staffdoor: 0.0 }[kind] ?? 0.85;
+          const y0 = { screen: 1.55, hose: 0.55, aed: 1.2, staffdoor: 0.0 }[kind] ?? (hall ? 0.62 : 0.85);
           const y1 = { screen: y0 + w * 0.5625, hose: 1.65, aed: 1.55, staffdoor: 2.1 }[kind] ?? y0 + w * 1.5;
           void pr;
-          const it = this._push({ k: kind, level: lv, x: q[0], z: q[1], rot: Math.atan2(-n[0], -n[1]), n, w, y0, y1: Math.min(y1, sp.ceil - 0.5), ad: ads[Math.floor(r() * ads.length)], seed: Math.floor(r() * 1e9), src: Math.floor(r() * 4), zone: sp.zone });
+          const it = this._push({ k: kind, level: lv, x: q[0], z: q[1], rot: Math.atan2(-n[0], -n[1]), n, w, y0, y1: Math.min(y1, sp.ceil - 0.5), ad: deal(sp.zone, ads[Math.floor(r() * ads.length)]), seed: Math.floor(r() * 1e9), src: Math.floor(r() * 4), zone: sp.zone });
           this.wallItems.push({ kind, level: lv, x: q[0], z: q[1], nx: n[0], nz: n[1], a: w, y0: it.y0, y1: it.y1 });
           // claim a thin strip so the next one keeps a gap
           this._claim(lv, q, t, n, w / 2, 0, 0.1, false);
-          s += w + 0.9 + r() * 2.4;
+          s += w + 0.9 + r() * 2.4 + (hall ? 5 : 0);
         }
       });
     }
@@ -405,7 +410,7 @@ export class Props {
       const r = rng(hash('col|' + (c.id || `${c.level}${c.x}${c.z}`)));
       if (r() > 0.55) continue;
       const ads = adSet(zone);
-      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: ads[Math.floor(r() * ads.length)], seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
+      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: calm(zone, deal(zone, ads[Math.floor(r() * ads.length)])), seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
     }
     void LEVELS;
   }
@@ -781,6 +786,22 @@ const BUILD = {
     green(P, it, 'tallplant', 0, 0.55, 0, 1, 1.15, [0.22, 0.5, 0.22], 1.2);
   },
   atm(S, P, R, it) {
+    if (look('props')) {      // a built-in bank corner: portal, back wall with a lit header, two machines with sloping desks, screen between them
+      const lab = R.litLabel('ATM  24時間 · 365日', '#0b2f6b', '#ffffff', 256, 48), W = [0.93, 0.93, 0.91], B = [0.05, 0.17, 0.4], S1 = [0.62, 0.64, 0.67], D1 = [0.09, 0.1, 0.12];
+      P.box('env_matte', -1.25, 1.25, 0, 2.5, -0.06, 0, W);
+      for (const s of [-1, 1]) { const a = s * 1.17; P.box('env_gloss', a - 0.08, a + 0.08, 0.1, 2.5, -0.95, -0.06, B); P.box('env_metal', a - 0.085, a + 0.085, 0, 0.1, -0.955, -0.06, S1); }
+      P.box('env_gloss', -1.09, 1.09, 2.14, 2.5, -0.95, -0.06, B); P.tq(lab, -0.93, 0.93, 2.15, 2.15 + 1.86 * 48 / 256, -0.955, -1); P.box('env_metal', -1.09, 1.09, 2.11, 2.14, -0.96, -0.06, S1);
+      P.qh('env_glow', -1.0, 1.0, -0.86, -0.74, 2.105, false, [2.6, 2.6, 2.5]); P.qd('env_glow', -1.07, 1.07, 1.98, 2.03, -0.065, -1, [1.2, 1.7, 2.4]);
+      P.box('env_matte', -0.02, 0.02, 0.1, 1.9, -0.78, -0.06, [0.8, 0.84, 0.88]);
+      for (const a of [-0.56, 0.56]) {
+        P.box('env_gloss', a - 0.42, a + 0.42, 0.08, 0.86, -0.5, -0.06, W); P.box('env_metal', a - 0.42, a + 0.42, 0, 0.08, -0.46, -0.06, S1); P.box('env_gloss', a - 0.42, a + 0.42, 0.86, 0.94, -0.72, -0.06, [0.78, 0.8, 0.82]);
+        P.box('env_gloss', a - 0.42, a + 0.42, 0.94, 1.72, -0.36, -0.06, W); P.box('env_gloss', a - 0.27, a + 0.27, 1.06, 1.46, -0.385, -0.36, D1); P.qd('env_glow', a - 0.24, a + 0.24, 1.09, 1.43, -0.388, -1, [0.35, 0.75, 1.15]);
+        for (let i = 0; i < 4; i++) P.qd('env_glow', a - 0.21 + (i % 2) * 0.23, a - 0.02 + (i % 2) * 0.23, 1.13 + (i >> 1) * 0.12, 1.22 + (i >> 1) * 0.12, -0.39, -1, [1.3, 1.4, 1.45]);
+        P.box('env_gloss', a + 0.3, a + 0.39, 1.2, 1.24, -0.38, -0.36, D1); P.qd('env_glow', a + 0.31, a + 0.38, 1.27, 1.285, -0.363, -1, [0.3, 1.5, 0.5]); P.box('env_gloss', a - 0.2, a + 0.2, 0.94, 0.955, -0.62, -0.44, D1); P.box('env_metal', a + 0.26, a + 0.38, 0.94, 0.96, -0.62, -0.5, S1);
+        P.box('env_gloss', a - 0.42, a + 0.42, 1.52, 1.72, -0.365, -0.36, B); P.box('env_gloss', a - 0.05, a + 0.05, 1.8, 1.86, -0.16, -0.06, D1); P.qd('env_matte', a - 0.3, a - 0.06, 0.4, 0.7, -0.503, -1, [0.72, 0.8, 0.88]);
+      }
+      return;
+    }
     const lab = R.litLabel('ATM  24時間 · 365日', '#0b2f6b', '#ffffff', 256, 48);
     P.box('env_matte', -1.25, 1.25, 0, 2.5, -0.06, 0, [0.9, 0.9, 0.9]);
     P.box('env_matte', -1.25, 1.25, 2.2, 2.5, -0.95, -0.06, [0.85, 0.86, 0.88]);   // canopy

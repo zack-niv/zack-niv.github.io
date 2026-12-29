@@ -41,3 +41,12 @@ levels, re-centred, atlased. Read by `js/render/props.js` with `?look=props`.
 | surfaces: ash_veneer, japanese_cedar_planks, smoked_walnut_veneer, white_oak_veneer, clay_plaster, granite_tile, rough_linen, tatami_mat_borderless, rectangular_facade_tiles, stone_tile_wall | **Poly Haven**, https://polyhaven.com/textures | CC0 1.0 |
 | all dishes (`d_*`), the pieces of tempura (`t_*`), the paper surface | made for this game (`tools/food.py`, `tools/dishes.py`, `tools/surf.py`) | ours |
 | printed menus and wall strips (invented dishes and prices), names of the restaurants (invented) | made for this game (`tools/menu.js`, `tools/signs_dine.js`). Typefaces from Google Fonts: Yuji Syuku, Shippori Mincho, Dela Gothic One, Kaisei Decol, Zen Maru Gothic, Potta One, Jost | SIL OFL 1.1 |
+
+## Stations (`../scans/platform.*`, `granite.*`, `limestone.*`)
+
+Floor and wall photographs, cut and toned by `../scans/tools/station.py`. Used by `js/world/arch/terminal.js`.
+
+| Texture | Source | Licence |
+|---|---|---|
+| platform (concrete_pavement_02) | **Poly Haven**, https://polyhaven.com/a/concrete_pavement_02 | CC0 1.0 |
+| granite (Granite005B, Granite002B), limestone (Tiles139) | **ambientCG**, https://ambientcg.com | CC0 1.0 |

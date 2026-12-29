@@ -40,7 +40,10 @@ function zones(L) {
     : { art: [0, 0, 400, 392], tx: 200, tw: 350, ty: 392, left: false };
 }
 // text stack: kicker (small caps), title (big), sub, tag. Portrait stacks downward from y; landscape is vertically centred.
+// ?look=props: the same posters without a season or a date
+const PLAIN = { 'ごくっと、秋。': 'ごくっと、爽快。', '秋、乾杯。': '生、乾杯。', 'AUTUMN LIMITED': 'BREWED IN OSAKA', '10.24 FRI  ROADSHOW': 'ROADSHOW', '10.1 – 10.31': 'OSAKA · KANSAI', 'NEW  10.1': 'NEW', '10.18 SAT  予約受付中': '予約受付中', '11.08 SAT  OPEN 17:00': 'OPEN 17:00', 'なんばパークス 10/10〜10/19': 'なんばパークス' };
 function stack(g, L, o, col) {
+  if (look('props')) { o = { ...o }; for (const k in o) if (PLAIN[o[k]]) o[k] = PLAIN[o[k]]; }
   const Z = zones(L);
   const items = [];
   if (o.kicker) items.push({ t: o.kicker, s: L ? 20 : 17, w: 700, f: FONT_EN, c: col.kicker || col.sub, gap: L ? 14 : 8 });

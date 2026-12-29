@@ -13,9 +13,13 @@ import { face } from './surfaces.js?v=8566995';
 const TYPES = {
   metro:    { size: 0.9, pitch: 8, clad: 'wall_tile_metro', guard: 1.8, band: true, sign: true, skirt: 'rubber_dark' },
   terminal: { size: 1.2, pitch: 10, clad: 'wall_stone_warm', guard: 0, band: true, sign: true, skirt: 'floor_granite', upper: 'wall_panel_white', upperY: 3.2 },
+  terminal_wood: { size: 1.2, pitch: 10, clad: 'wall_st_stone', guard: 0, band: true, sign: false, skirt: 'floor_granite', upper: 'wall_st_wood', upperY: 3.2 },
+  metro_next: { size: 0.9, pitch: 8, clad: 'line', guard: 0, band: false, sign: false, skirt: 'steel_st_satin', upper: 'wall_st_panel', upperY: 2.3 },
+  terminal_next: { size: 1.2, pitch: 10, clad: 'wall_st_stone', guard: 0, band: true, sign: false, skirt: 'floor_granite', upper: 'wall_st_panel', upperY: 3.2 },
   stone:    { size: 0.8, pitch: 9, clad: 'wall_marble', guard: 0, band: false, sign: false, skirt: 'stainless' },
   white:    { size: 0.8, pitch: 9, clad: 'wall_panel_white', guard: 1.5, band: false, sign: true, skirt: 'stainless' },
 };
+const LINE_CLAD = { midosuji: 'wall_st_red', sennichimae: 'wall_st_rose' };      // ?look=next
 const PREFIX = { midosuji: 'M', sennichimae: 'S', nankai: 'N', nambawalk: 'W', takashimaya: 'T', city: 'C', link: 'L', parks: 'P' };
 
 export function buildColumns(K) {
@@ -114,8 +118,8 @@ function drawColumn(K, c, T) {
     const ax = c.x + nx * h + (nz ? -h : 0), az = c.z + nz * h + (nx ? -h : 0);
     const bx = c.x + nx * h + (nz ? h : 0), bz = c.z + nz * h + (nx ? h : 0);
     const split = T.upper ? y0 + T.upperY : y1;
-    face(b, T.clad, ax, az, bx, bz, y0, split, nx, nz, 0);
-    if (T.upper) { face(b, T.upper, ax, az, bx, bz, split, y1, nx, nz, 0); face(b, 'stainless', ax, az, bx, bz, split - 0.03, split + 0.03, nx, nz, 0.01); }
+    face(b, T.clad === 'line' ? (Math.round(c.z / T.pitch) & 1 ? LINE_CLAD[c.zone] : 0) || 'wall_st_stone' : T.clad, ax, az, bx, bz, y0, split, nx, nz, 0);
+    if (T.upper) { face(b, T.upper, ax, az, bx, bz, split, y1, nx, nz, 0); face(b, T.clad === 'wall_st_stone' || T.clad === 'line' ? 'steel_st_satin' : 'stainless', ax, az, bx, bz, split - 0.03, split + 0.03, nx, nz, 0.01); }
     face(b, T.skirt, ax, az, bx, bz, y0, y0 + 0.12, nx, nz, 0.012);
     if (T.band) face(b, lineMat, ax, az, bx, bz, y0 + 2.2, y0 + 2.36, nx, nz, 0.01);
     if (T.sign) face(b, 'wall_panel_white', ax, az, bx, bz, y0 + 1.45, y0 + 1.95, nx, nz, 0.008);
