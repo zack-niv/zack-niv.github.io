@@ -16,7 +16,7 @@ import { look } from '../../core/params.js?v=8566995';
 
 export const BAKE = look('bake'), REFL = look('refl');
 const BASE = new URL('../../../assets/bake/', import.meta.url).href;
-const SLICES = ['walk', 'city2', 'nankai3'];
+const SLICES = ['walk', 'city2', 'nankai3', 'gates'];
 const NEAR = 60, FAR = 110;      // m from the box: load / release
 
 const d3 = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();
@@ -24,7 +24,7 @@ const d2 = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.
 export const SU = {
   nbS0: { value: d3 }, nbS1: { value: d3 }, nbSF: { value: d2 }, nbSC: { value: d2 },
   nbSBox: { value: new THREE.Vector4(0, 0, 0, 0) },     // x0, z0, x1, z1
-  nbSY: { value: new THREE.Vector4(0, 1, 0, 0) },       // floor y, height, on (0..1), 1: the corridor runs along z
+  nbSY: { value: new THREE.Vector4(0, 1, 0, 0) },       // floor y, height, on (0..1), 1: the corridor runs along z, +2: also light what lies below the floor
   nbPrPos: { value: new THREE.Vector4(0, 0, 0, 0) },    // reflection probe position, weight
   nbPrMin: { value: new THREE.Vector3() }, nbPrMax: { value: new THREE.Vector3() },
 };
@@ -41,11 +41,11 @@ vec4 nbSlice( vec3 p, vec3 n ) {
   if ( nbSY.z <= 0.0 ) return vec4( 0.0 );
   vec2 e = min( p.xz - nbSBox.xy, nbSBox.zw - p.xz );
   float h = p.y - nbSY.x;
-  if ( e.x <= 0.0 || e.y <= 0.0 || h < -0.1 || h > nbSY.y + 0.25 ) return vec4( 0.0 );
-  vec2 s = nbSY.w > 0.5 ? e / vec2( 0.6, 2.5 ) : e / vec2( 2.5, 0.6 );
+  if ( e.x <= 0.0 || e.y <= 0.0 || h < ( nbSY.w > 1.5 ? -1.4 : -0.1 ) || h > nbSY.y + 0.25 ) return vec4( 0.0 );
+  vec2 s = mod( nbSY.w, 2.0 ) > 0.5 ? e / vec2( 0.6, 2.5 ) : e / vec2( 2.5, 0.6 );
   float w = nbSY.z * smoothstep( 0.0, 1.0, s.x ) * smoothstep( 0.0, 1.0, s.y );
   vec2 d = nbSBox.zw - nbSBox.xy;
-  if ( n.y > 0.8 && h < 0.04 ) return vec4( texture2D( nbSF, ( p.xz - nbSBox.xy ) / d ).rgb, w );
+  if ( n.y > 0.8 && h < 0.04 && h > -0.1 ) return vec4( texture2D( nbSF, ( p.xz - nbSBox.xy ) / d ).rgb, w );
   if ( n.y < -0.8 && h > 2.4 ) return vec4( texture2D( nbSC, ( p.xz - nbSBox.xy ) / d ).rgb, w );
   vec3 q = p + n * 0.26;   // one cell off the surface, so that the filter never reaches the other side of a wall
   vec3 t = vec3( ( q.xz - nbSBox.xy ) / d, ( q.y - nbSY.x ) / nbSY.y );
@@ -133,7 +133,7 @@ export class Slices {
           setup(new THREE.Data3DTexture(new Uint32Array(a), nx, nz, ny), true), setup(new THREE.Data3DTexture(new Uint8Array(b), nx, nz, ny), false),
           setup(new THREE.DataTexture(new Uint32Array(c), m.ceil[0], m.ceil[1]), true)];
         SU.nbSF.value = this.tex[0]; SU.nbS0.value = this.tex[1]; SU.nbS1.value = this.tex[2]; SU.nbSC.value = this.tex[3];
-        SU.nbSBox.value.set(...m.box); SU.nbSY.value.set(m.y, m.h, 0, m.axis === 'z' ? 1 : 0);
+        SU.nbSBox.value.set(...m.box); SU.nbSY.value.set(m.y, m.h, 0, (m.axis === 'z' ? 1 : 0) + (m.pit ? 2 : 0));      // pit: track beds below the floor take the light of the lowest cells
         this.stats.bytes += f.byteLength + a.byteLength + b.byteLength + c.byteLength;
       }
       if (REFL && m.probes) {

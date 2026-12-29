@@ -22,7 +22,7 @@ const r=await p.evaluate(async({SITE,name})=>{window.requestAnimationFrame=()=>0
   for(let k=0;k<inst;k++){w.copy(o.matrixWorld);if(o.isInstancedMesh){o.getMatrixAt(k,im);w.multiply(im);}
    for(let i=0;i<n;i+=3){const a=I?I.getX(i):i,b=I?I.getX(i+1):i+1,c=I?I.getX(i+2):i+2;va.fromBufferAttribute(P,a).applyMatrix4(w);vb.fromBufferAttribute(P,b).applyMatrix4(w);vc.fromBufferAttribute(P,c).applyMatrix4(w);
     const mx=Math.max(va.x,vb.x,vc.x),mn=Math.min(va.x,vb.x,vc.x),zx=Math.max(va.z,vb.z,vc.z),zn=Math.min(va.z,vb.z,vc.z),yx=Math.max(va.y,vb.y,vc.y),yn=Math.min(va.y,vb.y,vc.y);
-    if(mx<B.x0||mn>B.x1||zx<B.z0||zn>B.z1)continue; if(yx<__namba.player.body.y-0.6||yn>__namba.player.body.y+SITE.top)continue;
+    if(mx<B.x0||mn>B.x1||zx<B.z0||zn>B.z1)continue; if(yx<__namba.player.body.y-(SITE.under||0.6)||yn>__namba.player.body.y+SITE.top)continue;
     tri.push(va.x,va.y,va.z,vb.x,vb.y,vb.z,vc.x,vc.y,vc.z);let r=1,gg=1,bb=1;if(C&&m.vertexColors){r=(C.getX(a)+C.getX(b)+C.getX(c))/3;gg=(C.getY(a)+C.getY(b)+C.getY(c))/3;bb=(C.getZ(a)+C.getZ(b)+C.getZ(c))/3}col.push(r,gg,bb);
     if(UV)uv.push((UV.getX(a)+UV.getX(b)+UV.getX(c))/3,(UV.getY(a)+UV.getY(b)+UV.getY(c))/3);else uv.push(0,0);}}
   if(!tri.length)return;out.push({name:m.name||'?',mesh:o.name,type:m.type,parent:o.parent&&o.parent.name,color:m.color?m.color.toArray():[1,1,1],emissive:m.emissive?m.emissive.toArray():null,transparent:m.transparent,opacity:m.opacity,rough:m.roughness,inst:!!o.isInstancedMesh,mapKey:m.map?([...__namba.materials.sets].find(([k,s])=>s.map===m.map||s.map.source===m.map.source)||[])[0]:undefined,hasMap:!!m.map,n:tri.length/9,tri:await f32(tri),col:await f32(col)});})();

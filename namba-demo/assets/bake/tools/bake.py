@@ -43,10 +43,10 @@ t0 = time.time()
 def log(*a): print(f'[{time.time()-t0:6.1f}s]', *a, flush=True)
 
 # --- geometry ----------------------------------------------------------------------------------------------
-GUESS = {'floor_st_platform': .27, 'floor_st': .39, 'wall_st_stone': .5, 'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45, 'props': .35}
+GUESS = {'ballast_st': .16, 'floor_st_platform': .37, 'floor_st': .39, 'wall_st_stone': .6, 'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45, 'props': .35}
 V, C, EM = [], [], []
 for o in D['out']:
-    if o['n'] == 0 or o['transparent'] or o['name'] in ('glass', 'arch_wear'): continue
+    if o['n'] == 0 or o['transparent'] or o['name'] in ('glass', 'arch_wear') or o['name'].startswith(tuple(SITE.get('skip', ()))): continue
     # the fixtures themselves are represented by the light list: letting them block their own light would be wrong
     if o['name'] in ('nb_fixture', 'env_glow') or o['name'].startswith('light_'): continue
     t = arr(o, 'tri').reshape(-1, 3, 3)
@@ -99,7 +99,7 @@ if SITE.get('glow'):
                 a, b = l['z'] - r[1], r[3] - l['z']; s_ = -1 if a < b else 1; v = np.array([0, -1., s_ * (.55 if min(a, b) < 2.6 else .15)]); l['dir'] = (v / np.linalg.norm(v)).tolist()
     log('fittings as lamps', len(L) - n0)
 LP = np.array([[l['x'], l['y'], l['z']] for l in L], np.float32)
-LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32)
+LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32) * SITE.get('bulb', 1)
 LD = np.array([l['dir'] for l in L], np.float32); LK = np.array([l['k'] for l in L], np.float32)
 LR = np.array([l['range'] for l in L], np.float32)
 # some lights are declared a few centimetres above the ceiling that carries them: seat them just below it
@@ -259,6 +259,7 @@ lu = S0 @ LUM; med = np.median(np.stack([np.roll(lu, (a, b, c), (0, 1, 2)) for a
 # --- match the game's own light level, so exposure and the seams at the ends stay put -----------------------------
 gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and CORR[0] + .5 < r[0] < CORR[2] - .5 and CORR[1] + .5 < r[1] < CORR[3] - .5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
 mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM)) * SITE.get('gain', 1)
+if 'tone' in SITE: k = k * np.array(SITE['tone'], np.float32)      # colour of the finished light: the shader's white balance leans to blue, right for warm lamps, too cold for daylight
 log('corridor floor: game', gr[:, 3:6].mean(0), 'bake', mine.mean(0), 'gain', k)
 
 if AXIS == 'z':      # walls of the corridor: lamps close to them leave ragged patches in cells this large, so smooth along the wall
@@ -289,7 +290,7 @@ if SITE.get('small'):      # phones: every 2 x 2 texels / 2 x 2 cells averaged
     put('s_floor.bin', rgb9e5(f_ * k)); put('s_ceil.bin', rgb9e5(c_ * k)); put('s_vol0.bin', rgb9e5(s0 * k / 4)); r = s1 / np.maximum(s0 @ LUM, 1e-5)[..., None]; put('s_vol1.bin', (np.concatenate([np.clip(r * .5 + .5, 0, 1), g_[..., None]], -1) * 255 + .5).astype(np.uint8))
     small = {'small': {'floor': [f_.shape[1], f_.shape[0]], 'ceil': [c_.shape[1], c_.shape[0]], 'vol': [s0.shape[2], s0.shape[1], s0.shape[0]]}}
 J = os.path.join(A.out, 'bake.json'); old = json.load(open(J)) if os.path.exists(J) else {}
-json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), 'gain': k, 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
+json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'pit': 1} if SITE.get('pit') else {}), 'gain': float(np.mean(k)), 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
 from PIL import Image
 tm = lambda I: Image.fromarray((np.clip(I / 6, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
 tm(F * k).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'floor.png')); tm((S0 * k / 4)[6]).resize((NX * 5, NZ * 5)).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'vol.png')); log('done')

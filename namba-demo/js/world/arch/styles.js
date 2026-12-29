@@ -50,11 +50,13 @@ export const STYLE = {
 if (look('bake') && look('scan')) {
   Object.assign(STYLE.terminal_platform, { floor: 'floor_st_platform' });
   Object.assign(STYLE.terminal_concourse, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 3.0 }, col: 'terminal_next' });
+  // Nankai 2F below it: warmer and lower, oak slats over the stone, warm lamps in the coffers
+  STYLE.terminal_2f = { ...STYLE.terminal_concourse, wall: 'wall_st_wood', mood: 'mall', col: 'terminal_wood' };
   // Osaka Metro after its refit, and the passages to it: white panels, a stainless skirting, light stone
   Object.assign(STYLE.metro_concourse, { floor: 'floor_st_metro', wall: 'wall_st_panel', dado: null, col: 'metro_next', skirt: ['stainless', 0.14], border: null });
-  Object.assign(STYLE.passage, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 0.9 }, skirt: ['stainless', 0.1] });
+  Object.assign(STYLE.passage, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 2.3 }, band: { mat: 'stainless', y: 2.3, h: 0.05 }, mood: 'arcade', skirt: ['stainless', 0.1] });
 }
-export function styleOf(space) { return STYLE[space && space.style] || STYLE.default; }
+export function styleOf(space) { return (space && space.id === 'nankai_2f' && STYLE.terminal_2f) || STYLE[space && space.style] || STYLE.default; }
 export function bandMat(style, space) {
   if (!style.band) return null;
   return style.band.mat === 'line' ? (LINE_BAND[space && space.zone] || 'band_grey') : style.band.mat;

@@ -77,6 +77,9 @@ const AD_BY = {
   nankai: ['travel', 'museum', 'expo', 'drink', 'beer', 'ramenfair'],
   parks: ['autumn', 'cosme', 'concert', 'expo', 'halloween'],
 };
+// new look: more kinds per zone and never the same one twice in a row (below: deal)
+const DEAL = { nankai: ['travel', 'cosme', 'museum', 'beer', 'movie', 'expo', 'ramenfair', 'phone', 'drink', 'concert'] }, dealt = {};
+const deal = (zone, ad) => { if (!look('props')) return ad; const set = [...new Set((DEAL[zone] || adSet(zone)).map(k => ({ halloween: 'expo', autumn: 'museum' }[k] || k)))]; return set[(dealt[zone] = (dealt[zone] ?? hash(zone) % set.length) + 1) % set.length]; };
 const adSet = (zone) => AD_BY[zone === 'midosuji' || zone === 'sennichimae' ? 'metro' : zone === 'nambawalk' || zone === 'link' || zone === 'takashimaya' ? 'arcade' : zone === 'nankai' ? 'nankai' : zone === 'parks' || zone === 'parksGarden' ? 'parks' : 'city'];
 const VEND_BODY = [[0.9, 0.9, 0.9], [0.1, 0.3, 0.64], [0.17, 0.17, 0.17], [0.06, 0.54, 0.29], [0.95, 0.95, 0.95]];
 
@@ -366,7 +369,8 @@ export class Props {
           // wall programme: a wall is never empty (hose cabinet, AED, staff door, poster frame, screen)
           const kind0 = screen ? 'screen' : rk < 0.1 ? 'hose' : rk < 0.16 ? 'aed' : rk < 0.26 ? 'staffdoor' : 'poster';
           // posters keep their exact 2:3 art ratio (never stretched): width follows the room height
-          const w = kind0 === 'screen' ? 1.8 : kind0 === 'hose' ? 0.75 : kind0 === 'aed' ? 0.34 : kind0 === 'staffdoor' ? 1.0 : Math.min(r() < 0.4 ? 0.95 : 1.2, (sp.ceil - 0.5 - 0.85) / 1.5);
+          const hall = sp.id === 'nankai_3f_concourse' && look('props');      // 9 m high: few and large there
+          const w = hall && kind0 === 'poster' ? 1.5 : kind0 === 'screen' ? 1.8 : kind0 === 'hose' ? 0.75 : kind0 === 'aed' ? 0.34 : kind0 === 'staffdoor' ? 1.0 : Math.min(r() < 0.4 ? 0.95 : 1.2, (sp.ceil - 0.5 - 0.85) / 1.5);
           const sc = s + w / 2;
           const q = [e.ax + t[0] * sc, e.az + t[1] * sc];
           // stay off shop frontage, doors, ramps, columns; wall cells in front must be free of tall claims
@@ -380,14 +384,14 @@ export class Props {
           if (!ok) { s += 1.2; continue; }
           const kind = kind0;
           const pr = r() < 0.5 ? 1.5 : 1.35;
-          const y0 = { screen: 1.55, hose: 0.55, aed: 1.2, staffdoor: 0.0 }[kind] ?? 0.85;
+          const y0 = { screen: 1.55, hose: 0.55, aed: 1.2, staffdoor: 0.0 }[kind] ?? (hall ? 0.62 : 0.85);
           const y1 = { screen: y0 + w * 0.5625, hose: 1.65, aed: 1.55, staffdoor: 2.1 }[kind] ?? y0 + w * 1.5;
           void pr;
-          const it = this._push({ k: kind, level: lv, x: q[0], z: q[1], rot: Math.atan2(-n[0], -n[1]), n, w, y0, y1: Math.min(y1, sp.ceil - 0.5), ad: ads[Math.floor(r() * ads.length)], seed: Math.floor(r() * 1e9), src: Math.floor(r() * 4), zone: sp.zone });
+          const it = this._push({ k: kind, level: lv, x: q[0], z: q[1], rot: Math.atan2(-n[0], -n[1]), n, w, y0, y1: Math.min(y1, sp.ceil - 0.5), ad: deal(sp.zone, ads[Math.floor(r() * ads.length)]), seed: Math.floor(r() * 1e9), src: Math.floor(r() * 4), zone: sp.zone });
           this.wallItems.push({ kind, level: lv, x: q[0], z: q[1], nx: n[0], nz: n[1], a: w, y0: it.y0, y1: it.y1 });
           // claim a thin strip so the next one keeps a gap
           this._claim(lv, q, t, n, w / 2, 0, 0.1, false);
-          s += w + 0.9 + r() * 2.4;
+          s += w + 0.9 + r() * 2.4 + (hall ? 5 : 0);
         }
       });
     }
@@ -405,7 +409,7 @@ export class Props {
       const r = rng(hash('col|' + (c.id || `${c.level}${c.x}${c.z}`)));
       if (r() > 0.55) continue;
       const ads = adSet(zone);
-      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: ads[Math.floor(r() * ads.length)], seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
+      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: deal(zone, ads[Math.floor(r() * ads.length)]), seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
     }
     void LEVELS;
   }

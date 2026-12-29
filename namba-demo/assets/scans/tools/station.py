@@ -16,7 +16,7 @@ def put(name, c, r):
     gputex.write(f'{OUT}/{name}', im, True, 'bc7'); gputex.write(f'{OUT}/{name}', im, True, 'astc', 512)
 # --- platform pavers: 30 cm, six to a side (1.8 m)
 c = rd('concrete_pavement_02_Diffuse.jpg'); r = rd('concrete_pavement_02_Rough.jpg', 'L'); m = c.mean((0, 1)); c = m + (c - m) * .8
-put('platform', level(sat(c, .45), [.56, .555, .54]), np.clip(r * .85, 0, 1))
+put('platform', level(sat(c, .45), [.66, .655, .64]), np.clip(r * .85, 0, 1))
 # --- granite slabs, 4 x 4 of 60 cm: every slab its own crop, tone and polish; a 3 mm joint, darker towards the edge
 rng = np.random.default_rng(11); A = [np.tile(even(rd(f'{n}/{n}_1K-JPG_Color.jpg', n=N // 2)), (2, 2, 1)) for n in ('Granite005B', 'Granite002B')]; A = [a.mean((0, 1)) + (a - a.mean((0, 1))) * .6 for a in A]; A[1] = level(A[1], A[0].mean((0, 1)) * 1.04); c = np.zeros((N, N, 3), np.float32); r = np.zeros((N, N), np.float32); T = N // 4
 for j in range(4):
@@ -26,5 +26,5 @@ q = np.abs((np.arange(N) + .5) % T - T / 2); d = T / 2 - np.maximum(*np.meshgrid
 c = c * (1 - soft)[..., None]; c = c * (1 - g[..., None]) + np.float32([.30, .29, .28]) * g[..., None]; r = r + g * .5 + (c.mean(-1) < .4) * .04
 put('granite', level(sat(c, .4), [.66, .655, .64]), np.clip(r, 0, 1))
 # --- limestone wall cladding
-c = even(rd('Tiles139/Tiles139_1K-JPG_Color.jpg')); c = c.mean((0, 1)) + (c - c.mean((0, 1))) * .7; r = rd('Tiles139/Tiles139_1K-JPG_Roughness.jpg', 'L')
-put('limestone', level(sat(c, .62), [.76, .735, .69]), np.clip(r * .5 + .3, 0, 1))
+c = even(rd('Tiles139/Tiles139_1K-JPG_Color.jpg')); c = c.mean((0, 1)) + (c - c.mean((0, 1))) * .5; r = rd('Tiles139/Tiles139_1K-JPG_Roughness.jpg', 'L')
+put('limestone', level(sat(c, .62), [.82, .80, .765]), np.clip(r * .5 + .3, 0, 1))
