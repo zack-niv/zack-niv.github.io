@@ -9,9 +9,9 @@
 // The initial population is placed mid-trip (and seated / queueing / waiting
 // on platforms) so the place is alive from the first frame.
 // =============================================================================
-import { MODE, POSE } from './sim.js?v=8566995';
-import { makeLook, BIT } from './looks.js?v=8566995';
-import { rng } from '../core/rng.js?v=8566995';
+import { MODE, POSE } from './sim.js?v=95e199a';
+import { makeLook, BIT } from './looks.js?v=95e199a';
+import { rng } from '../core/rng.js?v=95e199a';
 
 const gauss = (x, c, w) => Math.exp(-((x - c) * (x - c)) / (2 * w * w));
 const PERSON = {

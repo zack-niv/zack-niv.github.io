@@ -18,19 +18,19 @@
 //   hangPoints, wallItems (hose cabinets, doors, lockers... {level,type,x,z,nx,nz,w}), isClear(level, x, z, r), stats
 // =============================================================================
 import * as THREE from 'three';
-import { Kit, CHUNK, PARKS_MERGE } from './arch/kit.js?v=8566995';
-import { STYLE, styleOf } from './arch/styles.js?v=8566995';
-import { buildSurfaces } from './arch/surfaces.js?v=8566995';
-import { buildCeilings } from './arch/ceilings.js?v=8566995';
-import { buildColumns } from './arch/columns.js?v=8566995';
-import { buildTactile } from './arch/tactile.js?v=8566995';
-import { buildStations } from './arch/stations.js?v=8566995';
-import { Ramps } from './arch/escalators.js?v=8566995';
-import { wallKit, wearKit } from './arch/details.js?v=8566995';
-import { buildPortals } from './arch/portals.js?v=8566995';
-import { buildShells } from './arch/shells.js?v=8566995';
-import { canyonLook } from './outdoor/stone.js?v=8566995';
-import { regroupBatches } from '../render/geobatch.js?v=8566995';
+import { Kit, CHUNK, PARKS_MERGE } from './arch/kit.js?v=95e199a';
+import { STYLE, styleOf } from './arch/styles.js?v=95e199a';
+import { buildSurfaces } from './arch/surfaces.js?v=95e199a';
+import { buildCeilings } from './arch/ceilings.js?v=95e199a';
+import { buildColumns } from './arch/columns.js?v=95e199a';
+import { buildTactile } from './arch/tactile.js?v=95e199a';
+import { buildStations } from './arch/stations.js?v=95e199a';
+import { Ramps } from './arch/escalators.js?v=95e199a';
+import { wallKit, wearKit } from './arch/details.js?v=95e199a';
+import { buildPortals } from './arch/portals.js?v=95e199a';
+import { buildShells } from './arch/shells.js?v=95e199a';
+import { canyonLook } from './outdoor/stone.js?v=95e199a';
+import { regroupBatches } from '../render/geobatch.js?v=95e199a';
 
 export { STYLE, styleOf };
 

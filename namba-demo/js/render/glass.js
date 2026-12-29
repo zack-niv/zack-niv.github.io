@@ -10,7 +10,7 @@
 // The uv says which it is: names have theirs in 0..1, lamps and glass lie outside (mergeGlaze).
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=8566995';
+import { look } from '../core/params.js?v=95e199a';
 
 export const GLASS = look('glass');
 const SIGNS = { value: null }, LAMP = -4, PANE = -2;

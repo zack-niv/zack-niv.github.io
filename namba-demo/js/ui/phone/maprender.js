@@ -8,8 +8,8 @@
 //     g: CanvasRenderingContext2D whose current transform maps world metres
 //        (x east, z south) to pixels. bounds: [x0,z0,x1,z1] to limit work.
 // =============================================================================
-import { CELL } from '../../world/world.js?v=8566995';
-import { LAYOUT } from '../../world/layout.js?v=8566995';
+import { CELL } from '../../world/world.js?v=95e199a';
+import { LAYOUT } from '../../world/layout.js?v=95e199a';
 
 export const FOOD = new Set(['ramen', 'udon', 'okonomiyaki', 'kushikatsu', 'sushi', 'tonkatsu', 'curry', 'tempura', 'tendon', 'izakaya', 'yakiniku', 'omurice', 'takoyaki']);
 export const CAFE = new Set(['cafe', 'kissaten', 'coffeestand', 'bakery', 'sweets']);

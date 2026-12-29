@@ -11,10 +11,10 @@
 //   veg.build();  veg.update(dt, cameraPosition)
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=8566995';
-import { foliage, bark, FOLIAGE_TILES, tileUV } from './textures.js?v=8566995';
-import { MeshAcc } from './meshacc.js?v=8566995';
-import { greenReady, leafMaterial, barkMaterial, treeGeometry, plantGeometry } from './greenery.js?v=8566995';
+import { rng } from '../../core/rng.js?v=95e199a';
+import { foliage, bark, FOLIAGE_TILES, tileUV } from './textures.js?v=95e199a';
+import { MeshAcc } from './meshacc.js?v=95e199a';
+import { greenReady, leafMaterial, barkMaterial, treeGeometry, plantGeometry } from './greenery.js?v=95e199a';
 
 export const WIND = { uTime: { value: 0 }, uWind: { value: 1 } };
 

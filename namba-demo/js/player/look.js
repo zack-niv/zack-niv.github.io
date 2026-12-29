@@ -13,7 +13,7 @@
 // player.addLookSource(fn => iterable of items), and duck-typed
 // ctx.game.interactions.items / ctx.game.items (Map or array) when present.
 import * as THREE from 'three';
-import { LEVELS } from '../world/layout.js?v=8566995';
+import { LEVELS } from '../world/layout.js?v=95e199a';
 
 export class InteractableSet {
   constructor() { this.items = new Map(); }

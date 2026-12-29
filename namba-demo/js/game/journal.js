@@ -3,7 +3,7 @@
 // Discoveries are first visits to places worth remembering; each shows a
 // subtle toast once ("Discovered · Namba Parks Canyon").
 // =============================================================================
-import { LAYOUT, ZONES } from '../world/layout.js?v=8566995';
+import { LAYOUT, ZONES } from '../world/layout.js?v=95e199a';
 
 // place definitions: by space id (prefix match with '*'), by zone, or by point
 export const PLACES = [

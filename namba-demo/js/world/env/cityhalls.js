@@ -6,10 +6,10 @@
 // panel with big letters or the service doors. Frame: a along the wall, d < 0 = into the hall, d > 0 = into the wall.
 // =============================================================================
 import * as THREE from 'three';
-import { WHITE } from './kit.js?v=8566995';
-import { props } from '../../render/props.js?v=8566995';
-import { letters } from './citykit.js?v=8566995';
-import { rng, hash } from '../../core/rng.js?v=8566995';
+import { WHITE } from './kit.js?v=95e199a';
+import { props } from '../../render/props.js?v=95e199a';
+import { letters } from './citykit.js?v=95e199a';
+import { rng, hash } from '../../core/rng.js?v=95e199a';
 
 const BLACK = [0.03, 0.03, 0.033], INK = [0.05, 0.05, 0.055], BRASS = [0.72, 0.55, 0.3], STEEL = [0.62, 0.63, 0.64], PLASTER = [0.84, 0.825, 0.79], BOARD = [0.88, 0.865, 0.83], OAK = [1, 0.95, 0.88], STONE = [0.74, 0.715, 0.67], WARM = [2.3, 2.0, 1.62];
 const LEATHER = [[0.32, 0.17, 0.09], [0.09, 0.085, 0.085], [0.62, 0.4, 0.22], [0.42, 0.09, 0.1], [0.75, 0.68, 0.57], [0.17, 0.22, 0.3]];

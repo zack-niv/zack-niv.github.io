@@ -7,9 +7,9 @@
 // shoes is 2-3 draw calls and only the ones within reach carry full detail.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=8566995';
-import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=8566995';
-import { PRINT, loadSurf } from './dinemat.js?v=8566995';
+import { look } from '../core/params.js?v=95e199a';
+import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=95e199a';
+import { PRINT, loadSurf } from './dinemat.js?v=95e199a';
 
 const ON = look('props');
 const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';

@@ -8,9 +8,9 @@
 // in surfaces.js.
 // Openings wider than 16 m are left as open plazas (they are deliberate set-pieces).
 // =============================================================================
-import { CELL } from '../world.js?v=8566995';
-import { styleOf, LINE_BAND } from './styles.js?v=8566995';
-import { face } from './surfaces.js?v=8566995';
+import { CELL } from '../world.js?v=95e199a';
+import { styleOf, LINE_BAND } from './styles.js?v=95e199a';
+import { face } from './surfaces.js?v=95e199a';
 
 const stoneFor = (sp) => styleOf(sp).fascia || 'wall_panel_white';
 

@@ -7,7 +7,7 @@
 // (inject.js nbEnvRef), so the env maps only need the right *pattern & tint*.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../../core/params.js?v=8566995';
+import { look } from '../../core/params.js?v=95e199a';
 
 export const MOODS = {
   //            ceiling        fixtures  fixture colour  walls       floor       glow bands (shopfronts)        sky

@@ -7,10 +7,10 @@
 // after ours) and nobody has to opt in.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=8566995';
-import { SU, BAKE, REFL, SLICE_PARS, SLICE_PRE, patchParallax } from './slice.js?v=8566995';
-import { look } from '../../core/params.js?v=8566995';
-import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=8566995';
+import { LEVEL_ORDER, LEVELS } from '../../world/layout.js?v=95e199a';
+import { SU, BAKE, REFL, SLICE_PARS, SLICE_PRE, patchParallax } from './slice.js?v=95e199a';
+import { look } from '../../core/params.js?v=95e199a';
+import { fadePatch, fadeKey, fixFade, INT_ON, FADE_ON } from '../fade.js?v=95e199a';
 
 export const NB_LEVELS = LEVEL_ORDER.length;
 export const NB_DYN = 4; // real specular fixtures per fragment (8 unrolled GGX evaluations made every lit program slow to compile)
