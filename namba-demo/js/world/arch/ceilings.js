@@ -227,7 +227,7 @@ export function buildCeilings(K) {
         }
         for (let x = gx0 + P / 2; x < bx1; x += P) for (let z = gz0 + P / 2; z < bz1; z += P) {
           if (!has(x - 1, z - 1) || !has(x + 1, z + 1) || !has(x - 1, z + 1) || !has(x + 1, z - 1)) continue;
-          troffer(x, z, 2.4, 2.4, H, 'light_troffer', true);
+          troffer(x, z, 2.4, 2.4, H, styleOf(sp).troffer || 'light_troffer', true);
         }
       }); break;
       case 'dining': fx(() => {

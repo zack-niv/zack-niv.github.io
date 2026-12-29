@@ -36,6 +36,7 @@ const C = {
   lime: ['env_matte', [0.58, 0.49, 0.38], 1, [0.8, 0.77, 0.71], 'oak', 0], sage: ['env_matte', [0.2, 0.27, 0.22], 1, [0.74, 0.75, 0.69], 'oak', 0], steel: ['env_metal', [0.2, 0.205, 0.215], 1, [0.42, 0.42, 0.42], 'grey', 1],
   navy: ['env_matte', [0.035, 0.055, 0.105], 1, [0.77, 0.76, 0.74], 'oak', 0], white: ['env_gloss', [0.8, 0.8, 0.78], 0, [0.84, 0.84, 0.82], 'pale', 0], brick: ['env_tile', [0.42, 0.17, 0.1], 1, [0.78, 0.72, 0.63], 'grey', 0],
   green: ['env_tile', [0.075, 0.16, 0.125], 1, [0.78, 0.76, 0.69], 'oak', 0], blush: ['env_matte', [0.66, 0.46, 0.41], 1, [0.85, 0.78, 0.74], 'pale', 0], plum: ['env_matte', [0.17, 0.065, 0.085], 1, [0.8, 0.75, 0.72], 'oak', 0],
+  butter: ['env_matte', [0.72, 0.6, 0.41], 1, [0.85, 0.8, 0.7], 'pale', 0], mist: ['env_matte', [0.37, 0.44, 0.47], 1, [0.82, 0.82, 0.8], 'pale', 0], rosewood: ['floor_shopwood', [0.5, 0.29, 0.24], 1, [0.82, 0.76, 0.71], 'oak', 0], clay: ['env_matte', [0.46, 0.22, 0.14], 1, [0.83, 0.76, 0.67], 'oak', 0],
   marble: ['wall_marble', WHITE, 0, [0.85, 0.83, 0.79], 'pale', 0], stone: ['wall_stone_warm', WHITE, 0, [0.83, 0.79, 0.72], 'oak', 0], brass: ['env_metal', [0.6, 0.45, 0.25], 0, [0.8, 0.76, 0.69], 'oak', 0],
 };
 const LOOKS = {
@@ -44,8 +45,8 @@ const LOOKS = {
 };
 // each floor its own mix: 1F stone, marble and brass, the dressy one
 const BYFLOOR = {
-  '1F': { fashion: ['marble', 'ink', 'stone', 'blush', 'white', 'navy', 'lime', 'sage'], accessories: ['brass', 'marble', 'green', 'blush', 'stone', 'plum'], eyewear: ['white', 'marble'], cosmetics: ['blush', 'marble', 'white'], sweets: ['stone', 'blush', 'oak', 'sage'], shoes: ['stone', 'ink', 'marble'], lifestyle: ['oak', 'stone', 'sage'], outdoor: ['walnut', 'sage'] },
-  B1: { fashion: ['oak', 'sage', 'brick', 'navy', 'walnut', 'lime', 'green', 'blush'], accessories: ['green', 'oak', 'plum', 'lime'], sweets: ['brick', 'oak', 'green', 'blush'], books: ['walnut', 'green'], drugstore: ['white', 'green'], shoes: ['walnut', 'lime', 'sage'], lifestyle: ['oak', 'walnut'], electronics: ['steel', 'ink'], outdoor: ['walnut', 'sage', 'steel'] },
+  '1F': { fashion: ['marble', 'ink', 'stone', 'mist', 'white', 'navy', 'lime', 'sage'], accessories: ['brass', 'marble', 'green', 'rosewood', 'stone', 'plum'], eyewear: ['white', 'marble'], cosmetics: ['blush', 'marble', 'white'], sweets: ['stone', 'butter', 'oak', 'sage'], shoes: ['stone', 'ink', 'marble'], lifestyle: ['oak', 'stone', 'sage'], outdoor: ['walnut', 'sage'] },
+  B1: { fashion: ['oak', 'sage', 'brick', 'navy', 'walnut', 'lime', 'green', 'clay'], accessories: ['green', 'oak', 'plum', 'lime'], sweets: ['brick', 'oak', 'green', 'butter'], books: ['walnut', 'green'], drugstore: ['white', 'navy'], shoes: ['walnut', 'lime', 'sage'], lifestyle: ['oak', 'walnut'], electronics: ['steel', 'ink'], outdoor: ['walnut', 'sage', 'steel'] },
 };
 const FLOOR = { oak: ['floor_shopwood', [0.86, 0.8, 0.73]], pale: ['floor_shopwood', [1, 0.97, 0.92]], grey: ['env_tile', [0.5, 0.49, 0.47]] };
 let last = null;

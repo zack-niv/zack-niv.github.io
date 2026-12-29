@@ -12,15 +12,16 @@ import { look } from '../../core/params.js?v=8566995';
 import { CELL } from '../world.js?v=8566995';
 
 const ON = look('props');
-const L1 = { floor: 'floor_marble_pale', mood: 'dressy', flags: false, border: ['inlay_stone_light', 0.4], skirt: ['steel', 0.1], light: 'light_panel' };
+const L1 = { joint: 'inlay_brass_plain', floor: 'floor_marble_pale', mood: 'dressy', flags: false, border: ['inlay_stone_light', 0.4], skirt: ['steel', 0.1], light: 'light_panel' };
 // B1: glazed brick, oak and honey-coloured tiles
-const LB = { floor: 'floor_tile_honey', mood: 'mall', border: ['inlay_brick', 0.35], skirt: ['steel_dark', 0.1], light: 'light_warm' };
+const LB = { joint: 'inlay_brick', floor: 'floor_tile_honey', mood: 'mall', border: ['inlay_brick', 0.35], skirt: ['steel_dark', 0.1], light: 'light_warm' };
 const OVER = !ON ? {} : {
   city_b1_north: { ...LB, ceilSys: 'cityCoffer', col: 'cityB1', own: true, fascia: 'wall_panel_white', border: null, flags: false },
   city_b1_court: { ...LB, ceilSys: 'cityCoffer', col: 'cityB1', own: true, fascia: 'wall_panel_white', border: null, flags: false },
   city_b1_main: { ...LB, ceilSys: 'cityOak', flags: false, lanes: [[-2.99, -2.87, 'inlay_brick'], [2.87, 2.99, 'inlay_brick']] },
   city_b1_x1: { ...LB, ceilSys: 'cityPass', own: true, border: null, lanes: [], flags: false }, city_b1_x2: { ...LB, ceilSys: 'cityPass', own: true, border: null, lanes: [], flags: false },
   city_b1_dining: { floor: 'floor_sett', ceil: 'ceiling_dusk', mood: 'dining', ceilSys: 'cityTimber', own: true, border: null, lanes: [], flags: false, fascia: 'timber_dark', skirt: ['steel_dark', 0.1] },
+  nankai_1f_south: { troffer: 'light_troffer_warm' },      // the hall seen through the north end of the 1F corridor: no blue hole at the end of a warm street
   city_1f_main: { ...L1, endZ: 180, ceilSys: 'cityFins', lanes: [[-3.03, -2.97, 'inlay_brass_plain'], [2.97, 3.03, 'inlay_brass_plain']] },
   city_1f_court: { ...L1, ceilSys: 'cityBeams', col: 'city1', own: true, fascia: 'wall_panel_white', border: null },
   city_1f_x1: { ...L1, ceilSys: 'cityPass', own: true, border: null, lanes: [] }, city_1f_x2: { ...L1, ceilSys: 'cityPass', own: true, border: null, lanes: [] },
@@ -110,15 +111,16 @@ export const CITY_CEIL = {
   // the dining street: dark timber beams, a slatted eave over the fronts, a row of paper lanterns on each side
   cityTimber: {
     raise: () => () => 0, cove: null,
-    draw({ K, lv, H, bz0, bz1, midL, along, downlight, col }) {
+    draw({ K, lv, H, bz0, bz1, midL, along, line, downlight, col }) {
+      for (const s of [-1, 1]) line(midL + s * 2.1, 0.07, 'light_line_warm', H, 'strip', 0.7);
       const m = 'timber_dark'; for (const z of along(3, 0)) { if (z < bz0 + 0.3 || z > bz1 - 0.3) continue; K.B(lv, midL, z).box(m, midL, H - 0.17, z, 16, 0.34, 0.26, 0, { faces: 'nsb' }); }
       for (const s of [-1, 1]) for (const z of along(3, 1.5)) {
         const b = K.B(lv, s * 5, z); b.box(m, midL + s * 5.1, H - 0.42, z, 0.16, 0.16, 3, 0, { faces: 'ewb' }); b.box('ceiling_slats', midL + s * 6.62, H - 0.06, z, 2.76, 0.05, 2.7, 0, { faces: 'nsewb' });
         const x = midL + s * 4.72, y1 = H - 0.56, y0 = y1 - 0.5; b.cylinder('light_lantern', x, z, 0.2, y0, y1, 12, {}); for (const y of [y0 - 0.035, y1]) b.cylinder('steel_painted_dark', x, z, 0.13, y, y + 0.035, 12, { caps: 1 }); b.box('steel_painted_dark', x, y1 + 0.15, z, 0.012, 0.24, 0.012, 0, { faces: 'nsew' });
-        K.light({ level: lv, x, y: y0 - 0.06, z, color: col, intensity: 0.55, range: 6, kind: 'lamp' });
-        downlight(midL + s * 7.1, z, H - 0.086, 'light_down_warm', 0.075, true, 0.9); downlight(midL + s * 6.1, z, H - 0.086, 'light_down_warm', 0.075, false);
+        K.light({ level: lv, x, y: y0 - 0.06, z, color: col, intensity: 1.2, range: 6, kind: 'lamp' });
+        downlight(midL + s * 7.1, z, H - 0.086, 'light_down_warm', 0.075, true, 1.4); downlight(midL + s * 6.1, z, H - 0.086, 'light_down_warm', 0.075, true, 0.9);
       }
-      for (const z of along(3, 1.5)) downlight(midL, z, H, 'light_down_warm', 0.1, true, 0.8);
+      for (const z of along(3, 1.5)) downlight(midL, z, H, 'light_down_warm', 0.1, true, 1.4);
     },
   },
   // side passages: a line of light along both walls and a row of lamps

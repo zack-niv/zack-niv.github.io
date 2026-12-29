@@ -61,6 +61,8 @@ const ISLANDS = { city_1f_court: [[-13, 59], [-13, 77], [-22, 68], [22.5, 59], [
 const RINGS = { city_1f_court: [[8, 60, 1.9, 4.3], [8, 68, 2.5, 3.9], [8, 76, 1.9, 4.3]] };
 
 export function planHalls(S, LAYOUT) {
+  for (const [level, z0, z1] of [['1F', 111, 124], ['B1', 55, 70]]) S._push({ k: 'cityunder', level, x: 0, z: 0, rot: 0, z0, z1 });
+  for (const [level, z] of [['1F', -39.55], ['B1', -39.6]]) for (const back of [0, 1]) S._push({ k: 'citygate', level, x: 0, z, rot: back * Math.PI, back });
   for (const id in WALLS) {
     const sp = LAYOUT.spaces.find(s => s.id === id), lv = sp.level;
     WALLS[id].forEach(([x0, z0, x1, z1, n, H, plan], k) => {
@@ -208,9 +210,33 @@ export function cityplaza(S, P, R, it) {
   for (const [q, y, dx, dz] of [[1.5, 2.72, 0, 0], [0.95, 3.0, 0.3, 0.15], [0.55, 2.86, -0.35, -0.2]]) { P.geo('env_metal', ring(q - 0.045, q + 0.045, y, y + 0.07, 56, 'ito'), dx, 0, dz, 0, 1, BRASS); P.geo('env_glow', ring(q - 0.04, q + 0.04, y - 0.002, y, 56, 'b'), dx, 0, dz, 0, 1, [2.6, 2.25, 1.75]); for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + q; P.box('env_metal', dx + Math.cos(a) * q - 0.004, dx + Math.cos(a) * q + 0.004, y + 0.07, 3.6, dz + Math.sin(a) * q - 0.004, dz + Math.sin(a) * q + 0.004, BLACK, 'nsew'); } }
 }
 
+// ---- seats in the corridors: oak around a stone trough with plants (planterbench), or an oak block with a leather pad (bench2) ----
+export function citybench(S, P, R, it) {
+  const box = (m, a0, a1, y0, y1, d0, d1, c, f = 'nsewt') => P.box(m, a0, a1, y0, y1, d0, d1, c, f), plant = it.k === 'planterbench', hx = it.hx || 1, hz = it.hz || 0.5;
+  const [a, d] = hx > hz ? [hx, hz] : [hz, hx], r = rng(it.seed || 1), i = plant ? 0.36 : 0;
+  box('env_matte', -a + 0.12, a - 0.12, 0, 0.06, -d + 0.12, d - 0.12, BLACK, 'nsew'); box('env_matte', -a + 0.09, a - 0.09, 0.06, 0.38, -d + 0.09, d - 0.09, STONE, 'nsew');
+  for (const s of [-1, 1]) for (let k = 0, n = plant ? 3 : 4, w = (d - i) / n; k < n; k++) box('floor_shopwood', -a, a, 0.38, 0.435, s > 0 ? i + k * w + 0.006 : -i - (k + 1) * w + 0.006, s > 0 ? i + (k + 1) * w - 0.006 : -i - k * w - 0.006, OAK, 'nsewtb');
+  if (plant) {
+    for (const [p, q, u, v] of [[-a + 0.04, a - 0.04, -i, -i + 0.05], [-a + 0.04, a - 0.04, i - 0.05, i], [-a + 0.04, -a + 0.09, -i, i], [a - 0.09, a - 0.04, -i, i]]) box('env_matte', p, q, 0.38, 0.6, u, v, STONE);
+    P.qh('env_matte', -a + 0.09, a - 0.09, -i + 0.05, i - 0.05, 0.53, true, [0.09, 0.07, 0.05]);
+    for (let k = 0; k < 5; k++) { const s = 2.7 + r() * 0.5; props.green(it.level, P.f, -a + 0.42 + k * (2 * a - 0.84) / 4, 0.54 - 0.12 * s, (r() - 0.5) * 0.06, r() * 6, s); }
+  } else for (const s of [-1, 1]) box('env_matte', s * a * 0.5 - 0.42, s * a * 0.5 + 0.42, 0.435, 0.5, -d + 0.06, d - 0.06, LEATHER[2]);
+}
+
+// ---- the way in from the station hall: a deep header with the name on both sides and light under it, high above every head ----
+export function citygate(S, P, R, it) {
+  const B1 = it.level === 'B1', y0 = B1 ? 2.62 : 2.95, y1 = B1 ? 3.4 : 4, m = B1 ? 'floor_shopwood' : 'wall_marble', c = B1 ? [0.62, 0.52, 0.42] : WHITE;
+  if (!it.back) { P.box(m, -4.98, 4.98, y0, y1, -0.35, 0.35, c, 'nsb'); P.box('env_metal', -4.98, 4.98, y0 - 0.012, y0 + 0.03, -0.362, 0.362, BRASS, 'nsb'); }
+  if (!it.back) for (const d of [-0.2, 0.2]) P.qh('env_glow', -4.8, 4.8, d - 0.02, d + 0.02, y0 - 0.016, false, WARM);
+  word(S, P, 'Namba CITY', 0, (y0 + y1) / 2 + 0.02, -0.35, B1 ? 0.34 : 0.46, 6);
+}
+
+// ---- the floor below an escalator: the hall's own floor leaves those cells out, and one looked through to the storey below ----
+export function cityunder(S, P, R, it) { const s = P.f.z(0, 1) > P.f.z(0, 0) ? 1 : -1, a = P.f.x(1, 0) > P.f.x(0, 0) ? 1 : -1, d = [it.z0 * s, it.z1 * s].sort((p, q) => p - q), e = [-4.02 * a, 0.02 * a].sort((p, q) => p - q); P.qh(it.level === 'B1' ? 'floor_tile_honey' : 'floor_marble_pale', e[0], e[1], d[0], d[1], -0.004, true, WHITE); }
+
 // ---- rings of light on thin wires ----
 export function cityring(S, P, R, it) {
   const { r, y, H } = it; P.geo('env_matte', ring(r - 0.05, r + 0.05, y, y + 0.09, 56, 'ito'), 0, 0, 0, 0, 1, [0.16, 0.13, 0.09]); P.geo('env_glow', ring(r - 0.045, r + 0.045, y - 0.002, y, 56, 'b'), 0, 0, 0, 0, 1, [2.6, 2.3, 1.85]);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.4; P.box('env_metal', Math.cos(a) * r - 0.004, Math.cos(a) * r + 0.004, y + 0.09, H, Math.sin(a) * r - 0.004, Math.sin(a) * r + 0.004, BLACK, 'nsew'); }
 }
-export const CITY_BUILD = { cityhall, cityisland, cityring, cityplaza };
+export const CITY_BUILD = { cityhall, cityisland, cityring, cityplaza, citybench, citygate, cityunder };

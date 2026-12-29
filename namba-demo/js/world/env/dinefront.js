@@ -6,6 +6,8 @@
 // shopbuild.js); only its floor, walls, ceiling and lamps are dressed here.
 // Frame as in every shop: a along the front, d into the room, d < 0 = the street.
 // =============================================================================
+import * as THREE from 'three';
+import { Painter } from './kit.js?v=8566995';
 import { props } from '../../render/props.js?v=8566995';
 import { letters } from './citykit.js?v=8566995';
 
@@ -56,4 +58,20 @@ export function dineFront(S, c, glassFront) {
     if (a1 - a0 < 0.9) continue; P.box(k.mat, a0, a1, 0, 0.62, 0.42, 0.46, k.col, 'nt'); P.box(WOOD, a0, a1, 0.62, 0.67, 0.36, 0.47, wd2, 'ntb');
     P.box(WOOD, a0, a1, 1.52, 1.57, 0.4, 0.45, wd, 'ntb'); const n = Math.round((a1 - a0) / 0.13); for (let i = 1; i < n; i++) { const a = a0 + (a1 - a0) * i / n; P.box(WOOD, a - 0.018, a + 0.018, 1.57, dt - 0.04, 0.405, 0.445, wd, 'new'); }
   }
+}
+
+// closed: sliding lattice doors over dark paper instead of the grey roller shutter. Answers like the shutters' InstancedMesh (world/shops.js):
+// one mesh a house, made the first time it closes. (The restaurant floor of Namba Parks has its own, env/dinekit.js.)
+export function cityDoors(ctx, S, root) {
+  let made = null; const make = () => {
+    const P = new Painter(null, S.f), wd = S.kit.wood, wd2 = wd.map(v => v * 0.75), H = S.doorTop - 0.04, A0 = S.doorA0 + 0.04, A1 = S.doorA1 - 0.04, n = Math.max(2, Math.round((A1 - A0) / 1.2)), w = (A1 - A0) / n; made = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const a0 = A0 + i * w, a1 = a0 + w, d = 0.05 + (i % 2) * 0.035, b = (x0, x1, y0, y1, o = 0) => P.box(WOOD, x0, x1, y0, y1, d + o, d + 0.03, wd, 'newtb');
+      P.qd('env_matte', a0, a1, 0.55, H, d + 0.028, -1, [0.4, 0.33, 0.24]); P.box(WOOD, a0 + 0.05, a1 - 0.05, 0.06, 0.55, d + 0.012, d + 0.03, wd2, 'n');
+      b(a0, a0 + 0.055, 0, H); b(a1 - 0.055, a1, 0, H); for (const [y, h] of [[0, 0.08], [0.52, 0.05], [H - 0.07, 0.07]]) b(a0 + 0.055, a1 - 0.055, y, y + h, 0.002); for (const y of [1.2, 1.88]) b(a0 + 0.055, a1 - 0.055, y - 0.012, y + 0.012, 0.012);
+      const m = Math.round((w - 0.11) / (props.low ? 0.13 : 0.085)); for (let j = 1; j < m; j++) { const x = a0 + 0.055 + (w - 0.11) * j / m; b(x - 0.01, x + 0.01, 0.57, H - 0.07, 0.008); }
+    }
+    for (const q of P.gb.build(ctx.materials, { name: 'citydoors' })) made.add(q); root.add(made);
+  };
+  return { instanceMatrix: {}, setMatrixAt(i, m) { const on = m.determinant() !== 0; if (on && !made) make(); if (made) made.visible = on; } };
 }

@@ -431,7 +431,7 @@ function restaurantOutside(S, c, panes, dA0, dA1) {
         const a = side[1] > dA1 ? dA1 + 0.5 + k * 0.55 : dA0 - 0.5 - k * 0.55;
         if (a < 0.3 || a > S.W - 0.3) break;
         if (!S.outsideClear(a - 0.25, a + 0.25, -0.45, -0.05, 2.5)) break;
-        chair(P, a, -1.0 + 0.75, Math.PI, [0.2, 0.2, 0.22], [0.75, 0.2, 0.18]);
+        chair(P, a, -1.0 + 0.75, Math.PI, [0.2, 0.2, 0.22], S.kit ? [0.3, 0.2, 0.13] : [0.75, 0.2, 0.18]);
       }
     }
   }
@@ -824,7 +824,7 @@ INTERIOR.drug = (S, c) => {
   const P = S.inner, W = S.W, cat = S.b.cat;
   const Dm = depthLimit(S);
   const kinds = { drugstore: ['drug', 'cosme', 'drug', 'snack', 'drink'], hyakuen: ['zakka', 'stationery', 'toys', 'snack', 'drug'], stationery: ['stationery', 'stationery', 'zakka'], souvenir: ['souvenir', 'snack', 'souvenir'], electronics: ['gadget', 'gadget', 'stationery'] }[cat] || ['drug', 'snack'];
-  const frame = cat === 'souvenir' ? [0.55, 0.38, 0.22] : [0.96, 0.96, 0.95];
+  const frame = cat === 'souvenir' ? [0.55, 0.38, 0.22] : S.kit ? [0.5, 0.49, 0.47] : [0.96, 0.96, 0.95];      // white shelves drown the goods in true light
   // wall shelves
   shelfRun(S, P, { a: 0, d: 1.2, ra: 0, rd: 1, na: 1, nd: 0, len: Dm - 2.2, h: 2.0, kinds, frame });
   shelfRun(S, P, { a: W, d: 1.2, ra: 0, rd: 1, na: -1, nd: 0, len: Dm - 4.2, h: 2.0, kinds: kinds.slice().reverse(), frame });
@@ -1696,7 +1696,7 @@ INTERIOR['key:tempura_great'] = (S, c) => {
   for (let k = 0; k < 3; k++) {
     const y = 1.35 + k * 0.42;
     P.box('env_wood', 0.5, W - 0.5, y, y + 0.03, wallD - 0.28, wallD, hinoki2);
-    for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1);
+    for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1, S.kit ? [0.5, 0.42, 0.33] : undefined);
     for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
   }
   P.qh('env_glow', 0.55, W - 0.55, wallD - 0.28, wallD - 0.1, 1.33, false, [1.6, 1.15, 0.7]);
@@ -1805,7 +1805,7 @@ INTERIOR.rtableOld = (S, c) => {
     S.service('chef', [1.5, kd - 0.5], [1.5, kd + 1.1]);
     // sake bottles / beer crates
     const bt = S.R.prod('bottles', 1);
-    for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1);
+    for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1, S.kit ? [0.5, 0.42, 0.33] : undefined);
   }
   // tables of four
   for (let d = 1.6; d < kd - 1.4; d += 2.4) {

@@ -58,7 +58,7 @@ export class Materials {
     const inlay = { offset: true };
     // ---- floors -------------------------------------------------------------
     D('floor_terrazzo', P('terrazzo', {}));
-    D('floor_marble_pale', P('marble', { scale: 1.2, color: 0xfffaf0 }));      // Namba CITY 1F: polished slabs 1.44 x 0.72 m
+    D('floor_marble_pale', P('porcelain', { scale: 1.25, color: 0xfff6e6 }));      // Namba CITY 1F: polished slabs, 1 m
     D('floor_tile_grey', P('tile_grey', {}));
     D('floor_tile_warm', P('tile_warm', {}));
     D('floor_polished', P('porcelain', {}));
@@ -101,8 +101,8 @@ export class Materials {
     D('wall_wood', P('ceil_wood_slat', { scale: 1.5 }));
     D('wall_slats', P('ceil_wood_slat', { scale: 1.5, color: 0xa3b0ae }));      // the same slats in a paler oak, for walls under pre-calculated light
     // Namba CITY B1
-    D('wall_brick', P('white_tile', { color: 0x9c6b54, rough: 2.2 })); D('inlay_brick', P('white_tile', { ...inlay, color: 0x80584a, rough: 1.8 })); D('floor_tile_honey', P('tile_warm', { scale: 1.33, color: 0xfff3e2 }));
-    D('floor_sett', P('paving', { scale: 0.7, color: 0x8f857b })); D('ceiling_slats', P('ceil_wood_slat', { scale: 1.2, color: 0xb4bfbc })); D('ceiling_dusk', std(0x2b2622, 0.9)); D('timber_dark', std(0x3a281d, 0.72));
+    D('wall_brick', P('white_tile', { color: 0x8a6f60, rough: 4.5, normal: 0.5, env: 0.6 })); D('inlay_brick', P('white_tile', { ...inlay, color: 0x6f5a50, rough: 4.5, normal: 0.4, env: 0.6 })); D('floor_tile_honey', P('tile_warm', { scale: 1.33, color: 0xe4e6ea, normal: 0.35 }));
+    D('floor_sett', P('paving', { scale: 0.7, color: 0xe6d6c2 })); D('ceiling_slats', P('ceil_wood_slat', { scale: 1.2, color: 0xb4bfbc })); D('ceiling_dusk', std(0x8d7a64, 0.9)); D('timber_dark', std(0x5c412d, 0.72));
     // line-colour bands (Osaka Metro / Nankai), slightly glossy enamel
     const band = (c) => () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.0 });
     D('band_midosuji', band(0xe5171f));
@@ -148,7 +148,7 @@ export class Materials {
     D('esc_comb', () => new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.45, metalness: 0.2 }));
     D('esc_deck', P('brushed', { rough: 0.9 }));
     D('esc_cladding', P('brushed', { color: 0xdfe3e8, scale: 3, rough: 0.8 }));
-    D('esc_cladding_white', std(0xf0f0ee, 0.35, 0.05));
+    D('esc_cladding_white', std(0xf0f0ee, look('refl') ? 0.75 : 0.35, 0.05));
     // ---- light emitters (HDR, picked up by bloom) ------------------------------
     D('light_panel', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.98, 0.94, 3.8) }));
     D('light_warm', () => new THREE.MeshBasicMaterial({ color: HDR(1.0, 0.82, 0.6, 3.8) }));

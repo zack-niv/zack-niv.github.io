@@ -359,7 +359,7 @@ export class Props {
         const mid = [(e.ax + e.bx) / 2 + n[0] * 0.5, (e.az + e.bz) / 2 + n[1] * 0.5];
         const sp = LAYOUT.spaces[g.spaceAt(mid[0], mid[1])];
         if (!sp || sp.kind === 'room' || sp.outdoor) return;
-        const prof = PROFILE[sp.style]; if (!prof || !prof.art || styleOf(sp).own) return;
+        const prof = PROFILE[sp.style]; if (!prof || !prof.art || styleOf(sp).own || mid[1] > styleOf(sp).endZ - 1) return;
         const r = rng(hash(`wa|${lv}|${ei}|${e.ax}|${e.az}`));
         const ads = adSet(sp.zone);
         let s = 0.8 + r() * 0.8;
@@ -949,6 +949,7 @@ const BUILD = {
 };
 
 Object.assign(BUILD, CITY_BUILD);
+if (look('props')) for (const k of ['bench2', 'planterbench']) { const old = BUILD[k]; BUILD[k] = (S, P, R, it) => it.zone === 'city' && it.level !== '2F' ? CITY_BUILD.citybench(S, P, R, it) : old(S, P, R, it); }
 
 // crop a landscape screen to its centre portrait strip so totems look right
 function uvCrop() {

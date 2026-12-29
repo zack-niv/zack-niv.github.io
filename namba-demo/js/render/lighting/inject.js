@@ -188,7 +188,7 @@ const ALPHA = /* glsl */`
 
 // ?look=wear: a photographed floor is never uniformly clean. One small tiling scan (assets/wear) read at two scales by world position:
 // dirt darkens, dull streaks break up the polish, a few gum spots. Floors only; the picture is 0 (= clean) until it has loaded.
-const WEAR_RE = /^(floor_|inlay_|tactile)/;
+const WEAR_RE = /^(floor_(?!marble_pale)|inlay_|tactile)/;      // not the pale stone of CITY 1F, polished every night
 const WEAR = look('wear');
 export const isWorn = (m) => WEAR && m.isMeshStandardMaterial && WEAR_RE.test(m.name || '');
 const WEAR_CODE = /* glsl */`
