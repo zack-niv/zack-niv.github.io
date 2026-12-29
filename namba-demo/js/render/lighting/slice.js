@@ -178,10 +178,10 @@ export class Slices {
       if (!this.env.maps[best.name]) this.env.addLocal(best.name, best.cube, best.ref);
       this.cur = best;
     }
-    const c = m.corridor;
+    const c = m.corridor, R = m.reach || 16;      // half the length of hall one photo stands for: its end shows as a line on a polished floor
     SU.nbPrPos.value.set(best.pos[0], best.pos[1], best.pos[2], Math.min(1, SU.nbPrPos.value.w + dt / 1.6));
     const q = best.pos, H = m.y + (m.top || 3.6);
-    if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - 16); SU.nbPrMax.value.set(c[2], H, q[2] + 16); } else { SU.nbPrMin.value.set(q[0] - 16, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + 16, H, c[3]); }
+    if (ax) { SU.nbPrMin.value.set(c[0], m.y - 0.05, q[2] - R); SU.nbPrMax.value.set(c[2], H, q[2] + R); } else { SU.nbPrMin.value.set(q[0] - R, m.y - 0.05, c[1]); SU.nbPrMax.value.set(q[0] + R, H, c[3]); }
     return best.name;
   }
 }

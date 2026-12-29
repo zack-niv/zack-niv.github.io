@@ -9,7 +9,7 @@ import { props } from '../../render/props.js?v=8566995';
 import { HINOKI, OAK, PLASTER, GRANITE, LINEN, STONE, BOARDS } from '../../render/dinemat.js?v=8566995';
 import { sd, sa, sh, sb, turned, letters, glow, drum, stool, chair, tableTop, place, cup, sticks, bottle, printA, print, stack, TOKKURI } from './dinekit.js?v=8566995';
 
-const CYP = [0.78, 0.63, 0.43], CYP2 = [0.66, 0.51, 0.33], POST = [0.5, 0.37, 0.23], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.68, 0.62, 0.51], IRON = [0.03, 0.028, 0.027], COPPER = [0.86, 0.5, 0.33], NAVY = [0.03, 0.045, 0.1];
+const CYP = [0.78, 0.63, 0.43], CYP2 = [0.66, 0.51, 0.33], POST = [0.5, 0.37, 0.23], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.76, 0.6, 0.41], IRON = [0.03, 0.028, 0.027], COPPER = [0.86, 0.5, 0.33], NAVY = [0.03, 0.045, 0.1];
 
 export function daikichi(S, F, P) {
   const W = S.W, H = S.ceil - 0.02, B = 11, r = S.r2, low = props.low, k = S.k;
