@@ -1,9 +1,9 @@
-// node dump.js [site in sites.json] [work dir]: triangles, colours and lights of the running game around one site -> <work dir>/scene.json (+ scene.bin)
+// node dump.js [site in sites.json] [work dir] (env BASE = the game's address): triangles, colours and lights of the running game around one site -> <work dir>/scene.json (+ scene.bin)
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 const name=process.argv[2]||'walk',DIR=process.argv[3]||'.',SITE=JSON.parse(fs.readFileSync(path.join(__dirname,'sites.json')))[name];
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const p=await (await b.newContext({viewport:{width:480,height:270}})).newPage();p.on('pageerror',e=>console.log('PE',String(e).slice(0,300)));
-await p.goto('http://localhost:8123/namba-demo/?test&noaudio&nocrowd&quality=high&nodiet&novis&'+SITE.start+'&look='+SITE.look,{waitUntil:'domcontentloaded'});
+await p.goto((process.env.BASE||'http://localhost:8123/namba-demo/')+'?test&noaudio&nocrowd&quality=high&nodiet&novis&'+SITE.start+'&look='+SITE.look,{waitUntil:'domcontentloaded'});
 await p.waitForFunction(()=>window.__namba&&__namba.post&&__namba.post.frame>4,null,{timeout:100000});
 const fd=fs.openSync(path.join(DIR,'scene.bin'),'w');let at=0;await p.exposeFunction('nbPut',b64=>{const u=Buffer.from(b64,'base64');fs.writeSync(fd,u);const o=at;at+=u.length;return o});
 const r=await p.evaluate(async({SITE,name})=>{window.requestAnimationFrame=()=>0;   // no more frames while exporting

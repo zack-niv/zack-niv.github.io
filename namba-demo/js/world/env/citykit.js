@@ -10,11 +10,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WHITE } from './kit.js?v=8566995';
-import { props } from '../../render/props.js?v=8566995';
+import { props, kitShop } from '../../render/props.js?v=8566995';
 import { rng, hash } from '../../core/rng.js?v=8566995';
 
 const DEPTH = (cat, W) => cat === 'cafe' ? 10 : W <= 5 ? 6 : 8;
-export const inKit = (id) => props.city && /^city_2[ns][ew]\d/.test(id);
+export const inKit = (id) => props.city && kitShop(id);
 // the shop as built: only the first metres of the 25 m slot; the rest is closed off
 export function shorten(world, slot, b) {
   if (!inKit(slot.id) || b.cat === 'closed') return slot;

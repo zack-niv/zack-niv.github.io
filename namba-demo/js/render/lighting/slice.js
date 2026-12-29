@@ -153,9 +153,13 @@ export class Slices {
   // returns the env map to use instead of the zone's generic one, or null
   update(dt, b) {
     if (this.state === 'failed') return null;
-    if (this.state === 'off') { for (const n in this.metas) if (this._dist(b, this.metas[n]) < NEAR) { this.name = n; this.meta = this.metas[n]; this._load(); break; } return null; }
+    if (this.state === 'off') {      // the nearest stretch on this floor
+      let best = null, bd = NEAR; for (const n in this.metas) { const d = this._dist(b, this.metas[n]); if (d < bd) { bd = d; best = n; } }
+      if (best) { this.name = best; this.meta = this.metas[best]; this._load(); } return null;
+    }
     if (this.state !== 'on') return null;
-    if (this._dist(b, this.meta) > FAR) { this._free(); return null; }
+    const own = this._dist(b, this.meta);
+    if (own > FAR || own > 3 && Object.values(this.metas).some(m => m !== this.meta && this._dist(b, m) === 0)) { this._free(); return null; }      // far away, or inside the next one
     if (BAKE) { this.on = Math.min(1, this.on + dt / 0.6); SU.nbSY.value.z = this.on; }
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth

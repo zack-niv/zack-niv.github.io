@@ -13,7 +13,9 @@ import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=8566995';
 const ON = look('props');
 const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
-const CITY = /^city_2[ns][ew]\d/;
+// the shops built by world/env/citykit.js, one pattern per stretch
+const KITS = [/^city_2[ns][ew]\d/];
+export const kitShop = (id) => KITS.some(k => k.test(id));
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
 class Props {
@@ -53,7 +55,7 @@ class Props {
       this.signs = s; this.city = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
     } catch (e) { console.warn('[props] city set:', e.message); }
   }
-  uses(slot) { return this.ready && (SLOTS.has(slot) || this.city && CITY.test(slot)); }
+  uses(slot) { return this.ready && (SLOTS.has(slot) || this.city && kitShop(slot)); }
   begin(slot, level) { this.cur = this.uses(slot) ? { level, items: [] } : null; }
   // greenery in the halls (world/props.js): not part of a shop, seen twice as far
   green(level, frame, a, y, d, yaw, sc) {
