@@ -9,7 +9,7 @@ import { props } from '../../render/props.js?v=8566995';
 import { HINOKI, OAK, PLASTER, GRANITE, LINEN, STONE, BOARDS } from '../../render/dinemat.js?v=8566995';
 import { sd, sa, sh, sb, turned, letters, glow, drum, stool, chair, tableTop, place, cup, sticks, bottle, printA, print, stack, TOKKURI } from './dinekit.js?v=8566995';
 
-const CYP = [0.78, 0.63, 0.43], CYP2 = [0.66, 0.51, 0.33], POST = [0.5, 0.37, 0.23], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.68, 0.62, 0.51], IRON = [0.03, 0.028, 0.027], COPPER = [0.62, 0.3, 0.16], NAVY = [0.03, 0.045, 0.1];
+const CYP = [0.78, 0.63, 0.43], CYP2 = [0.66, 0.51, 0.33], POST = [0.5, 0.37, 0.23], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.68, 0.62, 0.51], IRON = [0.03, 0.028, 0.027], COPPER = [0.86, 0.5, 0.33], NAVY = [0.03, 0.045, 0.1];
 
 export function daikichi(S, F, P) {
   const W = S.W, H = S.ceil - 0.02, B = 11, r = S.r2, low = props.low, k = S.k;
@@ -18,7 +18,7 @@ export function daikichi(S, F, P) {
   const runs = [[1.0, W / 2 - 0.9], [W / 2 + 0.9, W - 1]], Y = 1.04;
   for (const [a0, a1] of runs) {
     // the counter: one thick cypress plank, a front of upright boards, a foot rail, a low step on the chef's side
-    for (const [d0, d1, t] of [[5.18, 5.452, 1], [5.4535, 5.726, 0.95], [5.7275, 6.0, 1.03]]) sb(P, HINOKI, CYP.map(v => v * t), a0 - 0.05, a1 + 0.05, Y - 0.07, Y, d0, d1, d0 < 5.2 ? 'newtb' : 'ewtb', 0);      // three long planks
+    for (const [d0, d1, t] of [[5.18, 5.453, 1], [5.453, 5.727, 0.94], [5.727, 6.0, 1.03]]) sb(P, HINOKI, CYP.map(v => v * t), a0 - 0.05, a1 + 0.05, Y - 0.07, Y, d0, d1, d0 < 5.2 ? 'newtb' : 'ewtb', 0);      // three long planks
     { const n = Math.round((a1 - a0) / (low ? 0.2 : 0.137)), w = (a1 - a0) / n; for (let i = 0; i < n; i++) sd(P, HINOKI, CYP2.map(v => v * (0.93 + 0.14 * r())), a0 + i * w + 0.001, a0 + (i + 1) * w - 0.001, 0.1, Y - 0.07, 5.4, -1, 1); sb(P, HINOKI, CYP2, a0, a1, 0.1, Y - 0.07, 5.4015, 6.1, 'nsew', 1); } sb(P, STONE, IRON, a0 + 0.02, a1 - 0.02, 0, 0.1, 5.46, 6.08, 'nsew');
     for (let a = a0 + 0.02; a <= a1; a += (a1 - a0 - 0.04) / 3) sb(P, HINOKI, CYP2, a - 0.02, a + 0.02, 0.1, Y - 0.07, 5.375, 5.4, 'new', 1); sb(P, OAK, CYP2, a0, a1, 0.2, 0.235, 5.3, 5.335, 'nstb', 0);
     sb(P, HINOKI, CYP2, a0, a1, Y, Y + 0.14, 5.98, 6.1, 'nsew', 0); sb(P, HINOKI, CYP, a0 - 0.03, a1 + 0.03, Y + 0.14, Y + 0.165, 5.94, 6.14, 'nsewtb', 0); glow(P, a0 + 0.08, a1 - 0.08, 5.35, 5.365, Y - 0.0705, [2.2, 1.45, 0.75]);

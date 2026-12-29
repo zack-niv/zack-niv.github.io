@@ -41,11 +41,12 @@ const C = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 export function defineDine(materials) {
   const D = (n, f) => materials.define(n, f);
   D('dine_surf', () => surf({ vertexColors: true }));
-  D('dine_floor', () => surf({ color: C(0.105, 0.104, 0.102), roughness: 0.42 }, [STONE, 1, 1]));
-  D('dine_line', () => new THREE.MeshStandardMaterial({ color: C(0.045, 0.043, 0.041), roughness: 0.5 }));      // joints and sills: dark bronze, not bright steel
-  D('dine_ceil', () => surf({ color: C(0.105, 0.072, 0.049) }, [BOARDS, 1.1, 0]));
+  D('dine_floor', () => surf({ color: C(0.092, 0.087, 0.081), roughness: 0.5 }, [STONE, 1, 1]));
+  D('dine_line', () => new THREE.MeshStandardMaterial({ color: C(0.05, 0.049, 0.047), roughness: 0.95 }));      // joints and sills: dark bronze, not bright steel
+  D('dine_ceil', () => surf({ color: C(0.175, 0.124, 0.085) }, [BOARDS, 1.1, 0]));
   D('dine_wall', () => surf({ color: C(0.47, 0.445, 0.405) }, [PLASTER, 1, 0]));
   D('dine_glow', () => surf({ vertexColors: true }, null, true));
   D('light_dine', () => new THREE.MeshBasicMaterial({ vertexColors: true }));
+  D('dine_case', () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.045, depthWrite: false }));      // clear glass of the food cases
   D('dine_print', () => new THREE.MeshStandardMaterial({ roughness: 0.62, map: PRINT.map }));
 }

@@ -63,7 +63,7 @@ class Props {
     try {
       const B = BASE + 'dine/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
       const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg); this.rects = meta._rects; delete meta._rects; PRINT.map = col;
-      const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_dine', map: col, roughness: 0.5 }) }; for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; }
+      const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_dine', map: col, roughness: 0.5 }) }; for (const t in meta) { meta[t].k = k; meta[t].dine = true; this.meta[t] = meta[t]; }
       const t = s.tex = new THREE.DataTexture(new Uint8Array(sg, o), s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
       this.dsigns = s; this.dine = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
       loadSurf(B + 'surf', kind, Math.max(2, aniso), V).then(n => { this.stats.bytes += n; }).catch(e => console.warn('[props] surfaces:', e.message));
@@ -114,7 +114,7 @@ class Props {
       for (const it of s.items) {
         items++;
         const d = Math.hypot(it.m[12] - c.x, it.m[13] - c.y, it.m[14] - c.z); if (d > far * (it.f || 1) && !this.all) continue;
-        const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
+        const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : this.meta[it.type].dine ? 0.55 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
         const lod = this.all ? 1 : (d < near * q ? 0 : d < (this.low ? 7 : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
         let b = bins.get(k); if (!b) bins.set(k, b = { level: s.level, type: it.type, lod, l: [] }); b.l.push(it);
       }

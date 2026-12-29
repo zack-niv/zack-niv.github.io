@@ -106,10 +106,10 @@ export function buildSurfaces(K) {
       const inThis = (c) => c.si === si && c.t === CELL.WALK;
       // joints across every 18 m
       for (let p = Math.ceil((ax === 'x' ? x0 : z0) / 18) * 18; p < (ax === 'x' ? x1 : z1); p += 18) {
-        const rs = K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
+        const rs = st.line ? [] : K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
         for (const [a, c] of rs) {
-          if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH(st.line || 'inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
-          else K.B(lv, (a + c) / 2, p).rectH(st.line || 'inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
+          if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH('inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
+          else K.B(lv, (a + c) / 2, p).rectH('inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
         }
       }
       // decorative lane bands along the axis for corridors

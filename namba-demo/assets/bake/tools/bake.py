@@ -79,10 +79,13 @@ if SITE.get('glow'):
         while i < len(t) - 1:
             q = t[i:i + 2].reshape(-1, 3); lo, hi = q.min(0), q.max(0); w, h, d = hi - lo
             if h > .002 or nn[i, 1] >= 0 or nn[i + 1, 1] >= 0 or w * d > .2 * max(w, d): i += 1; continue      # not a flat pair facing down
-            i += 2; m = (lo + hi) / 2; tone = c[i - 1] / max(c[i - 1].max(), 1e-6); y = m[1] - Y0
-            if abs(m[0] - MID) < HALF + .05: continue
+            i += 2; m = (lo + hi) / 2; tone = c[i - 1] / max(c[i - 1].max(), 1e-6); y = m[1] - Y0; hall = abs(m[0] - MID) < HALF + .05; out_ = np.sign(m[0] - MID)
+            if hall and not SITE.get('hallglow'): continue
             def lamp(x, z, p, rg, k, dr=(0, -1, 0), size=.04, half=0, ax='x'): dr = np.array(dr, float); dr /= np.linalg.norm(dr); L.append(dict(x=float(x), y=float(m[1]) - .01, z=float(z), r=p * tone[0], g=p * tone[1], b=p * tone[2], dir=dr.tolist(), k=k, range=rg, kind='led' if half else 'lamp', size=size, fallback=False, half=half, ax=ax, own=True))
-            if max(w, d) < .15 and y > 3: lamp(m[0], m[2], 5.0, 5.5, 2.5, (0, -1, 0))
+            if hall:      # hallglow: what hangs on the fronts. Over the name: a line that leans to the board; under the eave: spots that lean to the curtain; in a food case: bright; under a lantern: soft
+                ln = max(w, d); k = max(1, round(ln / 1.3)); ax = 'x' if w > d else 'z'
+                for j in range(k): e = ((j + .5) / k - .5) * ln; g_ = (4.2 * ln / k / 1.3, 3.0, 1.0, (out_ * .9, -1, 0)) if y > 3.2 else (1.3 * ln / k, 1.4, .8, (out_ * .25, -1, 0)) if ln > .15 else (2.6, 4.5, 1.6, (out_ * .45, -1, 0)) if y > 2.5 else (1.5, 3.5, 1.0, (0, -1, 0)); lamp(m[0] + (e if ax == 'x' and ln > .15 else 0), m[2] + (e if ax == 'z' and ln > .15 else 0), g_[0], g_[1], g_[2], g_[3], half=ln / k / 2 if ln > .15 else 0, ax=ax)
+            elif max(w, d) < .15 and y > 3: lamp(m[0], m[2], 5.0, 5.5, 2.5, (0, -1, 0))
             elif max(w, d) < .15: lamp(m[0], m[2], 2.2, 4, 2)
             elif y > 3:                                       # a line of light on the ceiling
                 ax = 'x' if w > d else 'z'; ln = max(w, d); k = max(1, round(ln / 1.5))
@@ -92,12 +95,15 @@ if SITE.get('glow'):
                 for j in range(k): e = ((j + .5) / k - .5) * ln; lamp(m[0] + (e if ax == 'x' else 0), m[2] + (e if ax == 'z' else 0), (.32 if y < 2.4 else .8) * ln / k / 1.2, 1.5 if y < 2.4 else 3.0, 1, half=ln / k / 2, ax=ax)
     # spots lean towards the nearest side wall of their shop
     for l in L[n0:]:
-        if l['half'] or l['r'] < 3: continue
+        if l['half'] or l['r'] < 3 or abs(l['x'] - MID) < HALF + .05: continue
         for sh in D['shops']:
             r = sh['rect']
             if r[0] < l['x'] < r[2] and r[1] < l['z'] < r[3]:
                 a, b = l['z'] - r[1], r[3] - l['z']; s_ = -1 if a < b else 1; v = np.array([0, -1., s_ * (.55 if min(a, b) < 2.6 else .15)]); l['dir'] = (v / np.linalg.norm(v)).tolist()
     log('fittings as lamps', len(L) - n0)
+for x0, z0, x1, z1, k_ in SITE.get('boost', []):      # one shop brighter than its neighbours
+    for l in L:
+        if x0 < l['x'] < x1 and z0 < l['z'] < z1: l['r'] *= k_; l['g'] *= k_; l['b'] *= k_
 LP = np.array([[l['x'], l['y'], l['z']] for l in L], np.float32)
 LC = np.array([[l['r'], l['g'], l['b']] for l in L], np.float32)
 LD = np.array([l['dir'] for l in L], np.float32); LK = np.array([l['k'] for l in L], np.float32)
