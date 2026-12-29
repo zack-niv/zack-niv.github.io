@@ -17,7 +17,7 @@ import { CELL, EDGE } from '../world.js?v=8566995';
 import { styleOf, LINE_BAND } from './styles.js?v=8566995';
 import { face, strip } from './surfaces.js?v=8566995';
 import { KELVIN } from './kit.js?v=8566995';
-import { NEXT, defineStationMaterials, shed, concourseWalls, lineHeader } from './terminal.js?v=8566995';
+import { NEXT, defineStationMaterials, shed, concourseWalls, lineHeader, edge2F } from './terminal.js?v=8566995';
 
 const UP = [0, 1, 0], DOWN = [0, -1, 0];
 function Q(b, mat, a, bb, c, d, n, uv) {
@@ -36,7 +36,7 @@ export function buildStations(K) {
   midosujiVault(K);
   sennichimaeCeiling(K);
   if (NEXT) shed(K, out); else nankaiShed(K, out);
-  nankaiConcourseRoof(K); if (NEXT) { concourseWalls(K); lineHeader(K); }
+  nankaiConcourseRoof(K); if (NEXT) { concourseWalls(K); lineHeader(K); edge2F(K); }
   return out;
 }
 

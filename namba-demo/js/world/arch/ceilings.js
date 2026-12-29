@@ -217,11 +217,11 @@ export function buildCeilings(K) {
         const gx0 = bx0 + ((W % P) / 2), gz0 = bz0 + ((D % P) / 2);
         for (let x = gx0; x <= bx1 + 1e-6; x += P) {
           const rs = K.runs(lv, 'z', x, bz0, bz1, (c, p) => has(x - 0.3, p + 0.5) && has(x + 0.3, p + 0.5));
-          for (const [a, c] of rs) { const b = K.B(lv, x, (a + c) / 2); b.box('ceiling_plaster', x, H - bd / 2, (a + c) / 2, bw, bd, c - a, 0, { faces: 'ewb' }); }
+          for (const [a, c] of rs) { const b = K.B(lv, x, (a + c) / 2); b.box(st.beam || 'ceiling_plaster', x, H - bd / 2, (a + c) / 2, bw, bd, c - a, 0, { faces: 'ewb' }); }
         }
         for (let z = gz0; z <= bz1 + 1e-6; z += P) {
           const rs = K.runs(lv, 'x', z, bx0, bx1, (c, p) => has(p + 0.5, z - 0.3) && has(p + 0.5, z + 0.3));
-          for (const [a, c] of rs) { const b = K.B(lv, (a + c) / 2, z); b.box('ceiling_plaster', (a + c) / 2, H - bd / 2, z, c - a, bd, bw, 0, { faces: 'nsb' }); }
+          for (const [a, c] of rs) { const b = K.B(lv, (a + c) / 2, z); b.box(st.beam || 'ceiling_plaster', (a + c) / 2, H - bd / 2, z, c - a, bd, bw, 0, { faces: 'nsb' }); }
         }
         for (let x = gx0 + P / 2; x < bx1; x += P) for (let z = gz0 + P / 2; z < bz1; z += P) {
           if (!has(x - 1, z - 1) || !has(x + 1, z + 1) || !has(x - 1, z + 1) || !has(x + 1, z - 1)) continue;
