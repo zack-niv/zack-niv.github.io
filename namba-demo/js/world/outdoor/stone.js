@@ -32,7 +32,6 @@ export function canyonLook(ctx) {
 function define(M) {
   const D = (n, ...a) => M.define(n, () => stoneMaterial(...a));
   D('parks_strata', 'wall', { metres: 4, vertexColors: true });
-  M.define('parks_strata_mass', () => { const m = stoneMaterial('wall', { metres: 4, vertexColors: true }); m.name = 'parks_strata_mass'; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 8; return m; });      // the building's outer mass lies in the same plane as walls of the hall: it steps back
   D('wall_canyon', 'wall');
   D('floor_paving_warm', 'floor');
   // indoors the lamps are few: the same stone, washed, paler and greyer. The bridge lies in Namba CITY's baked light, which still has the old yellow lamps: its stone leans to blue against them
