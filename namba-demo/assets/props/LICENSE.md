@@ -50,3 +50,14 @@ Floor and wall photographs, cut and toned by `../scans/tools/station.py`. Used b
 |---|---|---|
 | platform (concrete_pavement_02) | **Poly Haven**, https://polyhaven.com/a/concrete_pavement_02 | CC0 1.0 |
 | granite (Granite005B, Granite002B), limestone (Tiles139) | **ambientCG**, https://ambientcg.com | CC0 1.0 |
+
+## The canyon (`../canyon/`)
+
+`stone_*.bin` is packed by `../canyon/tools/pack_stone.py`, `green*` by `../canyon/tools/pack_green.py` (pictures of the plants, rendered from the models by `green.py`), `stand/*` by `../canyon/tools/pack_stand.py`. Read by `js/world/outdoor/stone.js`, `js/world/outdoor/greenery.js` and `js/render/props.js` with `?look=canyon`.
+
+| Part | Source | Licence |
+|---|---|---|
+| stone, soil and bark: sandstone_blocks_04, sandstone_blocks_05, old_sandstone_02, stacked_stone_wall, granite_tile_03, brown_mud_leaves_01, japanese_camphor_bark | **Poly Haven**, https://polyhaven.com/textures | CC0 1.0 |
+| plants: jacaranda_tree, island_tree_02, tree_small_02, searsia_lucida, othonna_cerarioides, didelta_spinosa, fern_02, shrub_01, grass_medium_01, periwinkle_plant, pachira_aquatica_01 | **Poly Haven**, https://polyhaven.com/models | CC0 1.0 |
+| coffee stand: carrot_cake, strawberry_chocolate_cake, metal_jug, bar_chair_round_01, wooden_stool_01 | **Poly Haven**, https://polyhaven.com/models | CC0 1.0 |
+| ice_black, ice_latte, cup_paper, cup_stack, bean_bag, jar_beans, beans (STRATA is this game's invented coffee stand) | made for this game (`../canyon/tools/pack_stand.py`) | ours |

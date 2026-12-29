@@ -46,6 +46,7 @@ export function regions(env) {
     },
     // v25: one-off boards drawn by the caller (key must be unique), on the print atlas
     custom(key, w, h, draw) { return print.add(key, w, h, draw); },
+    customLit(key, w, h, draw) { return sign.add(key, w, h, draw); },
     blade(b, st, glyph) { return sign.add(`blade|${b.en}|${st.bg}|${glyph}`, 88, 132, (g, w, h) => D.drawBlade(g, w, h, b, st, glyph)); },
     noren(text, sub, bg, fg) { return print.add(`noren|${text}|${sub}|${bg}`, 320, 144, (g, w, h) => D.drawNoren(g, w, h, text, sub, bg, fg)); },
     lantern(text, bg) { return sign.add(`lantern|${text}|${bg}`, 160, 128, (g, w, h) => D.drawLantern(g, w, h, text, bg)); },

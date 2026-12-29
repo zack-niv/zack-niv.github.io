@@ -20,6 +20,8 @@ import { sunPosition, daylight } from './outdoor/sun.js?v=8566995';
 import { createSky } from './outdoor/sky.js?v=8566995';
 import { OutdoorMask } from './outdoor/outmask.js?v=8566995';
 import { defineOutdoorMaterials } from './outdoor/mats.js?v=8566995';
+import { canyonLook } from './outdoor/stone.js?v=8566995';
+import { loadGreenery } from './outdoor/greenery.js?v=8566995';
 
 export const SHADOW_LAYER = 3;
 export const SKY_GAIN = 4.5; // sky radiance scale to match the light-field units (sun ≈ 18)
@@ -40,7 +42,7 @@ export class Exterior {
 
   async init() {
     const { engine, world } = this.ctx;
-    defineOutdoorMaterials(this.ctx);
+    defineOutdoorMaterials(this.ctx); if (canyonLook()) await loadGreenery(engine);      // new look: the plants' shapes come from a file
     this.mask = new OutdoorMask(world);
     // root for everything outdoors that must be visible from far away
     this.root = new THREE.Group(); this.root.name = 'outdoor';

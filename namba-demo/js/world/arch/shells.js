@@ -21,11 +21,12 @@
 import { CELL, EDGE } from '../world.js?v=8566995';
 import { styleOf } from './styles.js?v=8566995';
 import { face } from './surfaces.js?v=8566995';
+import { canyonLook } from '../outdoor/stone.js?v=8566995';
 
 const SOFFIT = 0.1;     // soffit line below a floor (m)
 const IN = 0.008;       // outer room faces sit this far inside the boundary (behind glass / facades)
 // exterior finish of a space's outer face: Namba Parks reads as strata from the canyon and terraces
-const outerMat = (sp) => sp.zone === 'parks' || sp.zone === 'parksGarden' ? 'wall_strata' : styleOf(sp).wall === 'glass' ? 'wall_stone_warm' : styleOf(sp).wall;
+const outerMat = (sp) => sp.zone === 'parks' || sp.zone === 'parksGarden' ? (canyonLook() ? 'wall_canyon' : 'wall_strata') : styleOf(sp).wall === 'glass' ? 'wall_stone_warm' : styleOf(sp).wall;
 
 export function buildShells(K) {
   const { world, L } = K;

@@ -21,6 +21,7 @@
 //   buildNear(level,x,z,r)-> force-build geometry around a point
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
+import { canyonLook } from './outdoor/stone.js?v=8566995';
 import * as THREE from 'three';
 import { envFor } from './shops.js?v=8566995';
 import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=8566995';
@@ -741,6 +742,10 @@ function planterTop(P, a0, a1, d0, d1, y, rim) {
 // stand above the soil, and three of them make one bush; h = the simple plant's height in metres
 const green = (P, it, kind, a, y, d, yaw, sc, col, h) => {
   const k = 2.2 + h; let ok = true;
+  if (canyonLook() && it.level === '2F' && P.f.oz > 186) {      // the narrow troughs around the canyon: more and smaller, or the pots stick out of the stone
+    const n = props.low ? 2 : 3; for (let i = 0; i < n; i++) ok = props.green(it.level, P.f, a + (i - (n - 1) / 2) * 0.2, y - 0.2, d + (i % 2 ? 0.03 : -0.03), yaw + i * 1.9, 1.62 + h * 0.3 - (i % 3) * 0.15) && ok;
+    if (ok) return;
+  }
   for (let i = 0; i < 3; i++) { const w = yaw + i * 2.1, q = 0.05 * k; ok = props.green(it.level, P.f, a + Math.cos(w) * q * 1.6, y - 0.15 * k, d + Math.sin(w) * q * 0.7, w * 1.7, k * (1 - i * 0.12)) && ok; }
   if (!ok) P.geo('env_matte', kind, a, y, d, yaw, sc, col);
 };
@@ -873,6 +878,9 @@ const BUILD = {
     const sc = S._ensureScreens();
     const m = sc[it.src % 4].mat, w = it.w, h = it.y1 - it.y0;
     P.box('env_matte', -w / 2 - 0.04, w / 2 + 0.04, it.y0 - 0.04, it.y1 + 0.04, -0.09, 0, dark);
+    if (canyonLook() && it.level === '2F' && P.f.oz > 186) {      // around the canyon: a poster in the frame (the screen shows one flat colour there, and its adverts are for a season)
+      P.tq(R.poster(it.seed % 2 ? 'travel' : 'museum', false), -w / 2, w / 2, it.y0, it.y1, -0.093, -1); P.qh('env_glow', -w / 2, w / 2, -0.08, -0.01, it.y1 + 0.041, true, [1.5, 1.35, 1.15]); return;
+    }
     P.qd(m, -w / 2, w / 2, it.y0, it.y1, -0.093, -1);
     const u = S._unitOf(it); if (u) u.hasScreens = true;
     void h;

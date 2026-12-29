@@ -15,6 +15,8 @@ import { rng } from '../../core/rng.js?v=8566995';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=8566995';
 import { STAND, CANYON } from '../directory.js?v=8566995';
 import { envFor } from '../shops.js?v=8566995';
+import { shopViewMaterial } from './shopview.js?v=8566995';
+import { canyonLook, setBands } from './stone.js?v=8566995';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
@@ -59,6 +61,7 @@ function filt(a, rad, fn) { return a.map((_, i) => { let r = fn === 'max' ? -Inf
 export function buildCanyon(ctx, parks) {
   const { world, materials } = ctx;
   const L = world.layout;
+  const NEW = canyonLook(ctx), W1 = [1, 1, 1], WALL = NEW ? { ...PALETTE, cream: W1 } : PALETTE;      // new look: the colour of a layer comes from its height (stone.js), vertex colours only shade
   const g = world.grids['2F'];
   const regionSet = new Set(['parks_canyon', 'parks_stage'].map(id => world.spaceIndex.get(id)));
   const R = rng(1234);
@@ -187,13 +190,14 @@ export function buildCanyon(ctx, parks) {
     const ground = y1 <= GROUND_TOP + 0.01;
     bands.push({
       y0, y1, ground,
-      col: PALETTE[BAND_SEQ[k % BAND_SEQ.length]],
+      col: NEW ? W1 : PALETTE[BAND_SEQ[k % BAND_SEQ.length]], tone: BAND_SEQ[k % BAND_SEQ.length],
       amp: ground ? 0 : Math.min(1.4, 0.18 + (ym - GROUND_TOP) * 0.05) * R.range(0.5, 1.1),
       lam: R.range(9, 26), ph: R.range(0, 100), ph2: R.range(0, 100),
       fin: !ground && R.chance(0.28),
       recess: !ground && R.chance(0.2) ? -R.range(0.15, 0.4) : 0,
     });
   }
+  if (NEW) { const R2 = rng(4711), S = [0, 1, 2, 0, 1, 3, 2, 1, 0, 2, 1]; let k = 0; for (const b of bands) b.stone = S[k++ % S.length]; setBands(bands, R2); }
   const bandOff = (b, f) => b.ground ? 0 : b.recess + b.amp * (0.55 + 0.6 * Math.sin(f.s / b.lam + b.ph) * 0.6 + 0.4 * Math.sin(f.s / (b.lam * 0.41) + b.ph2) * 0.4);
   // per-sample weathering noise
   const wn = F.map(f => 0.9 + 0.1 * Math.sin(f.s * 0.37) * Math.sin(f.s * 0.11 + 2));
@@ -258,12 +262,12 @@ export function buildCanyon(ctx, parks) {
         const y = b.y1;
         if (!op && !opN) {
           const up = (oa + ob) > (oa2 + ob2);
-          const c = mulc(PALETTE.cream, 0.95);
+          const c = mulc(WALL.cream, 0.95);
           acc.quadAuto(V(fa, oa2, y), V(fb, ob2, y), V(fb, ob, y), V(fa, oa, y), null, up ? c : mulc(c, 0.7));
           if (b.fin) {
             const fo = Math.max(oa, oa2) + 0.45, fo2 = Math.max(ob, ob2) + 0.45;
             const lo = Math.min(oa, oa2), lo2 = Math.min(ob, ob2);
-            const cc = PALETTE.cream;
+            const cc = WALL.cream;
             acc.quadAuto(V(fa, lo, y + 0.06), V(fb, lo2, y + 0.06), V(fb, fo2, y + 0.06), V(fa, fo, y + 0.06), null, cc);
             acc.quadAuto(V(fa, fo, y - 0.06), V(fb, fo2, y - 0.06), V(fb, lo2, y - 0.06), V(fa, lo, y - 0.06), null, mulc(cc, 0.6));
             acc.quad(V(fb, fo2, y - 0.06), V(fa, fo, y - 0.06), V(fa, fo, y + 0.06), V(fb, fo2, y + 0.06), [fa.nx, 0, fa.nz], null, cc);
@@ -273,10 +277,10 @@ export function buildCanyon(ctx, parks) {
           // v6: the opening's soffit / sill lay exactly in the plane of the indoor ceiling / bridge deck it runs into
           // (2F canyon-view ceilings at 10.2, the 3F/5F bridge decks): they z-fought (Zack's item 5, the bridge/floor
           // seam). Tuck them 2 cm behind those surfaces; the band faces still reach y, so the lip stays closed.
-          acc.quadAuto(V(fa, oa2, y + ZF), V(fb, ob2, y + ZF), V(fb, ob2 - d, y + ZF), V(fa, oa2 - d, y + ZF), null, mulc(PALETTE.cream, 0.8));
+          acc.quadAuto(V(fa, oa2, y + ZF), V(fb, ob2, y + ZF), V(fb, ob2 - d, y + ZF), V(fa, oa2 - d, y + ZF), null, mulc(WALL.cream, 0.8));
         } else if (!op && opN) { // sill
           const d = opN.depth;
-          acc.quadAuto(V(fa, oa - d, y - ZF), V(fb, ob - d, y - ZF), V(fb, ob, y - ZF), V(fa, oa, y - ZF), null, PALETTE.cream);
+          acc.quadAuto(V(fa, oa - d, y - ZF), V(fb, ob - d, y - ZF), V(fb, ob, y - ZF), V(fa, oa, y - ZF), null, WALL.cream);
         }
       }
       // jambs at opening ends
@@ -295,7 +299,7 @@ export function buildCanyon(ctx, parks) {
       if (!bridgeLanding) {
         // v6: the west cap (H 30) ran under the Parks mall roof (massing.js, y 30) = coplanar; keep it just below
         const Hc = fa.side === 'w' ? H - ZF : H;
-        acc.quadAuto(V(fa, -fa.cap, Hc), V(fb, -fb.cap, Hc), V(fb, ob, Hc), V(fa, oa, Hc), null, PALETTE.cream);
+        acc.quadAuto(V(fa, -fa.cap, Hc), V(fb, -fb.cap, Hc), V(fb, ob, Hc), V(fa, oa, Hc), null, WALL.cream);
         if (fa.rim || fa.ledge) parks.planters.push({ kind: fa.rim ? 'rim' : 'ledge', a: V(fa, oa - 0.35, H), b: V(fb, ob - 0.35, H), a2: V(fa, -fa.cap + (fa.rim ? 0.3 : 0.2), H), b2: V(fb, -fb.cap + (fb.rim ? 0.3 : 0.2), H), n: [fa.nx, fa.nz], y: H });
       }
     }
@@ -389,6 +393,10 @@ function buildShopfronts(ctx, parks, F, shops) {
     for (let i = sh.i0; i < sh.i1; i++) {
       const a = F[i], b = F[i + 1];
       const u0 = (variant + (i - sh.i0) / (sh.i1 - sh.i0)) / 4, u1 = (variant + (i + 1 - sh.i0) / (sh.i1 - sh.i0)) / 4;
+      if (canyonLook()) {      // the room behind the glass: metres along the front from its left end, as seen from outside
+        const e = F[sh.i1].s, w = e - F[sh.i0].s, c = [w / 20, variant / 4, (k * 7 % 61) / 64];
+        inter.quadAuto(V(b, -0.2, 6.0), V(a, -0.2, 6.0), V(a, -0.2, 9.2), V(b, -0.2, 9.2), [[e - b.s, 0], [e - a.s, 0], [e - a.s, 3.2], [e - b.s, 3.2]], c);
+      } else
       inter.quadAuto(V(b, -0.6, 6.0), V(a, -0.6, 6.0), V(a, -0.6, 9.7), V(b, -0.6, 9.7), [[u1, 0], [u0, 0], [u0, 1], [u1, 1]]);
       glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
       frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
@@ -401,6 +409,11 @@ function buildShopfronts(ctx, parks, F, shops) {
         frame.geometry(BOX, new THREE.Matrix4().makeTranslation(m[0], 7.6, m[2]).multiply(new THREE.Matrix4().makeScale(0.07, 3.2, 0.07)), lin(0x3c3a36));
       }
     }
+    // new look: the opening is one sample wider and half a metre higher than the window (you could see the sky through the gap): a bronze portal closes it
+    if (canyonLook()) for (let i = Math.max(0, sh.i0 - 1); i <= Math.min(F.length - 2, sh.i1); i++) {
+      const a = F[i], b = F[i + 1], side = i < sh.i0 || i >= sh.i1, y0 = side ? 6.0 : 9.68;
+      frame.quadAuto(V(b, -0.135, y0), V(a, -0.135, y0), V(a, -0.135, GROUND_TOP + 0.05), V(b, -0.135, GROUND_TOP + 0.05), null, lin(0x2e2a26));
+    }
     // jamb mullion at the end
     const e = V(fb, -0.14, 0);
     frame.geometry(BOX, new THREE.Matrix4().makeTranslation(e[0], 7.6, e[2]).multiply(new THREE.Matrix4().makeScale(0.08, 3.2, 0.08)), lin(0x3c3a36));
@@ -410,7 +423,7 @@ function buildShopfronts(ctx, parks, F, shops) {
   });
   parks.root.add(glass.mesh(M.get('parks_glass'), { cast: false, receive: false, name: 'parks:shopglass' }));
   parks.root.add(frame.mesh(vcolMat(ctx, 'parks_shopframe', 0xffffff, 0.6), { cast: false, name: 'parks:shopframe' }));
-  parks.root.add(inter.mesh(M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
+  parks.root.add(inter.mesh(canyonLook() ? shopViewMaterial() : M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
 }
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 

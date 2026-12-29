@@ -59,8 +59,12 @@ if (look('bake') && look('scan')) {
   Object.assign(STYLE.metro_concourse, { floor: 'floor_st_metro', wall: 'wall_st_panel', dado: null, band: { mat: 'line', y: 1.95, h: 0.62 }, col: 'metro_next', skirt: ['steel_st_satin', 0.14], border: null });
   Object.assign(STYLE.passage, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 2.3 }, band: { mat: 'steel_st_satin', y: 2.3, h: 0.05 }, mood: 'arcade', ceil: 'ceiling_plaster', ceilSys: 'metro', skirt: ['steel_st_satin', 0.1] });
 }
+// ?look=canyon: the Parks rooms around the canyon (2F-5F) get the canyon's own stone on their walls
+const CANYON_ROOM = look('canyon') ? { ...STYLE.parks_indoor, mood: 'mall', wall: 'wall_canyon_hall', fascia: 'wall_canyon_hall', ceil: 'ceiling_canyon' } : null;
+const CANYON_HALL = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_hall' }, CANYON_BRIDGE = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_bridge', wall: 'wall_canyon_bridge', fascia: 'wall_canyon_bridge', ceil: 'ceiling_canyon_bridge' };
 export function styleOf(space) {
   if (DINE_6F && space && space.id === 'parks_6F_dining') return DINE_6F;
+  if (CANYON_ROOM && space && space.style === 'parks_indoor' && /^[2-5]F$/.test(space.level)) return space.id === 'parks_bridge' ? CANYON_BRIDGE : space.id === 'parks_2f_hall' ? CANYON_HALL : CANYON_ROOM;
   return (space && space.id === 'nankai_2f' && STYLE.terminal_2f) || STYLE[space && space.style] || STYLE.default;
 }
 export function bandMat(style, space) {

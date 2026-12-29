@@ -44,7 +44,17 @@ def log(*a): print(f'[{time.time()-t0:6.1f}s]', *a, flush=True)
 
 # --- geometry ----------------------------------------------------------------------------------------------
 GUESS = {'ballast_st': .16, 'floor_st_platform': .37, 'floor_st': .39, 'wall_st_stone': .6, 'floor_shopwood': .27, 'env_print': .42, 'env_poster': .42, 'env_wood': .45, 'env_tile': .75, 'transit': .4, 'env_shutter': .5, 'arch_kit': .45, 'props': .35}
-V, C, EM = [], [], []
+# --- under the open sky (sites.json: open) ---------------------------------------------------------------------
+# What a ray sees when it hits nothing is the sky, and the sun shines on what it reaches. Stored: sky light and everything bounced (sun included);
+# the direct sun stays out of it (desktops shadow it live), except in the phones' floor map. vol1.a then holds how much of the sun each cell sees.
+OPEN = SITE.get('open'); ALB = SITE.get('albedo', {}); LEAFY = tuple(SITE.get('leafy', [])); BOX2 = SITE.get('box2')
+if OPEN:
+    SUND = np.array(D['sun']['dir'], np.float32); SUNE = np.array(D['sun']['E'], np.float32); SKYE = np.array(D['sun']['sky'], np.float32)
+def sky(d):
+    """pi * radiance of the sky: paler and brighter towards the horizon, the same light on an open floor as the game's nbSky"""
+    h = np.clip(d[:, 1], 0, 1)[:, None]; k = (1 - h) ** 3; up = SKYE * (np.float32([.86, .97, 1.1]) * (1 - k) * .93 + np.float32([1.12, 1.06, 1.]) * k * 1.62)
+    return np.where(d[:, 1:2] > 0, up, SKYE * .22).astype(np.float32)
+V, C, EM, DS = [], [], [], []
 for o in D['out']:
     if o['n'] == 0 or o['transparent'] or o['name'] in ('glass', 'arch_wear') or o['name'].startswith(tuple(SITE.get('skip', ()))): continue
     # the fixtures themselves are represented by the light list: letting them block their own light would be wrong
@@ -55,11 +65,15 @@ for o in D['out']:
     if k and k in D['fam']: c = c * np.asarray(D['fam'][k], np.float32)
     elif o['hasMap']:
         c = c * next((v for n, v in GUESS.items() if o['name'].startswith(n)), .5)
-    V.append(t); C.append(np.clip(c, 0.02, 0.88))
-V = np.concatenate(V); C = np.concatenate(C)
+    a = next((v for n, v in ALB.items() if o['name'].startswith(n)), None)
+    if a is not None: c = arr(o, 'col').reshape(-1, 3) * np.asarray(a, np.float32)
+    if LEAFY and o['name'].startswith(LEAFY):      # pictures of leaves with holes in them: as much leaf as there is, in the middle of the card
+        q = t[:len(t) // 2 * 2].reshape(-1, 6, 3); m = (q[:, 0] + q[:, 2])[:, None] / 2; t = (m + (q - m) * .58).reshape(-1, 3, 3); c = c[:len(t)]
+    V.append(t); C.append(np.clip(c, 0.02, 0.88)); DS.append(np.full(len(t), bool(o.get('ds'))))
+V = np.concatenate(V); C = np.concatenate(C); DS = np.concatenate(DS)
 e1, e2 = V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]
 N = np.cross(e1, e2); area = np.linalg.norm(N, axis=1); ok = area > 1e-9
-V, C, N, area = V[ok], C[ok], N[ok] / area[ok][:, None], area[ok] * .5
+V, C, DS, N, area = V[ok], C[ok], DS[ok], N[ok] / area[ok][:, None], area[ok] * .5
 SC = rtcs.EmbreeScene(); TriangleMesh(SC, V)
 log('triangles', len(V))
 
@@ -157,6 +171,14 @@ def direct(P, Nn, rng, spp, vol=False):
             if vol: M[v] += (F @ LUM)[:, None] * d[v]
     return (E, M) if vol else E
 
+def sunlit(P, Nn, rng, spp, spread=.006):
+    """share of the sun reaching P (times the cosine to Nn, if given)"""
+    v = np.zeros(len(P), np.float32); w = np.maximum(Nn @ SUND, 0) if Nn is not None else np.ones(len(P), np.float32); j = np.where(w > 0)[0]
+    for _ in range(spp):
+        d = SUND + rng.normal(size=(len(j), 3)).astype(np.float32) * spread; o = P[j] + (Nn[j] * .02 if Nn is not None else (rng.random((len(j), 3), np.float32) - .5) * np.float32([A.cell, A.celly, A.cell])); v[j] += ~occluded(o, d / np.linalg.norm(d, axis=1, keepdims=True), np.full(len(j), 300., np.float32))
+    return v * w / spp
+def _sun_job(a): return sunlit(a[0], a[1], np.random.default_rng(a[2]), a[3])
+def _sunv_job(a): return sunlit(a[0], None, np.random.default_rng(a[1]), a[2])
 def onb(n):
     s = np.where(n[:, 2] >= 0, 1., -1.); a = -1 / (s + n[:, 2]); b = n[:, 0] * n[:, 1] * a
     return np.stack([1 + s * n[:, 0] ** 2 * a, s * b, -s * n[:, 0]], 1), np.stack([b, s + n[:, 1] ** 2 * a, -n[:, 1]], 1)
@@ -176,7 +198,8 @@ def shade(o, d):
     r = SC.run(o.astype(np.float32), d.astype(np.float32), output=1)
     tri = r['primID']; hit = tri >= 0; out = np.zeros((len(o), 3), np.float32); back = np.zeros(len(o), bool)
     h = np.where(hit)[0]; t = tri[h]; p = o[h] + d[h] * r['tfar'][h, None]; n = N[t]
-    flip = (n * d[h]).sum(1) > 0; n = np.where(flip[:, None], -n, n); back[h] = flip
+    flip = (n * d[h]).sum(1) > 0; n = np.where(flip[:, None], -n, n); back[h] = flip & ~DS[t] if OPEN else flip
+    if OPEN: out[~hit] = sky(d[~hit])
     k = np.searchsorted(KEYS, key(p, n)); k = np.minimum(k, len(KEYS) - 1); good = KEYS[k] == key(p, n)
     out[h] = np.where(good[:, None], RAD[k] * C[t], 0)
     if SKY is not None: m = ~hit & (d[:, 1] > 0); w = np.clip(d[m, 1:2] * 2, 0, 1); out[m] = SKY[1] + (SKY[0] - SKY[1]) * w
@@ -209,18 +232,24 @@ _o = np.argsort(np.floor(P[:, 2] / 3) * 1e3 + np.floor(P[:, 0] / 3)); P, Nn = P[
 P = np.concatenate([P, P]); Nn = np.concatenate([Nn, -Nn])
 K = key(P, Nn); KEYS, first, inv = np.unique(K, return_index=True, return_inverse=True); cnt = np.bincount(inv).astype(np.float32)
 def avg(E): return np.stack([np.bincount(inv, E[:, c]) for c in range(3)], 1).astype(np.float32) / cnt[:, None]
-E0 = avg(np.concatenate(pmap(_direct_job, [P, Nn], (1, False)))); RAD = E0.copy()
+E0 = avg(np.concatenate(pmap(_direct_job, [P, Nn], (1, False))) + (np.concatenate(pmap(_sun_job, [P, Nn], (1,)))[:, None] * SUNE if OPEN else 0)); RAD = E0.copy()
 CP, CN = P[first], Nn[first]
 log('cache', len(KEYS), 'direct mean', E0.mean())
 for bn in range(A.bounces):
     RAD = E0 + np.concatenate(pmap(_gather_job, [CP, CN], (64,))); log('bounce', bn + 1, 'mean', RAD.mean())
 
 # --- floor -----------------------------------------------------------------------------------------------------
-FW, FH = round((X1 - X0) / A.floor), round((Z1 - Z0) / A.floor)
-xs = X0 + (np.arange(FW) + .5) * A.floor; zs = Z0 + (np.arange(FH) + .5) * A.floor
-G = np.stack(np.meshgrid(xs, zs), -1).reshape(-1, 2)
+# a second box (box2) lies on its side in the same pictures, one metre beside the first, with half a metre of margin all round: u = z, v = x
+AW, AL = (X1 - X0, Z1 - Z0) if not BOX2 else (X1 - X0 + 2 + BOX2[3] - BOX2[1], max(Z1 - Z0, BOX2[2] - BOX2[0] + 1)); U2 = X1 - X0 + 1.5
+def plan(cell):
+    us, vs = np.meshgrid((np.arange(round(AW / cell)) + .5) * cell, (np.arange(round(AL / cell)) + .5) * cell); x, z = X0 + us, Z0 + vs
+    if BOX2: q = us > X1 - X0 + 1; x, z = np.where(q, BOX2[0] + vs - .5, x), np.where(q, BOX2[1] + us - U2, z)
+    return x, z
+FW, FH = round(AW / A.floor), round(AL / A.floor)
+G = np.stack(plan(A.floor), -1).reshape(-1, 2)
 FP = np.stack([G[:, 0], np.full(len(G), Y0 + .012), G[:, 1]], 1).astype(np.float32); UP = np.tile(np.float32([0, 1, 0]), (len(FP), 1))
 Fd = np.concatenate(pmap(_direct_job, [FP, UP], (A.spp, False))).reshape(FH, FW, 3); log('floor direct', Fd.mean())
+if OPEN: Fs = np.concatenate(pmap(_sun_job, [FP, UP], (16,))).reshape(FH, FW)[..., None] * SUNE; log('floor sun', Fs.mean())
 s = 2   # indirect at half resolution, then smoothed: it varies slowly
 IP = FP.reshape(FH, FW, 3)[::s, ::s].reshape(-1, 3)
 Fi = np.concatenate(pmap(_gather_job, [IP, UP[:len(IP)]], (A.gather,))).reshape((FH + s - 1) // s, (FW + s - 1) // s, 3)
@@ -230,17 +259,20 @@ def blur(I, r):
     return I
 Fi = blur(Fi, 1).repeat(s, 0).repeat(s, 1)[:FH, :FW]; Fi = blur(Fi, 1); log('floor indirect', Fi.mean())
 # texels inside furniture are black; spread their neighbours in so that filtering does not draw dark outlines
-F = Fd + Fi; inside = SC.run(FP, UP, query='DISTANCE').reshape(FH, FW) < .03
+F = Fd + Fi
+if OPEN: F = np.concatenate([F, Fs], -1)
+inside = SC.run(FP, UP, query='DISTANCE').reshape(FH, FW) < .03
 for _ in range(3):
-    S = np.zeros_like(F); W = np.zeros(F.shape[:2]); g = ~inside
+    S = np.zeros_like(F); W = np.zeros(F.shape[:2]); g = ~inside      # (six channels under the open sky: the last three are the direct sun)
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
             gg = np.roll(g, (dy, dx), (0, 1)); S += np.roll(F, (dy, dx), (0, 1)) * gg[..., None]; W += gg
     f = inside & (W > 0); F[f] = S[f] / W[f][:, None]; inside = inside & ~f
 
 # --- ceiling: lit only by bounced light, so it gets its own coarse map (the volume is too crude next to the fixtures) ---
-CW, CH = round((X1 - X0) / A.ceilcell), round((Z1 - Z0) / A.ceilcell)
-G = np.stack(np.meshgrid(X0 + (np.arange(CW) + .5) * A.ceilcell, Z0 + (np.arange(CH) + .5) * A.ceilcell), -1).reshape(-1, 2)
+if OPEN: Fs = F[..., 3:]; F = F[..., :3]
+CW, CH = round(AW / A.ceilcell), round(AL / A.ceilcell)
+G = np.stack(plan(A.ceilcell), -1).reshape(-1, 2)
 QP = np.stack([G[:, 0], np.full(len(G), Y0 + 2.75), G[:, 1]], 1).astype(np.float32)
 up = SC.run(QP, np.tile(np.float32([0, 1, 0]), (len(QP), 1)), query='DISTANCE'); up = np.where((up > 0) & (up < (SITE.get('ceiling') or 1.5)), up, .55)
 QP[:, 1] += up - .03; DN = np.tile(np.float32([0, -1, 0]), (len(QP), 1))
@@ -248,8 +280,8 @@ CE = np.concatenate(pmap(_gather_job, [QP, DN], (A.gather * 3,))).reshape(CH, CW
 CE = blur(CE, 1) * SITE.get('up', A.ceil); log('ceiling', CE.mean())
 
 # --- volume -----------------------------------------------------------------------------------------------------
-NX, NZ, NY = round((X1 - X0) / A.cell), round((Z1 - Z0) / A.cell), round(A.height / A.celly)
-gy, gz, gx = np.meshgrid(Y0 + (np.arange(NY) + .5) * A.celly, Z0 + (np.arange(NZ) + .5) * A.cell, X0 + (np.arange(NX) + .5) * A.cell, indexing='ij')
+NX, NZ, NY = round(AW / A.cell), round(AL / A.cell), round(A.height / A.celly)
+gx, gz = plan(A.cell); gy = np.broadcast_to((Y0 + (np.arange(NY) + .5) * A.celly)[:, None, None], (NY, NZ, NX)); gx, gz = np.broadcast_to(gx, gy.shape), np.broadcast_to(gz, gy.shape)
 VP = np.stack([gx, gy, gz], -1).reshape(-1, 3).astype(np.float32)
 R = pmap(_direct_job, [VP, VP], (6, True)); S0 = np.concatenate([r[0] for r in R]); S1 = np.concatenate([r[1] for r in R]); log('volume direct', S0.mean() / 4)
 R = pmap(_vol_job, [VP], (A.gather * 3,)); S0 += np.concatenate([r[0] for r in R]); S1 += np.concatenate([r[1] for r in R]); bad = np.concatenate([r[2] for r in R]) > .3
@@ -267,12 +299,14 @@ if 'calm' in SITE:      # [z0, z1, from height]: cells high on a wall washed by 
     z0, z1, h0 = SITE['calm']; a, b, h = int((z0 - Z0) / A.cell), int(np.ceil((z1 - Z0) / A.cell)), int(h0 / A.celly); kn = np.exp(-.5 * (np.arange(-9, 10) / 3.) ** 2); kn /= kn.sum()
     for S in (S0, S1): S[h:, a:b] = np.apply_along_axis(lambda v: np.convolve(np.pad(v, 9, mode='edge'), kn, 'valid'), 2, S[h:, a:b])
 # --- match the game's own light level, so exposure and the seams at the ends stay put -----------------------------
-gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and CORR[0] + .5 < r[0] < CORR[2] - .5 and CORR[1] + .5 < r[1] < CORR[3] - .5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
-mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM)) * SITE.get('gain', 1)
-if 'tone' in SITE: k = k * np.array(SITE['tone'], np.float32)      # colour of the finished light: the shader's white balance leans to blue, right for warm lamps, too cold for daylight
-log('corridor floor: game', gr[:, 3:6].mean(0), 'bake', mine.mean(0), 'gain', k)
+SUNV = np.concatenate(pmap(_sunv_job, [VP], (24,))).reshape(NY, NZ, NX) if OPEN else None
+if OPEN: k = 1.; log('sun reaches', round(float(SUNV.mean()), 3), 'of the volume')
+else: gr = np.array([r for r in D['grid'] if r[2] and X0 < r[0] < X1 and CORR[0] + .5 < r[0] < CORR[2] - .5 and CORR[1] + .5 < r[1] < CORR[3] - .5]); ix = ((gr[:, 0] - X0) / A.floor).astype(int); iz = ((gr[:, 1] - Z0) / A.floor).astype(int)
+if not OPEN: mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for x, z in zip(ix, iz)]); k = float((gr[:, 3:6].mean(0) @ LUM) / (mine.mean(0) @ LUM)) * SITE.get('gain', 1)
+if not OPEN and 'tone' in SITE: k = k * np.array(SITE['tone'], np.float32)      # colour of the finished light: the shader's white balance leans to blue, right for warm lamps, too cold for daylight
+if not OPEN: log('corridor floor: game', gr[:, 3:6].mean(0), 'bake', mine.mean(0), 'gain', k)
 
-if AXIS == 'z':      # walls of the corridor: lamps close to them leave ragged patches in cells this large, so smooth along the wall
+if AXIS == 'z' and not OPEN:      # walls of the corridor: lamps close to them leave ragged patches in cells this large, so smooth along the wall
     xs_ = X0 + (np.arange(NX) + .5) * A.cell; w_ = np.where((np.abs(np.abs(xs_ - MID) - HALF + .2) < .7))[0]
     sh_ = np.where(np.abs(xs_ - MID) > HALF + .2)[0]      # and in the shops, one step in every direction, never through a wall
     ok_ = ~bad.reshape(NY, NZ, NX); w0 = ok_[..., None].astype(np.float32)
@@ -292,15 +326,15 @@ def put(n, a):
     if BITS and a.dtype == np.uint8: a = (((a.astype(np.uint16) + 2) >> 2) << 2).clip(0, 255).astype(np.uint8)
     b = gzip.compress(a.tobytes(), 9, mtime=0); open(os.path.join(A.out, n), 'wb').write(b); log(n, a.nbytes, '->', len(b))
 put('floor.bin', rgb9e5(F * k)); put('ceil.bin', rgb9e5(CE * k)); put('vol0.bin', rgb9e5(S0 * k / 4))
-r = S1 / np.maximum(S0 @ LUM, 1e-5)[..., None]; q = np.concatenate([np.clip(r * .5 + .5, 0, 1), g[..., None]], -1); put('vol1.bin', (q * 255 + .5).astype(np.uint8))
+r = S1 / np.maximum(S0 @ LUM, 1e-5)[..., None]; q = np.concatenate([np.clip(r * .5 + .5, 0, 1), (SUNV if OPEN else g)[..., None]], -1); put('vol1.bin', (q * 255 + .5).astype(np.uint8))
 small = {}
 if SITE.get('small'):      # phones: every 2 x 2 texels / 2 x 2 cells averaged
     h2 = lambda a: (lambda b: (b[:, ::2] + b[:, 1::2]) / 2)((lambda c: (c[::2] + c[1::2]) / 2)(a[:a.shape[0] // 2 * 2, :a.shape[1] // 2 * 2]))
-    v2 = lambda a: np.stack([h2(x) for x in a]); f_, c_ = h2(F), h2(CE); s0, s1 = v2(S0), v2(S1); g_ = v2(g[..., None].astype(np.float32))[..., 0] > .5
+    v2 = lambda a: np.stack([h2(x) for x in a]); f_, c_ = h2(F + Fs if OPEN else F), h2(CE); s0, s1 = v2(S0), v2(S1); g_ = v2(g[..., None].astype(np.float32))[..., 0] > .5; g_ = v2(SUNV[..., None])[..., 0] if OPEN else g_
     put('s_floor.bin', rgb9e5(f_ * k)); put('s_ceil.bin', rgb9e5(c_ * k)); put('s_vol0.bin', rgb9e5(s0 * k / 4)); r = s1 / np.maximum(s0 @ LUM, 1e-5)[..., None]; put('s_vol1.bin', (np.concatenate([np.clip(r * .5 + .5, 0, 1), g_[..., None]], -1) * 255 + .5).astype(np.uint8))
     small = {'small': {'floor': [f_.shape[1], f_.shape[0]], 'ceil': [c_.shape[1], c_.shape[0]], 'vol': [s0.shape[2], s0.shape[1], s0.shape[0]]}}
 J = os.path.join(A.out, 'bake.json'); old = json.load(open(J)) if os.path.exists(J) else {}
-json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), **({'reach': SITE['reach']} if 'reach' in SITE else {}), **({'pit': 1} if SITE.get('pit') else {}), 'gain': float(np.mean(k)), 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
+json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'open': 1, 'box2': BOX2, 'atlas': [AW, AL], 'u2': U2, 'sky': float(SKYE[1]), 'off': A.cell * .8} if OPEN else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), **({'reach': SITE['reach']} if 'reach' in SITE else {}), **({'pit': 1} if SITE.get('pit') else {}), 'gain': float(np.mean(k)), 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
 from PIL import Image
 tm = lambda I: Image.fromarray((np.clip(I / 6, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
 tm(F * k).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'floor.png')); tm((S0 * k / 4)[6]).resize((NX * 5, NZ * 5)).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'vol.png')); log('done')

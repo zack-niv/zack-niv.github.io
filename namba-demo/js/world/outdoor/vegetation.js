@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { rng } from '../../core/rng.js?v=8566995';
 import { foliage, bark, FOLIAGE_TILES, tileUV } from './textures.js?v=8566995';
 import { MeshAcc } from './meshacc.js?v=8566995';
+import { greenReady, leafMaterial, barkMaterial, treeGeometry, plantGeometry } from './greenery.js?v=8566995';
 
 export const WIND = { uTime: { value: 0 }, uWind: { value: 1 } };
 
@@ -53,6 +54,10 @@ function windPatch(shader, foliageFix) {
 let mats = null;
 export function vegMaterials(ctx) {
   if (mats) return mats;
+  if (greenReady()) {      // new look: photographed plants
+    const leaf = leafMaterial(); leaf.userData.wind = (s) => windPatch(s, true); leaf.needsUpdate = true;
+    return mats = { leaf, trunk: barkMaterial((s) => windPatch(s, false)) };
+  }
   const leaf = new THREE.MeshStandardMaterial({ map: foliage(ctx), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.78, metalness: 0 });
   leaf.name = 'veg_leaf';
   leaf.onBeforeCompile = (s) => windPatch(s, true);
@@ -237,7 +242,7 @@ export class Vegetation {
     this.models = new Map();
     this.time = 0; this._t = 1e9;
     this.q = ctx.engine.qualityName || 'high';
-    this.rangeMul = this.q === 'low' ? 0.55 : this.q === 'medium' ? 0.8 : this.q === 'ultra' ? 1.3 : 1;
+    this.rangeMul = this.q === 'low' ? (greenReady() ? 0.46 : 0.55) : this.q === 'medium' ? 0.8 : this.q === 'ultra' ? 1.3 : 1;
   }
   add(kind, x, y, z, scale = 1, rotY = 0, tint = null) {
     let l = this.items.get(kind); if (!l) this.items.set(kind, l = []);
@@ -247,16 +252,16 @@ export class Vegetation {
   }
   count() { let n = 0; for (const l of this.items.values()) n += l.length; return n; }
   build() {
-    const { leaf, trunk } = vegMaterials(this.ctx);
+    const { leaf, trunk } = vegMaterials(this.ctx), G = greenReady(), tree = (sp, kind, far) => G ? treeGeometry(kind, far) : buildTree(sp, 100 + kind.length * 7, far);
     for (const [kind, list] of this.items) {
       const sp = SPECIES[kind], pl = PLANTS[kind];
       const variants = [];
       if (sp) {
-        const near = buildTree(sp, 100 + kind.length * 7, false), far = buildTree(sp, 100 + kind.length * 7, true);
+        const near = tree(sp, kind, false), far = tree(sp, kind, true);
         variants.push({ lod: 'near', b: new Bucket(near.leaves, leaf, list.length, `veg:${kind}:leaf`, true), t: new Bucket(near.trunk, trunk, list.length, `veg:${kind}:trunk`, true) });
         variants.push({ lod: 'far', b: new Bucket(far.leaves, leaf, list.length, `veg:${kind}:far`, false) });
       } else if (pl) {
-        variants.push({ lod: 'near', b: new Bucket(buildPlant(pl, 900 + kind.length * 13), leaf, list.length, `veg:${kind}`, false) });
+        variants.push({ lod: 'near', b: new Bucket(G ? plantGeometry(kind) : buildPlant(pl, 900 + kind.length * 13), leaf, list.length, `veg:${kind}`, false) });
       }
       for (const v of variants) { this.parent.add(v.b.mesh); if (v.t) this.parent.add(v.t.mesh); }
       this.models.set(kind, { sp, pl, list, variants });

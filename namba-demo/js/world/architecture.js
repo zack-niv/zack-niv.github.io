@@ -29,6 +29,7 @@ import { Ramps } from './arch/escalators.js?v=8566995';
 import { wallKit, wearKit } from './arch/details.js?v=8566995';
 import { buildPortals } from './arch/portals.js?v=8566995';
 import { buildShells } from './arch/shells.js?v=8566995';
+import { canyonLook } from './outdoor/stone.js?v=8566995';
 import { regroupBatches } from '../render/geobatch.js?v=8566995';
 
 export { STYLE, styleOf };
@@ -43,6 +44,7 @@ export class Architecture {
   init() {
     const ctx = this.ctx;
     const t0 = performance.now();
+    canyonLook(ctx);      // new look: the photographed stones of Namba Parks take the place of their drawn ones before anything asks for them
     const K = this.K = new Kit(ctx);
     const step = (name, fn) => {
       const t = performance.now();
