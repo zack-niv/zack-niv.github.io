@@ -14,13 +14,13 @@ import { CELL } from '../world.js?v=8566995';
 const ON = look('props');
 const L1 = { joint: 'inlay_brass_plain', floor: 'floor_marble_pale', mood: 'dressy', flags: false, border: ['inlay_stone_light', 0.4], skirt: ['steel', 0.1], light: 'light_panel' };
 // B1: glazed brick, oak and honey-coloured tiles
-const LB = { joint: 'inlay_brick', floor: 'floor_tile_honey', mood: 'mall', border: ['inlay_brick', 0.35], skirt: ['steel_dark', 0.1], light: 'light_warm' };
+const LB = { riser: 'ceil_beam', joint: 'inlay_brick', floor: 'floor_tile_honey', mood: 'mall', border: ['inlay_brick', 0.35], skirt: ['steel_dark', 0.1], light: 'light_warm' };
 const OVER = !ON ? {} : {
   city_b1_north: { ...LB, ceilSys: 'cityCoffer', col: 'cityB1', own: true, fascia: 'wall_panel_white', border: null, flags: false },
   city_b1_court: { ...LB, ceilSys: 'cityCoffer', col: 'cityB1', own: true, fascia: 'wall_panel_white', border: null, flags: false },
   city_b1_main: { ...LB, ceilSys: 'cityOak', flags: false, lanes: [[-2.99, -2.87, 'inlay_brick'], [2.87, 2.99, 'inlay_brick']] },
   city_b1_x1: { ...LB, ceilSys: 'cityPass', own: true, border: null, lanes: [], flags: false }, city_b1_x2: { ...LB, ceilSys: 'cityPass', own: true, border: null, lanes: [], flags: false },
-  city_b1_dining: { floor: 'floor_sett', ceil: 'ceiling_dusk', mood: 'dining', ceilSys: 'cityTimber', own: true, border: null, lanes: [], flags: false, fascia: 'timber_dark', skirt: ['steel_dark', 0.1] },
+  city_b1_dining: { floor: 'floor_sett', ceil: 'ceiling_dusk', mood: 'dining', lamp: 0xffe3c8, ceilSys: 'cityTimber', own: true, border: null, lanes: [], flags: false, fascia: 'timber_dark', skirt: ['steel_dark', 0.1] },
   nankai_1f_south: { troffer: 'light_troffer_warm' },      // the hall seen through the north end of the 1F corridor: no blue hole at the end of a warm street
   city_1f_main: { ...L1, endZ: 180, ceilSys: 'cityFins', lanes: [[-3.03, -2.97, 'inlay_brass_plain'], [2.97, 3.03, 'inlay_brass_plain']] },
   city_1f_court: { ...L1, ceilSys: 'cityBeams', col: 'city1', own: true, fascia: 'wall_panel_white', border: null },
@@ -85,7 +85,7 @@ export const CITY_CEIL = {
     raise: (o) => (x) => Math.abs(x - o.midL) < 2 ? 0.35 : 0, cove: null,
     draw({ K, lv, H, midL, along, at, line, downlight, has, raise }) {
       const rise = raise(midL, 0.5); for (const s of [-1, 1]) { line(midL + s * 1.8, 0.14, 'light_line_warm', H + rise, 'strip', 0.9); line(midL + s * 4.45, 0.09, 'light_line_warm', H, 'strip', 0.45); }
-      for (const z of along(3, 1.5)) if ([-1.5, 1.5].every(d => has(midL - 1, z + d * 0.9) && has(midL + 1, z + d * 0.9))) { const b = K.B(lv, midL, z), y = H + 0.1; b.box('ceiling_slats', midL, y + 0.03, z, 3.1, 0.06, 2.88, 0, { faces: 'nsewb' }); }
+      for (const z of along(3, 1.5)) if ([-1.5, 1.5].every(d => has(midL - 1, z + d * 0.9) && has(midL + 1, z + d * 0.9))) { const b = K.B(lv, midL, z), y = H + 0.1; b.box('ceiling_slats', midL, y + 0.03, z, 3.1, 0.06, 2.88, 0, { faces: 'nsewb' }); b.rectH('timber_dark', midL - 1.6, z - 1.5, midL + 1.6, z + 1.5, y + 0.075, false); }
       for (const a of along(3, 1.5)) for (const s of [-1, 1]) { const [x, z] = at(a, midL + s * 3.2); downlight(x, z, H, 'light_down_warm', 0.085, Math.round(a / 3) % 2 === 0, 0.7); }
     },
   },

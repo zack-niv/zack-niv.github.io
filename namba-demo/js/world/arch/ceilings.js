@@ -52,7 +52,7 @@ export function buildCeilings(K) {
     const midL = axis === 'x' ? (bz0 + bz1) / 2 : (bx0 + bx1) / 2; // lateral centre
     const A0 = axis === 'x' ? bx0 : bz0, A1 = axis === 'x' ? bx1 : bz1;
     const wide = axis === 'x' ? D : W;
-    const mood = st.mood, col = KELVIN[mood] || 0xffffff;
+    const mood = st.mood, col = st.lamp || KELVIN[mood] || 0xffffff;
     // raised zones: f(x,z) -> extra height (0 = base)
     let raise = () => 0;
     const prog = st.ceilSys;
@@ -106,7 +106,7 @@ export function buildCeilings(K) {
           const [ax, az, bx, bz] = dx ? [ex, z, ex, z + 1] : [x, ez, x + 1, ez];
           const b = K.B(lv, ex, ez);
           // the step face faces into the raised (high) cell
-          face(b, 'ceiling_plaster', ax, az, bx, bz, H + r0, H + r1, dx, dz, 0);
+          face(b, st.riser || 'ceiling_plaster', ax, az, bx, bz, H + r0, H + r1, dx, dz, 0);
           // cove: glowing band tucked behind a lip on the low side
           const cove = sp.id === 'walk_main' ? (ex < 30 ? 'light_cove_green' : ex < 120 ? 'light_cove_orange' : 'light_cove_blue') : mood === 'mall' || mood === 'arcade' ? 'light_cove_warm' : 'light_cove_cool';
           if (!city || city.cove) face(b, cove, ax, az, bx, bz, H + r1 - 0.14, H + r1 - 0.02, dx, dz, 0.02);

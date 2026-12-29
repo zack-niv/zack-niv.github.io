@@ -245,7 +245,7 @@ export class Shops {
     if (u.frontBuilt) return;
     u.frontBuilt = true;
     const ctx = this.ctx, R = this.env.R;
-    const gb = new GeoBatch();
+    const gb = new GeoBatch(u.recs.every(r => props.thin(r.S.slot.id)) ? props.thin(u.recs[0].S.slot.id) : null);
     for (const rec of u.recs) {
       const S = rec.S;
       try { S.begin(gb, null); this._run(S, R); S.end(); }
@@ -262,7 +262,7 @@ export class Shops {
     if (rec.group || rec.intBusy) return;
     const ctx = this.ctx, S = rec.S;
     try {
-      const gb = new GeoBatch();
+      const gb = new GeoBatch(props.thin(S.slot.id));
       props.begin(S.slot.id, rec.level);
       S.begin(null, gb); this._run(S, this.env.R); S.end();
       props.end(S.slot.id);

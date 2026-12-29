@@ -83,7 +83,7 @@ export function letters(S, P, part, ac, yc, d, h, maxW, o = {}) {
   const [x, y, w, hh] = r, ink = hh - 2 * sg.sp; let k = h / ink; if ((w - 2 * sg.sp) * k > maxW) k = maxW / (w - 2 * sg.sp);
   const u0 = x / sg.w, u1 = (x + w) / sg.w, v0 = 1 - (y + hh) / sg.h, v1 = 1 - y / sg.h, uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], q = w * k / 2, t = hh * k / 2, lit = o.lit ?? S.kit.lit, dep = o.dep ?? 0.035;
   const quad = (m, dd, col, g = 0) => P.qd(m, ac - q - g, ac + q + g, yc - t - g, yc + t + g, dd, -1, col, uv);
-  if (lit) quad('shop_halo', d - 0.004, [1.5, 1.28, 0.98]);
+  if (lit && !props.thin(S.slot ? S.slot.id : 'city_1')) quad('shop_halo', d - 0.004, [1.5, 1.28, 0.98]);
   const side = lit ? [0.5, 0.44, 0.35] : [0.012, 0.011, 0.01];
   if (dep) for (let i = 0; i < 5; i++) quad('shop_letters', d - 0.008 - dep * i / 5, side);
   quad('shop_letters', d - 0.008 - dep, o.col || (lit ? LIT : [0.028, 0.026, 0.024])); return q - sg.sp * k;

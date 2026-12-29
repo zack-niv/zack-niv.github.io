@@ -211,10 +211,20 @@ def blur(I, r):
     k = np.exp(-.5 * (np.arange(-3 * r, 3 * r + 1) / r) ** 2); k /= k.sum()
     for ax in (0, 1): I = np.apply_along_axis(lambda v: np.convolve(np.pad(v, 3 * r, mode='edge'), k, 'valid'), ax, I)
     return I
-Fi = blur(Fi, 1).repeat(s, 0).repeat(s, 1)[:FH, :FW]; Fi = blur(Fi, 1); log('floor indirect', Fi.mean())
+# points inside a hollow column or a closed base (walls within 0.9 m on all four sides): black, and blurred outwards they would draw dark blots around it
+def boxed(p, y):
+    if not SITE.get('halls'): return np.zeros(len(p), bool)
+    o = p.copy(); o[:, 1] = y; r = np.ones(len(p), bool)
+    for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)): h = SC.run(o, np.tile(np.float32(d), (len(o), 1)), query='DISTANCE'); r &= (h > 0) & (h < .9)
+    return r
+def blur_in(I, m, r):      # blur that leaves the points in m out and fills them from around
+    if not m.any(): return blur(I, r)
+    w = (~m)[..., None].astype(np.float32); a, q = blur(I * w, r), blur(w, r); return np.where(q > .02, a / np.maximum(q, .02), I)
+Fi = blur_in(Fi, boxed(IP, Y0 + .3).reshape(Fi.shape[:2]), 1).repeat(s, 0).repeat(s, 1)[:FH, :FW]; Fi = blur(Fi, 1); log('floor indirect', Fi.mean())
 # texels inside furniture are black; spread their neighbours in so that filtering does not draw dark outlines
 F = Fd + Fi; inside = SC.run(FP, UP, query='DISTANCE').reshape(FH, FW) < .03
-for _ in range(3):
+inside |= boxed(FP, Y0 + .3).reshape(FH, FW)
+for _ in range(4 if SITE.get('halls') else 3):
     S = np.zeros_like(F); W = np.zeros(F.shape[:2]); g = ~inside
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
@@ -228,7 +238,7 @@ QP = np.stack([G[:, 0], np.full(len(G), Y0 + 2.75), G[:, 1]], 1).astype(np.float
 up = SC.run(QP, np.tile(np.float32([0, 1, 0]), (len(QP), 1)), query='DISTANCE'); up = np.where((up > 0) & (up < (SITE.get('ceiling') or 1.5)), up, .55)
 QP[:, 1] += up - .03; DN = np.tile(np.float32([0, -1, 0]), (len(QP), 1))
 CE = np.concatenate(pmap(_gather_job, [QP, DN], (A.gather * 3,))).reshape(CH, CW, 3)
-CE = blur(CE, 1) * SITE.get('up', A.ceil); log('ceiling', CE.mean())
+CE = blur_in(CE, boxed(QP, QP[:, 1] - .1).reshape(CH, CW), 1) * SITE.get('up', A.ceil); log('ceiling', CE.mean())
 
 # --- volume -----------------------------------------------------------------------------------------------------
 NX, NZ, NY = round((X1 - X0) / A.cell), round((Z1 - Z0) / A.cell), round(A.height / A.celly)

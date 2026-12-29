@@ -61,7 +61,7 @@ const ISLANDS = { city_1f_court: [[-13, 59], [-13, 77], [-22, 68], [22.5, 59], [
 const RINGS = { city_1f_court: [[8, 60, 1.9, 4.3], [8, 68, 2.5, 3.9], [8, 76, 1.9, 4.3]] };
 
 export function planHalls(S, LAYOUT) {
-  for (const [level, z0, z1] of [['1F', 111, 124], ['B1', 55, 70]]) S._push({ k: 'cityunder', level, x: 0, z: 0, rot: 0, z0, z1 });
+  for (const [level, z0, z1] of [['1F', 111, 124], ['B1', 55, 70]]) S._push({ k: 'cityunder', level, x: -2, z: (z0 + z1) / 2, rot: 0, h: (z1 - z0) / 2 });
   for (const [level, z] of [['1F', -39.55], ['B1', -39.6]]) for (const back of [0, 1]) S._push({ k: 'citygate', level, x: 0, z, rot: back * Math.PI, back });
   for (const id in WALLS) {
     const sp = LAYOUT.spaces.find(s => s.id === id), lv = sp.level;
@@ -232,7 +232,7 @@ export function citygate(S, P, R, it) {
 }
 
 // ---- the floor below an escalator: the hall's own floor leaves those cells out, and one looked through to the storey below ----
-export function cityunder(S, P, R, it) { const s = P.f.z(0, 1) > P.f.z(0, 0) ? 1 : -1, a = P.f.x(1, 0) > P.f.x(0, 0) ? 1 : -1, d = [it.z0 * s, it.z1 * s].sort((p, q) => p - q), e = [-4.02 * a, 0.02 * a].sort((p, q) => p - q); P.qh(it.level === 'B1' ? 'floor_tile_honey' : 'floor_marble_pale', e[0], e[1], d[0], d[1], -0.004, true, WHITE); }
+export function cityunder(S, P, R, it) { P.qh(it.level === 'B1' ? 'floor_tile_honey' : 'floor_marble_pale', -2.02, 2.02, -it.h, it.h, -0.004, true, WHITE); }
 
 // ---- rings of light on thin wires ----
 export function cityring(S, P, R, it) {

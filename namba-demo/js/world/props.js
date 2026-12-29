@@ -584,7 +584,7 @@ export class Props {
     if (u.built) return;
     u.built = true;
     const ctx = this.ctx, env = this.env, R = env.R;
-    const gb = new GeoBatch();
+    const gb = new GeoBatch(u.items.some(it => it.k.startsWith('city')) ? props.thin('city_1') : null);
     try {
       for (const it of u.items) {
         const y = LEVELS[it.level].y;

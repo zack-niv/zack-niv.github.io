@@ -101,8 +101,8 @@ export class Materials {
     D('wall_wood', P('ceil_wood_slat', { scale: 1.5 }));
     D('wall_slats', P('ceil_wood_slat', { scale: 1.5, color: 0xa3b0ae }));      // the same slats in a paler oak, for walls under pre-calculated light
     // Namba CITY B1
-    D('wall_brick', P('white_tile', { color: 0x8a6f60, rough: 4.5, normal: 0.5, env: 0.6 })); D('inlay_brick', P('white_tile', { ...inlay, color: 0x6f5a50, rough: 4.5, normal: 0.4, env: 0.6 })); D('floor_tile_honey', P('tile_warm', { scale: 1.33, color: 0xe4e6ea, normal: 0.35 }));
-    D('floor_sett', P('paving', { scale: 0.7, color: 0xe6d6c2 })); D('ceiling_slats', P('ceil_wood_slat', { scale: 1.2, color: 0xb4bfbc })); D('ceiling_dusk', std(0x8d7a64, 0.9)); D('timber_dark', std(0x5c412d, 0.72));
+    D('wall_brick', P('white_tile', { color: 0x8a6f60, rough: 4.5, normal: 0.5, env: 0.6 })); D('inlay_brick', P('white_tile', { ...inlay, color: 0x6f5a50, rough: 4.5, normal: 0.4, env: 0.6 })); D('floor_tile_honey', P('tile_warm', { scale: 1.33, color: 0xf0dfc8, normal: 0.35 }));
+    D('floor_sett', P('paving', { scale: 0.7, color: 0xc8cacc })); D('ceiling_slats', P('ceil_wood_slat', { scale: 1.2, color: 0xaabbc0 })); D('ceiling_dusk', std(0x67635e, 0.9)); D('timber_dark', std(0x55483e, 0.72));
     // line-colour bands (Osaka Metro / Nankai), slightly glossy enamel
     const band = (c) => () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.0 });
     D('band_midosuji', band(0xe5171f));

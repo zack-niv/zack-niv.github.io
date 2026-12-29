@@ -17,7 +17,7 @@ import { cafeInterior } from './cafe.js?v=8566995';
 import { bakeryInterior, canDress } from './bakery.js?v=8566995';
 import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=8566995';
 import { inKit, kitStyle, kitFinish, kitFront, kitClosed, KIT } from './citykit.js?v=8566995';
-import { inDine, dineStyle, dineFinish, dineFront } from './dinefront.js?v=8566995';
+import { inDine, dineStyle, dineFinish, dineFront, bottles } from './dinefront.js?v=8566995';
 import { diningInterior } from './dining.js?v=8566995';
 import { Cells, scatter } from './seating.js?v=8566995';
 import { leafy } from './furnish.js?v=8566995';
@@ -1696,8 +1696,8 @@ INTERIOR['key:tempura_great'] = (S, c) => {
   for (let k = 0; k < 3; k++) {
     const y = 1.35 + k * 0.42;
     P.box('env_wood', 0.5, W - 0.5, y, y + 0.03, wallD - 0.28, wallD, hinoki2);
-    for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1, S.kit ? [0.5, 0.42, 0.33] : undefined);
-    for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
+    if (S.kit) bottles(P, 0.6, W - 0.6, y + 0.03, wallD - 0.12); else for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1);
+    for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) if (!S.kit) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
   }
   P.qh('env_glow', 0.55, W - 0.55, wallD - 0.28, wallD - 0.1, 1.33, false, [1.6, 1.15, 0.7]);
   const nr = S.R.noren('厨房', null, '#1d2b4a', '#f5f1e8');
@@ -1805,7 +1805,7 @@ INTERIOR.rtableOld = (S, c) => {
     S.service('chef', [1.5, kd - 0.5], [1.5, kd + 1.1]);
     // sake bottles / beer crates
     const bt = S.R.prod('bottles', 1);
-    for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1, S.kit ? [0.5, 0.42, 0.33] : undefined);
+    if (S.kit) bottles(P, 0.6, W - 0.7, 1.05, kd + 0.35); else for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1);
   }
   // tables of four
   for (let d = 1.6; d < kd - 1.4; d += 2.4) {

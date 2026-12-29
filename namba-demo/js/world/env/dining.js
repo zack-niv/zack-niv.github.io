@@ -11,6 +11,7 @@ import { MENU, SAMPLES } from './catalog.js?v=8566995';
 import { foodItem } from './shopbuild.js?v=8566995';
 import { backWall } from './cafe.js?v=8566995';
 import { Cells, tableSet, scatter } from './seating.js?v=8566995';
+import { bottles } from './dinefront.js?v=8566995';
 import { WOOD, FABRIC, GREENS, POTS, chair, barStool, plantPot, cup, glass, globeLamp, obox, frameOf } from './furnish.js?v=8566995';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -55,7 +56,7 @@ export function diningInterior(S, c) {
     const bt = R.prod('bottles', 1);
     for (let k = 0; k < 2; k++) {
       const y = 1.35 + k * 0.45;
-      for (const [a0, a1] of [[1.5, doorBack - 0.7], [doorBack + 0.7, W - 0.5]]) if (a1 - a0 > 0.8) { P.box('env_wood', a0, a1, y, y + 0.03, Dm - 0.3, Dm - 0.01, wood, 'nsewt'); P.tq(bt, a0, a1, y + 0.03, y + 0.38, Dm - 0.02, -1, S.kit ? [0.5, 0.42, 0.33] : undefined); }
+      for (const [a0, a1] of [[1.5, doorBack - 0.7], [doorBack + 0.7, W - 0.5]]) if (a1 - a0 > 0.8) { P.box('env_wood', a0, a1, y, y + 0.03, Dm - 0.3, Dm - 0.01, wood, 'nsewt'); if (S.kit) bottles(P, a0, a1, y + 0.03, Dm - 0.14); else P.tq(bt, a0, a1, y + 0.03, y + 0.38, Dm - 0.02, -1); }
     }
     // staff post(s): the main one is the order spot's counterpart
     const sx = clamp(1.6, 1, W - 1);

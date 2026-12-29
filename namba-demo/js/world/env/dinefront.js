@@ -75,3 +75,12 @@ export function cityDoors(ctx, S, root) {
   };
   return { instanceMatrix: {}, setMatrixAt(i, m) { const on = m.determinant() !== 0; if (on && !made) make(); if (made) made.visible = on; } };
 }
+
+// real bottles along a shelf instead of the printed picture of bright ones: brown, green and clear glass with a paper label
+const GLASS = [[0.06, 0.032, 0.016], [0.028, 0.055, 0.034], [0.05, 0.028, 0.02], [0.032, 0.045, 0.075], [0.42, 0.43, 0.4]], LABEL = [[0.74, 0.7, 0.6], [0.7, 0.62, 0.45], [0.42, 0.09, 0.07], [0.78, 0.76, 0.7]];
+export function bottles(P, a0, a1, y, d) {
+  let k = Math.round(a0 * 7 + y * 31); for (let a = a0 + 0.08; a < a1 - 0.05; a += props.low ? 0.24 : 0.15) {
+    k = (k * 73 + 41) % 997; if (k % 9 === 0) continue; const h = 0.19 + (k % 5) * 0.008, c = GLASS[k % 5];
+    P.cyl('env_gloss', a, y, y + h, d, 0.038, c, 'cyl6'); P.cyl('env_gloss', a, y + h, y + h + 0.08, d, 0.014, c, 'cyl6'); P.box('env_matte', a - 0.028, a + 0.028, y + 0.05, y + 0.14, d - 0.041, d - 0.036, LABEL[k % 4], 'n');
+  }
+}
