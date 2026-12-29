@@ -72,6 +72,15 @@ export function buildSurfaces(K) {
         if (key) run = { key, sp, c0: cx, c1: cx + 1 };
       }
     }
+    // the floor below an escalator or a stair: those cells are not walkable, and one looked through them to the storeys below
+    for (const r of L.ramps) {
+      if (r.lower !== lv) continue;
+      const [x0, z0, x1, z1] = r.rect, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+      const c = [[x0 - 0.5, zm], [x1 + 0.5, zm], [x0 - 2.5, zm], [x1 + 2.5, zm], [xm, z0 - 0.5], [xm, z1 + 0.5]].map(p => K.cell(lv, p[0], p[1])).find(q => q && q.t === CELL.WALK && q.sp && !q.sp.outdoor);
+      if (!c) continue;
+      const under = q => !!q && q.t === CELL.RAMP && L.ramps[q.ri].lower === lv;
+      for (let z = z0; z < z1; z++) for (const [a, b] of K.runs(lv, 'x', z + 0.5, x0, x1, under)) K.B(lv, (a + b) / 2, z).rectH(styleOf(c.sp).floor, a, z, b, z + 1, y - 0.006, true);
+    }
     // ---- material-change strips & zone thresholds -----------------------------
     for (let cz = 0; cz < g.h; cz++) for (let cx = 0; cx < g.w; cx++) {
       const i = cz * g.w + cx;
