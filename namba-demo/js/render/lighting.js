@@ -42,7 +42,7 @@ installMaterialHook();
 const FOG = {
   metro: { c: [0.55, 0.6, 0.6], d: 0.0085 }, passage: { c: [0.55, 0.58, 0.58], d: 0.009 },
   arcade: { c: [0.62, 0.58, 0.52], d: 0.0075 }, department: { c: [0.65, 0.6, 0.55], d: 0.007 },
-  mall: { c: [0.62, 0.55, 0.46], d: 0.0072 }, terminal: { c: [0.6, 0.62, 0.64], d: 0.006 },
+  mall: { c: [0.62, 0.55, 0.46], d: 0.0072 }, atrium: { c: [0.62, 0.59, 0.54], d: 0.006 }, terminal: { c: [0.6, 0.62, 0.64], d: 0.006 },
   dining: { c: [0.4, 0.32, 0.26], d: 0.009 }, street: { c: [0.72, 0.8, 0.9], d: 0.0021 },
   parks: { c: [0.74, 0.83, 0.93], d: 0.0017 }, garden: { c: [0.74, 0.83, 0.93], d: 0.0016 },
 };
@@ -241,6 +241,9 @@ export class Lighting {
       down: new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12),
       strip: new THREE.BoxGeometry(1.5, 0.03, 0.12),
     };
+    if (look('canyon') && (engine.mobile || engine.qualityName === 'low')) {      // phones: a lamp is only ever seen from below: eight sides, and no lid (there are a thousand of them)
+      const g = geos.down = new THREE.CylinderGeometry(0.09, 0.09, 0.02, 8), I = [...g.index.array], [sd, , bt] = g.groups; g.setIndex(I.slice(sd.start, sd.start + sd.count).concat(I.slice(bt.start, bt.start + bt.count))); g.clearGroups();
+    }
     const mats = new Map();
     const matFor = (hex, kind) => {
       const k = hex + kind;
@@ -416,6 +419,7 @@ export class Lighting {
     if (mood === 'parks' && sp && !sp.outdoor) mood = 'mall';
     if (sp && sp.outdoor && mood !== 'garden') mood = mood === 'street' ? 'street' : 'parks';
     if (sp && sp.style && sp.style.startsWith('city_')) mood = 'mall';
+    if (mood === 'mall' && look('canyon') && sp && /^parks_[2-5]F_/.test(sp.id)) mood = 'atrium';
     if (mood !== this.mood) { this.mood = mood; events.emit('render:mood', { mood, zone: loc.zone }); }
     const local = this.slices ? this.slices.update(dt, b) : null;
     if (this.env) { this.env.setMood(local || mood); this.env.update(dt); U.nbEnvRef.value = this.env.refLum; }

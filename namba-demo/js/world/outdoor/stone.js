@@ -37,10 +37,11 @@ function define(M) {
   // indoors the lamps are few: the same stone, washed, paler and greyer. The bridge lies in Namba CITY's baked light, which still has the old yellow lamps: its stone leans to blue against them
   const pale = (n, mode, k, wash) => M.define(n, () => { const m = stoneMaterial(mode, { wash }); m.name = n; m.color.setRGB(...k); return m; });
   pale('floor_canyon_hall', 'hall', [1.72, 2.0, 2.55]); pale('wall_canyon_hall', 'wallIn', [1.34, 1.42, 1.56], [0.42, 0.38, 0.33, 11, 1.8]);
+  pale('floor_canyon_room', 'room', [1, 1, 1]);      // the shop floors 2F-5F
   pale('floor_canyon_bridge', 'hall', [1.85, 2.5, 4.0]); pale('wall_canyon_bridge', 'wallIn', [1.26, 1.58, 2.2], [0.44, 0.36, 0.26, 10, 1.6]);
   pale('wall_canyon_bar', 'wallIn', [1.26, 1.22, 1.12], [1.25, 1.0, 0.7, 9.6, 1.9]); pale('wall_canyon_stand', 'wallIn', [1.24, 1.2, 1.1], [0.26, 0.21, 0.145, 9.6, 1.5]); pale('floor_canyon_stand', 'hall', [2.1, 2.05, 1.95]);      // the coffee stand: behind the counter, its sides, its floor
   const slats = (n, ...k) => M.define(n, () => { const m = M.pbr('ceil_wood_slat', {})(); m.name = n; m.color.setRGB(...k); return m; });      // the oak slats, greyed
-  slats('ceiling_canyon', 0.56, 0.74, 1.08); slats('ceiling_canyon_bridge', 0.78, 1.1, 1.8);
+  slats('ceiling_canyon', 0.56, 0.74, 1.08); slats('ceiling_canyon_room', 0.7, 0.94, 1.32); slats('ceiling_canyon_bridge', 0.78, 1.1, 1.8);
   D('parks_paving', 'floor', { offset: true });
   D('parks_vcol_stone', 'trim', { vertexColors: true });
   D('parks_vcol_rock', 'trim', { vertexColors: true });
@@ -160,11 +161,24 @@ const MODES = {
 MODES.wallIn = MODES.wall.replace('diffuseColor.rgb *= c * c * 4.0 * tint;', 'tint = mix( tint, vec3( dot( tint, vec3( 0.30, 0.45, 0.25 ) ) ), 0.42 ); diffuseColor.rgb *= c * c * 4.0 * tint;');
 // the same paving indoors: honed and sealed, it mirrors softly
 MODES.hall = MODES.floor.replace('stR = 0.66 + 0.25 * n.b + 0.1 * j;', 'stR = 0.25 + 0.22 * n.b + 0.35 * j + 0.10 * m;').replace('* 0.55 * fl;', '* 0.12 * fl;').replace('- 0.5 ) * 0.014;', '- 0.5 ) * 0.005;');
+// the shop floors: long slabs of the same granite, honed, in half bond along the walk; quiet, so that the shops are what one looks at
+MODES.room = /* glsl */`{
+  vec2 p = sP.xz, S = vec2( 0.6, 1.2 ); float k = floor( p.x / S.x ), sh = mod( k, 2.0 ) * 0.6; vec2 id = vec2( k, floor( ( p.y + sh ) / S.y ) ), f = ( vec2( p.x, p.y + sh ) / S - id - 0.5 ) * S;
+  float h = stHash( id + 17.0 ), h2 = stHash( id.yx + 91.0 ), fl = h2 < 0.5 ? 1.0 : -1.0;
+  vec3 tint = mix( vec3( 0.60, 0.565, 0.515 ), vec3( 0.555, 0.54, 0.515 ), h2 ) * ( 0.93 + 0.14 * h );
+  vec2 q = p / 0.9; vec2 gx = dFdx( q ) * fl, gy = dFdy( q ) * fl; vec3 uvw = vec3( q * fl + vec2( h, h2 ) * 5.0, 4.0 );
+  vec3 c = textureGrad( nbStC, uvw, gx, gy ).rgb; vec4 n = textureGrad( nbStN, uvw, gx, gy );
+  float m = texture( nbStC, vec3( p * 0.043, 1.0 ) ).g; tint *= mix( 1.0, m * m * 4.0, 0.22 );
+  vec2 d2 = S * 0.5 - abs( f ); float d = min( d2.x, d2.y ), fw = max( length( fwidth( p ) ), 1e-4 ), j = ( 1.0 - smoothstep( 0.0015, 0.0025 + fw, d ) ) * min( 1.0, 0.0045 / ( 0.0025 + fw * 0.6 ) );
+  diffuseColor.rgb *= mix( mix( vec3( 1.0 ), c * c * 4.0, 0.42 ) * tint, vec3( 0.16, 0.145, 0.13 ), j * 0.8 );
+  stR = 0.15 + 0.12 * n.b + 0.3 * j + 0.08 * m + 0.05 * h; stK = 1.0;
+  vec2 e = ( n.xy * 2.0 - 1.0 ) * 0.06 * fl + ( vec2( h, h2 ) - 0.5 ) * 0.004; stN = normalize( vec3( e.x, 1.0, e.y ) );
+}`;
 // wash: a row of small lamps along the top of an indoor wall that light it at a grazing angle, [r, g, b, height of the lamps in the world, metres the light reaches down]
 export function stoneMaterial(mode, { metres = 1, vertexColors = false, color = 0xffffff, offset = false, wash = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ color, vertexColors, roughness: mode === 'floor' ? 0.8 : 0.9, metalness: 0 });
   if (offset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
-  if (mode !== 'hall') m.userData.nbReflect = 0;
+  if (mode !== 'hall' && mode !== 'room') m.userData.nbReflect = 0;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, STU);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = uv * MET;');

@@ -1,8 +1,9 @@
 // node signs.js <names.json> <out dir>: every shop's name in its own typeface, white on black, one big picture per shop (signs.py turns them into one distance-field sheet)
 // signs_low.json = the names of Namba CITY 1F / B1 that came later (second sheet: signs.py ... signs_low, stacked under the first by js/render/props.js)
+// signs_parks.json = the shops of Namba Parks 3F-5F (third sheet)
 // names.json: [[slot, category, english, japanese, width, depth, key], ...] as the running game has them
 const { chromium } = require('playwright'), fs = require('fs');
-const [,, NAMES, OUT] = process.argv, L = JSON.parse(fs.readFileSync(NAMES)).filter(x => /^(city_(2|1|b1|d)|parks_2F|word)/.test(x[0]));
+const [,, NAMES, OUT] = process.argv, ALL = /signs_\w+\.json$/.test(NAMES), L = JSON.parse(fs.readFileSync(NAMES)).filter(x => ALL || /^(city_(2|1|b1|d)|parks_2F|word)/.test(x[0]));
 // typefaces per kind of shop: [family, weight, letter spacing, upper case]
 const T = {
   fashion: [['Jost', 500, .16, 1], ['Playfair Display', 600, .01, 0], ['Bebas Neue', 400, .06, 1], ['Cormorant Garamond', 600, .04, 0], ['Montserrat', 700, .08, 1], ['Josefin Sans', 400, .14, 1]],

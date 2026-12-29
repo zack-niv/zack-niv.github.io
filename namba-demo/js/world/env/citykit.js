@@ -37,12 +37,15 @@ const C = {
   navy: ['env_matte', [0.035, 0.055, 0.105], 1, [0.77, 0.76, 0.74], 'oak', 0], white: ['env_gloss', [0.8, 0.8, 0.78], 0, [0.84, 0.84, 0.82], 'pale', 0], brick: ['env_tile', [0.42, 0.17, 0.1], 1, [0.78, 0.72, 0.63], 'grey', 0],
   green: ['env_tile', [0.075, 0.16, 0.125], 1, [0.78, 0.76, 0.69], 'oak', 0], blush: ['env_matte', [0.66, 0.46, 0.41], 1, [0.85, 0.78, 0.74], 'pale', 0], plum: ['env_matte', [0.17, 0.065, 0.085], 1, [0.8, 0.75, 0.72], 'oak', 0],
   butter: ['env_matte', [0.72, 0.6, 0.41], 1, [0.85, 0.8, 0.7], 'pale', 0], mist: ['env_matte', [0.37, 0.44, 0.47], 1, [0.82, 0.82, 0.8], 'pale', 0], rosewood: ['floor_shopwood', [0.5, 0.29, 0.24], 1, [0.82, 0.76, 0.71], 'oak', 0], clay: ['env_matte', [0.46, 0.22, 0.14], 1, [0.83, 0.76, 0.67], 'oak', 0],
+  terra: ['env_matte', [0.4, 0.27, 0.2], 1, [0.82, 0.77, 0.7], 'oak', 0], moss: ['env_matte', [0.235, 0.26, 0.21], 1, [0.77, 0.76, 0.7], 'oak', 0], sand: ['env_matte', [0.6, 0.53, 0.44], 1, [0.82, 0.79, 0.73], 'pale', 0],      // Namba Parks: the canyon's own earth colours
   marble: ['wall_marble', WHITE, 0, [0.85, 0.83, 0.79], 'pale', 0], stone: ['wall_stone_warm', WHITE, 0, [0.83, 0.79, 0.72], 'oak', 0], brass: ['env_metal', [0.6, 0.45, 0.25], 0, [0.8, 0.76, 0.69], 'oak', 0],
 };
 const LOOKS = {
   fashion: ['ink', 'oak', 'lime', 'navy', 'walnut', 'white', 'sage', 'plum'], accessories: ['plum', 'lime', 'green', 'blush', 'navy', 'white'], eyewear: ['white', 'ink'], cafe: ['walnut', 'green', 'oak', 'sage'],
   sweets: ['blush', 'oak', 'brick', 'lime', 'green'], lifestyle: ['oak', 'sage', 'lime'], outdoor: ['steel', 'walnut', 'sage'], electronics: ['steel', 'white', 'ink'], books: ['walnut', 'green'], shoes: ['ink', 'lime'], drugstore: ['white', 'navy'], gacha: ['navy'], cosmetics: ['blush', 'white'],
 };
+// Namba Parks 2F-5F, around the canyon: plaster in earth colours, oak and stone
+const PARKS = { fashion: ['sand', 'ink', 'oak', 'mist', 'walnut', 'terra', 'white', 'moss'], accessories: ['oak', 'rosewood', 'lime', 'ink'], cosmetics: ['blush', 'stone', 'white', 'sand'], lifestyle: ['oak', 'stone', 'moss', 'walnut'], outdoor: ['walnut', 'steel', 'moss', 'terra'], cafe: ['walnut', 'ink', 'oak', 'moss'], sweets: ['stone', 'oak'], books: ['walnut'], shoes: ['stone'] };
 // each floor its own mix: 1F stone, marble and brass, the dressy one
 const BYFLOOR = {
   '1F': { fashion: ['marble', 'ink', 'stone', 'mist', 'white', 'navy', 'lime', 'sage'], accessories: ['brass', 'marble', 'green', 'rosewood', 'stone', 'plum'], eyewear: ['white', 'marble'], cosmetics: ['blush', 'marble', 'white'], sweets: ['stone', 'butter', 'oak', 'sage'], shoes: ['stone', 'ink', 'marble'], lifestyle: ['oak', 'stone', 'sage'], outdoor: ['walnut', 'sage'] },
@@ -52,10 +55,28 @@ const FLOOR = { oak: ['floor_shopwood', [0.86, 0.8, 0.73]], pale: ['floor_shopwo
 let last = null;
 function lookOf(S) {
   if (S.kit) return S.kit;
-  const l = (BYFLOOR[S.slot.level] || LOOKS)[S.b.cat] || LOOKS[S.b.cat] || LOOKS.fashion; let i = hash('kit|' + S.slot.id) % l.length; if (l[i] === last) i = (i + 1) % l.length; last = l[i];      // two neighbours never look alike
+  const l = (S.slot.id.startsWith('parks') ? PARKS : BYFLOOR[S.slot.level] || LOOKS)[S.b.cat] || LOOKS[S.b.cat] || LOOKS.fashion; let i = hash('kit|' + S.slot.id) % l.length; if (l[i] === last) i = (i + 1) % l.length; last = l[i];      // two neighbours never look alike
   const [mat, col, lit, wall, floor, dark] = C[l[i]]; return (S.kit = { name: l[i], mat, col, lit, wall, floor, dark });
 }
 export function kitStyle(S) { const k = lookOf(S); S.wall = k.wall; S.dressed = true; }
+
+// ---- soft light for the shops of Namba Parks ----
+// Namba CITY's shops stand in calculated light, these floors do not: every wall had one flat tone from floor to ceiling. Once a shop is
+// painted, its vertices are shaded by height: the lamps wash the mall wall and the shop walls from above, and it gets darker towards the floor.
+const SHADE = ['env_matte', 'env_gloss', 'env_tile', 'env_metal', 'floor_shopwood', 'wall_stone_warm'], lists = (S) => [S.front, S.inner].map(p => p && !p.isNull && p.gb && p.gb.lists).filter(Boolean);
+export function kitMark(S) { return S.slot.id.startsWith('parks') ? lists(S).map(L => [L, new Map(SHADE.map(m => [m, L.get(m) ? L.get(m).p.length : 0]))]) : null; }
+export function kitShade(S, mark) {
+  if (!mark) return; const f = S.f, H = S.ceil, st = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  for (const [L, at] of mark) for (const m of SHADE) {
+    const l = L.get(m); if (!l || !l.hasC) continue;
+    for (let i = at.get(m); i < l.p.length; i += 3) {
+      const y = l.p[i + 1] - f.oy, d = (l.p[i] - f.ox) * f.s + (l.p[i + 2] - f.oz) * f.c, up = l.n[i + 1], out = d < 0.13;
+      let k = out ? 0.72 + 0.28 * st(y / 1.5) + 0.16 * st((y - 2.9) / 1.1) : 0.62 + 0.3 * st(y / 1.3) + 0.14 * st((y - 1.3) / 1.6);      // the corridor side, inside
+      if (up > 0.7) k = y < 0.05 ? (out ? 0.9 : 0.94) : 0.8 + 0.2 * st(y / 1.2); else if (up < -0.7) k = y > H - 0.1 ? 1 : 0.7;      // floors and tops, undersides
+      for (let c = 0; c < 3; c++) { const v = l.c[i + c]; l.c[i + c] = v > 1 ? v * k : Math.min(1, v * k); }
+    }
+  }
+}
 
 // ---- floor, walls, ceiling ----
 export function kitFinish(S) {
@@ -248,7 +269,7 @@ const GLAZE = [[1.5, 0.75, 0.85], [0.42, 0.26, 0.2], [1.55, 1.5, 1.45], [0.85, 1
 export function kitClosed(S) {
   const P = S.front, W = S.W, dt = S.doorTop, H = Math.min(S.top, S.outCeil), d = 0.08; P.qd('env_matte', 0, W, 0.1, H, d, -1, [0.82, 0.8, 0.76]); P.box('env_matte', 0, W, 0, 0.1, d - 0.02, d, [0.3, 0.29, 0.28], 'nt'); for (const a of [0.001, W - 0.001]) P.qa('env_matte', 0, d, 0, H, a, a < 1 ? 1 : -1, MALL);
   const n = Math.round(W / 1.2); for (let i = 1; i < n; i++) P.box('env_matte', W * i / n - 0.004, W * i / n + 0.004, 0.1, H, d - 0.002, d, [0.35, 0.34, 0.32], 'n');
-  const Q = { b: { en: 'Namba CITY' }, kit: { lit: 0 } }; letters(Q, P, 'a', W / 2, 2.05, d, 0.42, W * 0.6, { dep: 0.02, col: [0.16, 0.2, 0.26] }); const lr = S.R.label('ただいま改装中  Opening soon', '#d1ccc2', '#3c4a5a', 512, 48); P.tq(lr, W / 2 - 1.1, W / 2 + 1.1, 1.42, 1.42 + 2.2 * 48 / 512, d - 0.004, -1); void dt;
+  const Q = { b: { en: S.slot.id.startsWith('parks') ? 'Namba Parks' : 'Namba CITY' }, kit: { lit: 0 } }; letters(Q, P, 'a', W / 2, 2.05, d, 0.42, W * 0.6, { dep: 0.02, col: [0.16, 0.2, 0.26] }); const lr = S.R.label('ただいま改装中  Opening soon', '#d1ccc2', '#3c4a5a', 512, 48); P.tq(lr, W / 2 - 1.1, W / 2 + 1.1, 1.42, 1.42 + 2.2 * 48 / 512, d - 0.004, -1); void dt;
 }
 
 // ---- the shops ----

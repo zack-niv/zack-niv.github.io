@@ -61,8 +61,8 @@ if (look('bake') && look('scan')) {
   Object.assign(STYLE.passage, { floor: 'floor_st_granite', wall: 'wall_st_panel', dado: { mat: 'wall_st_stone', h: 2.3 }, band: { mat: 'steel_st_satin', y: 2.3, h: 0.05 }, mood: 'arcade', ceil: 'ceiling_plaster', ceilSys: 'metro', skirt: ['steel_st_satin', 0.1] });
 }
 // ?look=canyon: the Parks rooms around the canyon (2F-5F) get the canyon's own stone on their walls
-const CANYON_ROOM = look('canyon') ? { ...STYLE.parks_indoor, mood: 'mall', wall: 'wall_canyon_hall', fascia: 'wall_canyon_hall', ceil: 'ceiling_canyon' } : null;
-const CANYON_HALL = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_hall' }, CANYON_BRIDGE = CANYON_ROOM && { ...CANYON_ROOM, floor: 'floor_canyon_bridge', wall: 'wall_canyon_bridge', fascia: 'wall_canyon_bridge', ceil: 'ceiling_canyon_bridge' };
+const CANYON_ROOM = look('canyon') ? { ...STYLE.parks_indoor, mood: 'atrium', floor: 'floor_canyon_room', wall: 'wall_canyon_hall', fascia: 'wall_canyon_hall', ceil: 'ceiling_canyon_room', line: 'steel_dark' } : null;      // line: dark strips under the shop doors, no bright joint every 18 m
+const CANYON_HALL = CANYON_ROOM && { ...CANYON_ROOM, mood: 'mall', line: undefined, floor: 'floor_canyon_hall', ceil: 'ceiling_canyon' }, CANYON_BRIDGE = CANYON_ROOM && { ...CANYON_ROOM, mood: 'mall', line: undefined, floor: 'floor_canyon_bridge', wall: 'wall_canyon_bridge', fascia: 'wall_canyon_bridge', ceil: 'ceiling_canyon_bridge' };
 export function styleOf(space) {
   const c = cityStyle(space, STYLE); if (c) return c;
   if (DINE_6F && space && space.id === 'parks_6F_dining') return DINE_6F;

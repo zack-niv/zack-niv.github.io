@@ -41,6 +41,7 @@ if (look('sun')) {
   Object.assign(GRADES.parks, { sat: 0.86, contrast: 1.02, vib: 0.08, ev: 0.55 });
   Object.assign(GRADES.garden, { sat: 1.02, contrast: 1.06, vib: 0.2, ev: 0.3 });
 }
+if (look('canyon')) GRADES.atrium = { gain: [0.99, 1.0, 1.012], lift: [0.05, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.04, contrast: 1.11, bloom: 0.06, ev: 0.2 };      // Namba Parks 2F-5F: white stays white
 const TONEMAP = { agx: 0, neutral: 1, aces: 2 };
 
 export class Post {
