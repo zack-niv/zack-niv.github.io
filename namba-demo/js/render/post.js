@@ -145,8 +145,7 @@ export class Post {
       uCA: { value: q.ca != null ? q.ca : 0.003 }, uTime: { value: 0 }, uFlash: { value: 0 }, uHalo: { value: 0.16 }, uHaloT: { value: 1.1 }, uVib: { value: 0.35 }, uClarity: { value: q.bloom ? 0.22 : 0 },
       uTonemap: { value: TONEMAP[params.get('tonemap')] != null ? TONEMAP[params.get('tonemap')] : 0 },
     }, defs);
-    // with a pixel ceiling (?px=) the scene is enlarged more: sharpen in the same pass (it already reads these texels)
-    this.mFXAA = this._mat((this.ctx.engine.pxBudget ? '#define NB_SHARP\n' : '') + FXAA, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 } });
+    this.mFXAA = this._mat(FXAA, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 } });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mComp);
     this.quad.frustumCulled = false;
     this.qscene = new THREE.Scene(); this.qscene.add(this.quad);
@@ -302,6 +301,8 @@ export class Post {
       this.mSharp.uniforms.uSharp.value = this.scale < 0.99 ? 0.9 : 0.45;
       pass(this.mSharp, null);
     } else if (q.fxaa) {
+      // under the pixel ceiling the picture is enlarged more: sharpen in the same pass (it already reads these texels)
+      if (engine.pxCapped && !this.mFXAA.defines.NB_SHARP) { this.mFXAA.defines.NB_SHARP = 1; this.mFXAA.needsUpdate = true; }
       pass(this.mComp, this.ldrRT);
       this.mFXAA.uniforms.tSrc.value = this.ldrRT.texture;
       this.mFXAA.uniforms.uTexel.value.set(1 / this.ldrRT.width, 1 / this.ldrRT.height);

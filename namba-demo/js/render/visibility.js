@@ -52,6 +52,12 @@ const GOV_LOCK_MAX = 60.0;   // each failed probe in a row doubles the wait, up 
 
 // v21: pure DRS decision for the capped path. `st` (from drsGovState) is updated in place; `in_` = { ms: raw frame interval, T: cap period in ms,
 // drs: current scale }. Returns 'down', 'up' or null; the caller applies engine.setDRS(drs - GOV_DOWN_STEP / drs + GOV_UP_STEP).
+// The pixel ceiling: true once the game has been slow at its lowest resolution for 1.5 s in a row (a hidden tab's huge interval does not count).
+export function capGovern(st, { ms, slow, atMin }) {
+  if (ms > 2000) return false;
+  st.held = slow && atMin ? st.held + Math.min(ms, 250) : 0;   // so that one long hitch is never enough
+  return st.held > 1500;
+}
 export function drsGovState() { return { lateF: 0, warm: 0, calm: 0, cool: 0, probe: 0, lock: 0, fails: 0 }; }
 export function drsGovern(st, in_) {
   const { ms, T, drs } = in_;
@@ -121,7 +127,7 @@ export class Visibility {
     this.frameMs = 16.7; this.gpuMs = 0;
     this._last = performance.now();
     this._slow = 0; this._fast = 0; this._drsCool = 0;
-    this._gov = drsGovState(); this.govActive = false;
+    this._gov = drsGovState(); this.govActive = false; this._cap = { held: 0 };
     this._bench = null;
     this.visibleLevels = new Set();
     this.stats = { total: 0, shown: 0, shell: 0, level: 0, dist: 0, frustum: 0, occluded: 0, opening: 0 };
@@ -478,6 +484,10 @@ export class Visibility {
       }
       }
     }
+    // still under ~45 fps at the lowest resolution, in a big window: hold the canvas at the ceiling (engine.capPixels), once
+    if (this.drsEnabled && this.ctx.started) {
+      if (capGovern(this._cap, { ms: rawMs, slow: this.frameMs > 22 * tk, atMin: engine.drs <= (engine.quality.drsMin || 0.6) + 0.01 }) && engine.capPixels()) this._bench = null;   // judge the tier afresh
+    }
     // auto quality: benchmark seconds 1.5..5.5 after start, up to 3 rounds
     if (this.autoQuality && this.ctx.started) {
       if (!this._bench) this._bench = { t: 0, sum: 0, n: 0, rounds: 0 };
@@ -489,6 +499,7 @@ export class Visibility {
         const atMin = engine.drs <= (engine.quality.drsMin || 0.6) + 0.01;
         const i = QUALITY_ORDER.indexOf(engine.qualityName);
         if (avg > 24 * tk && i > 0 && (atMin || avg > 34 * tk)) {
+          if (engine.capPixels()) { this._bench = null; return; }   // fewer pixels first, a plainer look only if that is not enough
           console.log(`[render] auto quality: ${avg.toFixed(1)} ms/frame → ${QUALITY_ORDER[i - 1]}`);
           engine.setQuality(QUALITY_ORDER[i - 1]);
         }

@@ -61,9 +61,13 @@ export class Engine {
     this.quality = { ...QUALITY[this.qualityName] };
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: params.test });
     const r = this.renderer;
-    // ?px=<megapixels>: a ceiling on the canvas (0 = none, the default). The pixel ratio alone lets a big window grow without limit
-    // (2805x1382 at 1.5 = 8.7 MP), and dynamic resolution only shrinks the scene pass, not the finishing passes on the canvas.
-    this.pxBudget = params.has('px') ? Math.max(0, +params.get('px') || 0) * 1e6 : 0;
+    // A ceiling on the canvas, in pixels. The pixel ratio alone lets a big window grow without limit (2805x1382 at 1.5 = 8.7 MP), and
+    // dynamic resolution only shrinks the scene pass, not the finishing passes. 3.4 MP is what a 1710x863 laptop window draws.
+    // Off until visibility.js finds the game still slow at its lowest resolution (capPixels), so a fast machine keeps every pixel.
+    // ?px=<megapixels>: on from the start; ?px=0: never.
+    this.pxFixed = params.has('px');
+    this.pxBudget = (this.pxFixed ? Math.max(0, +params.get('px') || 0) : 3.4) * 1e6;
+    this.pxCapped = this.pxFixed && this.pxBudget > 0;
     this.basePR = this._fitPR();
     this.drs = 1; // dynamic resolution scale (post pipeline internal size, or pixel ratio without post)
     r.setPixelRatio(this.basePR);
@@ -96,13 +100,21 @@ export class Engine {
     this._sceneInfo = null;
   }
   levelRoot(level) { return this.levels[level]; }
-  _fitPR() {
+  _fitPR(capped = this.pxCapped) {
     const pr = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
-    return this.pxBudget ? Math.min(pr, Math.sqrt(this.pxBudget / Math.max(1, innerWidth * innerHeight))) : pr;
+    return capped ? Math.min(pr, Math.sqrt(this.pxBudget / Math.max(1, innerWidth * innerHeight))) : pr;
+  }
+  // would the ceiling take away at least a tenth of the pixels right now?
+  canCapPixels() { return !this.pxCapped && this.pxBudget > 0 && this._fitPR(true) < this.basePR * 0.95; }
+  capPixels() {   // stays on for this page (no switching back and forth); a small window is under the ceiling anyway
+    if (!this.canCapPixels()) return false;
+    this.pxCapped = true; this.resize();
+    console.log(`[render] big window and slow: canvas held at ${(this.pxBudget / 1e6).toFixed(1)} MP`);
+    return true;
   }
   resize() {
     const w = innerWidth, h = innerHeight;
-    if (this.pxBudget) {   // the ceiling depends on the window size: refit whenever it changes
+    if (this.pxCapped) {   // the ceiling depends on the window size: refit whenever it changes
       this.basePR = this._fitPR();
       const post = this.ctx && this.ctx.post;
       this.renderer.setPixelRatio(this.basePR * (post && post.enabled ? 1 : this.drs));
