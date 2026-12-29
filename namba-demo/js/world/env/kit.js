@@ -13,6 +13,7 @@ import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=8566995'
 import { props } from '../../render/props.js?v=8566995';
 import { defineGlass } from '../../render/glass.js?v=8566995';
 import { GeoBatch } from '../../render/geobatch.js?v=8566995';
+import { look } from '../../core/params.js?v=8566995';
 
 // ---- colours -----------------------------------------------------------------
 export function rgb(hex, k = 1) {
@@ -119,7 +120,7 @@ export function defineMaterials(materials) {
   materials.define('env_tile', () => boosted(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, map: tileTexture() }), 0.08));
   materials.define('env_water', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.15, transparent: true, opacity: 0.88, emissive: 0x1a4a66, emissiveIntensity: 0.5 }));
   materials.define('env_glow', () => new THREE.MeshBasicMaterial({ vertexColors: true }));
-  materials.define('env_glass', () => new THREE.MeshStandardMaterial({ color: 0xcfe4ea, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  materials.define('env_glass', () => new THREE.MeshStandardMaterial({ color: 0xcfe4ea, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: look('props') }));      // flat panes: once is enough (three draws see-through two-sided things twice)
   materials.define('env_glass_case', () => new THREE.MeshStandardMaterial({ color: 0xe8f6ff, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, emissive: 0x9fb8c0, emissiveIntensity: 0.15 }));
   materials.define('env_shutter', () => new THREE.MeshStandardMaterial({ map: shutterTexture(), roughness: 0.45, metalness: 0.55, color: 0xd0d4d8 }));
   defineGlass(materials, () => props.low);

@@ -339,6 +339,18 @@ if AXIS == 'z' and not OPEN:      # walls of the corridor: lamps close to them l
         b_ = np.where(ok_[..., None], b_ / np.maximum(c_, 1e-6), a_); a_[:, :, sh_] = b_[:, :, sh_]
     for a_ in (S0, S1):
         for _ in range(2): a_[:, 1:-1, w_] = (a_[:, :-2, w_] + 2 * a_[:, 1:-1, w_] + a_[:, 2:, w_]) / 4
+def edge_fill(S0, S1, n=2):      # cells against the end walls that lie inside a show case or a pier are dark: they take over what their neighbours along the wall have
+    kn = np.exp(-.5 * (np.arange(-8, 9) / 2.5) ** 2)
+    for side in range(4):
+        for d in range(n):
+            s = (slice(None), slice(None), d if side == 0 else -1 - d) if side < 2 else (slice(None), d if side == 2 else -1 - d); a, b = S0[s].copy(), S1[s].copy(); l = a @ LUM
+            w = np.pad(l, ((0, 0), (8, 8)), mode='edge'); ref = np.percentile(np.stack([w[:, i:i + l.shape[1]] for i in range(17)]), 60, axis=0); ok = np.clip((l / np.maximum(ref, 1e-6) - .55) / .3, 0, 1)[..., None]
+            cv = lambda x: np.apply_along_axis(lambda v: np.convolve(np.pad(v, 8, mode='edge'), kn, 'valid'), 1, x); q = np.maximum(cv(ok), 1e-3); S0[s] = a * ok + cv(a * ok) / q * (1 - ok); S1[s] = b * ok + cv(b * ok) / q * (1 - ok)
+if 'pad' in SITE and not OPEN:      # [x, z] m: the edge of every map repeated outwards, so that the light fades out (render/lighting/slice.js) behind the end walls and not on them
+    edge_fill(S0, S1); px, pz = SITE['pad']; nf, nc, nv = [(round(pz / q), round(px / q)) for q in (A.floor, A.ceilcell, A.cell)]
+    ep = lambda a, n: np.pad(a, [(0, 0)] * (a.ndim - 3) + [(n[0], n[0]), (n[1], n[1]), (0, 0)], mode='edge')
+    F, CE, S0, S1 = ep(F, nf), ep(CE, nc), ep(S0, nv), ep(S1, nv); g = ep(g[..., None], nv)[..., 0]
+    X0, Z0, X1, Z1 = X0 - px, Z0 - pz, X1 + px, Z1 + pz; FH, FW = F.shape[:2]; CH, CW = CE.shape[:2]; NZ, NX = S0.shape[1:3]
 BITS = SITE.get('bits', 0)      # long stretches: the last bits are only noise, and noise does not compress
 def rgb9e5(c):
     c = np.clip(c, 0, 65408.); m = np.maximum(c.max(-1), 1e-9); e = np.maximum(-16, np.floor(np.log2(m))) + 16
@@ -357,7 +369,7 @@ if SITE.get('small'):      # phones: every 2 x 2 texels / 2 x 2 cells averaged
     put('s_floor.bin', rgb9e5(f_ * k)); put('s_ceil.bin', rgb9e5(c_ * k)); put('s_vol0.bin', rgb9e5(s0 * k / 4)); r = s1 / np.maximum(s0 @ LUM, 1e-5)[..., None]; put('s_vol1.bin', (np.concatenate([np.clip(r * .5 + .5, 0, 1), g_[..., None]], -1) * 255 + .5).astype(np.uint8))
     small = {'small': {'floor': [f_.shape[1], f_.shape[0]], 'ceil': [c_.shape[1], c_.shape[0]], 'vol': [s0.shape[2], s0.shape[1], s0.shape[0]]}}
 J = os.path.join(A.out, 'bake.json'); old = json.load(open(J)) if os.path.exists(J) else {}
-json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'open': 1, 'box2': BOX2, 'atlas': [AW, AL], 'u2': U2, 'sky': float(SKYE[1]), 'off': A.cell * .8} if OPEN else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), **({'reach': SITE['reach']} if 'reach' in SITE else {}), **({'pit': 1} if SITE.get('pit') else {}), 'gain': float(np.mean(k)), 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
+json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': SITE.get('mirror', 4.0)} if AXIS == 'z' or 'mirror' in SITE else {}), **({'open': 1, 'box2': BOX2, 'atlas': [AW, AL], 'u2': U2, 'sky': float(SKYE[1]), 'off': A.cell * .8} if OPEN else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), **({'reach': SITE['reach']} if 'reach' in SITE else {}), **({'pit': 1} if SITE.get('pit') else {}), **{q: SITE[q] for q in ('far', 'grace') if q in SITE}, 'gain': float(np.mean(k)), 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
 from PIL import Image
 tm = lambda I: Image.fromarray((np.clip(I / 6, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
 tm(F * k).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'floor.png')); tm((S0 * k / 4)[6]).resize((NX * 5, NZ * 5)).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'vol.png')); log('done')

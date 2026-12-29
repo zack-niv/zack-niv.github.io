@@ -76,7 +76,7 @@ export function buildSurfaces(K) {
       }
     }
     // the floor below an escalator or a stair: those cells are not walkable, and one looked through them to the storeys below
-    for (const r of L.ramps) {
+    if (look('scan')) for (const r of L.ramps) {      // (new look only)
       if (r.lower !== lv) continue;
       const [x0, z0, x1, z1] = r.rect, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
       const c = [[x0 - 0.5, zm], [x1 + 0.5, zm], [x0 - 2.5, zm], [x1 + 2.5, zm], [xm, z0 - 0.5], [xm, z1 + 0.5]].map(p => K.cell(lv, p[0], p[1])).find(q => q && q.t === CELL.WALK && q.sp && !q.sp.outdoor);
@@ -221,7 +221,7 @@ export function buildSurfaces(K) {
         const nx = low === A ? dx : -dx, nz = low === A ? dz : -dz; // facing the higher side
         const b = K.B(lv, X, Z);
         // new look, edge of Nankai 2F and of the canyon hall: the face belongs to this cell, not to the one before it (left a hole at one end of CITY's header and a loose panel on the wall at the other)
-        const o = STEP_FIX && (high.id === 'nankai_2f' || high.id === 'parks_2f_hall') ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
+        const o = STEP_FIX && /^(nankai_2f$|parks_2f_hall$|city_b1)/.test(high.id) ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
         face(b, styleOf(low).fascia, ax, az, bx, bz, y + low.ceil, y + high.ceil, nx, nz, 0);
         // a reveal line at the step
         face(b, 'steel_dark', ax, az, bx, bz, y + low.ceil, y + low.ceil + 0.04, nx, nz, 0.005);
