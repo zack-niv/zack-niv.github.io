@@ -9,17 +9,20 @@
 import * as THREE from 'three';
 import { look } from '../core/params.js?v=8566995';
 import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=8566995';
+import { PRINT, loadSurf } from './dinemat.js?v=8566995';
 
 const ON = look('props');
 const BASE = new URL('../../assets/props/', import.meta.url).href, VER = '3';
 const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: Ashioto Shoes, Melon Pan Factory, Kakigori Yuki
 // the shops built by world/env/citykit.js, one pattern per stretch
 const KITS = [/^city_2[ns][ew]\d/];
+const DINE = /^parks_6Fd[we]\d/;      // the restaurants of Namba Parks 6F: world/env/dinekit.js
+export const dineShop = (id) => DINE.test(id);
 export const kitShop = (id) => KITS.some(k => k.test(id));
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
 class Props {
-  constructor() { this.ready = false; this.print = null; this.sets = new Map(); this.types = new Map(); this.city = false; this.signs = null; this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
+  constructor() { this.ready = false; this.print = null; this.sets = new Map(); this.types = new Map(); this.city = false; this.signs = null; this.dine = false; this.dsigns = null; this.rects = {}; this.stats = { items: 0, drawn: 0, tris: 0, bytes: 0 }; }
   // before the shops are built; a failure leaves the painted blocks in place
   async load(ctx) {
     if (!ON) return;
@@ -36,7 +39,7 @@ class Props {
       const n = new DataView(geo).getUint32(0, true); this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))); this.buf = geo; this.base = 4 + n;
       const mat = this.mat = new THREE.MeshStandardMaterial({ name: 'props_scan', map: col, roughness: nrm ? 1 : 0.62, normalMap: nrm, roughnessMap: nrm });
       for (const k in this.meta) this.meta[k].k = this;
-      await this._city(kind, small, aniso);
+      await Promise.all([this._city(kind, small, aniso), this._dine(kind, small, aniso)]);
       // the second picture holds the normal's x and y, and roughness in blue
       if (nrm) mat.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( roughnessMap, vRoughnessMapUv ).b;')
@@ -55,7 +58,18 @@ class Props {
       this.signs = s; this.city = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
     } catch (e) { console.warn('[props] city set:', e.message); }
   }
-  uses(slot) { return this.ready && (SLOTS.has(slot) || this.city && kitShop(slot)); }
+  // third set: dishes, tempura, pots, printed menus and the names of the restaurants of Namba Parks 6F (world/env/dinekit.js), and their surfaces
+  async _dine(kind, small, aniso) {
+    try {
+      const B = BASE + 'dine/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
+      const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg); this.rects = meta._rects; delete meta._rects; PRINT.map = col;
+      const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_dine', map: col, roughness: 0.5 }) }; for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; }
+      const t = s.tex = new THREE.DataTexture(new Uint8Array(sg, o), s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
+      this.dsigns = s; this.dine = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
+      loadSurf(B + 'surf', kind, Math.max(2, aniso), V).then(n => { this.stats.bytes += n; }).catch(e => console.warn('[props] surfaces:', e.message));
+    } catch (e) { console.warn('[props] restaurant set:', e.message); }
+  }
+  uses(slot) { return this.ready && (SLOTS.has(slot) || this.city && kitShop(slot) || this.dine && dineShop(slot)); }
   begin(slot, level) { this.cur = this.uses(slot) ? { level, items: [] } : null; }
   // greenery in the halls (world/props.js): not part of a shop, seen twice as far
   green(level, frame, a, y, d, yaw, sc) {

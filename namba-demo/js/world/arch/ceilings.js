@@ -17,6 +17,7 @@ import { styleOf } from './styles.js?v=8566995';
 import { KELVIN } from './kit.js?v=8566995';
 import { face } from './surfaces.js?v=8566995';
 import { serviceKit } from './details.js?v=8566995';
+import { dineCeiling } from './dinehall.js?v=8566995';
 
 // ceiling rect facing down; rot=true rotates the texture 90° (strips along z)
 function ceilRect(b, mat, x0, z0, x1, z1, y, rot) {
@@ -244,6 +245,7 @@ export function buildCeilings(K) {
         for (const o of wide > 6 ? [-(wide / 2 - 1.5), wide / 2 - 1.5] : [0]) for (const a of along(2.4, 1.2)) { const [x, z] = at(a, midL + o); downlight(x, z, H, 'light_down_warm', 0.1, Math.round(a / 2.4) % 2 === 0, 0.6); }
         if (wide > 6) line(midL, 0.12, 'light_line_warm', H, 'strip', 0.6);
       }); break;
+      case 'dine': dineCeiling(K, { lv, H, has, col }); break;      // ?look=props, Namba Parks 6F
       default: break;
     }
     serviceKit(K, { lv, sp, H, has, raise, bx0, bz0, bx1, bz1 });

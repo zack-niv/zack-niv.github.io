@@ -28,6 +28,7 @@ import * as THREE from 'three';
 import { look } from '../core/params.js?v=8566995';
 import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=8566995';
 import { inKit } from '../world/env/citykit.js?v=8566995';
+import { inDine } from '../world/env/dinekit.js?v=8566995';
 import { CELL } from '../world/world.js?v=8566995';
 import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=8566995';
 import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=8566995';
@@ -228,7 +229,7 @@ export class Lighting {
 
   // shops that hang their own track lights (world/env/citykit.js) need no office panels
   _ownLamps(f) {
-    if (!this._kit) this._kit = LAYOUT.shopSlots.filter(s => inKit(s.id));
+    if (!this._kit) this._kit = LAYOUT.shopSlots.filter(s => inKit(s.id) || inDine(s.id));
     return this._kit.some(s => f.level === s.level && f.x > s.rect[0] && f.x < s.rect[2] && f.z > s.rect[1] && f.z < s.rect[3]);
   }
   // emissive geometry for synthesised fixtures (instanced, chunked for culling)

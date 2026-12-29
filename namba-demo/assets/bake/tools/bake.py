@@ -35,7 +35,7 @@ A = ap.parse_args(); D = json.load(open(A.scene)); SITE = D.get('site', {})
 for k in ('floor', 'cell', 'celly', 'height', 'shop', 'ceilcell'):      # the site's own settings win over the defaults (tools/sites.json)
     if k in SITE: setattr(A, k, SITE[k])
 if 'box' in SITE: A.box = ','.join(map(str, SITE['box']))
-LEVEL, AXIS = SITE.get('level', 'B1'), SITE.get('axis', 'x'); CORR = SITE.get('corridor', [44, -226, 76, -218]); BIN = np.memmap(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'scene.bin'), np.uint8, 'r')
+LEVEL, AXIS = SITE.get('level', 'B1'), SITE.get('axis', 'x'); CORR = SITE.get('corridor', [44, -226, 76, -218]); MID, HALF = SITE.get('mid', 0), SITE.get('half', 5); BIN = np.memmap(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'scene.bin'), np.uint8, 'r')
 arr = lambda o, k: np.frombuffer(BIN[o[k]:o[k] + o['n'] * (36 if k == 'tri' else 12)].tobytes(), np.float32)
 X0, Z0, X1, Z1 = map(float, A.box.split(','))
 Y0 = D['y']
@@ -80,7 +80,7 @@ if SITE.get('glow'):
             q = t[i:i + 2].reshape(-1, 3); lo, hi = q.min(0), q.max(0); w, h, d = hi - lo
             if h > .002 or nn[i, 1] >= 0 or nn[i + 1, 1] >= 0 or w * d > .2 * max(w, d): i += 1; continue      # not a flat pair facing down
             i += 2; m = (lo + hi) / 2; tone = c[i - 1] / max(c[i - 1].max(), 1e-6); y = m[1] - Y0
-            if abs(m[0]) < 5.05: continue
+            if abs(m[0] - MID) < HALF + .05: continue
             def lamp(x, z, p, rg, k, dr=(0, -1, 0), size=.04, half=0, ax='x'): dr = np.array(dr, float); dr /= np.linalg.norm(dr); L.append(dict(x=float(x), y=float(m[1]) - .01, z=float(z), r=p * tone[0], g=p * tone[1], b=p * tone[2], dir=dr.tolist(), k=k, range=rg, kind='led' if half else 'lamp', size=size, fallback=False, half=half, ax=ax, own=True))
             if max(w, d) < .15 and y > 3: lamp(m[0], m[2], 5.0, 5.5, 2.5, (0, -1, 0))
             elif max(w, d) < .15: lamp(m[0], m[2], 2.2, 4, 2)
@@ -252,8 +252,8 @@ mine = np.array([F[max(z - 9, 0):z + 10, max(x - 9, 0):x + 10].mean((0, 1)) for 
 log('corridor floor: game', gr[:, 3:6].mean(0), 'bake', mine.mean(0), 'gain', k)
 
 if AXIS == 'z':      # walls of the corridor: lamps close to them leave ragged patches in cells this large, so smooth along the wall
-    xs_ = X0 + (np.arange(NX) + .5) * A.cell; w_ = np.where((np.abs(np.abs(xs_) - 4.8) < .7))[0]
-    sh_ = np.where(np.abs(xs_) > 5.2)[0]      # and in the shops, one step in every direction, never through a wall
+    xs_ = X0 + (np.arange(NX) + .5) * A.cell; w_ = np.where((np.abs(np.abs(xs_ - MID) - HALF + .2) < .7))[0]
+    sh_ = np.where(np.abs(xs_ - MID) > HALF + .2)[0]      # and in the shops, one step in every direction, never through a wall
     ok_ = ~bad.reshape(NY, NZ, NX); w0 = ok_[..., None].astype(np.float32)
     for a_ in (S0, S1):
         b_ = a_ * w0; c_ = w0.copy()
@@ -279,7 +279,7 @@ if SITE.get('small'):      # phones: every 2 x 2 texels / 2 x 2 cells averaged
     put('s_floor.bin', rgb9e5(f_ * k)); put('s_ceil.bin', rgb9e5(c_ * k)); put('s_vol0.bin', rgb9e5(s0 * k / 4)); r = s1 / np.maximum(s0 @ LUM, 1e-5)[..., None]; put('s_vol1.bin', (np.concatenate([np.clip(r * .5 + .5, 0, 1), g_[..., None]], -1) * 255 + .5).astype(np.uint8))
     small = {'small': {'floor': [f_.shape[1], f_.shape[0]], 'ceil': [c_.shape[1], c_.shape[0]], 'vol': [s0.shape[2], s0.shape[1], s0.shape[0]]}}
 J = os.path.join(A.out, 'bake.json'); old = json.load(open(J)) if os.path.exists(J) else {}
-json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': 4.0} if AXIS == 'z' else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), 'gain': k, 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
+json.dump({**{k: old[k] for k in ('probes', 'cubes') if k in old}, 'level': LEVEL, 'axis': AXIS, 'box': [X0, Z0, X1, Z1], 'y': Y0, 'h': A.height, 'floor': [FW, FH], 'ceil': [CW, CH], 'vol': [NX, NZ, NY], **small, **({'top': 4.0} if AXIS == 'z' else {}), **({'pool': SITE['pool']} if 'pool' in SITE else {}), **({'hole': SITE['hole']} if 'hole' in SITE else {}), 'gain': k, 'corridor': CORR, 'v': int(time.time())}, open(J, 'w'), separators=(',', ':'))
 from PIL import Image
 tm = lambda I: Image.fromarray((np.clip(I / 6, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
 tm(F * k).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'floor.png')); tm((S0 * k / 4)[6]).resize((NX * 5, NZ * 5)).save(os.path.join(os.path.dirname(os.path.abspath(A.scene)), 'vol.png')); log('done')
