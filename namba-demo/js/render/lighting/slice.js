@@ -16,7 +16,7 @@ import { look } from '../../core/params.js?v=8566995';
 
 export const BAKE = look('bake'), REFL = look('refl');
 const BASE = new URL('../../../assets/bake/', import.meta.url).href;
-const SLICES = ['walk', 'city2'];
+const SLICES = ['walk', 'city2', ...(look('canyon') ? ['canyon'] : [])];
 const NEAR = 60, FAR = 110;      // m from the box: load / release
 
 const d3 = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();
@@ -25,6 +25,9 @@ export const SU = {
   nbS0: { value: d3 }, nbS1: { value: d3 }, nbSF: { value: d2 }, nbSC: { value: d2 },
   nbSBox: { value: new THREE.Vector4(0, 0, 0, 0) },     // x0, z0, x1, z1
   nbSY: { value: new THREE.Vector4(0, 1, 0, 0) },       // floor y, height, on (0..1), 1: the corridor runs along z
+  // a site under the open sky (bake.json: open): x: today's sky against the baked one (0: indoors), y: from how far on the baked sun takes over from live shadows (0: always),
+  // z: step off a surface, w: 1 = the floor map already holds the sun. nbSB2: a second box, lying on its side in the same pictures; nbSA: 1 / size of the pictures in m, where the second box starts
+  nbSX: { value: new THREE.Vector4(0, 0, 0.26, 0) }, nbSB2: { value: new THREE.Vector4(0, 0, 0, 0) }, nbSA: { value: new THREE.Vector4(1, 1, 0, 0) },
   nbPrPos: { value: new THREE.Vector4(0, 0, 0, 0) },    // reflection probe position, weight
   nbPrMin: { value: new THREE.Vector3() }, nbPrMax: { value: new THREE.Vector3() },
 };
@@ -36,9 +39,33 @@ uniform sampler2D nbSF;
 uniform sampler2D nbSC;
 uniform vec4 nbSBox;
 uniform vec4 nbSY;
+uniform vec4 nbSX;
+uniform vec4 nbSB2;
+uniform vec4 nbSA;
+float nbSun = 0.0;      // how much of the sun the baked place sees (0 indoors)
+// under the open sky: light of the sky and all bounces by position, the sun itself from the shadow map near the camera and from the bake far away (phones: always)
+vec4 nbOpen( vec3 p, vec3 n ) {
+  float h = p.y - nbSY.x;
+  if ( h < -0.1 || h > nbSY.y ) return vec4( 0.0 );
+  bool side = p.z < nbSB2.w; vec4 B = side ? nbSB2 : nbSBox;
+  vec2 e = min( p.xz - B.xy, B.zw - p.xz ); if ( side ) e.y = p.z - B.y; else e.y = B.w - p.z;
+  if ( e.x <= 0.0 || e.y <= 0.0 ) return vec4( 0.0 );
+  float w = nbSY.z * smoothstep( 0.0, 0.6, e.x ) * smoothstep( 0.0, side ? 0.8 : 2.5, e.y ) * smoothstep( 0.0, 3.0, nbSY.y - h );
+  vec3 q = p + n * nbSX.z; bool s2 = q.z < nbSB2.w;
+  vec3 t = vec3( ( s2 ? vec2( q.z - nbSB2.y + nbSA.z, q.x - nbSB2.x + 0.5 ) : q.xz - nbSBox.xy ) * nbSA.xy, ( q.y - nbSY.x ) / nbSY.y );
+  vec4 T1 = texture( nbS1, t );
+  nbSun = nbSX.y > 0.0 ? mix( 1.0, T1.a, smoothstep( 0.72, 0.92, distance( p, cameraPosition ) / nbSX.y ) ) : smoothstep( 0.12, 0.88, T1.a );
+  vec2 f = ( side ? vec2( p.z - nbSB2.y + nbSA.z, p.x - nbSB2.x + 0.5 ) : p.xz - nbSBox.xy ) * nbSA.xy;
+  if ( n.y > 0.8 && h < 0.04 ) { if ( nbSX.w > 0.5 ) nbSun = 0.0; return vec4( texture2D( nbSF, f ).rgb, w ); }
+  if ( side && n.y < -0.8 && h > 2.4 ) return vec4( texture2D( nbSC, f ).rgb, w );
+  vec3 R0 = texture( nbS0, t ).rgb, R1 = T1.rgb * 2.0 - 1.0;
+  float r = clamp( length( R1 ), 1e-3, 0.98 ), c = 0.5 * ( 1.0 + dot( n, R1 / r ) ), k = 1.0 + 2.0 * r, a = ( 1.0 - r ) / ( 1.0 + r );
+  return vec4( R0 * ( a + ( 1.0 - a ) * ( k + 1.0 ) * pow( c, k ) ), w );
+}
 // irradiance for normal n at world position p (rgb) and how much of it to use (a)
 vec4 nbSlice( vec3 p, vec3 n ) {
   if ( nbSY.z <= 0.0 ) return vec4( 0.0 );
+  if ( nbSX.x > 0.0 ) return nbOpen( p, n );
   vec2 e = min( p.xz - nbSBox.xy, nbSBox.zw - p.xz );
   float h = p.y - nbSY.x;
   if ( e.x <= 0.0 || e.y <= 0.0 || h < -0.1 || h > nbSY.y + 0.25 ) return vec4( 0.0 );
@@ -75,7 +102,8 @@ vec3 nbParallax( vec3 r ) {
 export const SLICE_PRE = (BAKE ? /* glsl */`
 {
   vec4 S = nbS;
-  S.rgb *= vec3( 1.10, 1.16, 1.26 );   // the camera: a little lift, and white balance for the warm bounce that the old light never had
+  if ( nbSX.x > 0.0 ) { S.rgb *= nbSX.x; nbSunVis = mix( nbSunVis, nbSun, S.a ); }
+  else S.rgb *= vec3( 1.10, 1.16, 1.26 );   // the camera: a little lift, and white balance for the warm bounce that the old light never had
   if ( S.a > 0.0 ) { nbE = mix( nbE, S.rgb + nbAmbient * 0.25, S.a ); nbAO = mix( nbAO, 1.0, S.a ); }
 }
 ` : '') + (REFL ? 'nbPg = nbWP;\n' : '');
@@ -111,7 +139,7 @@ export class Slices {
   }
   _dist(b, m) {
     if (!m || b.level !== m.level) return 1e9;
-    const [x0, z0, x1, z1] = m.box; return Math.hypot(Math.max(x0 - b.x, 0, b.x - x1), Math.max(z0 - b.z, 0, b.z - z1));
+    const D = ([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - b.x, 0, b.x - x1), Math.max(z0 - b.z, 0, b.z - z1)); return m.box2 ? Math.min(D(m.box), D(m.box2)) : D(m.box);
   }
   // reflections: a photo is fetched when the player comes within reach, and dropped again behind them
   async _probe(p) {
@@ -133,7 +161,8 @@ export class Slices {
           setup(new THREE.Data3DTexture(new Uint32Array(a), nx, nz, ny), true), setup(new THREE.Data3DTexture(new Uint8Array(b), nx, nz, ny), false),
           setup(new THREE.DataTexture(new Uint32Array(c), m.ceil[0], m.ceil[1]), true)];
         SU.nbSF.value = this.tex[0]; SU.nbS0.value = this.tex[1]; SU.nbS1.value = this.tex[2]; SU.nbSC.value = this.tex[3];
-        SU.nbSBox.value.set(...m.box); SU.nbSY.value.set(m.y, m.h, 0, m.axis === 'z' ? 1 : 0);
+        SU.nbSBox.value.set(...m.box); SU.nbSY.value.set(m.y, m.h, 0, m.axis === 'z' ? 1 : 0); SU.nbSX.value.x = 0;
+        if (m.open) { const Q = this.ctx.engine.quality; SU.nbSX.value.set(1, Q.shadows ? Q.shadowRange || 48 : 0, m.off, small ? 1 : 0); SU.nbSB2.value.set(...m.box2); SU.nbSA.value.set(1 / m.atlas[0], 1 / m.atlas[1], m.u2, 0); }
         this.stats.bytes += f.byteLength + a.byteLength + b.byteLength + c.byteLength;
       }
       if (REFL && m.probes) {
@@ -160,7 +189,7 @@ export class Slices {
     if (this.state !== 'on') return null;
     const own = this._dist(b, this.meta);
     if (own > FAR || own > 3 && Object.values(this.metas).some(m => m !== this.meta && this._dist(b, m) === 0)) { this._free(); return null; }      // far away, or inside the next one
-    if (BAKE) { this.on = Math.min(1, this.on + dt / 0.6); SU.nbSY.value.z = this.on; }
+    if (BAKE) { this.on = Math.min(1, this.on + dt / 0.6); SU.nbSY.value.z = this.on; if (this.meta.open) SU.nbSX.value.x = Math.max(0.02, this.U.nbSky.value.y / this.meta.sky); }
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth
     const m = this.meta, P = this.probes;

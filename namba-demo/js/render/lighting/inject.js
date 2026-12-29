@@ -76,7 +76,7 @@ float nbSunVis = 1.0;
 float nbAO = 1.0;
 ${ BAKE ? `// inside a baked stretch its light replaces all of this: look it up first and skip the light field (and the sun: no sky there)
 vec4 nbS = nbSlice( nbWP, nbWN );
-if ( nbS.a >= 0.999 ) nbSunVis = 0.0; else` : '' }
+if ( nbS.a >= 0.999 ) nbSunVis = nbSun; else` : '' }
 {
   float ys = nbWP.y + ( nbWN.y < -0.5 ? -0.3 : 0.3 );
   int lv = 0;

@@ -2,12 +2,13 @@
 // names prefixed parks_ / out_).
 import * as THREE from 'three';
 import * as TX from './textures.js?v=8566995';
+import { canyonLook } from './stone.js?v=8566995';
 
 let done = false;
 export function defineOutdoorMaterials(ctx) {
   if (done && ctx.materials.factories.has('parks_strata')) return;
   done = true;
-  const M = ctx.materials;
+  const M0 = ctx.materials, NEW = canyonLook(ctx), M = NEW ? { define: (n, f) => { if (!M0.factories.has(n)) M0.define(n, f); } } : M0;      // new look: stone.js has already defined the stones
   const std = (o) => () => new THREE.MeshStandardMaterial(o);
   M.define('parks_strata', () => {
     const t = TX.strata(ctx);

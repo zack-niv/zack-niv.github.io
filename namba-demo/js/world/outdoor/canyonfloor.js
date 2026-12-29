@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { rng } from '../../core/rng.js?v=8566995';
 import { MeshAcc, lin, mulc } from './meshacc.js?v=8566995';
 import { PALETTE } from './canyon.js?v=8566995';
+import { canyonLook } from './stone.js?v=8566995';
+import { canyonFoot } from './canyonfoot.js?v=8566995';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const M4 = () => new THREE.Matrix4();
@@ -42,6 +44,7 @@ export function canyonFloor(ctx, parks, veg) {
     stone.geometry(BOX, new THREE.Matrix4().compose(new THREE.Vector3(cx, yG + h + 0.04, cz), q, new THREE.Vector3(len + 0.14, 0.08, depth + 0.14)), PALETTE.cream);
     const ys = yG + h + 0.04;
     soil.quad([cx - ux * len / 2 - nx * depth / 2 * 0.9, ys + 0.05, cz - uz * len / 2 - nz * depth / 2 * 0.9], [cx + ux * len / 2 - nx * depth / 2 * 0.9, ys + 0.05, cz + uz * len / 2 - nz * depth / 2 * 0.9], [cx + ux * len / 2 + nx * depth / 2 * 0.9, ys + 0.05, cz + uz * len / 2 + nz * depth / 2 * 0.9], [cx - ux * len / 2 + nx * depth / 2 * 0.9, ys + 0.05, cz - uz * len / 2 + nz * depth / 2 * 0.9], [0, 1, 0], [[0, 0], [len / 3, 0], [len / 3, 0.5], [0, 0.5]]);
+    (parks.canyonBeds || (parks.canyonBeds = [])).push([cx, cz, ux, uz, nx, nz, len / 2, depth / 2]);
     // the collision box (rotated rect)
     world.addBox('2F', cx, cz, len / 2, depth / 2, ang);
     // planting: one tree + understorey
@@ -71,4 +74,5 @@ export function canyonFloor(ctx, parks, veg) {
   if (!wood.empty) parks.root.add(wood.mesh(M.get('parks_bench_wood'), { name: 'parks:canyon_benches' }));
   if (!metal.empty) parks.root.add(metal.mesh(M.get('parks_steel_dark'), { name: 'parks:canyon_bench_legs' }));
   parks.canyonPlanters = n;
+  if (canyonLook()) canyonFoot(ctx, parks);
 }

@@ -498,7 +498,7 @@ export class Lighting {
       U.nbSky.value.set(skyE * 0.82, skyE * 0.93, skyE * 1.12);
     }
     const sun = this.sun;
-    sun.color.copy(col);
+    sun.color.copy(col); if (look('canyon')) { sun.color.r *= 1.05; sun.color.b *= 0.86; }      // open air: warm where the sun lands, the sky keeps the shade cool
     sun.intensity = this._sunE;
     const b = player.body;
     const near = this.baked ? this.sample(b.level, b.x, b.z) : { sky: 1 };
