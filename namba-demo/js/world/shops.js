@@ -25,7 +25,7 @@ import { BUSINESSES, isOpen, canyonText } from './directory.js?v=8566995';
 import { LAYOUT, LEVELS } from './layout.js?v=8566995';
 import { props } from '../render/props.js?v=8566995';
 import { shorten } from './env/citykit.js?v=8566995';
-import { shortenDine, inDine } from './env/dinekit.js?v=8566995';
+import { shortenDine, inDine, dineDoors } from './env/dinekit.js?v=8566995';
 import { GeoBatch } from '../render/geobatch.js?v=8566995';
 import { interiorVariant } from '../render/lighting/inject.js?v=8566995';
 import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=8566995';
@@ -439,7 +439,7 @@ export class Shops {
           boxDef: { cx: (p0.x + p1.x) / 2, cz: (p0.z + p1.z) / 2, hx: Math.max(0.03, Math.abs(p1.x - p0.x) / 2), hz: Math.max(0.03, Math.abs(p1.z - p0.z) / 2), rot: 0 } };
         m.compose(p.set(0, -1000, 0), q.identity(), s.set(0, 0, 0));
         mesh.setMatrixAt(i, m);
-        if (props.dine && list.some(q => inDine(q.S.slot.id))) mesh.setColorAt(i, new THREE.Color(...(inDine(S.slot.id) ? [0.2, 0.15, 0.115] : [1, 1, 1])));      // bronze shutters on the restaurant floor
+        if (inDine(S.slot.id)) rec.shutter.mesh = dineDoors(ctx, S, ctx.engine.levelRoot(level));      // the restaurant floor, ?look=props: lattice doors
       });
       mesh.instanceMatrix.needsUpdate = true;
       ctx.engine.levelRoot(level).add(mesh);

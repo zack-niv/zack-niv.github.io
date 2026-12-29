@@ -38,7 +38,7 @@ def plank(c, n):      # one veneer photo cut into boards: each board its own pie
         q = np.roll(c, (int(rng.integers(N)), int(rng.integers(N))), (0, 1))[i * w:(i + 1) * w]; o[i * w:(i + 1) * w, :, :3] = q[..., :3] * (.86 + .28 * rng.random()); o[i * w:(i + 1) * w, :, 3] = q[..., 3]
         o[i * w, :, :3] *= .35; o[i * w + 1, :, :3] *= .75; o[(i + 1) * w - 1, :, :3] *= .8
     return o
-L = [photo('hinoki_planks', sat=.9, con=.8), photo('japanese_cedar_planks', sat=.12, con=.85), photo('smoked_walnut_veneer', con=1.05), photo('white_oak_veneer', con=1.1),
+L = [photo('ash_veneer', sat=.7, con=1.15), photo('japanese_cedar_planks', sat=.12, con=.85), photo('smoked_walnut_veneer', con=1.05), photo('white_oak_veneer', con=1.1),
      photo('clay_plaster', con=.75, ao=.7), photo('granite_tile', con=.95), photo('rough_linen', rep=3, con=.9), photo('tatami_mat_borderless', con=.9), photo('rectangular_facade_tiles', con=.9), photo('stone_tile_wall', con=1.),
      washi(), plank(photo('smoked_walnut_veneer', con=.9), 4)]
 print(len(L), "layers"); im = [Image.fromarray((np.clip(np.dstack([l[..., :3] ** (1 / 2.2), l[..., 3]]), 0, 1) * 255 + .5).astype(np.uint8), "RGBA").resize((N, N), Image.LANCZOS) for l in L]

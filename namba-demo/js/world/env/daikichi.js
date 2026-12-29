@@ -9,7 +9,7 @@ import { props } from '../../render/props.js?v=8566995';
 import { HINOKI, CEDAR, WALNUT, OAK, PLASTER, GRANITE, LINEN, TILE, STONE, WASHI, BOARDS } from '../../render/dinemat.js?v=8566995';
 import { sd, sa, sh, sb, turned, letters, glow, drum, stool, chair, tableTop, place, cup, sticks, bottle, printA, print, TOKKURI } from './dinekit.js?v=8566995';
 
-const CYP = [0.76, 0.56, 0.36], CYP2 = [0.6, 0.41, 0.24], POST = [0.5, 0.32, 0.18], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.6, 0.5, 0.37], IRON = [0.03, 0.028, 0.027], COPPER = [0.62, 0.3, 0.16], NAVY = [0.03, 0.045, 0.1];
+const CYP = [0.78, 0.63, 0.43], CYP2 = [0.66, 0.51, 0.33], POST = [0.5, 0.37, 0.23], SMOKE = [0.1, 0.057, 0.034], CLAY = [0.68, 0.62, 0.51], IRON = [0.03, 0.028, 0.027], COPPER = [0.62, 0.3, 0.16], NAVY = [0.03, 0.045, 0.1];
 
 export function daikichi(S, F, P) {
   const W = S.W, H = S.ceil - 0.02, B = 11, r = S.r2, low = props.low, k = S.k;
@@ -18,9 +18,10 @@ export function daikichi(S, F, P) {
   const runs = [[1.0, W / 2 - 0.9], [W / 2 + 0.9, W - 1]], Y = 1.04;
   for (const [a0, a1] of runs) {
     // the counter: one thick cypress plank, a front of upright boards, a foot rail, a low step on the chef's side
-    sb(P, OAK, CYP, a0 - 0.05, a1 + 0.05, Y - 0.07, Y, 5.18, 6.0, 'nsewtb', 0); sb(P, OAK, POST, a0, a1, 0.1, Y - 0.07, 5.4, 6.1, 'nsew', 1); sb(P, STONE, IRON, a0 + 0.02, a1 - 0.02, 0, 0.1, 5.46, 6.08, 'nsew');
-    for (let a = a0 + 0.02; a <= a1; a += (a1 - a0 - 0.04) / 5) sb(P, OAK, CYP2, a - 0.02, a + 0.02, 0.1, Y - 0.07, 5.375, 5.4, 'new', 1); sb(P, OAK, CYP2, a0, a1, 0.2, 0.235, 5.3, 5.335, 'nstb', 0);
-    sb(P, OAK, CYP2, a0, a1, Y, Y + 0.14, 5.98, 6.1, 'nsew', 0); sb(P, OAK, CYP, a0 - 0.03, a1 + 0.03, Y + 0.14, Y + 0.165, 5.94, 6.14, 'nsewtb', 0); glow(P, a0 + 0.08, a1 - 0.08, 5.35, 5.365, Y - 0.0705, [2.2, 1.45, 0.75]); glow(P, a0 + 0.05, a1 - 0.05, 5.96, 5.972, Y + 0.139, [1.8, 1.25, 0.7]);
+    for (const [d0, d1, t] of [[5.18, 5.452, 1], [5.4535, 5.726, 0.95], [5.7275, 6.0, 1.03]]) sb(P, HINOKI, CYP.map(v => v * t), a0 - 0.05, a1 + 0.05, Y - 0.07, Y, d0, d1, d0 < 5.2 ? 'newtb' : 'ewtb', 0);      // three long planks
+    { const n = Math.round((a1 - a0) / (low ? 0.2 : 0.137)), w = (a1 - a0) / n; for (let i = 0; i < n; i++) sd(P, HINOKI, CYP2.map(v => v * (0.93 + 0.14 * r())), a0 + i * w + 0.001, a0 + (i + 1) * w - 0.001, 0.1, Y - 0.07, 5.4, -1, 1); sb(P, HINOKI, CYP2, a0, a1, 0.1, Y - 0.07, 5.4015, 6.1, 'nsew', 1); } sb(P, STONE, IRON, a0 + 0.02, a1 - 0.02, 0, 0.1, 5.46, 6.08, 'nsew');
+    for (let a = a0 + 0.02; a <= a1; a += (a1 - a0 - 0.04) / 3) sb(P, HINOKI, CYP2, a - 0.02, a + 0.02, 0.1, Y - 0.07, 5.375, 5.4, 'new', 1); sb(P, OAK, CYP2, a0, a1, 0.2, 0.235, 5.3, 5.335, 'nstb', 0);
+    sb(P, HINOKI, CYP2, a0, a1, Y, Y + 0.14, 5.98, 6.1, 'nsew', 0); sb(P, HINOKI, CYP, a0 - 0.03, a1 + 0.03, Y + 0.14, Y + 0.165, 5.94, 6.14, 'nsewtb', 0); glow(P, a0 + 0.08, a1 - 0.08, 5.35, 5.365, Y - 0.0705, [2.2, 1.45, 0.75]); glow(P, a0 + 0.05, a1 - 0.05, 5.96, 5.972, Y + 0.139, [1.8, 1.25, 0.7]);
     // on the step: what is fried today
     const goods = ['renkon', 'imo', 'kabocha', 'shiso']; let a = a0 + 0.35, j = 0;
     while (a < a1 - 0.3) { const t = j++ % 5; if (t === 0) basket(P, a, Y + 0.165, 6.04, r, goods, 0); else if (t === 1) P.prop('d_tsuyu', a, Y + 0.165, 6.04, r() * 6, 0.9); else if (t === 2) basket(P, a, Y + 0.165, 6.04, r, goods, 2); else if (t === 3) { for (let i = 0; i < 2; i++) turned(P, 'env_gloss', a + i * 0.09, Y + 0.165, 6.03 + i * 0.02, TOKKURI, i ? [0.09, 0.12, 0.19] : [0.62, 0.6, 0.53], 12); } else { P.prop('lime', a, Y + 0.165, 6.03, 1, 1); P.prop('lime', a + 0.07, Y + 0.165, 6.05, 2.4, 0.95); P.prop('ginger', a + 0.2, Y + 0.17, 6.04, 0.4, 0.8, null, 1.5); } a += 0.46; }
@@ -85,7 +86,7 @@ function shell(P, W, H, B) {
     for (const d of [0.62, 3.05, 5.7, 8.3, 10.92]) b(OAK, POST, 0.02, 0.09, 0, H, d - 0.06, d + 0.06, 'nsI', 1);
   }
   // ceiling: cypress boards between battens, lower and darker over the chefs
-  sh(P, HINOKI, [0.46, 0.32, 0.19], 0.02, W - 0.02, 0.1, 6.4, H + 0.01, false, 1); for (let d = 0.9; d < 6.3; d += 0.92) sb(P, OAK, POST, 0.02, W - 0.02, H - 0.045, H + 0.01, d - 0.022, d + 0.022, 'nsb', 0); for (const a of [W / 3, 2 * W / 3]) sb(P, OAK, SMOKE, a - 0.07, a + 0.07, H - 0.13, H, 0.5, 6.4, 'ewb', 1);
+  sh(P, HINOKI, [0.6, 0.47, 0.32], 0.02, W - 0.02, 0.1, 6.4, H + 0.01, false, 1); for (let d = 0.9; d < 6.3; d += 0.92) sb(P, OAK, POST, 0.02, W - 0.02, H - 0.045, H + 0.01, d - 0.022, d + 0.022, 'nsb', 0); for (const a of [W / 3, 2 * W / 3]) sb(P, OAK, SMOKE, a - 0.07, a + 0.07, H - 0.13, H, 0.5, 6.4, 'ewb', 1);
   sb(P, OAK, SMOKE, 0.02, W - 0.02, H - 0.26, H, 6.36, 6.46, 'nsb', 0); sh(P, PLASTER, [0.2, 0.17, 0.14], 0.02, W - 0.02, 6.46, B, H - 0.01, false);
   for (const d of [1.7, 3.35, 4.6]) for (let a = 1.7; a < W - 1; a += 2.15) { P.qh('env_matte', a - 0.055, a + 0.055, d - 0.055, d + 0.055, H - 0.047, false, IRON); glow(P, a - 0.034, a + 0.034, d - 0.034, d + 0.034, H - 0.05, [3.8, 2.8, 1.7]); }
   for (const d of [6.8, 9.8]) for (let a = 1.5; a < W - 1; a += 1.8) glow(P, a - 0.034, a + 0.034, d - 0.034, d + 0.034, H - 0.014, [3.6, 2.8, 1.9]);

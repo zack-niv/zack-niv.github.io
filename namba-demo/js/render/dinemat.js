@@ -9,7 +9,7 @@ import { gunzip } from './textures/gpu.js?v=8566995';
 
 // layers and the metres one picture covers; grain: 0 runs along u, 1 along v, -1 none
 export const HINOKI = 0, CEDAR = 1, WALNUT = 2, OAK = 3, PLASTER = 4, GRANITE = 5, LINEN = 6, TATAMI = 7, TILE = 8, STONE = 9, WASHI = 10, BOARDS = 11;
-export const SIZE = [1.89, 1.13, 1, 1, 2.2, 2.3, 0.8, 1.8, 1.7, 3.2, 1.2, 0.96], GRAIN = [0, 1, 0, 1, -1, -1, -1, -1, -1, -1, -1, 0];
+export const SIZE = [1.25, 1.13, 1, 1, 2.2, 2.3, 0.8, 1.8, 1.7, 3.2, 1.2, 0.96], GRAIN = [0, 1, 0, 1, -1, -1, -1, -1, -1, -1, -1, 0];
 export const PRINT = { map: null };
 
 const px = (() => { const t = new THREE.DataArrayTexture(new Uint8Array(12 * 4).map((_, i) => i % 4 === 3 ? 150 : 172), 1, 1, 12); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })();
@@ -41,10 +41,10 @@ const C = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 export function defineDine(materials) {
   const D = (n, f) => materials.define(n, f);
   D('dine_surf', () => surf({ vertexColors: true }));
-  D('dine_floor', () => surf({ color: C(0.185, 0.165, 0.142), roughness: 0.62 }, [STONE, 1, 1]));
-  D('dine_border', () => surf({ color: C(0.052, 0.048, 0.044), roughness: 0.7 }, [GRANITE, 1, 0]));
-  D('dine_ceil', () => surf({ color: C(0.17, 0.105, 0.062) }, [BOARDS, 1.1, 0]));
-  D('dine_wall', () => surf({ color: C(0.56, 0.48, 0.37) }, [PLASTER, 1, 0]));
+  D('dine_floor', () => surf({ color: C(0.105, 0.104, 0.102), roughness: 0.42 }, [STONE, 1, 1]));
+  D('dine_line', () => new THREE.MeshStandardMaterial({ color: C(0.045, 0.043, 0.041), roughness: 0.5 }));      // joints and sills: dark bronze, not bright steel
+  D('dine_ceil', () => surf({ color: C(0.105, 0.072, 0.049) }, [BOARDS, 1.1, 0]));
+  D('dine_wall', () => surf({ color: C(0.47, 0.445, 0.405) }, [PLASTER, 1, 0]));
   D('dine_glow', () => surf({ vertexColors: true }, null, true));
   D('light_dine', () => new THREE.MeshBasicMaterial({ vertexColors: true }));
   D('dine_print', () => new THREE.MeshStandardMaterial({ roughness: 0.62, map: PRINT.map }));

@@ -11,16 +11,17 @@
 // names = assets/props/tools/signs_dine.js, surfaces = render/dinemat.js.
 // =============================================================================
 import * as THREE from 'three';
-import { NullPainter, STUB_REGION, WHITE } from './kit.js?v=8566995';
+import { NullPainter, Painter, STUB_REGION, WHITE } from './kit.js?v=8566995';
 import { props, dineShop } from '../../render/props.js?v=8566995';
 import { rng, hash } from '../../core/rng.js?v=8566995';
 import { HINOKI, CEDAR, WALNUT, OAK, PLASTER, GRANITE, LINEN, TATAMI, TILE, STONE, WASHI, BOARDS, SIZE, GRAIN } from '../../render/dinemat.js?v=8566995';
 import { daikichi } from './daikichi.js?v=8566995';
 
 export const inDine = (id) => props.dine && dineShop(id);
-const DEPTH = 10, STUB = new Proxy({}, { get: () => () => STUB_REGION });
+const LUNCH = ['w06', 'e01', 'e06'], DEPTH = 10, STUB = new Proxy({}, { get: () => () => STUB_REGION });
 // only the first 10 m of the slot are a restaurant (Daikichi closes its own back)
 export function shortenDine(world, slot, b) {
+  if (inDine(slot.id) && LUNCH.includes(slot.id.slice(-3))) b.hours = [660, 1440];      // three taverns on the way also serve lunch: only two fronts stay closed by day
   if (!inDine(slot.id) || b.cat === 'closed' || b.key === 'tempura_great') return slot;
   const [x0, z0, x1, z1] = slot.rect, e = slot.front === 'e', m = DEPTH / 2 + 0.5, r = e ? [x1 - DEPTH, z0, x1, z1] : [x0, z0, x0 + DEPTH, z1], c = e ? [x0, z0, x1 - DEPTH, z1] : [x0 + DEPTH, z0, x1, z1];
   b.x = e ? x1 - m : x0 + m; b.z = (z0 + z1) / 2; world.addBox(slot.level, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2, (c[2] - c[0]) / 2 - 0.02, (c[3] - c[1]) / 2 - 0.02, 0); b.rect = r; return { ...slot, rect: r };
@@ -29,7 +30,7 @@ export function shortenDine(world, slot, b) {
 // ---- photographed surfaces on boxes and faces: the layer travels in uv.x; grain follows the longer side (g: 0 across, 1 up / deep) ----
 const M = 'dine_surf';
 function lay(l, s0, s1, t0, t1, g) {
-  const want = g ?? (Math.abs(s1 - s0) >= Math.abs(t1 - t0) ? 0 : 1), turn = GRAIN[l] >= 0 && GRAIN[l] !== want, k = SIZE[l], o = GRAIN[l] >= 0 && l !== HINOKI && l !== CEDAR && l !== BOARDS ? (s0 * 7.31 + t0 * 3.17) % 1 : 0;
+  const want = g ?? (Math.abs(s1 - s0) >= Math.abs(t1 - t0) ? 0 : 1), turn = GRAIN[l] >= 0 && GRAIN[l] !== want, k = SIZE[l], o = GRAIN[l] >= 0 && l !== CEDAR && l !== BOARDS ? (s0 * 7.31 + t0 * 3.17) % 1 : 0;
   return turn ? (s, t) => [256 * l + 128 + (t - t0) / k + o, (s - s0) / k + o * 3] : (s, t) => [256 * l + 128 + (s - s0) / k + o, (t - t0) / k + o * 3];
 }
 export function sd(P, l, c, a0, a1, y0, y1, d, f = -1, g, m = M) { const u = lay(l, a0, a1, y0, y1, g); P.qd(m, a0, a1, y0, y1, d, f, c, f < 0 ? [u(a1, y0), u(a0, y0), u(a0, y1), u(a1, y1)] : [u(a0, y0), u(a1, y0), u(a1, y1), u(a0, y1)]); }
@@ -48,7 +49,7 @@ export function turned(P, m, a, y, d, prof, c, seg = 14, l = -1, yaw = 0, sc = 1
 }
 export const print = (P, r, a0, a1, y0, y1, d, f = -1) => { const q = props.rects[r]; if (!q) return; const [u, v, w, h] = q; P.qd('dine_print', a0, a1, y0, y1, d, f, WHITE, [[u, v + h], [u + w, v + h], [u + w, v], [u, v]]); };
 export const printA = (P, r, d0, d1, y0, y1, a, f = 1, sub = null) => { const q = props.rects[r]; if (!q) return; const [u, v, w, h] = sub ? [q[0] + q[2] * sub[0], q[1], q[2] * sub[1], q[3]] : q; P.qa('dine_print', d0, d1, y0, y1, a, f, WHITE, [[u, v + h], [u + w, v + h], [u + w, v], [u, v]]); };
-export const glow = (P, a0, a1, d0, d1, y, c = [2.6, 1.9, 1.15]) => P.qh('env_glow', a0, a1, d0, d1, y, false, c);
+export const glow = (P, a0, a1, d0, d1, y, c = [2.5, 2.05, 1.45]) => P.qh('env_glow', a0, a1, d0, d1, y, false, c);
 const HAY = [[0, 0], [0.034, 0], [0.036, 0.004], [0.034, 0.09], [0.031, 0.093], [0, 0.09]];
 export const cup = (P, a, y, d, c = [0.3, 0.33, 0.27]) => turned(P, 'env_gloss', a, y, d, HAY, c, 10);
 export const BOTTLE = [[0, 0], [0.05, 0], [0.052, 0.01], [0.052, 0.2], [0.04, 0.255], [0.017, 0.3], [0.015, 0.375], [0.018, 0.378], [0.018, 0.395], [0, 0.397]], ISSHO = [[0, 0], [0.05, 0], [0.0525, 0.012], [0.0525, 0.26], [0.044, 0.305], [0.019, 0.35], [0.0165, 0.4], [0.02, 0.402], [0.02, 0.42], [0, 0.421]], TOKKURI = [[0, 0], [0.026, 0], [0.036, 0.03], [0.037, 0.075], [0.016, 0.115], [0.021, 0.14], [0.015, 0.138]];
@@ -71,18 +72,19 @@ export const letters = (S, P, key, part, ac, yc, d, h, maxW, o = {}) => {
 };
 
 // ---- the houses: wall, wood, letters lit?, curtain [cloth, ink], floor, wall and ceiling inside ----
-const INK = [0.022, 0.019, 0.018], IRON = [0.03, 0.028, 0.027], PALE = [0.62, 0.55, 0.43], CYP = [0.66, 0.45, 0.26], DARK = [0.105, 0.058, 0.034], MID = [0.27, 0.155, 0.085];
+const INK = [0.022, 0.019, 0.018], IRON = [0.03, 0.028, 0.027], PALE = [0.62, 0.55, 0.43], CYP = [0.66, 0.49, 0.31], DARK = [0.105, 0.058, 0.034], MID = [0.27, 0.155, 0.085];
 const HOUSE = {
-  sukiya: { wall: [PLASTER, [0.55, 0.45, 0.31]], wood: [HINOKI, CYP], lit: 0, noren: [[0.76, 0.72, 0.63], INK], in: [PLASTER, [0.6, 0.51, 0.38]], floor: [GRANITE, [0.12, 0.112, 0.1]], base: [STONE, [0.12, 0.115, 0.105]] },
-  kura: { wall: [CEDAR, [0.034, 0.029, 0.026]], wood: [OAK, DARK], lit: 1, noren: [[0.028, 0.04, 0.085], [0.8, 0.77, 0.7]], in: [PLASTER, [0.5, 0.42, 0.31]], floor: [BOARDS, [0.16, 0.093, 0.052]], base: [STONE, [0.07, 0.067, 0.063]] },
-  bengara: { wall: [PLASTER, [0.27, 0.075, 0.045]], wood: [WALNUT, DARK], lit: 1, noren: [[0.2, 0.035, 0.028], [0.82, 0.76, 0.65]], in: [PLASTER, [0.56, 0.46, 0.32]], floor: [BOARDS, [0.2, 0.115, 0.064]], base: [STONE, [0.085, 0.078, 0.07]] },
-  stone: { wall: [STONE, [0.105, 0.1, 0.094]], wood: [WALNUT, [0.2, 0.115, 0.066]], lit: 1, noren: [[0.03, 0.027, 0.026], [0.74, 0.58, 0.32]], in: [PLASTER, [0.36, 0.31, 0.25]], floor: [GRANITE, [0.085, 0.08, 0.074]], base: [STONE, [0.05, 0.048, 0.045]] },
-  indigo: { wall: [PLASTER, [0.68, 0.64, 0.56]], wood: [OAK, DARK], lit: 0, noren: [[0.03, 0.048, 0.115], [0.84, 0.81, 0.74]], in: [PLASTER, [0.64, 0.57, 0.46]], floor: [BOARDS, [0.24, 0.145, 0.083]], base: [STONE, [0.1, 0.096, 0.09]] },
-  tile: { wall: [TILE, [0.042, 0.095, 0.072]], wood: [WALNUT, MID], lit: 1, noren: [[0.7, 0.63, 0.5], [0.05, 0.1, 0.075]], in: [PLASTER, [0.6, 0.53, 0.42]], floor: [BOARDS, [0.27, 0.165, 0.095]], base: [STONE, [0.08, 0.077, 0.072]] },
-  cream: { wall: [TILE, [0.6, 0.53, 0.42]], wood: [WALNUT, [0.3, 0.17, 0.095]], lit: 0, noren: [[0.5, 0.17, 0.075], [0.86, 0.8, 0.69]], in: [PLASTER, [0.66, 0.59, 0.47]], floor: [BOARDS, [0.3, 0.185, 0.105]], base: [STONE, [0.1, 0.094, 0.086]] },
-  iron: { wall: [PLASTER, [0.065, 0.06, 0.056]], wood: [OAK, [0.34, 0.2, 0.11]], lit: 1, noren: [[0.42, 0.36, 0.27], INK], in: [PLASTER, [0.4, 0.33, 0.25]], floor: [GRANITE, [0.1, 0.094, 0.086]], base: [STONE, [0.055, 0.052, 0.05]] },
+  sukiya: { wall: [PLASTER, [0.66, 0.59, 0.47]], wood: [HINOKI, CYP], lit: 0, noren: [[0.76, 0.72, 0.63], INK], in: [PLASTER, [0.66, 0.6, 0.5]], floor: [GRANITE, [0.12, 0.115, 0.108]], base: [STONE, [0.12, 0.115, 0.105]] },
+  kura: { wall: [CEDAR, [0.034, 0.029, 0.026]], wood: [OAK, DARK], lit: 1, noren: [[0.028, 0.04, 0.085], [0.8, 0.77, 0.7]], in: [PLASTER, [0.5, 0.485, 0.45]], floor: [GRANITE, [0.075, 0.077, 0.08]], base: [STONE, [0.07, 0.067, 0.063]] },
+  bengara: { wall: [PLASTER, [0.27, 0.075, 0.045]], wood: [WALNUT, DARK], lit: 1, noren: [[0.2, 0.035, 0.028], [0.82, 0.76, 0.65]], in: [PLASTER, [0.63, 0.605, 0.555]], floor: [BOARDS, [0.1, 0.068, 0.046]], base: [STONE, [0.085, 0.078, 0.07]] },
+  stone: { wall: [STONE, [0.105, 0.1, 0.094]], wood: [WALNUT, [0.2, 0.115, 0.066]], lit: 1, noren: [[0.03, 0.027, 0.026], [0.74, 0.58, 0.32]], in: [PLASTER, [0.3, 0.295, 0.285]], floor: [GRANITE, [0.085, 0.08, 0.074]], base: [STONE, [0.05, 0.048, 0.045]] },
+  indigo: { wall: [PLASTER, [0.63, 0.625, 0.6]], wood: [OAK, DARK], lit: 0, noren: [[0.03, 0.048, 0.115], [0.84, 0.81, 0.74]], in: [PLASTER, [0.67, 0.655, 0.615]], floor: [BOARDS, [0.3, 0.225, 0.155]], base: [STONE, [0.1, 0.096, 0.09]] },
+  tile: { wall: [TILE, [0.042, 0.095, 0.072]], wood: [WALNUT, MID], lit: 1, noren: [[0.7, 0.63, 0.5], [0.05, 0.1, 0.075]], in: [PLASTER, [0.68, 0.665, 0.62]], floor: [BOARDS, [0.17, 0.115, 0.075]], base: [STONE, [0.08, 0.077, 0.072]] },
+  cream: { wall: [TILE, [0.6, 0.585, 0.545]], wood: [WALNUT, [0.3, 0.17, 0.095]], lit: 0, noren: [[0.5, 0.17, 0.075], [0.86, 0.8, 0.69]], in: [PLASTER, [0.7, 0.685, 0.645]], floor: [GRANITE, [0.17, 0.172, 0.172]], base: [STONE, [0.1, 0.094, 0.086]] },
+  haku: { wall: [PLASTER, [0.52, 0.51, 0.485]], wood: [OAK, [0.075, 0.056, 0.043]], lit: 1, noren: [[0.6, 0.59, 0.55], INK], in: [PLASTER, [0.68, 0.665, 0.625]], floor: [GRANITE, [0.12, 0.124, 0.128]], base: [STONE, [0.07, 0.07, 0.07]] },
+  iron: { wall: [PLASTER, [0.065, 0.06, 0.056]], wood: [OAK, [0.34, 0.2, 0.11]], lit: 1, noren: [[0.42, 0.36, 0.27], INK], in: [PLASTER, [0.45, 0.44, 0.42]], floor: [GRANITE, [0.1, 0.094, 0.086]], base: [STONE, [0.055, 0.052, 0.05]] },
 };
-const WHO = { w01: 'indigo', w02: 'tile', w03: 'sukiya', w04: 'cream', w05: 'bengara', w06: 'iron', w07: 'indigo', w08: 'kura', w09: 'stone', w10: 'bengara', e01: 'bengara', e02: 'stone', e03: 'indigo', e04: 'sukiya', e05: 'kura', e06: 'tile', e07: 'cream', e08: 'iron', e09: 'kura', e10: 'sukiya' };
+const WHO = { w01: 'indigo', w02: 'tile', w03: 'sukiya', w04: 'cream', w05: 'bengara', w06: 'iron', w07: 'indigo', w08: 'kura', w09: 'stone', w10: 'bengara', e01: 'bengara', e02: 'stone', e03: 'indigo', e04: 'haku', e05: 'kura', e06: 'tile', e07: 'cream', e08: 'iron', e09: 'kura', e10: 'haku' };
 const MENU = { sushi: 'menu_wa', udon: 'menu_wa', ramen: 'menu_yo', omurice: 'menu_yo', curry: 'menu_yo', tempura: 'menu_ten' };
 const FOOD = { sushi: ['nigiri', 'sashimi', 'nigiri', 'tendon'], udon: ['udon', 'soba', 'tempura', 'tendon'], ramen: ['ramen', 'ramen', 'rice', 'edamame'], omurice: ['omurice', 'hamburg', 'curry', 'omurice'], curry: ['curry', 'curry', 'hamburg', 'omurice'], izakaya: ['yakitori', 'sashimi', 'edamame', 'nigiri', 'okonomi'], yakiniku: ['meat', 'meat', 'edamame', 'rice'], okonomiyaki: ['okonomi', 'okonomi', 'yakitori', 'edamame'] };
 const ROOM = { sushi: 'counter', udon: 'counter', ramen: 'counter', omurice: 'booth', curry: 'booth', izakaya: 'tavern', yakiniku: 'grill', okonomiyaki: 'grill' };
@@ -117,7 +119,7 @@ function facade(S, P, hero) {
   sd(P, ol, oc, e0, e1, ey + 0.015, ey + 0.055, -0.362); for (const [a, f] of [[e0, -1], [e1, 1]]) P.gb.quad(M, ...(f > 0 ? [[-0.06, 0.13], [-0.36, 0.02], [-0.36, 0.05], [-0.06, 0.16]] : [[-0.36, 0.02], [-0.06, 0.13], [-0.06, 0.16], [-0.36, 0.05]]).map(([d, y]) => P.f.p(a, ey + y, d)), { col: oc, uv: [[0, 0], [0.4, 0], [0.4, 0.03], [0, 0.03]].map(([u, v]) => [256 * WALNUT + 128 + u, v]) });
   for (let a = e0 + 0.12; a < e1; a += props.low ? 0.9 : 0.45) P.box('env_matte', a - 0.018, a + 0.018, ey - 0.005, ey + 0.045, -0.34, -0.08, dk, 'nb');
   // lamps under the eave wash the curtain and the step
-  for (let a = A0 + 0.5; a < A1; a += 1) glow(P, a - 0.035, a + 0.035, -0.31, -0.24, ey - 0.006 + 0.03, [3.4, 2.5, 1.5]);
+  for (let a = A0 + 0.5; a < A1; a += 1) glow(P, a - 0.035, a + 0.035, -0.31, -0.24, ey - 0.006 + 0.03, hero ? [6.5, 4.6, 2.6] : [4.4, 3.6, 2.5]);
   // the name
   const hy = (ey + 0.16 + top - 0.12) / 2 + 0.005, hh = 0.28, wide = Math.min(W - 0.8, 7.5), nm = S.b.en;
   if (hero || k.lit === 0) { const bw = Math.min(wide, hero ? 3.7 : 3.3) / 2, ac = W / 2; sb(P, hero ? HINOKI : OAK, hero ? [0.74, 0.53, 0.31] : [0.44, 0.27, 0.15], ac - bw, ac + bw, hy - 0.235, hy + 0.225, -0.2, -0.06, 'newtb', 0); letters(S, P, nm, 'a', ac, hy + 0.045, -0.2, hh * 0.86, bw * 1.7, { dep: 0.02 }); letters(S, P, nm, 'b', ac, hy - hh * 0.6, -0.2, 0.055, bw * 1.4, { dep: 0 }); glow(P, ac - bw + 0.1, ac + bw - 0.1, -0.3, -0.27, top - 0.012, [2.6, 2.0, 1.3]); }
@@ -173,7 +175,7 @@ export function pad(P, a, y, d, w, dp, h, c) { sb(P, LINEN, c, a - w / 2, a + w 
 function showcase(P, S, a0, a1, d0, d1, food, r) {
   const k = S.k, [ol, oc] = k.wood, y0 = 0.72, y1 = 1.66, w = a1 - a0; sb(P, k.base[0], k.base[1], a0 + 0.03, a1 - 0.03, 0, 0.1, d0 + 0.03, d1, 'new'); sb(P, ol, oc, a0, a1, 0.1, y0, d0, d1, 'newt', 1); sb(P, ol, oc, a0 - 0.01, a1 + 0.01, y1, y1 + 0.07, d0 - 0.01, d1, 'newtb', 0); sb(P, LINEN, [0.42, 0.36, 0.27], a0, a1, y0, y1, d1 - 0.03, d1 - 0.02, 'n');
   for (const a of [a0, a1 - 0.025]) for (const d of [d0, d1 - 0.05]) sb(P, ol, oc, a, a + 0.025, y0, y1, d, d + 0.025, 'nsew', 1); P.qd('env_glass_case', a0 + 0.02, a1 - 0.02, y0, y1, d0 + 0.006, -1, WHITE); for (const [a, f] of [[a0 + 0.004, -1], [a1 - 0.004, 1]]) P.qa('env_glass_case', d0, d1, y0, y1, a, f, WHITE);
-  glow(P, a0 + 0.05, a1 - 0.05, d0 + 0.05, d0 + 0.09, y1 - 0.004, [3.2, 2.6, 1.8]); const n = Math.max(3, Math.round(w / 0.33)), rows = [[y0, d0 + 0.16], [y0 + 0.17, d1 - 0.18], [y0 + 0.48, d1 - 0.15]];
+  glow(P, a0 + 0.05, a1 - 0.05, d0 + 0.05, d0 + 0.09, y1 - 0.004, [5.2, 4.5, 3.5]); const n = Math.max(3, Math.round(w / 0.33)), rows = [[y0, d0 + 0.16], [y0 + 0.17, d1 - 0.18], [y0 + 0.48, d1 - 0.15]];
   sb(P, OAK, [0.16, 0.09, 0.052], a0 + 0.03, a1 - 0.03, y0, y0 + 0.17, d1 - 0.32, d1 - 0.03, 'nt'); P.qh('env_glass', a0 + 0.03, a1 - 0.03, d1 - 0.28, d1 - 0.03, y0 + 0.478, true, WHITE); P.box('env_metal', a0 + 0.03, a1 - 0.03, y0 + 0.468, y0 + 0.48, d1 - 0.285, d1 - 0.278, [0.3, 0.25, 0.18], 'nb');
   rows.forEach(([y, d], j) => { for (let i = 0; i < n; i++) { const a = a0 + w * (i + 0.5) / n, t = food[(i + j * 2) % food.length], big = !['rice', 'edamame', 'miso', 'pickle'].includes(t), sc = big ? Math.min(0.98, w / n / 0.26) : 1; if (j < 2 || i % 2) { P.prop('d_' + t, a, y + 0.004, d, Math.PI + (r() - 0.5) * 0.5, sc); P.rbox('env_matte', a + 0.02, y + 0.018, d - (j ? 0.115 : 0.125), 0.075, 0.03, 0.004, 0, [0.8, 0.77, 0.7], 'n'); P.box('env_matte', a - 0.005, a + 0.035, y + 0.014, y + 0.02, d - (j ? 0.1178 : 0.1278), d - (j ? 0.1174 : 0.1274), INK, 'n'); } } });
 }
@@ -182,10 +184,10 @@ function showcase(P, S, a0, a1, d0, d1, food, r) {
 export function shell(S, P) {
   if (P.isNull) return; const W = S.W, D = S.D, H = S.ceil - 0.02, k = S.k, [wl, wc] = k.in, [ol, oc] = k.wood, dk = oc.map(v => v * 0.62), low = oc[0] > 0.4 ? oc.map(v => v * 0.55) : oc;
   sh(P, k.floor[0], k.floor[1], 0.02, W - 0.02, 0.02, D - 0.02, 0.008, true, 0); sd(P, wl, wc, 0, W, 0, H, D - 0.015); sa(P, wl, wc, 0.5, D, 0, H, 0.015); sa(P, wl, wc, 0.5, D, 0, H, W - 0.015, -1);
-  sh(P, BOARDS, [0.13, 0.078, 0.046], 0.02, W - 0.02, 0.1, D - 0.02, H + 0.012, false, 1);
+  sh(P, BOARDS, k.in[1][0] > 0.6 ? [0.42, 0.405, 0.37] : [0.075, 0.056, 0.042], 0.02, W - 0.02, 0.1, D - 0.02, H + 0.012, false, 1);
   for (let a = 1; a < W - 0.3; a += (W - 2) / Math.max(1, Math.round((W - 2) / 1.6))) sb(P, OAK, dk, a - 0.05, a + 0.05, H - 0.1, H, 0.6, D - 0.02, 'ewb', 1);
   for (const a of [0.02, W - 0.04]) { sb(P, OAK, low, a, a + 0.02, 0, 0.86, 0.55, D - 0.02, a < 1 ? 'et' : 'wt', 1); sb(P, OAK, dk, a - (a < 1 ? 0 : 0.012), a + (a < 1 ? 0.032 : 0.02), 0.86, 0.9, 0.55, D - 0.02, a < 1 ? 'et' : 'wt', 0); }
-  for (let d = 1.6; d < D - 0.6; d += 1.9) for (let a = 1.7; a < W - 0.8; a += 2.2) { P.qh('env_matte', a - 0.06, a + 0.06, d - 0.06, d + 0.06, H + 0.009, false, IRON); glow(P, a - 0.035, a + 0.035, d - 0.035, d + 0.035, H + 0.006, [3.6, 2.7, 1.7]); }
+  for (let d = 1.6; d < D - 0.6; d += 1.9) for (let a = 1.7; a < W - 0.8; a += 2.2) { P.qh('env_matte', a - 0.06, a + 0.06, d - 0.06, d + 0.06, H + 0.009, false, IRON); glow(P, a - 0.035, a + 0.035, d - 0.035, d + 0.035, H + 0.006, [3.6, 3.0, 2.2]); }
 }
 // paper lamp over a table: a drum of washi on a thin ring
 export function drum(P, a, y, d, H, r = 0.2, h = 0.24, c = [1.55, 1.18, 0.74]) { turned(P, 'dine_glow', a, y, d, [[r * 0.97, 0], [r, h * 0.5], [r * 0.97, h]], c, 18, WASHI); for (const t of [0, h]) turned(P, 'env_matte', a, y + t, d, [[r * 0.985, -0.006], [r * 1.02, -0.006], [r * 1.02, 0.006], [r * 0.985, 0.006]], [0.06, 0.035, 0.02], 18); P.box('env_matte', a - 0.003, a + 0.003, y + h, H, d - 0.003, d + 0.003, INK, 'nsew'); glow(P, a - 0.04, a + 0.04, d - 0.04, d + 0.04, y + 0.05, [3.2, 2.3, 1.35]); }
@@ -205,11 +207,18 @@ function kitchen(S, P, a0, a1, d0, r, o = {}) {
   for (const [u, t, s] of [[0.5, 'pot_copper', 1.15], [1.15, 'pan_copper', 1], [1.9, 'pot_clay', 0.95]]) if (a0 + u < a1 - 1.6) P.prop(t, a0 + u, 0.9, D - 0.33, u * 3, s);
   sb(P, OAK, dk, a1 - 1.06, a1 - 0.02, 0, 2.02, D - 0.05, D - 0.03, 'n'); for (let i = 0; i < 2; i++) sb(P, LINEN, k.noren[0], a1 - 1.02 + i * 0.5, a1 - 0.54 + i * 0.5, 0.95, 1.96, D - 0.075 - i * 0.006, D - 0.07, 'n');
 }
+// the wall beside the serving counter: panelling below, a lit niche with bowls and jars above
+function wing(P, k, a0, a1, H, d, r) {
+  const [ol, oc] = k.wood, dk = oc.map(v => v * 0.6), w = Math.min(1.7, a1 - a0 - 0.5), m = (a0 + a1) / 2, n0 = m - w / 2, n1 = m + w / 2, y0 = 1.12, y1 = 2.05; sb(P, OAK, dk, a0, a1, 0, 0.9, d - 0.02, d, 'nt', 1); sb(P, OAK, oc, a0, a1, 0.9, 0.93, d - 0.03, d, 'ntb', 0); if (w < 0.6) { sd(P, k.in[0], k.in[1], a0, a1, 0.93, H, d); return; }
+  for (const [x0, x1, z0, z1] of [[a0, n0, 0.93, H], [n1, a1, 0.93, H], [n0, n1, 0.93, y0], [n0, n1, y1, H]]) sd(P, k.in[0], k.in[1], x0, x1, z0, z1, d);
+  sd(P, OAK, dk, n0, n1, y0, y1, d + 0.24, -1, 0); sa(P, OAK, oc, d, d + 0.24, y0, y1, n0, 1); sa(P, OAK, oc, d, d + 0.24, y0, y1, n1, -1); sh(P, OAK, oc, n0, n1, d, d + 0.24, y0); sh(P, OAK, dk, n0, n1, d, d + 0.24, y1, false); const ym = 1.6; sb(P, OAK, oc, n0, n1, ym - 0.025, ym, d + 0.02, d + 0.24, 'ntb', 0); for (const y of [y1 - 0.001, ym - 0.026]) glow(P, n0 + 0.04, n1 - 0.04, d + 0.03, d + 0.045, y, [3.4, 2.8, 2.0]);
+  for (const y of [y0, ym]) for (let a = n0 + 0.17; a < n1 - 0.1; a += 0.27) { const t = r(), c = [[0.62, 0.6, 0.54], [0.05, 0.08, 0.16], [0.24, 0.17, 0.11], [0.3, 0.36, 0.3]][Math.floor(r() * 4)]; if (t < 0.4) for (let i = 0; i < 4; i++) turned(P, 'env_gloss', a, y + i * 0.024, d + 0.13, [[0.032, 0], [0.036, 0.012], [0.075, 0.045], [0.07, 0.045], [0.02, 0.014]], c, 12); else if (t < 0.6) bottle(P, a, y, d + 0.13, r); else if (t < 0.8) turned(P, 'env_gloss', a, y, d + 0.13, TOKKURI.map(([x, h]) => [x * 1.7, h * 1.7]), c, 12); else P.prop('pot_clay', a, y, d + 0.13, r() * 6, 0.6); }
+}
 function counterRun(P, k, a0, a1, d0, d1, y, top = [HINOKI, [0.7, 0.48, 0.28]]) { sb(P, k.wood[0], k.wood[1].map(v => v * 0.8), a0, a1, 0.08, y - 0.05, d0 + 0.14, d1, 'nsew', 1); sb(P, STONE, IRON, a0 + 0.03, a1 - 0.03, 0, 0.08, d0 + 0.2, d1, 'nsew'); sb(P, top[0], top[1], a0 - 0.03, a1 + 0.03, y - 0.05, y, d0, d1 + 0.02, 'nsewtb', 0); glow(P, a0 + 0.08, a1 - 0.08, d0 + 0.17, d0 + 0.19, y - 0.0505, [2.0, 1.35, 0.7]); }
 
 function room(S, P) {
   const kind = ROOM[S.b.cat] || 'booth', W = S.W, D = S.D, H = S.ceil - 0.02, k = S.k, r = S.r2, food = FOOD[S.b.cat] || FOOD.izakaya, [D0, D1] = S.doorCells, dm = (D0 + D1) / 2, N = P.isNull, oc = k.wood[1], wood = oc[0] < 0.2 ? [0.25, 0.145, 0.08] : oc, pk = (l) => l[Math.floor(r() * l.length)], cloth = k.noren[0][0] > 0.4 ? [0.11, 0.06, 0.04] : k.noren[0].map(v => v * 1.4 + 0.01);
-  S.light(W / 2, 2.4, D / 2, [1, 0.8, 0.58], 0.8, 7, 'down');
+  S.light(W / 2, 2.4, D / 2, [1, 0.88, 0.72], 0.8, 7, 'down');
   if (W < 6) {      // the three metre shop: a standing counter
     S.solid(0, W, 5, D, { force: true }); S.service('chef', [1.5, 4], [1.5, 5.8]); if (N) return; counterRun(P, k, 0.1, W - 0.1, 4.95, 5.5, 1.02); kitchen(S, P, 0.05, W - 0.05, 6, r); for (const a of [0.8, 1.6, 2.3]) P.prop('d_' + pk(food), a, 1.02, 5.2, r() * 6, 0.9); drum(P, 1.5, 1.95, 5.2, H); return;
   }
@@ -219,7 +228,7 @@ function room(S, P) {
   S.service('chef', [Math.round(W / 2) + 0.5 > W - 2 ? W / 2 : Math.floor(W / 2) + 0.5, kd - 0.8], [W / 2, kd + 1.15]);
   const seats = []; if (bar) { for (let a = b0 + 0.5; a < b1 - 0.35; a += 0.82) { if (Math.abs(a - W / 2) < 0.55) continue; S.spot('seat', a, kd - 0.45, 0, 1, { h: 0.584 }); seats.push(a); } for (const a of [W / 2 - 2, W / 2 + 2]) S.spot('staff', a, kd + 1.1, 0, -1); }
   if (!N) {
-    counterRun(P, k, b0, b1, kd, kd + 0.62, y); if (!bar) for (const [a0, a1] of [[0.02, b0 - 0.03], [b1 + 0.03, W - 0.02]]) sb(P, k.in[0], k.in[1], a0, a1, 0, H, kd, kd + 0.12, 'n');
+    counterRun(P, k, b0, b1, kd, kd + 0.62, y); if (!bar) for (const [a0, a1] of [[0.02, b0 - 0.03], [b1 + 0.03, W - 0.02]]) wing(P, k, a0, a1, H, kd, r);
     kitchen(S, P, bar ? 0.2 : b0 - 0.2, bar ? W - 0.2 : b1 + 0.2, kd, r, { tile: S.b.cat === 'yakiniku' ? [0.09, 0.08, 0.075] : undefined });
     if (bar) {
       for (const a of seats) { stool(P, a, kd - 0.45, k, 0.584, cloth); if (r() < 0.7) place(P, pk(food), a, y, kd + 0.2, 0, 1, r, r() < 0.5); cup(P, a + 0.27, y, kd + 0.13); }
@@ -246,4 +255,22 @@ function room(S, P) {
   // on the walls: menus on wooden strips, sake along a high shelf in the taverns, printed cards elsewhere
   for (const side of [0, 1]) { const a = side ? W - 0.05 : 0.05, f = side ? -1 : 1; if (kind === 'tavern' || kind === 'counter') { for (let d = 1.7; d < kd - 1.2; d += 2.2) printA(P, 'strips', d, d + 1.3, 1.72, 2.2, a, f); } else for (let d = 1.55; d < kd - 1; d += 2.12) { sb(P, OAK, oc.map(v => v * 0.6), Math.min(a, a + f * 0.02) - 0.004, Math.max(a, a + f * 0.02), 1.3, 2.08, d + 0.1, d + 0.68, f > 0 ? 'ensbt' : 'wnsbt'); printA(P, MENU[S.b.cat] || 'menu_niku', d + 0.13, d + 0.65, 1.325, 2.055, a + f * 0.022, f); } }
   if (kind === 'tavern') for (const side of [0, 1]) { const a0 = side ? W - 0.3 : 0.03, a1 = side ? W - 0.03 : 0.3; sb(P, OAK, oc, a0, a1, 2.36, 2.39, 1, kd - 0.4, side ? 'wtb' : 'etb', 1); for (let d = 1.15; d < kd - 0.5; d += (props.low ? 0.3 : 0.17) + r() * 0.03) turned(P, 'env_gloss', (a0 + a1) / 2, 2.39, d, r() < 0.7 ? ISSHO : BOTTLE, pk([[0.055, 0.03, 0.014], [0.03, 0.065, 0.035], [0.035, 0.055, 0.1], [0.5, 0.48, 0.42]]), 9); }
+}
+
+// closed: sliding lattice doors over dark paper with a wooden tag, instead of the grey roller shutter. Answers like the shutters' InstancedMesh (shops.js):
+// one mesh a shop, made the first time it closes
+export function dineDoors(ctx, S, root) {
+  let made = null; const make = () => {
+    const P = new Painter(null, S.f), [ol, oc] = S.k.wood, H = S.doorTop - 0.02, A0 = S.doorA0 + 0.06, A1 = S.doorA1 - 0.06, n = Math.max(2, Math.round((A1 - A0) / 1.25)), w = (A1 - A0) / n, dk = oc.map(v => v * 0.75); made = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const a0 = A0 + i * w, a1 = a0 + w, d = 0.05 + (i % 2) * 0.03, b = (x0, x1, y0, y1, o = 0, F = 'newtb') => sb(P, ol, oc, x0, x1, y0, y1, d + o, d + 0.03, F);
+      sd(P, WASHI, [0.34, 0.29, 0.22], a0, a1, 0.5, H, d + 0.028); sb(P, ol, dk, a0 + 0.05, a1 - 0.05, 0.06, 0.5, d + 0.012, d + 0.03, 'n', 1);
+      for (const x of [a0, a1 - 0.055]) b(x, x + 0.055, 0, H); for (const [y, h] of [[0, 0.08], [0.48, 0.05], [H - 0.07, 0.07]]) b(a0 + 0.055, a1 - 0.055, y, y + h, 0.002, 'ntb'); for (const y of [1.18, 1.86]) b(a0 + 0.055, a1 - 0.055, y - 0.011, y + 0.011, 0.012, 'ntb');
+      const m = Math.round((w - 0.11) / (props.low ? 0.11 : 0.07)); for (let j = 1; j < m; j++) { const x = a0 + 0.055 + (w - 0.11) * j / m; b(x - 0.0085, x + 0.0085, 0.53, H - 0.07, 0.008, 'new'); }
+      sb(P, OAK, INK, i % 2 ? a0 + 0.02 : a1 - 0.035, i % 2 ? a0 + 0.035 : a1 - 0.02, 1.0, 1.16, d - 0.002, d, 'n');
+    }
+    const m = (S.doorCells[0] + S.doorCells[1]) / 2; sb(P, OAK, [0.5, 0.36, 0.22], m - 0.19, m + 0.19, 1.32, 1.72, 0.012, 0.035, 'nsewtb', 1); letters(S, P, 'w:closed', 'a', m, 1.56, 0.012, 0.1, 0.3, { dep: 0, col: INK }); letters(S, P, 'w:closed', 'b', m, 1.42, 0.012, 0.035, 0.26, { dep: 0, col: INK });
+    P.box('env_matte', m - 0.002, m + 0.002, 1.72, 1.86, 0.03, 0.034, INK, 'new'); for (const q of P.gb.build(ctx.materials, { name: 'dinedoors' })) made.add(q); root.add(made);
+  };
+  return { instanceMatrix: {}, setMatrixAt(i, m) { const on = m.determinant() !== 0; if (on && !made) make(); if (made) made.visible = on; } };
 }
