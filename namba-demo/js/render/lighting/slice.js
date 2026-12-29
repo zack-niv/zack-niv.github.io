@@ -29,6 +29,10 @@ export const SU = {
   // a site under the open sky (bake.json: open): x: today's sky against the baked one (0: indoors), y: from how far on the baked sun takes over from live shadows (0: always),
   // z: step off a surface, w: 1 = the floor map already holds the sun. nbSB2: a second box, lying on its side in the same pictures; nbSA: 1 / size of the pictures in m, where the second box starts
   nbSX: { value: new THREE.Vector4(0, 0, 0.26, 0) }, nbSB2: { value: new THREE.Vector4(0, 0, 0, 0) }, nbSA: { value: new THREE.Vector4(1, 1, 0, 0) },
+  nbSG: { value: new THREE.Vector4(0, 0, 0, 0) },       // how far the light runs on past each edge of the box (x0, z0, x1, z1) where another site takes over (bake.json: grace)
+  // Two sites that open into each other: only one is loaded at a time, so the other one gets the mean colour of its baked light instead of the old, bluish light
+  // (bake.json: far = rooms [x0, z0, x1, z1, factor on the old light r g b, ceiling r g b], two of CITY B1 and one of the passage)
+  nbFarB: { value: [0, 1, 2].map(() => new THREE.Vector4(1e6, 0, 1e6, 0)) }, nbFarM: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, nbFarC: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
   nbPrPos: { value: new THREE.Vector4(0, 0, 0, 0) },    // reflection probe position, weight
   nbPrMin: { value: new THREE.Vector3() }, nbPrMax: { value: new THREE.Vector3() },
 };
@@ -42,6 +46,10 @@ uniform vec4 nbSBox;
 uniform vec4 nbSY;
 uniform vec3 nbSHole;
 uniform vec4 nbSX;
+uniform vec4 nbSG;
+uniform vec4 nbFarB[3];
+uniform vec4 nbFarM[3];
+uniform vec3 nbFarC[3];
 uniform vec4 nbSB2;
 uniform vec4 nbSA;
 float nbSunB = 0.0;     // the same from the bake alone
@@ -69,7 +77,8 @@ vec4 nbOpen( vec3 p, vec3 n ) {
 vec4 nbSlice( vec3 p, vec3 n ) {
   if ( nbSY.z <= 0.0 ) return vec4( 0.0 );
   if ( nbSX.x > 0.0 ) return nbOpen( p, n );
-  vec2 e = min( p.xz - nbSBox.xy, nbSBox.zw - p.xz );
+  vec4 G = abs( n.y ) > 0.8 ? nbSG : vec4( 0.0 );      // floor and ceiling only: the cells against an end wall are too dark to stretch
+  vec2 e = min( p.xz - nbSBox.xy + G.xy, nbSBox.zw + G.zw - p.xz );
   float h = p.y - nbSY.x;
   if ( e.x <= 0.0 || e.y <= 0.0 || h < ( nbSY.w > 1.5 ? -1.4 : -0.1 ) || h > nbSY.y + 0.25 ) return vec4( 0.0 );
   vec2 s = mod( nbSY.w, 2.0 ) > 0.5 ? e / vec2( 0.6, 2.5 ) : e / vec2( 2.5, 0.6 );
@@ -105,6 +114,7 @@ vec3 nbParallax( vec3 r ) {
 
 export const SLICE_PRE = (BAKE ? /* glsl */`
 {
+  if ( nbS.a < 0.999 ) for ( int i = 0; i < 3; i ++ ) { vec4 B = nbFarB[ i ]; float h = nbWP.y - nbFarM[ i ].w; if ( h > -0.1 && h < 4.3 && nbWP.x > B.x - 0.3 && nbWP.x < B.z + 0.3 && nbWP.z > B.y - 0.3 && nbWP.z < B.w + 0.3 ) { nbE = nbWN.y < -0.8 && h > 2.4 ? nbFarC[ i ] : nbE * nbFarM[ i ].rgb; break; } }
   vec4 S = nbS;
   if ( nbSX.x > 0.0 ) { S.rgb *= nbSX.x * vec3( 1.22, 1.30, 1.44 ); nbSunVis = mix( nbSunVis, receiveShadow ? nbSun : nbSunB, S.a ); }      // shops take no live shadows: without this the sun shone through the rock
   else S.rgb *= vec3( 1.10, 1.16, 1.26 );   // the camera: a little lift, and white balance for the warm bounce that the old light never had
@@ -139,7 +149,9 @@ export class Slices {
   constructor(ctx, env, U) {
     this.ctx = ctx; this.env = env; this.U = U; this.state = 'off'; this.on = 0; this.stats = { bytes: 0 };
     this.metas = {};
-    for (const n of SLICES) fetch(`${BASE}${n}/bake.json`).then(r => r.json()).then(m => { this.metas[n] = m; }).catch(e => console.warn('[slice]', n, e.message));
+    for (const n of SLICES) fetch(`${BASE}${n}/bake.json`).then(r => r.json()).then(m => {
+      this.metas[n] = m; (m.far || []).forEach((F, k) => { const i = n === 'cityb1' ? k : 2; SU.nbFarB.value[i].set(F[0], F[1], F[2], F[3]); SU.nbFarM.value[i].set(F[4], F[5], F[6], m.y); SU.nbFarC.value[i].set(F[7], F[8], F[9]); });
+    }).catch(e => console.warn('[slice]', n, e.message));
   }
   _dist(b, m) {
     if (!m || b.level !== m.level) return 1e9;
@@ -165,7 +177,7 @@ export class Slices {
           setup(new THREE.Data3DTexture(new Uint32Array(a), nx, nz, ny), true), setup(new THREE.Data3DTexture(new Uint8Array(b), nx, nz, ny), false),
           setup(new THREE.DataTexture(new Uint32Array(c), m.ceil[0], m.ceil[1]), true)];
         SU.nbSF.value = this.tex[0]; SU.nbS0.value = this.tex[1]; SU.nbS1.value = this.tex[2]; SU.nbSC.value = this.tex[3];
-        SU.nbSBox.value.set(...m.box); SU.nbSHole.value.set(...(m.hole || [1e6, 0, 0])); SU.nbSY.value.set(m.y, m.h, 0, (m.axis === 'z' ? 1 : 0) + (m.pit ? 2 : 0)); SU.nbSX.value.x = 0;      // pit: track beds below the floor take the light of the lowest cells
+        SU.nbSBox.value.set(...m.box); SU.nbSG.value.set(...(m.grace || [0, 0, 0, 0])); SU.nbSHole.value.set(...(m.hole || [1e6, 0, 0])); SU.nbSY.value.set(m.y, m.h, 0, (m.axis === 'z' ? 1 : 0) + (m.pit ? 2 : 0)); SU.nbSX.value.x = 0;      // pit: track beds below the floor take the light of the lowest cells
         if (m.open) { const Q = this.ctx.engine.quality; SU.nbSX.value.set(1, Q.shadows ? Q.shadowRange || 48 : 0, m.off, small ? 1 : 0); SU.nbSB2.value.set(...m.box2); SU.nbSA.value.set(1 / m.atlas[0], 1 / m.atlas[1], m.u2, 0); }
         this.stats.bytes += f.byteLength + a.byteLength + b.byteLength + c.byteLength;
       }
@@ -201,7 +213,7 @@ export class Slices {
     // a side room (court, passage) has photos of its own, used only inside it
     const hit = (q) => q && b.x > q[0] - 0.3 && b.x < q[2] + 0.3 && b.z > q[1] - 0.3 && b.z < q[3] + 0.3, room = P.some(p => p.state === 2 && hit(p.box)), fits = (p) => room ? hit(p.box) : !p.box;
     const inside = b.level === m.level && at > bx[ax] - 2 && at < bx[ax + 2] + 2 && (m.open ? b.z > cr[1] - 1 && b.z < cr[3] + 3 : P.some(p => hit(p.box)) || (ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8));
-    for (const p of P) { const d = D(p); if (d < 22 && !p.state) this._probe(p); else if (d > 34 && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
+    for (const p of P) { const d = D(p); if ((d < 22 || hit(p.box)) && !p.state) this._probe(p); else if (d > 34 && !hit(p.box) && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
     if (!inside) { this.cur = null; SU.nbPrPos.value.w = Math.max(0, SU.nbPrPos.value.w - dt / 1.6); return null; }
     let best = this.cur && fits(this.cur) ? this.cur : null;
     for (const p of P) if (p.state === 2 && fits(p) && (!best || D(p) < D(best) - 0.8)) best = p;

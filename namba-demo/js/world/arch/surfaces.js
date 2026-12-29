@@ -220,7 +220,7 @@ export function buildSurfaces(K) {
         const nx = low === A ? dx : -dx, nz = low === A ? dz : -dz; // facing the higher side
         const b = K.B(lv, X, Z);
         // new look, edge of Nankai 2F: the face belongs to this cell, not to the one before it (left a hole at one end of CITY's header and a loose panel on the wall at the other)
-        const o = STEP_FIX && high.id === 'nankai_2f' ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
+        const o = STEP_FIX && /^(nankai_2f$|city_b1)/.test(high.id) ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
         face(b, styleOf(low).fascia, ax, az, bx, bz, y + low.ceil, y + high.ceil, nx, nz, 0);
         // a reveal line at the step
         face(b, 'steel_dark', ax, az, bx, bz, y + low.ceil, y + low.ceil + 0.04, nx, nz, 0.005);

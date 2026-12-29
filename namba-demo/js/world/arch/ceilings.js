@@ -99,7 +99,10 @@ export function buildCeilings(K) {
         const r0 = raise(x + 0.5, z + 0.5);
         for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
           const xn = x + 0.5 + dx, zn = z + 0.5 + dz;
-          if (!has(xn, zn)) continue;
+          if (!has(xn, zn)) {      // Namba CITY's slots run the whole length of a corridor: close their ends towards the next hall
+            const o = city && r0 > 0.05 ? K.cell(lv, xn, zn) : null; if (o && o.sp && o.sp !== sp) { const ex = x + 0.5 + dx * 0.5, ez = z + 0.5 + dz * 0.5, q = dx ? [ex, z, ex, z + 1] : [x, ez, x + 1, ez]; face(K.B(lv, x + 0.5, z + 0.5), st.riser || 'ceiling_plaster', ...q, H - 0.02, H + r0, -dx, -dz, 0); }
+            continue;
+          }
           const r1 = raise(xn, zn);
           if (r1 <= r0) continue;
           // face on the boundary, facing into the low cell (-dx,-dz)... we are low

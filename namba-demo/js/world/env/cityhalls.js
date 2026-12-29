@@ -98,7 +98,7 @@ const shadowGap = (P, a0, a1, y, d) => P.box('env_matte', a0, a1, y - 0.012, y +
 // ---- one bay ----
 export function cityhall(S, P, R, it) {
   const { w, H } = it, b = it.b, r = rng(hash('hall|' + it.id)), kind = b[0], tall = H > 5, e = 0.26, top = tall ? 3.55 : H;
-  const B1 = it.level === 'B1', PIER = B1 ? 'wall_brick' : 'wall_marble', plaster = B1 ? [0.83, 0.785, 0.7] : PLASTER;
+  const B1 = it.level === 'B1', PIER = B1 ? 'wall_brick' : 'wall_marble', plaster = B1 ? [0.8, 0.78, 0.735] : PLASTER;
   // pier: stone (B1: glazed brick), half of it on each side of the joint between two bays
   for (const [a0, a1] of [[0, e], [w - e, w]]) { P.box(PIER, a0, a1, 0, H, -0.1, 0, WHITE, a0 ? 'nw' : 'ne'); P.box('env_metal', a0, a1, 0, 0.12, -0.108, -0.1, [0.3, 0.3, 0.31], 'nt'); }
   const A0 = e, A1 = w - e, m = w / 2;

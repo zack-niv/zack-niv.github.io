@@ -10,9 +10,12 @@
 //   K.clear(level, x, z, r)     -> true if no reservation / obstacle overlaps
 // =============================================================================
 import { GeoBatch } from '../../render/geobatch.js?v=8566995';
+import { look } from '../../core/params.js?v=8566995';
 import { CELL } from '../world.js?v=8566995';
 import { LEVELS, LEVEL_ORDER } from '../layout.js?v=8566995';
 
+// phones, Namba CITY B1 with the new look: near twins share a mesh (materials nothing else on B1 uses)
+const THIN_B1 = { wall_brick: 'inlay_brick', timber_dark: 'steel_dark' };
 export const CHUNK = 48;
 // Namba Parks (z >= 212, every floor from 2F up) is merged into ONE chunk per level: from the canyon, the
 // gardens and the dining floors dozens of 48 m chunk x material meshes were visible at once (700+ draw calls).
@@ -36,7 +39,7 @@ export class Kit {
     this.ctx = ctx;
     this.world = ctx.world;
     this.L = ctx.world.layout;
-    this.batches = new Map();
+    this.batches = new Map(); this.thin = look('props') && (ctx.engine.mobile || ctx.engine.qualityName === 'low');
     this.lightCount = 0;
     this.reserved = {};   // level -> [{x,z,r}]
     this.lightLog = [];
@@ -45,7 +48,7 @@ export class Kit {
   B(lv, x, z) {
     const k = z >= PARKS_MERGE.z0 && LEVELS[lv].y >= PARKS_MERGE.yMin ? `${lv}|P|P` : `${lv}|${Math.floor(x / CHUNK)}|${Math.floor(z / CHUNK)}`;
     let b = this.batches.get(k);
-    if (!b) this.batches.set(k, b = new GeoBatch());
+    if (!b) this.batches.set(k, b = new GeoBatch(lv === 'B1' && this.thin ? THIN_B1 : null));
     return b;
   }
   light(o) {

@@ -42,7 +42,7 @@ installMaterialHook();
 const FOG = {
   metro: { c: [0.55, 0.6, 0.6], d: 0.0085 }, passage: { c: [0.55, 0.58, 0.58], d: 0.009 },
   arcade: { c: [0.62, 0.58, 0.52], d: 0.0075 }, department: { c: [0.65, 0.6, 0.55], d: 0.007 },
-  mall: { c: [0.62, 0.55, 0.46], d: 0.0072 }, terminal: { c: [0.6, 0.62, 0.64], d: 0.006 },
+  mall: { c: [0.62, 0.55, 0.46], d: 0.0072 }, cityB1: { c: [0.59, 0.58, 0.555], d: 0.0072 }, cityB1dine: { c: [0.36, 0.33, 0.3], d: 0.009 }, terminal: { c: [0.6, 0.62, 0.64], d: 0.006 },
   dining: { c: [0.4, 0.32, 0.26], d: 0.009 }, street: { c: [0.72, 0.8, 0.9], d: 0.0021 },
   parks: { c: [0.74, 0.83, 0.93], d: 0.0017 }, garden: { c: [0.74, 0.83, 0.93], d: 0.0016 },
 };
@@ -255,6 +255,8 @@ export class Lighting {
     const groups = new Map();
     for (const f of fb) {
       if (this._ownLamps(f)) continue;
+      // ?look=props: no lamp hangs in the air where the court of Namba CITY B1 opens to 1F
+      if (look('props') && f.level === 'B1' && f.x > -30 && f.x < 30 && f.z > 50 && f.z < 86) { const t = this.ctx.world.grids['1F'].typeAt(f.x, f.z); if (t === 2 || t === 4) continue; }      // CELL.VOID, CELL.RAMP
       const key = `${f.level}|${Math.floor(f.x / CH)}|${Math.floor(f.z / CH)}|${f.kind}|${f.color}`;
       let g = groups.get(key); if (!g) groups.set(key, g = []);
       g.push(f);
@@ -416,13 +418,15 @@ export class Lighting {
     if (mood === 'parks' && sp && !sp.outdoor) mood = 'mall';
     if (sp && sp.outdoor && mood !== 'garden') mood = mood === 'street' ? 'street' : 'parks';
     if (sp && sp.style && sp.style.startsWith('city_')) mood = 'mall';
+    // ?look=props: haze and grading of Namba CITY B1 (its shops too), so that the walk from the passage has no jump in colour
+    this.tint = look('props') && sp && /^city_(b1|d)/.test(sp.id) ? (mood === 'dining' ? 'cityB1dine' : 'cityB1') : null;
     if (mood !== this.mood) { this.mood = mood; events.emit('render:mood', { mood, zone: loc.zone }); }
     const local = this.slices ? this.slices.update(dt, b) : null;
     if (this.env) { this.env.setMood(local || mood); this.env.update(dt); U.nbEnvRef.value = this.env.refLum; }
     // ---- sun & sky ----
     this._updateSun(dt);
     // ---- fog ----
-    const F = FOG[mood] || FOG.metro;
+    const F = FOG[this.tint || mood] || FOG.metro;
     const L = this.baked ? Math.max(0.2, this.lumAt(b.level, b.x, b.z)) : 2;
     const k = 1 - Math.exp(-dt * 1.5);
     this.fogDensity += (F.d * (engine.quality.fogScale || 1) - this.fogDensity) * k;

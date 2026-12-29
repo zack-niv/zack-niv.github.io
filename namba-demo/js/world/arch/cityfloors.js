@@ -87,6 +87,8 @@ export const CITY_CEIL = {
       const rise = raise(midL, 0.5); for (const s of [-1, 1]) { line(midL + s * 1.8, 0.14, 'light_line_warm', H + rise, 'strip', 0.9); line(midL + s * 4.45, 0.09, 'light_line_warm', H, 'strip', 0.45); }
       for (const z of along(3, 1.5)) if ([-1.5, 1.5].every(d => has(midL - 1, z + d * 0.9) && has(midL + 1, z + d * 0.9))) { const b = K.B(lv, midL, z), y = H + 0.1; b.box('ceiling_slats', midL, y + 0.03, z, 3.1, 0.06, 2.88, 0, { faces: 'nsewb' }); b.rectH('timber_dark', midL - 1.6, z - 1.5, midL + 1.6, z + 1.5, y + 0.075, false); }
       for (const a of along(3, 1.5)) for (const s of [-1, 1]) { const [x, z] = at(a, midL + s * 3.2); downlight(x, z, H, 'light_down_warm', 0.085, Math.round(a / 3) % 2 === 0, 0.7); }
+      // the corners at the mouth of the dining street: a slit between the last shop and the end wall
+      for (const s of [-1, 1]) K.B(lv, s * 4.9, 149).box('wall_panel_white', s * 5.045, (K.y(lv) + H) / 2, 149.89, 0.1, H - K.y(lv), 0.42, 0, { faces: 'nsew' });
     },
   },
   // B1 court and plaza: a coffer lined with oak in every bay between the columns, a drum lamp in the middle of it

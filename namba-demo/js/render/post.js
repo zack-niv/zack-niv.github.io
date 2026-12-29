@@ -31,6 +31,9 @@ const GRADES = {
   mall:       { gain: [1.045, 1.0, 0.94], lift: [0.25, 0.08, -0.12], gamma: [1.0, 1.0, 1.0], sat: 1.1, contrast: 1.1, bloom: 0.07 },
   terminal:   { gain: [0.99, 1.0, 1.02], lift: [0.0, 0.05, 0.1], gamma: [1.0, 1.0, 1.0], sat: 1.03, contrast: 1.09, bloom: 0.05 },
   dining:     { gain: [1.06, 1.0, 0.9], lift: [0.3, 0.1, -0.1], gamma: [1.0, 1.0, 1.0], sat: 1.08, contrast: 1.08, bloom: 0.08 },
+  // Namba CITY B1 with the new look (lighting.tint): close to the passage next door, a small step warmer
+  cityB1:     { gain: [1.0, 1.0, 0.99], lift: [0.0, 0.08, 0.05], gamma: [1.0, 1.0, 1.0], sat: 0.98, contrast: 1.09, bloom: 0.055 },
+  cityB1dine: { gain: [1.02, 1.0, 0.965], lift: [0.1, 0.06, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.0, contrast: 1.08, bloom: 0.07 },
   street:     { gain: [1.01, 1.0, 0.99], lift: [0.0, 0.0, 0.05], gamma: [1.0, 1.0, 1.0], sat: 1.08, contrast: 1.08, bloom: 0.04 },
   parks:      { gain: [1.02, 1.0, 0.97], lift: [0.0, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.12, contrast: 1.09, bloom: 0.045 },
   garden:     { gain: [1.02, 1.0, 0.97], lift: [0.0, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.14, contrast: 1.09, bloom: 0.045 },
@@ -198,7 +201,7 @@ export class Post {
     this.exposure = Math.pow(2, this.ev);
     if (!this.enabled) { engine.renderer.toneMappingExposure = this.exposure; return; }
     // ---- grading cross-fade ----
-    const G = GRADES[lighting && lighting.mood] || GRADES.metro;
+    const G = GRADES[lighting && (lighting.tint || lighting.mood)] || GRADES.metro;
     const k = 1 - Math.exp(-dt / 0.8);
     const g = this.grade;
     for (const key of ['gain', 'lift', 'gamma']) for (let i = 0; i < 3; i++) g[key][i] += (G[key][i] - g[key][i]) * k;
