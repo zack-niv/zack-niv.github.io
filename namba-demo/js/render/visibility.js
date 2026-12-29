@@ -333,7 +333,11 @@ export class Visibility {
     // camera frustum
     this._pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._pv);
-    if (SIGHT) { const shut = parks && this.enabled && !this.noSight && parkSight(vis, own, dest, cp, this._frustum); if (shut !== this._shut && this.ctx.exterior) { this._shut = shut; hideOpenAir(this.ctx.exterior, shut); } }
+    if (SIGHT) {
+      const shut = parks && this.enabled && !this.noSight ? parkSight(vis, own, dest, cp, this._frustum) : 0;
+      if (shut !== this._shut && this.ctx.exterior) { this._shut = shut; hideOpenAir(this.ctx.exterior, shut); }
+      if (parks) { const k = [...vis].join(); if (k !== this._visKey) { this._visKey = k; this._fanKey.level = ''; } }      // a storey came into sight by a turn of the head: its chunks still carry the answer of an older place
+    }
     // recompute the visibility fan / openings when the camera moved
     const fk = this._fanKey;
     const moved = Math.hypot(cp.x - fk.x, cp.z - fk.z) > 0.45 || fk.level !== own || fk.parks !== parks;

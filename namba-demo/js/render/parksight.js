@@ -22,9 +22,9 @@ function out(x, z, y, fr) {
   for (const [a, b] of PASSAGES) if (inView(fr, 4, y - 8, a - M, 14, y + 8, b + M) && Math.max((a - M - z) / n, (a - M - z) / f) <= Math.min((b + M - z) / n, (b + M - z) / f)) return true;
   return false;
 }
-// removes what is out of sight from `vis`; returns true when the open air (sky, canyon, gardens) is out of sight too
+// removes what is out of sight from `vis`; returns what hideOpenAir wants: 0 = the open air (sky, canyon, gardens) is in sight
 export function parkSight(vis, own, dest, c, fr) {
-  if (!SIGHT || !FLOORS.test(own) || c.x < HALL[0] || c.x > HALL[2] || c.z < HALL[1] || c.z > HALL[3] || out(c.x, c.z, c.y, fr)) return false;
+  if (!SIGHT || !FLOORS.test(own) || c.x < HALL[0] || c.x > HALL[2] || c.z < HALL[1] || c.z > HALL[3] || out(c.x, c.z, c.y, fr)) return 0;
   const S = [-1e9, 1e9, -1e9, 1e9], see = new Set([own, dest]);
   const through = (w, y) => {      // narrows the bundle of sight lines (metres along x and z per metre of height) to those through opening w at height y
     if (!inView(fr, w[0], y - SLAB, w[1], w[2], y + SLAB, w[3])) return false;
@@ -33,7 +33,7 @@ export function parkSight(vis, own, dest, c, fr) {
     return S[0] <= S[1] && S[2] <= S[3];
   };
   let s = 0; while (s < LEVEL_ORDER.length - 1 && LEVELS[LEVEL_ORDER[s + 1]].y <= c.y) s++;
-  if (!FLOORS.test(LEVEL_ORDER[s])) return false;      // head already in the restaurants' hall
+  if (!FLOORS.test(LEVEL_ORDER[s])) return 0;      // head already in the restaurants' hall
   see.add(LEVEL_ORDER[s]);
   for (let k = s + 1; k < LEVEL_ORDER.length; k++) {
     const lv = LEVEL_ORDER[k], w = WELLS[lv], y = LEVELS[lv].y; if (!w || c.y < y - SLAB && !through(w, y - SLAB)) break;
@@ -45,8 +45,7 @@ export function parkSight(vis, own, dest, c, fr) {
     see.add(LEVEL_ORDER[k - 1]); if (c.y > y - SLAB && !through(w, y - SLAB)) break;
   }
   for (const lv of vis) if (!see.has(lv)) vis.delete(lv);
-  return true;
+  return c.y < LEVELS['3F'].y ? 1 : 2;
 }
-// the fronts across the canyon stay: their near ends show at the passages; so does the street, seen from 2F far through the hall windows of Namba CITY
-const STAY = /^(massing|sky|street)$/;
-export function hideOpenAir(ext, off) { if (ext && ext.root) for (const g of ext.root.children) g.visible = !off || STAY.test(g.name); }
+// the fronts across the canyon stay: their near ends show at the passages. `off`: 1 with the street, seen from 2F far through the hall windows of Namba CITY; 2 without
+export function hideOpenAir(ext, off) { if (ext && ext.root) for (const g of ext.root.children) g.visible = !off || g.name === 'massing' || g.name === 'sky' || off < 2 && g.name === 'street'; }
