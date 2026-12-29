@@ -46,11 +46,12 @@ uniform vec4 nbSB2;
 uniform vec4 nbSA;
 float nbSunB = 0.0;     // the same from the bake alone
 float nbSun = 0.0;      // how much of the sun the baked place sees (0 indoors)
+// (a wall standing exactly on the line between the two boxes belongs to the side it faces: decided by position alone it flickered)
 // under the open sky: light of the sky and all bounces by position, the sun itself from the shadow map near the camera and from the bake far away (phones: always)
 vec4 nbOpen( vec3 p, vec3 n ) {
   float h = p.y - nbSY.x;
   if ( h < -0.1 || h > nbSY.y ) return vec4( 0.0 );
-  bool side = p.z < nbSB2.w; vec4 B = side ? nbSB2 : nbSBox;
+  bool side = p.z < nbSB2.w + ( n.z < 0.0 ? 0.01 : -0.01 ); vec4 B = side ? nbSB2 : nbSBox;
   vec2 e = min( p.xz - B.xy, B.zw - p.xz ); if ( side ) e.y = p.z - B.y; else e.y = B.w - p.z;
   if ( e.x <= 0.0 || e.y <= 0.0 ) return vec4( 0.0 );
   float w = nbSY.z * smoothstep( 0.0, 0.6, e.x ) * smoothstep( 0.0, side ? 0.8 : 2.5, e.y ) * smoothstep( 0.0, 3.0, nbSY.y - h );

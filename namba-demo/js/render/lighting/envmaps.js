@@ -7,6 +7,7 @@
 // (inject.js nbEnvRef), so the env maps only need the right *pattern & tint*.
 // =============================================================================
 import * as THREE from 'three';
+import { look } from '../../core/params.js?v=8566995';
 
 export const MOODS = {
   //            ceiling        fixtures  fixture colour  walls       floor       glow bands (shopfronts)        sky
@@ -21,6 +22,9 @@ export const MOODS = {
   parks:      { sky: [0.5, 0.7, 1.0], horizon: [0.92, 0.95, 0.9], sun: 34, ground: 0x4f6a3a, buildings: 0x8a7a66 },
   garden:     { sky: [0.5, 0.7, 1.0], horizon: [0.92, 0.95, 0.9], sun: 34, ground: 0x4a7034, buildings: 0x7a8a66 },
 };
+
+// the shop floors of Namba Parks: white portals and oak, nothing in primary colours (show windows mirrored blue and yellow blocks)
+if (look('canyon')) MOODS.atrium = { ceil: 0x9c8f80, fix: 'down', fc: [1.0, 0.94, 0.86], fi: 9, wall: 0xbdb6aa, floor: 0x8f8980, bands: [[0xfff0dc, 1.5], [0xd8b48c, 0.8], [0xfff6ea, 1.8], [0xcfc6b8, 1.0]], h: 3.6 };
 
 function lin(hex) { return new THREE.Color(hex); } // THREE.Color(hex) converts sRGB→linear
 

@@ -245,8 +245,8 @@ export function buildCeilings(K) {
         for (const o of [-(wide / 2 - 1.2), wide / 2 - 1.2]) for (const a of along(2.0, 1.0)) { const [x, z] = at(a, midL + o); downlight(x, z, H, 'light_down_warm', 0.08, false); }
       }); break;
       case 'parks': fx(() => {
-        for (const o of wide > 6 ? [-(wide / 2 - 1.5), wide / 2 - 1.5] : [0]) for (const a of along(2.4, 1.2)) { const [x, z] = at(a, midL + o); downlight(x, z, H, 'light_down_warm', 0.1, Math.round(a / 2.4) % 2 === 0, 0.6); }
-        if (wide > 6) line(midL, 0.12, 'light_line_warm', H, 'strip', 0.6);
+        for (const o of wide > 6 ? [-(wide / 2 - 1.5), wide / 2 - 1.5] : [0]) for (const a of along(2.4, 1.2)) { const [x, z] = at(a, midL + o); downlight(x, z, H, mood === 'atrium' ? 'light_down_neutral' : 'light_down_warm', 0.1, Math.round(a / 2.4) % 2 === 0, 0.6); }
+        if (wide > 6) line(midL, 0.12, mood === 'atrium' ? 'light_line_neutral' : 'light_line_warm', H, 'strip', 0.6);
       }); break;
       case 'dine': dineCeiling(K, { lv, H, has, col }); break;      // ?look=props, Namba Parks 6F
       default: if (city) city.draw({ K, lv, si, sp, H, W, D, bx0, bz0, bx1, bz1, axis, midL, wide, has, raise, along, at, line, downlight, troffer, lines, col });
@@ -288,7 +288,7 @@ function buildWellCeilings(K) {
     const inWell = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1 && !(upl && K.isHole(upl, x + 0.5, z + 0.5));
     const mood = st.mood, col = KELVIN[mood] || 0xffffff;
     const cove = mood === 'metro' || mood === 'passage' || mood === 'terminal' ? 'light_cove_cool' : 'light_cove_warm';
-    const lineMat = mood === 'metro' ? 'light_line_cool' : mood === 'passage' || mood === 'terminal' ? 'light_line_neutral' : 'light_line_warm';
+    const lineMat = mood === 'metro' ? 'light_line_cool' : mood === 'atrium' || mood === 'passage' || mood === 'terminal' ? 'light_line_neutral' : 'light_line_warm';
     // ceiling (row runs)
     for (let z = z0; z < z1; z++) {
       let a = null;

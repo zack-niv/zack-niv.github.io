@@ -7,6 +7,7 @@
 import { CELL, EDGE } from '../world.js?v=8566995';
 import { styleOf, bandMat, doorHead } from './styles.js?v=8566995';
 import { look } from '../../core/params.js?v=8566995';
+const RAIL = look('esc') ? 'esc_deck' : 'stainless';      // railings around the wells: satin like the escalators (render/panels.js)
 const STEP_FIX = look('bake') && look('scan');
 
 // vertical face on the line a->b, facing the normal (nx, nz), offset along it
@@ -35,14 +36,14 @@ export function balustrade(b, ax, az, bx, bz, y, nx, nz, h = 1.1) {
   // inset slightly from the edge onto the walkable side
   const ix = nx * 0.08, iz = nz * 0.08;
   b.wall('glass_rail', ax + ix, az + iz, bx + ix, bz + iz, y + 0.1, y + h - 0.04, false);
-  b.box('stainless', mx + ix, y + h - 0.02, mz + iz, vert ? 0.07 : len, 0.05, vert ? len : 0.07);
+  b.box(RAIL, mx + ix, y + h - 0.02, mz + iz, vert ? 0.07 : len, 0.05, vert ? len : 0.07);
   b.box('steel_dark', mx + ix, y + 0.05, mz + iz, vert ? 0.1 : len, 0.1, vert ? len : 0.1);
   // glass clamps / panel joints every ~1.2 m
   const n = Math.max(1, Math.round(len / 1.2));
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const px = ax + (bx - ax) * t + ix, pz = az + (bz - az) * t + iz;
-    b.box('stainless', px, y + h * 0.55, pz, 0.025, h - 0.15, 0.025);
+    b.box(RAIL, px, y + h * 0.55, pz, 0.025, h - 0.15, 0.025);
   }
   void sx; void sz;
 }
@@ -188,8 +189,8 @@ export function buildSurfaces(K) {
         // corridor face (sign band), room face, soffit
         face(b, cst.fascia, dx0, dz0, dx1, dz1, y + hh, y + ch, nx, nz, 0);
         face(b, styleOf(sp).wall, dx0, dz0, dx1, dz1, y + hh, y + top, -nx, -nz, 0.18);
-        if (horiz) b.rectH('stainless', Math.min(dx0, dx1), Math.min(dz0, dz0 - nz * 0.18), Math.max(dx0, dx1), Math.max(dz0, dz0 - nz * 0.18), y + hh, false);
-        else b.rectH('stainless', Math.min(dx0, dx0 - nx * 0.18), Math.min(dz0, dz1), Math.max(dx0, dx0 - nx * 0.18), Math.max(dz0, dz1), y + hh, false);
+        if (horiz) b.rectH(dz0 > 204 ? RAIL : 'stainless', Math.min(dx0, dx1), Math.min(dz0, dz0 - nz * 0.18), Math.max(dx0, dx1), Math.max(dz0, dz0 - nz * 0.18), y + hh, false);
+        else b.rectH(dz0 > 204 ? RAIL : 'stainless', Math.min(dx0, dx0 - nx * 0.18), Math.min(dz0, dz1), Math.max(dx0, dx0 - nx * 0.18), Math.max(dz0, dz1), y + hh, false);
         // floor border continues across the opening on the corridor side
         if (cst.border) strip(b, cst.border[0], dx0, dz0, dx1, dz1, nx, nz, cst.border[1], y + 0.002);
         // threshold strip
@@ -219,8 +220,8 @@ export function buildSurfaces(K) {
         // plenum over the next corridor and saw the floor above from underneath (CITY 1F court, z 50).
         const nx = low === A ? dx : -dx, nz = low === A ? dz : -dz; // facing the higher side
         const b = K.B(lv, X, Z);
-        // new look, edge of Nankai 2F: the face belongs to this cell, not to the one before it (left a hole at one end of CITY's header and a loose panel on the wall at the other)
-        const o = STEP_FIX && high.id === 'nankai_2f' ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
+        // new look, edge of Nankai 2F and of the canyon hall: the face belongs to this cell, not to the one before it (left a hole at one end of CITY's header and a loose panel on the wall at the other)
+        const o = STEP_FIX && (high.id === 'nankai_2f' || high.id === 'parks_2f_hall') ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
         face(b, styleOf(low).fascia, ax, az, bx, bz, y + low.ceil, y + high.ceil, nx, nz, 0);
         // a reveal line at the step
         face(b, 'steel_dark', ax, az, bx, bz, y + low.ceil, y + low.ceil + 0.04, nx, nz, 0.005);

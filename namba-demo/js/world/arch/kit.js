@@ -27,6 +27,7 @@ export const KELVIN = {
   arcade: 0xfff0dc,    // ~4000 K (NAMBAWALK)
   depachika: 0xffe3c4, // ~3400 K warm & bright
   parks: 0xffd6a6,     // ~3000 K
+  atrium: 0xfff3e4,    // ~4300 K (Namba Parks 2F-5F, new look)
   dressy: 0xfff1e0,    // ~4300 K (Namba CITY 1F, arch/cityfloors.js)
   dining: 0xffc890,    // ~2700 K
 };

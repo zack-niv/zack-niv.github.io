@@ -16,7 +16,7 @@ import { rng, hash } from '../../core/rng.js?v=8566995';
 import { cafeInterior } from './cafe.js?v=8566995';
 import { bakeryInterior, canDress } from './bakery.js?v=8566995';
 import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=8566995';
-import { inKit, kitStyle, kitFinish, kitFront, kitClosed, KIT } from './citykit.js?v=8566995';
+import { inKit, kitStyle, kitFinish, kitFront, kitClosed, kitMark, kitShade, KIT } from './citykit.js?v=8566995';
 import { inDine, dineBuild } from './dinekit.js?v=8566995';
 import { inDine as inCityDine, dineStyle, dineFinish, dineFront, bottles } from './dinefront.js?v=8566995';
 import { diningInterior } from './dining.js?v=8566995';
@@ -119,7 +119,7 @@ export function buildShop(S, R) {
   S.R = R;
   S.st = S.styleOverride ? { ...S.styleOverride } : styleFor(S);
   S.wall = wallCol(S, c);
-  const kit = c.group !== 'closed' && inKit(S.slot.id);
+  const kit = c.group !== 'closed' && inKit(S.slot.id), mark = kit ? kitMark(S) : null;
   if (c.group !== 'closed' && inDine(S.slot.id)) { dineBuild(S, c, { finish, front, inner: INTERIOR['key:tempura_great'] }); S.light(S.W / 2, S.ceil - 0.3, Math.min(S.D / 2, 6), LIGHT[c.light] || LIGHT.warm, 1.8, Math.max(S.W, Math.min(S.D, 14)) * 0.8, 'panel'); return; }      // Namba Parks 6F, ?look=props
   if (inCityDine(S.slot.id)) { dineStyle(S); dineFinish(S); dineFront(S, c, glassFront); }
   else if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
@@ -127,6 +127,7 @@ export function buildShop(S, R) {
   const fn = kf ? (S) => kf(S, S.inner) : (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
   fn(S, c);
   dressWalls(S, c);
+  if (kit) kitShade(S, mark);
   // shop light for the lighting system (aggregated)
   const lc = LIGHT[c.light] || LIGHT.neutral;
   if (c.group !== 'closed') S.light(S.W / 2, S.ceil - 0.3, Math.min(S.D / 2, 6), lc, 1.8, Math.max(S.W, Math.min(S.D, 14)) * 0.8, 'panel');
