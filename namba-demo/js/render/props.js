@@ -18,6 +18,7 @@ const SLOTS = new Set(['walk_sf02', 'walk_n16', 'walk_n17']);     // the slice: 
 const KITS = [/^city_2[ns][ew]\d/, /^city_1[we]\d/, /^city_b1[we]\d/, /^city_d[we]\d/, ...(look('canyon') ? [/^parks_[2-5]F[we]\d/] : [])];
 const DINE = /^parks_6Fd[we]\d/;      // the restaurants of Namba Parks 6F: world/env/dinekit.js
 export const dineShop = (id) => DINE.test(id);
+const COARSE = { mq_coat: 1, mq_jacket: 1, mq_skirt: 1, mq_casual: 1, g_jacket: 2, g_suit: 2 };
 const SMALL = /^(croissant|hamburger|pretzel|campagne|bagel|milkroll|oatroll|baguette|applepie|poppyroll|melonpan|shokupan|currypan|lemon|fold|hat|bag_|watch|gamepad)/;      // a hand wide: few pixels from a few steps away
 const OWN = /^(city_(1|b1|d)|parks_[2-5]F[we])/, THIN = { env_metal: 'env_matte', env_gloss: 'env_matte', env_glass_case: 'env_glass', glass_show: 'env_glass' };
 export const kitShop = (id) => KITS.some(k => k.test(id));
@@ -140,7 +141,8 @@ class Props {
         if (!this.all && d > 3 && X * F.x + Y * F.y + Z * F.z < cone * d) continue;
         if (f && cd < -0.1) { const a = X * f.c - Z * f.s, e = X * f.s + Z * f.c; if (cd + e > 0.3) { const at = ca - a * cd / e; if (at < -0.8 || at > S.W + 0.8) continue; } }
         const q = this.meta[it.type].lod[0][1] > 4000 ? 0.62 : own && SMALL.test(it.type) ? (this.low ? 0.4 : 0.6) : this.meta[it.type].dine ? 0.55 : 1;      // the heavy ones (shoes, plants) change over sooner: they come by the hundred
-        const lod = this.all ? 1 : (d < near * q ? 0 : d < (this.low ? (own ? 5.5 : 7) : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
+        const cut = COARSE[it.type] || 0;      // simplified across their seams: the last step (mannequins) or both (jackets) smear the picture
+        const lod = this.all ? 1 : cut === 2 && d < (this.low ? 5 : 9) ? 0 : cut && d >= near * q ? 1 : (d < near * q ? 0 : d < (this.low ? (own ? 5.5 : 7) : 14) * q ? 1 : 2), k = `${s.level}|${it.type}|${lod}`;
         let b = bins.get(k); if (!b) bins.set(k, b = { level: s.level, type: it.type, lod, l: [] }); b.l.push(it);
       }
     }
