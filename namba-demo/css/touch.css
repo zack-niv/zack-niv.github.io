@@ -222,6 +222,7 @@ html.ios-iphone .g-settings::after { content: 'Play full screen: Share \2192  Ad
 @media (pointer: coarse) and (max-height: 440px) {
   html.is-touch #title .t-top { padding: max(8px, var(--tu-st)) max(4vw, calc(var(--tu-sr) + 12px)) 0 max(6vw, calc(var(--tu-sl) + 14px)); }
   html.is-touch #title .t-place { font-size: 10px; letter-spacing: .16em; }
+  html.is-touch #title .t-legal { left: max(6vw, calc(var(--tu-sl) + 14px)); top: calc(max(8px, var(--tu-st)) + 38px); font-size: 10.5px; }
   html.is-touch #title .t-link { padding: 12px 6px; min-height: 40px; }
   html.is-touch #title .t-main { left: max(6vw, calc(var(--tu-sl) + 14px)); bottom: calc(max(var(--tu-sb), 6px) + 30px); }
   html.is-touch #title .t-kana { font-size: 13px; margin-bottom: 6px; }

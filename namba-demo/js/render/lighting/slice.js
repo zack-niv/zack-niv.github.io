@@ -252,11 +252,11 @@ export class Slices {
     if (!this.probes) return null;
     // reflections: the nearest probe while inside, with a margin so that it does not flip back and forth
     const m = this.meta, P = this.probes;
-    const bx = m.open ? m.box2 : m.box, ax = m.axis === 'z' && !m.open ? 1 : 0, at = ax ? b.z : b.x, cr = m.open ? m.box2 : m.corridor, D = (p) => Math.abs(p.pos[ax * 2] - at) + (p.box ? Math.abs(p.pos[2 - ax * 2] - (ax ? b.x : b.z)) : 0);
+    const bx = m.open ? m.box2 : m.box, ax = m.axis === 'z' && !m.open ? 1 : 0, at = ax ? b.z : b.x, cr = m.open ? m.box2 : m.corridor, U1 = (p) => Math.abs(p.pos[ax * 2] - at) + (p.box ? Math.abs(p.pos[2 - ax * 2] - (ax ? b.x : b.z)) : 0), D = (p) => m.hall ? Math.hypot(p.pos[0] - b.x, p.pos[2] - b.z) : U1(p);      // hall: as wide as it is long, so the photo nearest in both directions
     // a side room (court, passage) has photos of its own, used only inside it
     const hit = (q) => q && b.x > q[0] - 0.3 && b.x < q[2] + 0.3 && b.z > q[1] - 0.3 && b.z < q[3] + 0.3, room = P.some(p => p.state === 2 && hit(p.box)), fits = (p) => room ? hit(p.box) : !p.box;
     const inside = b.level === m.level && at > bx[ax] - 2 && at < bx[ax + 2] + 2 && (m.open ? b.z > cr[1] - 1 && b.z < cr[3] + 3 : P.some(p => hit(p.box)) || (ax ? b.x > cr[0] - 10 && b.x < cr[2] + 10 : b.z > cr[1] - 10 && b.z < cr[3] + 8));
-    for (const p of P) { const d = D(p); if ((d < 22 || hit(p.box)) && !p.state) this._probe(p); else if (d > 34 && !hit(p.box) && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
+    for (const p of P) { const d = U1(p); if ((d < 22 || hit(p.box)) && !p.state) this._probe(p); else if (d > 34 && !hit(p.box) && p.state === 2 && p !== this.cur) { this.env.dropLocal(p.name); if (!this.env.maps[p.name]) { p.cube.dispose(); p.cube = null; p.state = 0; } } }
     if (!inside) { this.cur = null; this.wait = Object.values(this.metas).some(q => q !== m && this._dist(b, q) < 1); return null; }      // on the doorstep of the next stretch: keep this photo until that one's is here
     let best = this.cur && fits(this.cur) ? this.cur : null;
     for (const p of P) if (p.state === 2 && fits(p) && (!best || D(p) < D(best) - 0.8)) best = p;

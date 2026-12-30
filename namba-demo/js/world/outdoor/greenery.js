@@ -18,8 +18,8 @@ let leafMat = null;
 // asked for as soon as the look is known; the outdoor builders wait for it
 export function loadGreenery(engine) {
   if (job) return job;
-  low = engine.qualityName === 'low'; const kind = gpuKind(engine.renderer, engine.mobile), o = { anisotropy: Math.min(4, engine.quality.anisotropy || 1), version: VER };
-  const pic = loadGpuTexture(BASE + 'green_c', kind, o), nor = low ? null : loadGpuTexture(BASE + 'green_n', kind, { ...o, srgb: false });
+  low = engine.qualityName === 'low'; const kind = gpuKind(engine.renderer, engine.mobile), o = { anisotropy: Math.min(4, engine.quality.anisotropy || 1), version: VER, late: 'canyon' };
+  const pic = loadGpuTexture(BASE + 'green_c', kind, { ...o, colour: [90, 104, 60, 0] }), nor = low ? null : loadGpuTexture(BASE + 'green_n', kind, { ...o, srgb: false, colour: [128, 128, 255, 255] });
   pic.then(t => { leafMaterial().map = t; leafMat.needsUpdate = true; }).catch(e => console.warn('[canyon] plants:', e.message));
   if (nor) nor.then(t => { U.nbGrN.value = t; }).catch(() => {});
   return job = fetch(`${BASE}green.json?v=${VER}`).then(r => r.json()).then(j => { data = j; }).catch(e => console.warn('[canyon] plants:', e.message));

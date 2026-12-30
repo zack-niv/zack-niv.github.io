@@ -196,11 +196,11 @@ function hoursFor(cat, slot, r) {
   }
 }
 
-// names that sound too much like a real chain, replaced on the floors the new look has reached (letters: assets/props/tools/signs_low.json)
+// names that sound too much like a real chain, replaced on every floor with the new look (letters: assets/props/tools/signs_low.json)
 const RENAME = {
   'Manga Sōko': ['Manga Yokochō', 'まんが横丁'], 'Cheesecake Ojisan': ['Cheesecake Marugetsu', 'チーズケーキ 円月'], 'Kokumin no Kusuri': ['Machi no Kusuri', 'まちの薬'], 'Megane no Sanjō': ['Megane Hiyori', 'めがね日和'], 'Kinokuni Books': ['Kinoshita Books', '木の下書房'],
   'Cosme Kitchen Namba': ['Botanical Table', 'ボタニカルテーブル'], 'Asahiya Books': ['Yonaga Books', '夜長書房'], 'ABC Footwear': ['Ashiba Footwear', 'アシバ フットウェア'], 'Sun Drug Namba': ['Drug Hidamari', 'ドラッグ ひだまり'], 'Hada Lab': ['Suhada Studio', '素肌スタジオ'],
-  'Okonomiyaki Chibō-ya': ['Okonomiyaki Kogane', 'お好み焼き こがね'], 'Tonkatsu Marugo': ['Tonkatsu Kayaba', 'とんかつ 茅場'], 'Grill Jūjiya': ['Grill Akatsuki', 'グリル 暁'],
+  'Okonomiyaki Chibō-ya': ['Okonomiyaki Kogane', 'お好み焼き こがね'], 'Can★Do Namba': ['Hyakkin Hiroba', '百均ひろば'], 'au Shop Namba': ['Mobile Namba', 'モバイル なんば'], 'Loft Note': ['Yohaku Note', '余白ノート'], 'Tonkatsu Marugo': ['Tonkatsu Kayaba', 'とんかつ 茅場'], 'Grill Jūjiya': ['Grill Akatsuki', 'グリル 暁'],
 };
 export const BUSINESSES = [];
 export const businessBySlot = {};
@@ -238,7 +238,7 @@ export const businessByKey = {};
     const ex = (dx0 + dx1) / 2, ez = (dz0 + dz1) / 2;
     const out = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[slot.front];
     b.door = { x: ex, z: ez, ox: ex + out[0] * 1.2, oz: ez + out[1] * 1.2, nx: out[0], nz: out[1] };
-    if (look('props') && /^city_(1|b1|d)/.test(slot.id) && RENAME[b.en]) [b.en, b.ja] = RENAME[b.en];
+    if (look('props') && RENAME[b.en]) [b.en, b.ja] = RENAME[b.en];
     b.info = CATEGORIES[b.cat];
     BUSINESSES.push(b);
     businessBySlot[slot.id] = b;

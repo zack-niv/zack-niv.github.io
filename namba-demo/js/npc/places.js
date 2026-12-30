@@ -24,6 +24,7 @@ const EDGE_PORTALS = [
 ];
 const EXIT_WEIGHT = { exit_15: 1.0, exit_18: 1.6, exit_21: 0.9, exit_24: 0.9, exit_m1: 1.2 };
 
+const Q_STEP = 0.8, Q_ROW = 0.95;      // m between people in a line, and between two lines: shoulders and bags stay clear of each other
 export class Places {
   constructor({ world, nav, fields, col, ctx }) {
     this.world = world; this.nav = nav; this.fields = fields; this.col = col; this.ctx = ctx;
@@ -326,15 +327,15 @@ export class Places {
       for (const [ex, ez] of ends) {
         const sgn = ((ex - d.x) * tx + (ez - d.z) * tz) >= 0 ? 1 : -1;
         let n = 0;
-        for (let i = 0; i < 14; i++) { const px = ex + tx * sgn * (0.3 + i * 0.62) + d.nx * 0.7, pz = ez + tz * sgn * (0.3 + i * 0.62) + d.nz * 0.7; if (this.col.walkable(B.level, px, pz)) n++; else break; }
+        for (let i = 0; i < 14; i++) { const px = ex + tx * sgn * (0.3 + i * Q_STEP) + d.nx * 0.7, pz = ez + tz * sgn * (0.3 + i * Q_STEP) + d.nz * 0.7; if (this.col.walkable(B.level, px, pz)) n++; else break; }
         if (n > bestN) { bestN = n; best = { ex, ez, sgn }; }
       }
       const out = [];
       const { ex, ez, sgn } = best;
       let row = 0, i = 0;
       for (let k2 = 0; k2 < 24; k2++) {
-        let px = ex + tx * sgn * (-0.2 + i * 0.62) + d.nx * (0.65 + row * 0.7), pz = ez + tz * sgn * (-0.2 + i * 0.62) + d.nz * (0.65 + row * 0.7);
-        if (!this.col.walkable(B.level, px, pz) || i > 13) { row++; i = 0; px = ex + tx * sgn * (-0.2) + d.nx * (0.65 + row * 0.7); pz = ez + tz * sgn * (-0.2) + d.nz * (0.65 + row * 0.7); if (row > 2) break; }
+        let px = ex + tx * sgn * (-0.2 + i * Q_STEP) + d.nx * (0.65 + row * Q_ROW), pz = ez + tz * sgn * (-0.2 + i * Q_STEP) + d.nz * (0.65 + row * Q_ROW);
+        if (!this.col.walkable(B.level, px, pz) || i > 10) { row++; i = 0; px = ex + tx * sgn * (-0.2) + d.nx * (0.65 + row * Q_ROW); pz = ez + tz * sgn * (-0.2) + d.nz * (0.65 + row * Q_ROW); if (row > 2) break; }
         out.push({ x: px, z: pz, yaw: Math.atan2(tx * sgn, tz * sgn) });
         i++;
       }

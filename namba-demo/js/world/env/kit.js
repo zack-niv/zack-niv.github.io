@@ -97,7 +97,7 @@ export function defineMaterials(materials) {
     const px = new THREE.DataTexture(new Uint8Array([164, 138, 114, 255]), 1, 1); px.colorSpace = THREE.SRGBColorSpace; px.needsUpdate = true;
     const m = boosted(new THREE.MeshStandardMaterial({ name: 'floor_shopwood', vertexColors: true, roughness: 0.42, map: px }), 0.03);
     const e = materials.ctx && materials.ctx.engine, kind = e && gpuKind(e.renderer, e.mobile);
-    if (kind) loadGpuTexture(new URL('../../../assets/scans/oakfloor', import.meta.url).href, kind, { anisotropy: e.quality.anisotropy || 1 })
+    if (kind) loadGpuTexture(new URL('../../../assets/scans/oakfloor', import.meta.url).href, kind, { anisotropy: e.quality.anisotropy || 1, late: 'city', colour: [164, 138, 114, 255] })
       .then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 0.45); m.map = t; m.needsUpdate = true; }).catch(er => console.warn('[scan]', er.message));
     return m;
   });

@@ -28,6 +28,7 @@ export class Title {
           <button type="button" class="t-link" data-tab="settings">Settings</button>
         </div>
       </div>
+      <div class="t-legal">An unofficial, fan-made game. Not affiliated with the railways, stations or buildings it is inspired by.</div>
       <div class="t-main">
         <div class="t-kana">なんば</div>
         <div class="t-latin">Lost in Namba</div>

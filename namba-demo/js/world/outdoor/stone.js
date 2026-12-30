@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { look } from '../../core/params.js?v=641bf13';
 import { gpuKind, gunzip } from '../../render/textures/gpu.js?v=641bf13';
+import { later } from '../../core/late.js?v=641bf13';
 import { loadGreenery } from './greenery.js?v=641bf13';
 
 const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2';
@@ -218,5 +219,5 @@ async function load(engine) {
     t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; t.onUpdate = null; };
     return t;
   };
-  try { [STU.nbStC.value, STU.nbStN.value] = await Promise.all([one('stone_c'), one('stone_n')]); } catch (e) { console.warn('[canyon] stone:', e.message); }
+  try { [STU.nbStC.value, STU.nbStN.value] = await Promise.all([later('canyon', () => one('stone_c')), later('canyon', () => one('stone_n'))]); } catch (e) { console.warn('[canyon] stone:', e.message); }
 }

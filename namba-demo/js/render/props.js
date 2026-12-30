@@ -8,6 +8,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { look } from '../core/params.js?v=641bf13';
+import { later } from '../core/late.js?v=641bf13';
 import { gpuKind, gunzip, loadGpuTexture } from './textures/gpu.js?v=641bf13';
 import { PRINT, loadSurf } from './dinemat.js?v=641bf13';
 
@@ -34,9 +35,9 @@ class Props {
     if (!kind) { console.warn('[props] no compressed texture support: painted goods stay'); return; }
     try {
       const small = this.low || kind === 'astc', aniso = engine.quality.anisotropy || 1;
-      const [geo, col, nrm, print] = await Promise.all([gunzip(`${BASE}props.bin?v=${VER}`), loadGpuTexture(BASE + 'col', kind, { anisotropy: aniso, version: VER }),
-        small ? null : loadGpuTexture(BASE + 'nrm', kind, { srgb: false, anisotropy: aniso, version: VER }),
-        loadGpuTexture(BASE + 'print', kind, { anisotropy: Math.max(4, aniso), version: VER }).catch(e => { console.warn('[props] signs:', e.message); return null; })]);
+      const [geo, col, nrm, print] = await Promise.all([gunzip(`${BASE}props.bin?v=${VER}`), loadGpuTexture(BASE + 'col', kind, { anisotropy: aniso, version: VER, late: 'hall', colour: [96, 92, 70, 255] }),
+        small ? null : loadGpuTexture(BASE + 'nrm', kind, { srgb: false, anisotropy: aniso, version: VER, late: 'extra', colour: [128, 128, 160, 255] }),
+        loadGpuTexture(BASE + 'print', kind, { anisotropy: Math.max(4, aniso), version: VER, late: 'extra', colour: [226, 216, 198, 255] }).catch(e => { console.warn('[props] signs:', e.message); return null; })]);
       this.print = print;      // the dressed shops' cards, boards and posters (materials shop_print*)
       this.stats.bytes = geo.byteLength + col.userData.bytes + (nrm ? nrm.userData.bytes : 0) + (print ? print.userData.bytes : 0);
       const n = new DataView(geo).getUint32(0, true); this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))); this.buf = geo; this.base = 4 + n;
@@ -54,7 +55,7 @@ class Props {
   // second set: clothes, bags, vases… and the shop names of Namba CITY (world/env/citykit.js). Without it those shops stay as they were
   async _city(kind, small, aniso) {
     try {
-      const B = BASE + 'city/', V = '1', [geo, col, sg, ...later] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`), ...['signs_low', ...(look('canyon') ? ['signs_parks'] : [])].map(n => gunzip(`${B}${n}${small ? '_s' : ''}.bin?v=${V}`).catch(() => null))]);
+      const B = BASE + 'city/', V = '1', [geo, col, sg, ...later] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V, late: 'city' }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`), ...['signs_low', ...(look('canyon') ? ['signs_parks'] : [])].map(n => gunzip(`${B}${n}${small ? '_s' : ''}.bin?v=${V}`).catch(() => null))]);
       const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg);
       const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_city', map: col, roughness: 0.74, side: THREE.DoubleSide }) }; for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; }
       let px = new Uint8Array(sg, o);
@@ -66,19 +67,19 @@ class Props {
   // third set: dishes, tempura, pots, printed menus and the names of the restaurants of Namba Parks 6F (world/env/dinekit.js), and their surfaces
   async _dine(kind, small, aniso) {
     try {
-      const B = BASE + 'dine/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
+      const B = BASE + 'dine/', V = '1', [geo, col, sg] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V, late: 'dine' }), gunzip(`${B}signs${small ? '_s' : ''}.bin?v=${V}`)]);
       const json = (b) => { const n = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), 4 + n]; }, [meta, at] = json(geo), [s, o] = json(sg); this.rects = meta._rects; delete meta._rects; PRINT.map = col;
       const k = { buf: geo, base: at, mat: new THREE.MeshStandardMaterial({ name: 'props_dine', map: col, roughness: 0.5 }) }; for (const t in meta) { meta[t].k = k; meta[t].dine = true; this.meta[t] = meta[t]; }
       const t = s.tex = new THREE.DataTexture(new Uint8Array(sg, o), s.w / s.k, s.h / s.k, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = true; t.unpackAlignment = 1; t.anisotropy = Math.max(4, aniso); t.needsUpdate = true;
       this.dsigns = s; this.dine = true; this.stats.bytes += geo.byteLength + col.userData.bytes + sg.byteLength * 1.33;
-      loadSurf(B + 'surf', kind, Math.max(2, aniso), V).then(n => { this.stats.bytes += n; }).catch(e => console.warn('[props] surfaces:', e.message));
+      later('dine', () => loadSurf(B + 'surf', kind, Math.max(2, aniso), V)).then(n => { this.stats.bytes += n; }).catch(e => console.warn('[props] surfaces:', e.message));
     } catch (e) { console.warn('[props] restaurant set:', e.message); }
   }
 
   // fourth set: the goods of the coffee stand in the canyon (world/env/stratacoffee.js)
   async _stand(kind, aniso) {
     try {
-      const B = new URL('../../assets/canyon/stand/', import.meta.url).href, V = '1', [geo, col] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V })]);
+      const B = new URL('../../assets/canyon/stand/', import.meta.url).href, V = '1', [geo, col] = await Promise.all([gunzip(`${B}props.bin?v=${V}`), loadGpuTexture(B + 'col', kind, { anisotropy: aniso, version: V, late: 'canyon' })]);
       const n = new DataView(geo).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(geo, 4, n))), k = { buf: geo, base: 4 + n, mat: new THREE.MeshStandardMaterial({ name: 'props_stand', map: col, roughness: 0.5 }) };
       for (const t in meta) { meta[t].k = k; this.meta[t] = meta[t]; } this.stand = true; this.stats.bytes += geo.byteLength + col.userData.bytes;
     } catch (e) { console.warn('[props] coffee stand:', e.message); }

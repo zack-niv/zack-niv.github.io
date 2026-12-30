@@ -720,7 +720,9 @@ export class Director {
           S.setPos(a, B.level, sl.x, sl.z); a.yaw = sl.yaw;
           if (a.followers) { for (const f of a.followers) S.kill(f); a.followers = null; }
           const dw = B.info.dwell || [900, 1800];
-          const legs = [{ t: 'queue', B, max: 16 }, { t: 'dine', B, dur: (dw[0] + r() * (dw[1] - dw[0])) / ((S.clock && S.clock.scale) || 6) }];
+          const din = { t: 'dine', B, dur: (dw[0] + r() * (dw[1] - dw[0])) / ((S.clock && S.clock.scale) || 6) };
+          if (!B.queue.length && B.seated < B.cap) din.inside = true;      // still seats free: at a table from the start (before, all of them set off for one from the same spot at the door)
+          const legs = din.inside ? [din] : [{ t: 'queue', B, max: 16 }, din];
           this._onward(legs, a, null, 7);
           this.B.begin(a, legs);
           a.fadeDir = 1;

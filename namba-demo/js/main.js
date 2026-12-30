@@ -17,6 +17,7 @@ import { Events } from './core/events.js?v=641bf13';
 import { Clock } from './core/clock.js?v=641bf13';
 import { Input } from './core/input.js?v=641bf13';
 import { params } from './core/params.js?v=641bf13';
+import { startLate } from './core/late.js?v=641bf13';
 import { World } from './world/world.js?v=641bf13';
 import { Nav } from './world/nav.js?v=641bf13';
 import { LAYOUT } from './world/layout.js?v=641bf13';
@@ -370,6 +371,7 @@ async function boot() {
   loader.done();
   console.log(`[load] first frames drawn, loader lifted at ${(performance.now() / 1000).toFixed(1)}s`);
   ctx.firstFrame = true;
+  startLate();      // the pictures of the places further along the walk
   if (!params.test && (params.skip || !ctx.game)) ctx.start();
   if (!params.test) precompileRest(ctx);
 }
