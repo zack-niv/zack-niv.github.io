@@ -21,17 +21,22 @@
 // Events: emits 'shop:shutter' { slot, closed } when a shutter opens/closes.
 // =============================================================================
 import * as THREE from 'three';
-import { BUSINESSES, isOpen, canyonText } from './directory.js?v=a764b33';
-import { LAYOUT, LEVELS } from './layout.js?v=a764b33';
-import { GeoBatch } from '../render/geobatch.js?v=a764b33';
-import { interiorVariant } from '../render/lighting/inject.js?v=a764b33';
-import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=a764b33';
-import { Atlas } from './env/atlas.js?v=a764b33';
-import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=a764b33';
-import { ShopCtx } from './env/shopctx.js?v=a764b33';
-import { POSTER_TEXT } from './env/posters.js?v=a764b33';
-import { buildShop, regions } from './env/shopbuild.js?v=a764b33';
-import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=a764b33';
+import { BUSINESSES, isOpen, canyonText } from './directory.js?v=1cbbb27';
+import { LAYOUT, LEVELS } from './layout.js?v=1cbbb27';
+import { props } from '../render/props.js?v=1cbbb27';
+import { mergeGlaze } from '../render/glass.js?v=1cbbb27';
+import { shorten } from './env/citykit.js?v=1cbbb27';
+import { shortenDine, inDine, dineDoors } from './env/dinekit.js?v=1cbbb27';
+import { inDine as inCityDine, cityDoors } from './env/dinefront.js?v=1cbbb27';
+import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
+import { interiorVariant } from '../render/lighting/inject.js?v=1cbbb27';
+import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=1cbbb27';
+import { Atlas } from './env/atlas.js?v=1cbbb27';
+import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=1cbbb27';
+import { ShopCtx } from './env/shopctx.js?v=1cbbb27';
+import { POSTER_TEXT } from './env/posters.js?v=1cbbb27';
+import { buildShop, regions } from './env/shopbuild.js?v=1cbbb27';
+import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=1cbbb27';
 
 // v2 counters contract: business category -> counter kind / staff role
 const COUNTER_KIND = {
@@ -133,6 +138,7 @@ export class Shops {
     const t0 = performance.now();
     const env = envFor(ctx);
     this.env = env;
+    await props.load(ctx);
     if (!ctx.counters) ctx.counters = [];
     const bySlot = new Map(BUSINESSES.map(b => [b.slot, b]));
     const unitMap = new Map();
@@ -141,7 +147,7 @@ export class Shops {
       const b = bySlot.get(slot.id);
       if (!b) continue;
       try {
-        const S = new ShopCtx(env, slot, b);
+        const S = new ShopCtx(env, shortenDine(ctx.world, shorten(ctx.world, slot, b), b), b);
         if (b.key && FEATURED_STYLE[b.key]) S.styleOverride = FEATURED_STYLE[b.key];
         this._run(S, env.stubR);
         if (!S.counterPt) S.spot('counter', S.W / 2, Math.min(2, S.D - 1), 0, 1);
@@ -187,7 +193,7 @@ export class Shops {
     for (const rec of this.recs.values()) {
       const S = rec.S, b = rec.b, cat = b.cat;
       if (cat === 'closed') continue;
-      const kind = COUNTER_KIND[cat] || (b.info && b.info.food ? 'food' : null);
+      const kind = COUNTER_KIND[cat] || (b.info && b.info.food ? 'food' : S.dressed && S.svc ? 'shop' : null);
       if (!kind) continue;
       let svc = S.svc;
       if (!svc) {
@@ -241,7 +247,7 @@ export class Shops {
     if (u.frontBuilt) return;
     u.frontBuilt = true;
     const ctx = this.ctx, R = this.env.R;
-    const gb = new GeoBatch();
+    const gb = new GeoBatch(u.recs.every(r => props.thin(r.S.slot.id)) ? props.thin(u.recs[0].S.slot.id) : null);
     for (const rec of u.recs) {
       const S = rec.S;
       try { S.begin(gb, null); this._run(S, R); S.end(); }
@@ -250,6 +256,7 @@ export class Shops {
     const grp = new THREE.Group();
     grp.name = 'shopfronts:' + u.key;
     grp.userData.chunk = { level: u.level, x: u.x, z: u.z, r: CHUNK * 0.8 };
+    if (props.low) mergeGlaze(gb, props.signs);
     for (const m of gb.build(ctx.materials, { name: 'shopfront' })) { m.receiveShadow = false; grp.add(m); }
     ctx.engine.levelRoot(u.level).add(grp);
     u.group = grp;
@@ -258,12 +265,15 @@ export class Shops {
     if (rec.group || rec.intBusy) return;
     const ctx = this.ctx, S = rec.S;
     try {
-      const gb = new GeoBatch();
+      const gb = new GeoBatch(props.thin(S.slot.id));
+      props.begin(S.slot.id, rec.level);
       S.begin(null, gb); this._run(S, this.env.R); S.end();
+      props.end(S.slot.id);
       const group = new THREE.Group();
       group.name = 'shop:' + S.slot.id;
       group.userData.chunk = { level: rec.level, x: S.cx, z: S.cz, r: Math.hypot(S.W, S.D) / 2 + 1 };
       // v24: interiors use their own dissolve class (render/fade.js 'i'): they are hidden at a fixed distance below, so they must be gone before it
+      if (props.low) mergeGlaze(gb, props.signs);
       for (const m of gb.build(ctx.materials, { name: 'shop' })) { m.receiveShadow = false; m.userData.nbBase = m.material; m.material = interiorVariant(m.material, null); group.add(m); }
       // in range: shown at once (v23) or, with the interior fade, dissolved in over 0.7 s (see _wantInterior); a teleport / forced build shows it at once
       group.visible = false; rec.want = false; rec.fd = null;
@@ -395,6 +405,12 @@ export class Shops {
     this._instant = true;
     try { for (const rec of this.recs.values()) if (!rec.group && this._recDist2(rec, p) < ri * ri) this._buildInterior(rec); } finally { this._instant = false; }
   }
+  // every shop whose slot matches, furnished and shown at any distance (assets/bake/tools)
+  buildSite(re) {
+    for (const u of this.units) if (u.kind !== 'hall' && !u.frontBuilt) this._buildFront(u);
+    this._instant = true;
+    try { for (const [id, rec] of this.recs) if (re.test(id)) { if (!rec.group) this._buildInterior(rec); if (rec.group) rec.group.visible = true; } } finally { this._instant = false; }
+  }
   buildAll() {
     for (const u of this.units) this._buildUnit(u);
     this._instant = true;
@@ -427,6 +443,8 @@ export class Shops {
           boxDef: { cx: (p0.x + p1.x) / 2, cz: (p0.z + p1.z) / 2, hx: Math.max(0.03, Math.abs(p1.x - p0.x) / 2), hz: Math.max(0.03, Math.abs(p1.z - p0.z) / 2), rot: 0 } };
         m.compose(p.set(0, -1000, 0), q.identity(), s.set(0, 0, 0));
         mesh.setMatrixAt(i, m);
+        if (inDine(S.slot.id)) rec.shutter.mesh = dineDoors(ctx, S, ctx.engine.levelRoot(level));      // the restaurant floor, ?look=props: lattice doors
+        if (inCityDine(S.slot.id)) rec.shutter.mesh = cityDoors(ctx, S, ctx.engine.levelRoot(level));      // Namba CITY dining street, ?look=props: lattice doors
       });
       mesh.instanceMatrix.needsUpdate = true;
       ctx.engine.levelRoot(level).add(mesh);
@@ -496,6 +514,7 @@ export class Shops {
   }
 
   update(dt) {
+    props.update();
     if (!this._shutterReady && this.ctx.nav) this._applyShutters(this.ctx.clock.minutes, true);
     if (!this._spotsValid && this.ctx.nav) { this._validateSpots(); this._forceNear(); }
     const cam = this.ctx.engine.camera.position;

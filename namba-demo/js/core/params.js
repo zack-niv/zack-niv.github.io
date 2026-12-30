@@ -10,6 +10,14 @@
 //   ?debug          show debug overlay (fps, position, level, zone)
 //   ?freeze         don't advance simulation (for stable screenshots)
 //   ?seed=n         random seed
+//   ?look=off       the look before the launch (v34); or pick parts of the new one: ?look=scan,floor,sun
+//                   scan: real stone grain in the floor / wall textures (render/textures/scan.js)
+//                   floor: polished floors reflect the room (SSR), not the generic env map on top of it (needs SSR: high, ultra)
+//                   people: textured MakeHuman people instead of the flat-coloured ones (assets/humans/people)
+//                   sun: Namba Parks exposed for shade (the meter took every open-air cell to be in full sun), calmer outdoor colour
+//   the Namba Walk slice (x 44..76, B1), in five parts that also work alone:
+//                   bake: path-traced light (render/lighting/slice.js)   refl: photographed reflections   wear: scanned floor wear
+//                   props: scanned goods in the shops (render/props.js)  people: textured people (npc/)
 const q = new URLSearchParams(location.search);
 export const params = {
   skip: q.has('skip') || q.has('test'),
@@ -29,3 +37,5 @@ export const params = {
   get(k) { return q.get(k); },
   has(k) { return q.has(k); },
 };
+const looks = new Set((q.get('look') || 'next').split(',').filter(Boolean));      // the launch: no ?look means the new one
+export const look = (name) => looks.has('next') || looks.has(name);

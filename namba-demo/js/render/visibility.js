@@ -26,13 +26,14 @@
 //  ?novis disables chunk culling (for comparisons); ?visdbg logs culling stats.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=a764b33';
-import { CELL } from '../world/world.js?v=a764b33';
-import { params } from '../core/params.js?v=a764b33';
-import { QUALITY_ORDER } from '../core/engine.js?v=a764b33';
-import * as visFan from './visfan.js?v=a764b33';
-import { clipIntrusions } from './intrusions.js?v=a764b33';
-import { FADE_ON, markFade, setFade } from './fade.js?v=a764b33';
+import { SIGHT, parkSight, hideOpenAir } from './parksight.js?v=1cbbb27';
+import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=1cbbb27';
+import { CELL } from '../world/world.js?v=1cbbb27';
+import { params, look } from '../core/params.js?v=1cbbb27';
+import { QUALITY_ORDER } from '../core/engine.js?v=1cbbb27';
+import * as visFan from './visfan.js?v=1cbbb27';
+import { clipIntrusions } from './intrusions.js?v=1cbbb27';
+import { FADE_ON, markFade, setFade } from './fade.js?v=1cbbb27';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)
@@ -52,6 +53,12 @@ const GOV_LOCK_MAX = 60.0;   // each failed probe in a row doubles the wait, up 
 
 // v21: pure DRS decision for the capped path. `st` (from drsGovState) is updated in place; `in_` = { ms: raw frame interval, T: cap period in ms,
 // drs: current scale }. Returns 'down', 'up' or null; the caller applies engine.setDRS(drs - GOV_DOWN_STEP / drs + GOV_UP_STEP).
+// The pixel ceiling: true once the game has been slow at its lowest resolution for 1.5 s in a row (a hidden tab's huge interval does not count).
+export function capGovern(st, { ms, slow, atMin }) {
+  if (ms > 2000) return false;
+  st.held = slow && atMin ? st.held + Math.min(ms, 250) : 0;   // so that one long hitch is never enough
+  return st.held > 1500;
+}
 export function drsGovState() { return { lateF: 0, warm: 0, calm: 0, cool: 0, probe: 0, lock: 0, fails: 0 }; }
 export function drsGovern(st, in_) {
   const { ms, T, drs } = in_;
@@ -106,7 +113,7 @@ const SHELL_DIST = 110;  // metres the shell (structure only) is drawn to
 // ends). Desktop: longer than the longest straight view (Nankai platforms 172 m, Namba CITY passage 240 m). Phones keep SHELL_DIST, where the
 // indoor haze has all but closed.
 const SHELL_DESK = 200;  // exp2 fog is over 90 % there
-const DESK_FLOOR = 0.8;  // v27: the draw-call governor's floor on desktop (props, shop fronts, signs); was 0.55 = 57..70 m, inside plain view
+const DESK_FLOOR = look('bake') ? 0.55 : 0.8;  // the draw-call governor's floor on desktop (props, shop fronts, signs): 0.8 only for ?look=off, the new look keeps its own
 // chunk visibility states; rec.shown stays true only for FULL
 const HIDDEN = 0, SHELL = 1, FULL = 2;
 // structural arch materials: big opaque floor / wall / ceiling / column / light-panel surfaces. Matches floor_*,
@@ -126,12 +133,12 @@ export class Visibility {
     this.frameMs = 16.7; this.gpuMs = 0;
     this._last = performance.now();
     this._slow = 0; this._fast = 0; this._drsCool = 0;
-    this._gov = drsGovState(); this.govActive = false;
+    this._gov = drsGovState(); this.govActive = false; this._cap = { held: 0 };
     this._bench = null;
     this.visibleLevels = new Set();
     this.stats = { total: 0, shown: 0, shell: 0, level: 0, dist: 0, frustum: 0, occluded: 0, opening: 0 };
     const P = ctx.params || params;
-    this.shell = !P.has('noshell') && !(ctx.engine.safe && !ctx.engine.mobile);   // v27: every tier (was phones only); not on a desktop recovering from a crash
+    this.shell = !P.has('noshell') && (look('bake') || !(ctx.engine.safe && !ctx.engine.mobile));   // v27: every tier (was phones only); not on a desktop recovering from a crash
     this.shellDist = !this.shell ? 0 : ctx.engine.mobile ? SHELL_DIST : SHELL_DESK;
     this._shellRe = P.has('noshellx') ? SHELL_RE_V22 : null;
     this._nearKeep = !P.has('nonear');
@@ -263,6 +270,16 @@ export class Visibility {
   }
   _fanSees(rec, ox, oz) { return visFan.fanSees(this.fan, rec.x, rec.z, rec.re, ox, oz); }
 
+  // can anything at (x, z) on another level be seen from here? The rule the chunks of that level follow (an opening between the floors nearby),
+  // for things that are not chunks: a train on the platforms is 27k triangles, drawn through the ceiling of the shops below until v32
+  sees(level, x, z, r) {
+    if (!this.enabled || !this.visibleLevels || this._parks || level === this._own || level === this._dest) return true;
+    if (!this.visibleLevels.has(level)) return false;
+    const O = this._near || [];
+    for (let k = 0; k < O.length; k += 3) { const dx = O[k] - x, dz = O[k + 1] - z, lim = r + (O[k + 2] > 1 ? 22 : 40); if (dx * dx + dz * dz < lim * lim) return true; }
+    return false;
+  }
+
   _linkedLevels(b, outdoorish) {
     const set = new Set();
     const i = LEVEL_ORDER.indexOf(b.level);
@@ -299,6 +316,7 @@ export class Visibility {
     const dest = ramp ? (ramp.upper === own ? ramp.lower : ramp.upper) : null;
     if (dest) vis.add(dest);
     this.visibleLevels = vis;
+    this._own = own; this._dest = dest; this._parks = parks;
     // indoors the exp2 fog already swallows everything beyond ~130 m: draw less of it
     // draw-call governor: when the last frames needed more than the budget, pull the draw distance in
     // (farthest chunks first); creep back out when there is headroom. Budget is per quality tier.
@@ -320,6 +338,11 @@ export class Visibility {
     // camera frustum
     this._pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._pv);
+    if (SIGHT) {
+      const shut = parks && this.enabled && !this.noSight ? parkSight(vis, own, dest, cp, this._frustum) : 0;
+      if (shut !== this._shut && this.ctx.exterior) { this._shut = shut; hideOpenAir(this.ctx.exterior, shut); }
+      if (parks) { const k = [...vis].join(); if (k !== this._visKey) { this._visKey = k; this._fanKey.level = ''; } }      // a storey came into sight by a turn of the head: its chunks still carry the answer of an older place
+    }
     // recompute the visibility fan / openings when the camera moved
     const fk = this._fanKey;
     const moved = Math.hypot(cp.x - fk.x, cp.z - fk.z) > 0.45 || fk.level !== own || fk.parks !== parks;
@@ -483,6 +506,10 @@ export class Visibility {
       }
       }
     }
+    // still under ~45 fps at the lowest resolution, in a big window: hold the canvas at the ceiling (engine.capPixels), once
+    if (this.drsEnabled && this.ctx.started) {
+      if (capGovern(this._cap, { ms: rawMs, slow: this.frameMs > 22 * tk, atMin: engine.drs <= (engine.quality.drsMin || 0.6) + 0.01 }) && engine.capPixels()) this._bench = null;   // judge the tier afresh
+    }
     // auto quality: benchmark seconds 1.5..5.5 after start, up to 3 rounds
     if (this.autoQuality && this.ctx.started) {
       if (!this._bench) this._bench = { t: 0, sum: 0, n: 0, rounds: 0 };
@@ -494,6 +521,7 @@ export class Visibility {
         const atMin = engine.drs <= (engine.quality.drsMin || 0.6) + 0.01;
         const i = QUALITY_ORDER.indexOf(engine.qualityName);
         if (avg > 24 * tk && i > 0 && (atMin || avg > 34 * tk)) {
+          if (engine.capPixels()) { this._bench = null; return; }   // fewer pixels first, a plainer look only if that is not enough
           console.log(`[render] auto quality: ${avg.toFixed(1)} ms/frame → ${QUALITY_ORDER[i - 1]}`);
           engine.setQuality(QUALITY_ORDER[i - 1]);
         }

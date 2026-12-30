@@ -12,8 +12,8 @@
 // down after a short benchmark if the machine can't hold the frame rate.
 // Dynamic resolution (engine.drs, 0.5..1) scales the internal render size.
 import * as THREE from 'three';
-import { LEVEL_ORDER } from '../world/layout.js?v=a764b33';
-import { params } from './params.js?v=a764b33';
+import { LEVEL_ORDER } from '../world/layout.js?v=1cbbb27';
+import { params } from './params.js?v=1cbbb27';
 
 // post: HDR pipeline on/off; bloom/ssao/ssr/fxaa/msaa: post passes;
 // specLights: real specular fixtures in the light-field shader; envSize: PMREM size
@@ -61,7 +61,14 @@ export class Engine {
     this.quality = { ...QUALITY[this.qualityName] };
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: params.test });
     const r = this.renderer;
-    this.basePR = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
+    // A ceiling on the canvas, in pixels. The pixel ratio alone lets a big window grow without limit (2805x1382 at 1.5 = 8.7 MP), and
+    // dynamic resolution only shrinks the scene pass, not the finishing passes. 3.4 MP is what a 1710x863 laptop window draws.
+    // Off until visibility.js finds the game still slow at its lowest resolution (capPixels), so a fast machine keeps every pixel.
+    // ?px=<megapixels>: on from the start; ?px=0: never.
+    this.pxFixed = params.has('px');
+    this.pxBudget = (this.pxFixed ? Math.max(0, +params.get('px') || 0) : 3.4) * 1e6;
+    this.pxCapped = this.pxFixed && this.pxBudget > 0;
+    this.basePR = this._fitPR();
     this.drs = 1; // dynamic resolution scale (post pipeline internal size, or pixel ratio without post)
     r.setPixelRatio(this.basePR);
     r.setSize(innerWidth, innerHeight, false);
@@ -93,9 +100,26 @@ export class Engine {
     this._sceneInfo = null;
   }
   levelRoot(level) { return this.levels[level]; }
+  _fitPR(capped = this.pxCapped) {
+    const pr = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
+    return capped ? Math.min(pr, Math.sqrt(this.pxBudget / Math.max(1, innerWidth * innerHeight))) : pr;
+  }
+  // would the ceiling take away at least a tenth of the pixels right now?
+  canCapPixels() { return !this.pxCapped && this.pxBudget > 0 && this._fitPR(true) < this.basePR * 0.95; }
+  capPixels() {   // stays on for this page (no switching back and forth); a small window is under the ceiling anyway
+    if (!this.canCapPixels()) return false;
+    this.pxCapped = true; this.resize();
+    console.log(`[render] big window and slow: canvas held at ${(this.pxBudget / 1e6).toFixed(1)} MP`);
+    return true;
+  }
   resize() {
     const w = innerWidth, h = innerHeight;
     if (!w || !h) return;      // v26: a bar / keyboard transition can report 0: keep the previous size
+    if (this.pxCapped) {   // the ceiling depends on the window size: refit whenever it changes
+      this.basePR = this._fitPR();
+      const post = this.ctx && this.ctx.post;
+      this.renderer.setPixelRatio(this.basePR * (post && post.enabled ? 1 : this.drs));
+    }
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     for (const f of this.onResize) f(w, h);
@@ -116,7 +140,7 @@ export class Engine {
     if (!QUALITY[name] || name === this.qualityName) return;
     this.qualityName = name;
     Object.assign(this.quality, QUALITY[name]);
-    this.basePR = Math.min(devicePixelRatio * this.quality.pixelRatio, this.quality.maxPR || 2);
+    this.basePR = this._fitPR();
     this.drs = 1;
     this.renderer.setPixelRatio(this.basePR);
     this.resize();

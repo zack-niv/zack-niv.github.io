@@ -12,11 +12,13 @@
 //   room       plain (shops dress their own interiors)
 // Every fixture is emissive geometry + a ctx.lighting.addLight() declaration.
 // =============================================================================
-import { CELL } from '../world.js?v=a764b33';
-import { styleOf } from './styles.js?v=a764b33';
-import { KELVIN } from './kit.js?v=a764b33';
-import { face } from './surfaces.js?v=a764b33';
-import { serviceKit } from './details.js?v=a764b33';
+import { CELL } from '../world.js?v=1cbbb27';
+import { styleOf } from './styles.js?v=1cbbb27';
+import { KELVIN } from './kit.js?v=1cbbb27';
+import { face } from './surfaces.js?v=1cbbb27';
+import { CITY_CEIL } from './cityfloors.js?v=1cbbb27';
+import { serviceKit } from './details.js?v=1cbbb27';
+import { dineCeiling } from './dinehall.js?v=1cbbb27';
 
 // ceiling rect facing down; rot=true rotates the texture 90° (strips along z)
 function ceilRect(b, mat, x0, z0, x1, z1, y, rot) {
@@ -51,7 +53,7 @@ export function buildCeilings(K) {
     const midL = axis === 'x' ? (bz0 + bz1) / 2 : (bx0 + bx1) / 2; // lateral centre
     const A0 = axis === 'x' ? bx0 : bz0, A1 = axis === 'x' ? bx1 : bz1;
     const wide = axis === 'x' ? D : W;
-    const mood = st.mood, col = KELVIN[mood] || 0xffffff;
+    const mood = st.mood, col = st.lamp || KELVIN[mood] || 0xffffff;
     // raised zones: f(x,z) -> extra height (0 = base)
     let raise = () => 0;
     const prog = st.ceilSys;
@@ -64,6 +66,8 @@ export function buildCeilings(K) {
       const ins = Math.min(3, Math.min(W, D) / 4);
       raise = (x, z) => (x > bx0 + ins && x < bx1 - ins && z > bz0 + ins && z < bz1 - ins) ? 0.8 : 0;
     }
+    const city = CITY_CEIL[prog];      // Namba CITY 1F / B1 (arch/cityfloors.js)
+    if (city) raise = city.raise({ midL, wide, axis, bx0, bz0, bx1, bz1, has });
     // never raise a coffer into the floor slab of the level above (it pokes through into the shops up there)
     {
       const upl = K.above(lv);
@@ -89,13 +93,16 @@ export function buildCeilings(K) {
       flush(Math.ceil(bx1));
     }
     // vertical faces where the raised zone steps (with cove light)
-    if (prog === 'arcade' || prog === 'mall' || prog === 'court') {
+    if (prog === 'arcade' || prog === 'mall' || prog === 'court' || city) {
       for (let z = Math.floor(bz0); z < bz1; z++) for (let x = Math.floor(bx0); x < bx1; x++) {
         if (!has(x + 0.5, z + 0.5)) continue;
         const r0 = raise(x + 0.5, z + 0.5);
         for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
           const xn = x + 0.5 + dx, zn = z + 0.5 + dz;
-          if (!has(xn, zn)) continue;
+          if (!has(xn, zn)) {      // Namba CITY's slots run the whole length of a corridor: close their ends towards the next hall
+            const o = city && r0 > 0.05 ? K.cell(lv, xn, zn) : null; if (o && o.sp && o.sp !== sp) { const ex = x + 0.5 + dx * 0.5, ez = z + 0.5 + dz * 0.5, q = dx ? [ex, z, ex, z + 1] : [x, ez, x + 1, ez]; face(K.B(lv, x + 0.5, z + 0.5), st.riser || 'ceiling_plaster', ...q, H - 0.02, H + r0, -dx, -dz, 0); }
+            continue;
+          }
           const r1 = raise(xn, zn);
           if (r1 <= r0) continue;
           // face on the boundary, facing into the low cell (-dx,-dz)... we are low
@@ -103,10 +110,10 @@ export function buildCeilings(K) {
           const [ax, az, bx, bz] = dx ? [ex, z, ex, z + 1] : [x, ez, x + 1, ez];
           const b = K.B(lv, ex, ez);
           // the step face faces into the raised (high) cell
-          face(b, 'ceiling_plaster', ax, az, bx, bz, H + r0, H + r1, dx, dz, 0);
+          face(b, st.riser || 'ceiling_plaster', ax, az, bx, bz, H + r0, H + r1, dx, dz, 0);
           // cove: glowing band tucked behind a lip on the low side
           const cove = sp.id === 'walk_main' ? (ex < 30 ? 'light_cove_green' : ex < 120 ? 'light_cove_orange' : 'light_cove_blue') : mood === 'mall' || mood === 'arcade' ? 'light_cove_warm' : 'light_cove_cool';
-          face(b, cove, ax, az, bx, bz, H + r1 - 0.14, H + r1 - 0.02, dx, dz, 0.02);
+          if (!city || city.cove) face(b, cove, ax, az, bx, bz, H + r1 - 0.14, H + r1 - 0.02, dx, dz, 0.02);
         }
       }
     }
@@ -216,15 +223,15 @@ export function buildCeilings(K) {
         const gx0 = bx0 + ((W % P) / 2), gz0 = bz0 + ((D % P) / 2);
         for (let x = gx0; x <= bx1 + 1e-6; x += P) {
           const rs = K.runs(lv, 'z', x, bz0, bz1, (c, p) => has(x - 0.3, p + 0.5) && has(x + 0.3, p + 0.5));
-          for (const [a, c] of rs) { const b = K.B(lv, x, (a + c) / 2); b.box('ceiling_plaster', x, H - bd / 2, (a + c) / 2, bw, bd, c - a, 0, { faces: 'ewb' }); }
+          for (const [a, c] of rs) { const b = K.B(lv, x, (a + c) / 2); b.box(st.beam || 'ceiling_plaster', x, H - bd / 2, (a + c) / 2, bw, bd, c - a, 0, { faces: 'ewb' }); }
         }
         for (let z = gz0; z <= bz1 + 1e-6; z += P) {
           const rs = K.runs(lv, 'x', z, bx0, bx1, (c, p) => has(p + 0.5, z - 0.3) && has(p + 0.5, z + 0.3));
-          for (const [a, c] of rs) { const b = K.B(lv, (a + c) / 2, z); b.box('ceiling_plaster', (a + c) / 2, H - bd / 2, z, c - a, bd, bw, 0, { faces: 'nsb' }); }
+          for (const [a, c] of rs) { const b = K.B(lv, (a + c) / 2, z); b.box(st.beam || 'ceiling_plaster', (a + c) / 2, H - bd / 2, z, c - a, bd, bw, 0, { faces: 'nsb' }); }
         }
         for (let x = gx0 + P / 2; x < bx1; x += P) for (let z = gz0 + P / 2; z < bz1; z += P) {
           if (!has(x - 1, z - 1) || !has(x + 1, z + 1) || !has(x - 1, z + 1) || !has(x + 1, z - 1)) continue;
-          troffer(x, z, 2.4, 2.4, H, 'light_troffer', true);
+          troffer(x, z, 2.4, 2.4, H, styleOf(sp).troffer || 'light_troffer', true);
         }
       }); break;
       case 'dining': fx(() => {
@@ -241,10 +248,11 @@ export function buildCeilings(K) {
         for (const o of [-(wide / 2 - 1.2), wide / 2 - 1.2]) for (const a of along(2.0, 1.0)) { const [x, z] = at(a, midL + o); downlight(x, z, H, 'light_down_warm', 0.08, false); }
       }); break;
       case 'parks': fx(() => {
-        for (const o of wide > 6 ? [-(wide / 2 - 1.5), wide / 2 - 1.5] : [0]) for (const a of along(2.4, 1.2)) { const [x, z] = at(a, midL + o); downlight(x, z, H, 'light_down_warm', 0.1, Math.round(a / 2.4) % 2 === 0, 0.6); }
-        if (wide > 6) line(midL, 0.12, 'light_line_warm', H, 'strip', 0.6);
+        for (const o of wide > 6 ? [-(wide / 2 - 1.5), wide / 2 - 1.5] : [0]) for (const a of along(2.4, 1.2)) { const [x, z] = at(a, midL + o); downlight(x, z, H, mood === 'atrium' ? 'light_down_neutral' : 'light_down_warm', 0.1, Math.round(a / 2.4) % 2 === 0, 0.6); }
+        if (wide > 6) line(midL, 0.12, mood === 'atrium' ? 'light_line_neutral' : 'light_line_warm', H, 'strip', 0.6);
       }); break;
-      default: break;
+      case 'dine': dineCeiling(K, { lv, H, has, col }); break;      // ?look=props, Namba Parks 6F
+      default: if (city) city.draw({ K, lv, si, sp, H, W, D, bx0, bz0, bx1, bz1, axis, midL, wide, has, raise, along, at, line, downlight, troffer, lines, col });
     }
     serviceKit(K, { lv, sp, H, has, raise, bx0, bz0, bx1, bz1 });
   });
@@ -283,7 +291,7 @@ function buildWellCeilings(K) {
     const inWell = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1 && !(upl && K.isHole(upl, x + 0.5, z + 0.5));
     const mood = st.mood, col = KELVIN[mood] || 0xffffff;
     const cove = mood === 'metro' || mood === 'passage' || mood === 'terminal' ? 'light_cove_cool' : 'light_cove_warm';
-    const lineMat = mood === 'metro' ? 'light_line_cool' : mood === 'passage' || mood === 'terminal' ? 'light_line_neutral' : 'light_line_warm';
+    const lineMat = mood === 'metro' ? 'light_line_cool' : mood === 'atrium' || mood === 'passage' || mood === 'terminal' ? 'light_line_neutral' : 'light_line_warm';
     // ceiling (row runs)
     for (let z = z0; z < z1; z++) {
       let a = null;

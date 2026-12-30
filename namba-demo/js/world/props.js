@@ -21,14 +21,20 @@
 //   buildNear(level,x,z,r)-> force-build geometry around a point
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
+import { canyonLook } from './outdoor/stone.js?v=1cbbb27';
 import * as THREE from 'three';
-import { envFor } from './shops.js?v=a764b33';
-import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=a764b33';
-import * as D from './env/draw.js?v=a764b33';
-import { CELL } from './world.js?v=a764b33';
-import { LAYOUT, LEVELS } from './layout.js?v=a764b33';
-import { GeoBatch } from '../render/geobatch.js?v=a764b33';
-import { rng, hash } from '../core/rng.js?v=a764b33';
+import { envFor } from './shops.js?v=1cbbb27';
+import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=1cbbb27';
+import * as D from './env/draw.js?v=1cbbb27';
+import { CELL } from './world.js?v=1cbbb27';
+import { LAYOUT, LEVELS } from './layout.js?v=1cbbb27';
+import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
+import { rng, hash } from '../core/rng.js?v=1cbbb27';
+import { look } from '../core/params.js?v=1cbbb27';
+import { props } from '../render/props.js?v=1cbbb27';
+import { settle } from '../render/materials.js?v=1cbbb27';
+import { styleOf } from './arch/styles.js?v=1cbbb27';
+import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=1cbbb27';
 
 const CHUNK = 32;
 const BUILD_R = 90;
@@ -75,6 +81,11 @@ const AD_BY = {
   nankai: ['travel', 'museum', 'expo', 'drink', 'beer', 'ramenfair'],
   parks: ['autumn', 'cosme', 'concert', 'expo', 'halloween'],
 };
+// new look: more kinds per zone and never the same one twice in a row (below: deal)
+const DEAL = { nankai: ['travel', 'cosme', 'museum', 'beer', 'movie', 'expo', 'ramenfair', 'phone', 'drink', 'concert'] }, dealt = {};
+const calm = (zone, ad) => look('props') && zone === 'midosuji' && ad === 'beer' ? 'phone' : ad;      // no red poster on a red column
+const deal = (zone, ad) => { if (!look('props')) return ad; const set = [...new Set((DEAL[zone] || adSet(zone)).map(k => ({ halloween: 'expo', autumn: 'museum' }[k] || k)))]; return set[(dealt[zone] = (dealt[zone] ?? hash(zone) % set.length) + 1) % set.length]; };
+if (look('props')) for (const k in AD_BY) AD_BY[k] = AD_BY[k].filter(a => a !== 'autumn' && a !== 'halloween');      // no season: the game has no date
 const adSet = (zone) => AD_BY[zone === 'midosuji' || zone === 'sennichimae' ? 'metro' : zone === 'nambawalk' || zone === 'link' || zone === 'takashimaya' ? 'arcade' : zone === 'nankai' ? 'nankai' : zone === 'parks' || zone === 'parksGarden' ? 'parks' : 'city'];
 const VEND_BODY = [[0.9, 0.9, 0.9], [0.1, 0.3, 0.64], [0.17, 0.17, 0.17], [0.06, 0.54, 0.29], [0.95, 0.95, 0.95]];
 
@@ -98,6 +109,7 @@ export class Props {
     for (const lv in ctx.world.grids) { const g = ctx.world.grids[lv]; this.claim[lv] = new Uint8Array(g.w * g.h); }
     this._prepare();
     const guard = (name, fn) => { try { fn(); } catch (e) { console.error('[props]', name, e); ctx.errors.push(`props: ${name}: ${e.message}`); } };
+    if (look('props')) guard('city halls', () => planHalls(this, LAYOUT));
     guard('fountain', () => this._fountain());
     guard('display', () => this._plazaDisplay());
     guard('flags', () => this._flags());
@@ -214,7 +226,7 @@ export class Props {
         const si = g.spaceAt(mid[0], mid[1]);
         const sp = LAYOUT.spaces[si];
         if (!sp || sp.kind === 'room' || sp.outdoor) return;
-        const prof = PROFILE[sp.style]; if (!prof || !prof.dens) return;
+        const prof = PROFILE[sp.style]; if (!prof || !prof.dens || styleOf(sp).own) return;
         const r = rng(hash(`wf|${lv}|${ei}|${e.ax}|${e.az}`));
         const kinds = Object.entries(prof.kinds);
         const tot = kinds.reduce((a, [, w]) => a + w, 0);
@@ -286,7 +298,7 @@ export class Props {
     const W = this.world;
     for (const sp of LAYOUT.spaces) {
       if (sp.kind === 'room' || sp.outdoor || !sp.rect) continue;
-      const prof = PROFILE[sp.style]; if (!prof || !prof.free) continue;
+      const prof = PROFILE[sp.style]; if (!prof || !prof.free || styleOf(sp).own) continue;
       const [x0, z0, x1, z1] = sp.rect;
       const w = x1 - x0, h = z1 - z0;
       const alongX = w >= h, long = alongX ? w : h, short = alongX ? h : w;
@@ -353,7 +365,7 @@ export class Props {
         const mid = [(e.ax + e.bx) / 2 + n[0] * 0.5, (e.az + e.bz) / 2 + n[1] * 0.5];
         const sp = LAYOUT.spaces[g.spaceAt(mid[0], mid[1])];
         if (!sp || sp.kind === 'room' || sp.outdoor) return;
-        const prof = PROFILE[sp.style]; if (!prof || !prof.art) return;
+        const prof = PROFILE[sp.style]; if (!prof || !prof.art || styleOf(sp).own || mid[1] > styleOf(sp).endZ - 1) return;
         const r = rng(hash(`wa|${lv}|${ei}|${e.ax}|${e.az}`));
         const ads = adSet(sp.zone);
         let s = 0.8 + r() * 0.8;
@@ -364,7 +376,8 @@ export class Props {
           // wall programme: a wall is never empty (hose cabinet, AED, staff door, poster frame, screen)
           const kind0 = screen ? 'screen' : rk < 0.1 ? 'hose' : rk < 0.16 ? 'aed' : rk < 0.26 ? 'staffdoor' : 'poster';
           // posters keep their exact 2:3 art ratio (never stretched): width follows the room height
-          const w = kind0 === 'screen' ? 1.8 : kind0 === 'hose' ? 0.75 : kind0 === 'aed' ? 0.34 : kind0 === 'staffdoor' ? 1.0 : Math.min(r() < 0.4 ? 0.95 : 1.2, (sp.ceil - 0.5 - 0.85) / 1.5);
+          const hall = sp.id === 'nankai_3f_concourse' && look('props');      // 9 m high: few and large there
+          const w = hall && kind0 === 'poster' ? 1.5 : kind0 === 'screen' ? 1.8 : kind0 === 'hose' ? 0.75 : kind0 === 'aed' ? 0.34 : kind0 === 'staffdoor' ? 1.0 : Math.min(r() < 0.4 ? 0.95 : 1.2, (sp.ceil - 0.5 - 0.85) / 1.5);
           const sc = s + w / 2;
           const q = [e.ax + t[0] * sc, e.az + t[1] * sc];
           // stay off shop frontage, doors, ramps, columns; wall cells in front must be free of tall claims
@@ -378,14 +391,14 @@ export class Props {
           if (!ok) { s += 1.2; continue; }
           const kind = kind0;
           const pr = r() < 0.5 ? 1.5 : 1.35;
-          const y0 = { screen: 1.55, hose: 0.55, aed: 1.2, staffdoor: 0.0 }[kind] ?? 0.85;
+          const y0 = { screen: 1.55, hose: 0.55, aed: 1.2, staffdoor: 0.0 }[kind] ?? (hall ? 0.62 : 0.85);
           const y1 = { screen: y0 + w * 0.5625, hose: 1.65, aed: 1.55, staffdoor: 2.1 }[kind] ?? y0 + w * 1.5;
           void pr;
-          const it = this._push({ k: kind, level: lv, x: q[0], z: q[1], rot: Math.atan2(-n[0], -n[1]), n, w, y0, y1: Math.min(y1, sp.ceil - 0.5), ad: ads[Math.floor(r() * ads.length)], seed: Math.floor(r() * 1e9), src: Math.floor(r() * 4), zone: sp.zone });
+          const it = this._push({ k: kind, level: lv, x: q[0], z: q[1], rot: Math.atan2(-n[0], -n[1]), n, w, y0, y1: Math.min(y1, sp.ceil - 0.5), ad: deal(sp.zone, ads[Math.floor(r() * ads.length)]), seed: Math.floor(r() * 1e9), src: Math.floor(r() * 4), zone: sp.zone });
           this.wallItems.push({ kind, level: lv, x: q[0], z: q[1], nx: n[0], nz: n[1], a: w, y0: it.y0, y1: it.y1 });
           // claim a thin strip so the next one keeps a gap
           this._claim(lv, q, t, n, w / 2, 0, 0.1, false);
-          s += w + 0.9 + r() * 2.4;
+          s += w + 0.9 + r() * 2.4 + (hall ? 5 : 0);
         }
       });
     }
@@ -399,11 +412,11 @@ export class Props {
     if (!A || !A.columns) return;
     for (const c of A.columns) {
       const zone = c.zone;
-      if (zone === 'parks' || zone === 'takashimaya' || c.round) continue;
+      if (zone === 'parks' || zone === 'takashimaya' || c.round || styleOf(LAYOUT.spaces.find(s => s.id === c.space)).own) continue;
       const r = rng(hash('col|' + (c.id || `${c.level}${c.x}${c.z}`)));
       if (r() > 0.55) continue;
       const ads = adSet(zone);
-      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: ads[Math.floor(r() * ads.length)], seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
+      this._push({ k: 'colad', level: c.level, x: c.x, z: c.z, hx: c.hx, hz: c.hz, round: !!c.round, ad: calm(zone, deal(zone, ads[Math.floor(r() * ads.length)])), seed: Math.floor(r() * 1e9), faces: r() < 0.5 ? 2 : 4 });
     }
     void LEVELS;
   }
@@ -478,7 +491,7 @@ export class Props {
   _flags() {
     const STY = new Set(['arcade', 'city_mall', 'passage', 'dining_street', 'city_plaza']);
     for (const sp of LAYOUT.spaces) {
-      if (sp.kind === 'room' || sp.outdoor || !sp.rect || !STY.has(sp.style) || sp.ceil < 3.0) continue;
+      if (sp.kind === 'room' || sp.outdoor || !sp.rect || !STY.has(sp.style) || sp.ceil < 3.0 || styleOf(sp).flags === false) continue;
       const [x0, z0, x1, z1] = sp.rect, w = x1 - x0, h = z1 - z0, alongX = w >= h, long = alongX ? w : h, short = alongX ? h : w;
       if (short < 5.5 || long < 14) continue;
       const r = rng(hash('flag|' + sp.id));
@@ -488,7 +501,7 @@ export class Props {
         const x = alongX ? x0 + u : x0 + lat, z = alongX ? z0 + lat : z0 + u;
         const i = g.cellOf(x, z);
         if (i < 0 || g.type[i] !== CELL.WALK || LAYOUT.spaces[g.space[i]].kind === 'room') continue;
-        this._push({ k: 'vflag', level: sp.level, x, z, rot: alongX ? Math.PI / 2 : 0, ceil: sp.ceil, seed: Math.floor(r() * 1e9) });
+        this._push({ k: 'vflag', zone: sp.zone, level: sp.level, x, z, rot: alongX ? Math.PI / 2 : 0, ceil: sp.ceil, seed: Math.floor(r() * 1e9) });
       }
     }
   }
@@ -507,7 +520,7 @@ export class Props {
     this._box(lv, x, z, 2.1, 2.1);
     const g = this.world.grids[lv];
     for (let dz = -3.5; dz <= 3.5; dz += 1) for (let dx = -3.5; dx <= 3.5; dx += 1) { const i = g.cellOf(x + dx, z + dz); if (i >= 0) this.claim[lv][i] |= 3; }
-    this._push({ k: 'display', level: lv, x, z, rot: 0, seed: 11 });
+    this._push({ k: look('props') ? 'cityplaza' : 'display', level: lv, x, z, rot: 0, seed: 11 });      // the new look has no season
     this._addLight(lv, x, 3.0, z, [1, 0.7, 0.35], 1.2, 9, 'lamp');
   }
   _rectFreeSimple(lv, x, z, hx, hz) {
@@ -530,7 +543,7 @@ export class Props {
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       tex.userData.dynamicCanvas = true;     // v17 memdiet: redrawn every few seconds
       const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1, 1, 1).multiplyScalar(1.8) });
-      mat.name = 'props_screen' + i;
+      mat.name = 'props_screen' + i; settle(mat, mat.name);
       S.push({ c, g: c.getContext('2d'), tex, mat, slide: -1, t: 0 });
     }
     this.screens = S;
@@ -556,7 +569,7 @@ export class Props {
         g.fillStyle = '#ffd36b'; D.fitText(g, '本日の運行情報  平常どおり', w * 0.7, h * 0.46, w * 0.5, h * 0.08, 700);
         g.fillStyle = '#16365e'; g.fillRect(0, h * 0.78, w, h * 0.22);
         g.fillStyle = '#fff'; const off = (time * 40) % 700;
-        D.fitText(g, '南海電車 · 御堂筋線 · 千日前線  ご利用ありがとうございます    Namba CITY  ハロウィンフェア開催中', w * 0.5 - off + 350, h * 0.89, 1400, h * 0.09, 700, undefined, 'center');
+        D.fitText(g, '南海電車 · 御堂筋線 · 千日前線  ご利用ありがとうございます    Namba CITY  ' + (look('props') ? '新作入荷・人気の品ぞくぞく' : 'ハロウィンフェア開催中'), w * 0.5 - off + 350, h * 0.89, 1400, h * 0.09, 700, undefined, 'center');
         }
         g.restore();
       } else {
@@ -578,7 +591,7 @@ export class Props {
     if (u.built) return;
     u.built = true;
     const ctx = this.ctx, env = this.env, R = env.R;
-    const gb = new GeoBatch();
+    const gb = new GeoBatch(u.items.some(it => it.k.startsWith('city')) ? props.thin('city_1') : null);
     try {
       for (const it of u.items) {
         const y = LEVELS[it.level].y;
@@ -730,6 +743,18 @@ function planterTop(P, a0, a1, d0, d1, y, rim) {
   P.qh('env_matte', ia0, ia1, id0, id1, ys, true, [0.2, 0.14, 0.1]);
 }
 
+const inParks = (it, P) => canyonLook() && /^[2-5]F$/.test(it.level) && P.f.oz > 186;      // Namba Parks 2F-5F, around the canyon
+// photographed plants where the new look has them, the simple one otherwise. The scan is a small pot: it sits so deep that only its leaves
+// stand above the soil, and three of them make one bush; h = the simple plant's height in metres
+const green = (P, it, kind, a, y, d, yaw, sc, col, h) => {
+  const k = 2.2 + h; let ok = true;
+  if (inParks(it, P)) {      // the narrow troughs around the canyon: more and smaller, or the pots stick out of the stone
+    const n = props.low ? 2 : 3; for (let i = 0; i < n; i++) ok = props.green(it.level, P.f, a + (i - (n - 1) / 2) * 0.2, y - 0.2, d + (i % 2 ? 0.03 : -0.03), yaw + i * 1.9, 1.62 + h * 0.3 - (i % 3) * 0.15) && ok;
+    if (ok) return;
+  }
+  for (let i = 0; i < 3; i++) { const w = yaw + i * 2.1, q = 0.05 * k; ok = props.green(it.level, P.f, a + Math.cos(w) * q * 1.6, y - 0.15 * k, d + Math.sin(w) * q * 0.7, w * 1.7, k * (1 - i * 0.12)) && ok; }
+  if (!ok) P.geo('env_matte', kind, a, y, d, yaw, sc, col);
+};
 const BUILD = {
   vend(S, P, R, it) {
     const n = it.count || 1; let a = -(n * 0.82 + 0.1) / 2 + 0.41 + 0.05;
@@ -764,14 +789,30 @@ const BUILD = {
     for (let i = 0; i < nn; i++) {
       const a = -h + 0.4 + (2 * h - 0.8) * (nn === 1 ? 0.5 : i / (nn - 1));
       const tall = r() < 0.5;
-      P.geo('env_matte', tall ? 'tallplant' : 'plant', a, 0.5 - SOIL_DROP, -0.31, r() * 6, 0.9 + r() * 0.5, [0.2 + r() * 0.1, 0.45 + r() * 0.25, 0.2 + r() * 0.1]);
+      green(P, it, tall ? 'tallplant' : 'plant', a, 0.5 - SOIL_DROP, -0.31, r() * 6, 0.9 + r() * 0.5, [0.2 + r() * 0.1, 0.45 + r() * 0.25, 0.2 + r() * 0.1], tall ? 1.15 : 0.75);
     }
   },
   plantpot(S, P, R, it) {
     P.geo('env_matte', 'cyl', 0, 0, 0, 0, [0.5, 0.55, 0.5], stone);
-    P.geo('env_matte', 'tallplant', 0, 0.55, 0, 1, 1.15, [0.22, 0.5, 0.22]);
+    green(P, it, 'tallplant', 0, 0.55, 0, 1, 1.15, [0.22, 0.5, 0.22], 1.2);
   },
   atm(S, P, R, it) {
+    if (look('props')) {      // a built-in bank corner: portal, back wall with a lit header, two machines with sloping desks, screen between them
+      const lab = R.litLabel('ATM  24時間 · 365日', '#0b2f6b', '#ffffff', 256, 48), W = [0.93, 0.93, 0.91], B = [0.05, 0.17, 0.4], S1 = [0.62, 0.64, 0.67], D1 = [0.09, 0.1, 0.12];
+      P.box('env_matte', -1.25, 1.25, 0, 2.5, -0.06, 0, W);
+      for (const s of [-1, 1]) { const a = s * 1.17; P.box('env_gloss', a - 0.08, a + 0.08, 0.1, 2.5, -0.95, -0.06, B); P.box('env_metal', a - 0.085, a + 0.085, 0, 0.1, -0.955, -0.06, S1); }
+      P.box('env_gloss', -1.09, 1.09, 2.14, 2.5, -0.95, -0.06, B); P.tq(lab, -0.93, 0.93, 2.15, 2.15 + 1.86 * 48 / 256, -0.955, -1); P.box('env_metal', -1.09, 1.09, 2.11, 2.14, -0.96, -0.06, S1);
+      P.qh('env_glow', -1.0, 1.0, -0.86, -0.74, 2.105, false, [2.6, 2.6, 2.5]); P.qd('env_glow', -1.07, 1.07, 1.98, 2.03, -0.065, -1, [1.2, 1.7, 2.4]);
+      P.box('env_matte', -0.02, 0.02, 0.1, 1.9, -0.78, -0.06, [0.8, 0.84, 0.88]);
+      for (const a of [-0.56, 0.56]) {
+        P.box('env_gloss', a - 0.42, a + 0.42, 0.08, 0.86, -0.5, -0.06, W); P.box('env_metal', a - 0.42, a + 0.42, 0, 0.08, -0.46, -0.06, S1); P.box('env_gloss', a - 0.42, a + 0.42, 0.86, 0.94, -0.72, -0.06, [0.78, 0.8, 0.82]);
+        P.box('env_gloss', a - 0.42, a + 0.42, 0.94, 1.72, -0.36, -0.06, W); P.box('env_gloss', a - 0.27, a + 0.27, 1.06, 1.46, -0.385, -0.36, D1); P.qd('env_glow', a - 0.24, a + 0.24, 1.09, 1.43, -0.388, -1, [0.35, 0.75, 1.15]);
+        for (let i = 0; i < 4; i++) P.qd('env_glow', a - 0.21 + (i % 2) * 0.23, a - 0.02 + (i % 2) * 0.23, 1.13 + (i >> 1) * 0.12, 1.22 + (i >> 1) * 0.12, -0.39, -1, [1.3, 1.4, 1.45]);
+        P.box('env_gloss', a + 0.3, a + 0.39, 1.2, 1.24, -0.38, -0.36, D1); P.qd('env_glow', a + 0.31, a + 0.38, 1.27, 1.285, -0.363, -1, [0.3, 1.5, 0.5]); P.box('env_gloss', a - 0.2, a + 0.2, 0.94, 0.955, -0.62, -0.44, D1); P.box('env_metal', a + 0.26, a + 0.38, 0.94, 0.96, -0.62, -0.5, S1);
+        P.box('env_gloss', a - 0.42, a + 0.42, 1.52, 1.72, -0.365, -0.36, B); P.box('env_gloss', a - 0.05, a + 0.05, 1.8, 1.86, -0.16, -0.06, D1); P.qd('env_matte', a - 0.3, a - 0.06, 0.4, 0.7, -0.503, -1, [0.72, 0.8, 0.88]);
+      }
+      return;
+    }
     const lab = R.litLabel('ATM  24時間 · 365日', '#0b2f6b', '#ffffff', 256, 48);
     P.box('env_matte', -1.25, 1.25, 0, 2.5, -0.06, 0, [0.9, 0.9, 0.9]);
     P.box('env_matte', -1.25, 1.25, 2.2, 2.5, -0.95, -0.06, [0.85, 0.86, 0.88]);   // canopy
@@ -820,9 +861,8 @@ const BUILD = {
     P.box('env_matte', -hx, hx, 0, 0.5, -0.45, 0.45, stone, 'nsew');
     planterTop(P, -hx, hx, -0.45, 0.45, 0.5, 0.05);
     const r = rng(it.seed);
-    // v26 R5: 1.5 / 1.3 -> 0.9 / 0.8: the crowns stop at 2 m, below the overhead boards they used to cover
-    P.geo('env_matte', 'tallplant', -hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 0.9, [0.2, 0.5, 0.2]);
-    P.geo('env_matte', 'tallplant', hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 0.8, [0.25, 0.5, 0.2]);
+    green(P, it, 'tallplant', -hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 0.9, [0.2, 0.5, 0.2], 1.35);
+    green(P, it, 'tallplant', hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 0.8, [0.25, 0.5, 0.2], 1.1);
     P.box('env_wood', -hx, hx, 0.4, 0.45, -hz, -0.45, wood); P.box('env_wood', -hx, hx, 0.4, 0.45, 0.45, hz, wood);
     P.box('env_metal', -hx, hx, 0, 0.4, -hz + 0.05, -hz + 0.1, steel); P.box('env_metal', -hx, hx, 0, 0.4, hz - 0.1, hz - 0.05, steel);
   },
@@ -844,6 +884,9 @@ const BUILD = {
     const sc = S._ensureScreens();
     const m = sc[it.src % 4].mat, w = it.w, h = it.y1 - it.y0;
     P.box('env_matte', -w / 2 - 0.04, w / 2 + 0.04, it.y0 - 0.04, it.y1 + 0.04, -0.09, 0, dark);
+    if (inParks(it, P)) {      // around the canyon: a poster in the frame (the screen shows one flat colour there, and its adverts are for a season)
+      P.tq(R.poster(it.seed % 2 ? 'travel' : 'museum', false), -w / 2, w / 2, it.y0, it.y1, -0.093, -1); P.qh('env_glow', -w / 2, w / 2, -0.08, -0.01, it.y1 + 0.041, true, [1.5, 1.35, 1.15]); return;
+    }
     P.qd(m, -w / 2, w / 2, it.y0, it.y1, -0.093, -1);
     const u = S._unitOf(it); if (u) u.hasScreens = true;
     void h;
@@ -906,7 +949,9 @@ const BUILD = {
   vflag(S, P, R, it) {
     const r = rng(it.seed);
     const TXT = ['秋の味覚フェア', 'セール開催中', '激安特価', 'ハロウィン', '数量限定', 'なんばウォーク', '人気'];
+    if (look('props')) TXT.splice(0, 7, '新作入荷', it.zone === 'city' ? 'なんばCITY' : '人気', '人気', 'NAMBA', '数量限定', it.zone === 'nambawalk' ? 'なんばウォーク' : it.zone === 'city' ? 'なんばCITY' : '人気', '新作入荷');      // no season: the game has no date
     const COL = [['#c8102e', '#ffffff'], ['#1d2b4a', '#ffe08a'], ['#f39800', '#ffffff'], ['#2a0a3a', '#ff9a1f'], ['#00703c', '#ffffff'], ['#ffd400', '#c8102e']];
+    if (look('props')) COL.splice(0, 6, ['#efe9dc', '#23303f'], ['#1f3a34', '#efe9dc'], ['#23303f', '#efe9dc'], ['#b4553a', '#f6efe2'], ['#efe9dc', '#8a3b2c'], ['#7d8b80', '#f6f2e8']);
     const c = COL[Math.floor(r() * COL.length)];
     const reg = R.vbanner(TXT[Math.floor(r() * TXT.length)], c[0], c[1]);
     const y1 = it.ceil - 0.16, y0 = y1 - 1.0, hw = 0.24;
@@ -933,6 +978,9 @@ const BUILD = {
     for (let k = 0; k < 10; k++) P.geo('env_matte', 'blob', -2.0 + k * 0.44, 3.35 + (k % 2) * 0.1, -2.0 + (k % 3) * 1.4, k, [0.1, 0.03, 0.18], [0.05, 0.02, 0.07]);
   },
 };
+
+Object.assign(BUILD, CITY_BUILD);
+if (look('props')) for (const k of ['bench2', 'planterbench']) { const old = BUILD[k]; BUILD[k] = (S, P, R, it) => it.zone === 'city' && it.level !== '2F' ? CITY_BUILD.citybench(S, P, R, it) : old(S, P, R, it); }
 
 // crop a landscape screen to its centre portrait strip so totems look right
 function uvCrop() {

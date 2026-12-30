@@ -13,10 +13,11 @@
 //     with light lines (sign mounting), glazed side walls, trussed concourse
 //     roof with a clerestory monitor
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=a764b33';
-import { styleOf, LINE_BAND } from './styles.js?v=a764b33';
-import { face, strip } from './surfaces.js?v=a764b33';
-import { KELVIN } from './kit.js?v=a764b33';
+import { CELL, EDGE } from '../world.js?v=1cbbb27';
+import { styleOf, LINE_BAND } from './styles.js?v=1cbbb27';
+import { face, strip } from './surfaces.js?v=1cbbb27';
+import { KELVIN } from './kit.js?v=1cbbb27';
+import { NEXT, defineStationMaterials, shed, concourseWalls, lineHeader, edge2F } from './terminal.js?v=1cbbb27';
 
 const UP = [0, 1, 0], DOWN = [0, -1, 0];
 function Q(b, mat, a, bb, c, d, n, uv) {
@@ -29,12 +30,13 @@ const bar = (b, mat, a, c, w, h) => b.sweep(mat, [a, c], [[-h / 2, -w / 2], [h /
 
 export function buildStations(K) {
   const out = { adFrames: [], serviceBeams: [], platformColumns: [] };
+  if (NEXT) defineStationMaterials(K);
   platformEdges(K);
   subwayWalls(K, out);
   midosujiVault(K);
   sennichimaeCeiling(K);
-  nankaiShed(K, out);
-  nankaiConcourseRoof(K);
+  if (NEXT) shed(K, out); else nankaiShed(K, out);
+  nankaiConcourseRoof(K); if (NEXT) { concourseWalls(K); lineHeader(K); edge2F(K); }
   return out;
 }
 
@@ -48,7 +50,7 @@ function platformEdges(K) {
       if (!nx && !nz) continue;
       const b = K.B(lv, (e.ax + e.bx) / 2, (e.az + e.bz) / 2);
       // coping band, white safety line
-      strip(b, 'inlay_stone_light', e.ax, e.az, e.bx, e.bz, nx, nz, 0.55, y + 0.007);
+      strip(b, NEXT && lv === '3F' ? 'inlay_st_coping' : 'inlay_stone_light', e.ax, e.az, e.bx, e.bz, nx, nz, 0.55, y + 0.007);
       strip(b, 'steel_painted_white', e.ax, e.az, e.bx, e.bz, nx, nz, 0.05, y + 0.009, 0.55);
       // JIS dot blocks with the inner-side bar (内方線付き点状ブロック)
       strip(b, 'tactile_dot', e.ax, e.az, e.bx, e.bz, nx, nz, 0.3, y + 0.011, 0.8);
@@ -268,6 +270,7 @@ function nankaiShed(K, out) {
 
 // ---------------------------------------------------------------------------
 // Nankai 3F concourse: long-span Warren trusses with a clerestory monitor.
+const W3 = NEXT ? 'steel_st_white' : 'steel_painted_white';
 function nankaiConcourseRoof(K) {
   const sp = K.L.spaces.find(s => s.id === 'nankai_3f_concourse');
   if (!sp) return;
@@ -282,8 +285,8 @@ function nankaiConcourseRoof(K) {
     for (let x = x0; x < x1; x += 8) {
       const xx = Math.min(x1, x + 8);
       const b = K.B(lv, x, z);
-      if (z >= mz0 && zz <= mz1) b.rectH('ceiling_perforated', x, z, xx, zz, mH, false);
-      else b.rectH('ceiling_perforated', x, z, xx, zz, H, false);
+      if (z >= mz0 && zz <= mz1) b.rectH(NEXT ? 'ceiling_st_deck' : 'ceiling_perforated', x, z, xx, zz, mH, false);
+      else b.rectH(NEXT ? 'ceiling_st_deck' : 'ceiling_perforated', x, z, xx, zz, H, false);
     }
   }
   // clerestory glazing (daylight) + mullions
@@ -291,21 +294,21 @@ function nankaiConcourseRoof(K) {
     for (let x = x0; x < x1; x += 1.5) {
       const xx = Math.min(x1, x + 1.5);
       const b = K.B(lv, x, zz);
-      face(b, 'arch_daylight', x, zz, xx, zz, H, mH, 0, nz, 0);
-      b.box('steel_painted_white', x, (H + mH) / 2, zz + nz * 0.05, 0.08, mH - H, 0.1);
+      face(b, NEXT ? 'light_st_side' : 'arch_daylight', x, zz, xx, zz, H, mH, 0, nz, 0, NEXT ? { uv: [[x / 60, 0.45], [xx / 60, 0.45], [xx / 60, 1], [x / 60, 1]] } : undefined);
+      b.box(W3, x, (H + mH) / 2, zz + nz * 0.05, 0.08, mH - H, 0.1);
     }
   }
   // Warren trusses spanning N–S every 8 m
   const tb = H - 1.8;
   for (let x = x0 + 4; x < x1; x += 8) {
     const b = K.B(lv, x, (z0 + z1) / 2);
-    bar(b, 'steel_painted_white', [x, H - 0.15, z0], [x, H - 0.15, z1], 0.28, 0.3);
-    bar(b, 'steel_painted_white', [x, tb, z0 + 0.5], [x, tb, z1 - 0.5], 0.22, 0.24);
+    bar(b, W3, [x, H - 0.15, z0], [x, H - 0.15, z1], 0.28, 0.3);
+    bar(b, W3, [x, tb, z0 + 0.5], [x, tb, z1 - 0.5], 0.22, 0.24);
     const P = 3;
     for (let z = z0 + 0.5; z < z1 - 0.5 - 1e-6; z += P) {
       const zz = Math.min(z1 - 0.5, z + P);
-      bar(b, 'steel_painted_white', [x, tb, z], [x, H - 0.3, (z + zz) / 2], 0.12, 0.12);
-      bar(b, 'steel_painted_white', [x, H - 0.3, (z + zz) / 2], [x, tb, zz], 0.12, 0.12);
+      bar(b, W3, [x, tb, z], [x, H - 0.3, (z + zz) / 2], 0.12, 0.12);
+      bar(b, W3, [x, H - 0.3, (z + zz) / 2], [x, tb, zz], 0.12, 0.12);
     }
     // pendant spots on the bottom chord
     for (const z of [z0 + 4, (z0 + z1) / 2 + 4, z1 - 4]) {
@@ -334,8 +337,9 @@ function nankaiConcourseRoof(K) {
     for (let x = x0; x < x1; x += 12) {
       const xx = Math.min(x1, x + 12);
       const b = K.B(lv, x, z1);
-      face(b, 'steel_painted_white', x, z1, xx, z1, shedY - 0.9, H, 0, 1, 0);
-      b.box('steel_painted_white', (x + xx) / 2, shedY - 0.45, z1, xx - x, 0.9, 0.6, 0, { faces: 'bns' });
+      face(b, W3, x, z1, xx, z1, shedY - 0.9, H, 0, 1, 0);
+      if (NEXT) face(b, W3, x, z1, xx, z1, shedY, H, 0, -1, 0.02);      // and its side towards the concourse, which was open
+      b.box(W3, (x + xx) / 2, shedY - 0.45, z1, xx - x, 0.9, 0.6, 0, { faces: 'bns' });
     }
   }
   // hanging point for the big departure board (transit): above the gate line

@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8">
+<!-- The shops' printed matter as one 1024 x 2048 px sheet: bakery above, shoe shop below: node print.js <photos dir> <out.png>, then gputex. Regions: js/world/env/bakery.js, shoeshop.js (SHEET). -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;900&family=Klee+One:wght@600&family=Inter:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1024px;height:2048px;position:relative;background:#e9dcc3;font-family:"Noto Sans JP",sans-serif;color:#3b2412;overflow:hidden}
+.r{position:absolute;overflow:hidden}
+.hero img{width:1024px;height:384px;display:block}
+.hero .g{position:absolute;inset:0;background:linear-gradient(90deg,rgba(38,16,4,.82) 0,rgba(38,16,4,.5) 30%,rgba(38,16,4,0) 52%)}
+.hero h1{position:absolute;left:44px;top:66px;font:900 92px/1 "Noto Serif JP";color:#fff3dc;letter-spacing:-.02em;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+.hero h2{position:absolute;left:48px;top:182px;font:900 66px/1 "Noto Serif JP";color:#f6c65b;letter-spacing:-.03em;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+.hero p{position:absolute;left:50px;top:276px;font:700 21px/1.4 "Inter";color:#fff3dc;letter-spacing:.09em}
+.board{background:#2b2420;border:7px solid #a9794a;color:#f7efe0;padding:9px 12px}
+.board h3{font:700 19px/1 "Noto Sans JP";color:#f6c65b;border-bottom:2px solid #6b5140;padding-bottom:6px;margin-bottom:5px;display:flex;justify-content:space-between}
+.board h3 i{font:700 13px/19px "Inter";color:#c9b494;letter-spacing:.1em}
+.row{display:flex;align-items:center;height:36px;font:700 19px/1 "Noto Sans JP"}
+.row img{width:50px;height:37px;object-fit:contain;margin-right:7px}
+.row b{margin-left:auto;font:800 19px/1 "Inter"}
+.card{background:#fffaf0;border-bottom:7px solid #7a4a1e;text-align:center;padding-top:9px}
+.card.no1{border-color:#c0392b;padding-top:14px}
+.card s{position:absolute;left:0;top:0;right:0;background:#c0392b;color:#fff;font:900 11px/14px "Noto Sans JP";padding:0 6px;text-decoration:none}
+.card b{display:block;font-weight:900;white-space:nowrap;letter-spacing:-.05em;height:28px;line-height:32px}
+.card u{text-decoration:none;font:800 27px/34px "Inter";color:#b3261e}
+.poster img{width:198px;height:264px;object-fit:cover;display:block}
+.poster div{position:absolute;left:0;right:0;text-align:center}
+.chalk{background:#26332c;border:8px solid #b98a55;color:#f4f1e6;font-family:"Klee One";text-align:center}
+.sh h1{position:absolute;left:46px;top:92px;font:900 80px/1.06 "Noto Sans JP";color:#fff;letter-spacing:-.05em;white-space:nowrap}
+.sh p{position:absolute;left:50px;top:286px;font:800 21px/1.4 "Inter";color:#fff;letter-spacing:.1em}
+.sp img{width:264px;height:352px;display:block}.sp b{position:absolute;left:18px;top:20px;font:900 35px/1.16 "Noto Sans JP";color:#fff;letter-spacing:-.04em;white-space:nowrap}.sp u{position:absolute;left:19px;top:106px;font:800 13px/1 Inter;letter-spacing:.13em;color:#fff;text-decoration:none}
+.cat{background:#17181a;color:#fff;padding:20px 22px}.cat b{font:800 38px/1 Inter;letter-spacing:-.01em;white-space:nowrap}.cat i{display:block;font:700 17px/1 "Noto Sans JP";margin-top:9px;color:#c9ccd0}
+.pc{background:#fff;border-top:9px solid #17181a;padding:5px 8px;color:#17181a}.pc b{display:block;font:900 16px/1 "Noto Sans JP";white-space:nowrap;letter-spacing:-.05em}.pc u{display:block;text-decoration:none;font:800 29px/1 Inter;margin-top:5px;letter-spacing:-.04em}.pc i{font:700 10px/1 "Noto Sans JP";color:#777;display:block;margin-top:4px}.pc.s{background:#d5202b;color:#fff;border-color:#a3131d}.pc.s i{color:#ffd8d8}
+.bx{padding:9px 11px;font:800 20px/1 Inter;letter-spacing:.02em}.bx div{position:absolute;left:11px;right:11px;bottom:9px;height:36px;background:#fff;color:#111;font:800 17px/36px Inter;padding-left:6px}.bx div:after{content:"";position:absolute;right:6px;top:6px;width:52px;height:24px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 5px,#fff 5px 8px)}
+</style>
+<body><script>
+const Q = new URLSearchParams(location.search).get('p');
+const add = (x, y, w, h, cls, html) => document.body.insertAdjacentHTML('beforeend', `<div class="r ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${html}</div>`);
+const im = (n) => `<img src="${Q}/${n}.png">`;
+const B = [['メロンパン', 260, 'melonpan'], ['抹茶メロンパン', 280, 'melonpan'], ['チョコメロンパン', 280, 'melonpan'], ['いちごメロンパン', 290, 'melonpan'], ['クロワッサン', 240, 'croissant'], ['塩バターロール', 180, 'hamburger_buns'], ['プレッツェル', 210, 'pretzelbun'], ['ごまベーグル', 220, 'bagel'],
+  ['ミルクフランス', 200, 'milkroll'], ['オーツ麦パン', 190, 'oatroll'], ['バゲット', 320, 'baguette'], ['アップルパイ', 290, 'applepie'], ['けしの実ロール', 200, 'poppyroll'], ['カンパーニュ', 520, 'campagne'], ['食パン', 420, 'shokupan'], ['カレーパン', 260, 'currypan']];
+add(0, 0, 1024, 384, 'hero', im('hero') + '<div class="g"></div><h1>焼きたて</h1><h2>メロンパン</h2><p>BAKED ALL DAY,<br>RIGHT HERE</p>');
+[['メロンパン', 'MELON PAN', [0, 1, 2, 3]], ['おすすめ', 'FAVOURITES', [4, 15, 11, 5]], ['食事パン', 'LOAVES', [14, 10, 13, 7]]].forEach(([t, e, l], i) =>
+  add(Math.round(i * 341.33), 384, 342, 208, 'board', `<h3>${t}<i>${e}</i></h3>` + l.map(k => `<div class="row"><img src="${Q}/cut_${B[k][2]}.png" style="filter:${['none', 'sepia(.3) hue-rotate(48deg) saturate(1.1) brightness(.86)', 'sepia(.5) saturate(1.5) brightness(.45)', 'sepia(.2) hue-rotate(-38deg) saturate(1.5) brightness(.95)'][k] || 'none'}">${B[k][0]}<b>¥${B[k][1]}</b></div>`).join('')));
+B.forEach(([n, p], i) => add(i % 8 * 128, 592 + (i >> 3) * 84, 128, 84, 'card' + (i ? '' : ' no1'), `${i ? '' : '<s>人気 No.1</s>'}<b style="font-size:${Math.min(23, Math.floor(120 / n.length))}px">${n}</b><u>¥${p}</u>`));
+add(0, 760, 198, 264, 'poster', im('crois') + '<div style="bottom:0;height:110px;background:linear-gradient(0deg,rgba(50,20,4,.92),rgba(50,20,4,.75) 60%,rgba(50,20,4,0));padding-top:44px;font:900 21px/1.2 \'Noto Serif JP\';white-space:nowrap;color:#fff3dc">さくっ、ふわっ。<div style="top:80px;font:700 11px/1 Inter;letter-spacing:.14em;color:#f6c65b">CROISSANT ¥240</div></div>');
+add(198, 760, 198, 264, 'poster', im('shoku') + '<div style="top:16px;font:900 27px/1.25 \'Noto Serif JP\';color:#fffaf0">毎朝、食パン。</div><div style="top:54px;font:700 11px/1 Inter;letter-spacing:.14em;color:#fffaf0">DAILY BREAD ¥420</div>');
+add(396, 760, 176, 264, 'chalk', '<div style="font-size:23px;margin-top:14px;color:#ffe08a">本日のおすすめ</div><div style="font-size:31px;margin-top:16px;line-height:1.15">焼きたて<br>メロンパン</div><div style="font:700 34px Inter;margin-top:10px;color:#ffb3a0">¥260</div><div style="font-size:16px;margin-top:12px;line-height:1.35">外はカリッと<br>中はふんわり</div>');
+add(572, 760, 256, 88, '', '<div style="height:88px;background:#fffaf0;border:5px solid #7a4a1e;text-align:center;font:700 20px/1.3 \'Noto Sans JP\';padding-top:9px">トレーとトングを<br>お取りください</div>');
+add(572, 848, 256, 88, '', '<div style="height:88px;background:#c0392b;color:#fff;text-align:center;font:900 21px/1 \'Noto Sans JP\';padding-top:12px">次の焼きあがり<div style="font:800 36px/1.15 Inter">14:30</div></div>');
+add(828, 760, 196, 176, '', '<div style="height:176px;background:#cfae7c;text-align:center;color:#5a2f12;padding-top:16px"><div style="font:900 44px/1 \'Noto Serif JP\'">小麦粉</div><div style="font:800 17px/1 Inter;margin-top:14px;letter-spacing:.12em">BREAD FLOUR</div><div style="margin:12px auto 0;width:150px;border-top:4px solid #5a2f12"></div><div style="font:800 34px/1 Inter;margin-top:14px">25 kg</div></div>');
+add(572, 936, 88, 88, '', '<div style="width:88px;height:88px;background:#fff3dc;text-align:center;color:#7a4a1e;font:900 23px/1.15 \'Noto Serif JP\';padding-top:17px;border:4px solid #7a4a1e">パン<br>工房</div>');
+add(660, 936, 364, 88, '', '<div style="height:88px;background:#7a4a1e;color:#fff3dc;text-align:center;font:800 27px/1 Inter;letter-spacing:.03em;padding-top:18px">MELON PAN FACTORY<div style="font:700 18px/1 \'Noto Sans JP\';margin-top:9px;letter-spacing:.3em">メロンパン工房</div></div>');
+// --- the shoe shop, 1024 px further down ---
+const sh = (x, y, ...a) => add(x, y + 1024, ...a);
+sh(0, 0, 1024, 384, 'sh', im('shhero') + '<h1>きょうも、<br>いい足音。</h1><p>GOOD STEPS, EVERY DAY<br>SINCE 1978 NAMBA</p>');
+[['shcanvas', 'キャンバス、<br>はじめよう。', 'CANVAS ¥4,900'], ['shleather', '長く履ける、<br>革の靴。', 'LEATHER FROM ¥14,800'], ['shrain', '雨の日が、<br>待ち遠しい。', 'RAIN BOOTS ¥6,900']].forEach(([p, t, e], i) => sh(i * 264, 384, 264, 352, 'sp', im(p) + `<b>${t}</b><u>${e}</u>`));
+sh(792, 384, 232, 88, '', '<div style="height:88px;background:#17181a;color:#fff;text-align:center;font:800 38px/1 Inter;letter-spacing:.02em;padding-top:17px">ASHIOTO<div style="font:700 15px/1 \'Noto Sans JP\';letter-spacing:.35em;margin-top:8px">足音シューズ</div></div>');
+sh(792, 472, 232, 176, '', '<div style="height:176px;background:#f4f1ea;color:#17181a;padding:15px 16px"><div style="font:900 20px/1 \'Noto Sans JP\';white-space:nowrap;letter-spacing:-.04em">足のサイズ、測ります</div><div style="font:700 13px/1.5 \'Noto Sans JP\';margin-top:9px;color:#555">スタッフにお声がけください</div>' + ['23.0', '24.5', '26.0', '27.5'].map((v, i) => `<div style="position:absolute;left:${16 + i * 51}px;top:104px;width:46px;height:52px;background:${i === 2 ? '#d5202b' : '#17181a'};color:#fff;font:800 17px/52px Inter;text-align:center">${v}</div>`).join('') + '</div>');
+sh(792, 648, 232, 88, '', '<div style="height:88px;background:#d5202b;color:#fff;text-align:center;font:900 33px/1 Inter;padding-top:16px;white-space:nowrap;letter-spacing:-.04em">2足で10%OFF<div style="font:700 15px/1 \'Noto Sans JP\';margin-top:8px">レジにて割引いたします</div></div>');
+[['SNEAKERS', 'スニーカー'], ['LEATHER', '革靴・ブーツ'], ['CANVAS & RAIN', 'キャンバス・レイン']].forEach(([a, b], i) => sh(Math.round(i * 341.33), 736, 342, 96, 'cat', `<b>${a}</b><i>${b}</i>`));
+[['ライトラン', '8,900', '22.5 - 29.0cm'], ['キャンバス', '4,900', '22.0 - 28.0cm'], ['コインローファー', '14,800', '本革・日本製'], ['サイドゴアブーツ', '18,900', '本革・防水'], ['やわらかパンプス', '9,900', 'ヒール 5cm'], ['レインブーツ', '6,900', '全4色'], ['ライトラン ニット', '9,900', '新作 NEW'], ['スペシャルプライス', '5,980', '表示価格より割引']].forEach(([a, b, c], i) => sh(i * 128, 832, 128, 84, i === 7 ? 'pc s' : 'pc', `<b style="font-size:${Math.min(16, Math.floor(114 / a.length))}px;line-height:16px">${a}</b><u>¥${b}</u><i>${c}</i>`));
+[['#c9a372', '#3b2412', '26.5'], ['#17181a', '#fff', '25.0'], ['#f3f1ec', '#d5202b', '24.0'], ['#d9562b', '#fff', '27.0']].forEach(([a, b, c], i) => sh(i * 160, 916, 160, 108, 'bx', `<style></style>ASHIOTO<div>${c}</div>`) || Object.assign(document.body.lastElementChild.style, { background: a, color: b }));
+sh(640, 916, 192, 108, '', '<div style="height:108px;background:#17181a;color:#fff;text-align:center;font:900 44px/1 \'Noto Sans JP\';padding-top:20px">レジ<div style="font:800 18px/1 Inter;margin-top:9px;letter-spacing:.12em">CASHIER</div></div>');
+sh(832, 916, 192, 108, '', '<div style="height:108px;background:#fff;color:#17181a;text-align:center;font:900 23px/1.25 \'Noto Sans JP\';padding-top:15px;border:5px solid #17181a">ご自由に<br>お試しください</div>');
+</script>

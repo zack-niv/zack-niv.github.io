@@ -10,11 +10,11 @@
 //
 // Contract: calls S.service('barista', order, staff)  ->  ctx.counters (see notes/v2-shops.md).
 // =============================================================================
-import { mix, WHITE } from './kit.js?v=a764b33';
-import { MENU } from './catalog.js?v=a764b33';
-import { hash } from '../../core/rng.js?v=a764b33';
-import { foodItem, aFrame, queuePoints } from './shopbuild.js?v=a764b33';
-import { WOOD, WOODS, FABRIC, GREENS, POTS, frameOf, obox, chair, barStool, sofa, armchair, cushion, roundTable, squareTable, cup, glass, laptop, book, plantPot, hangingPlant, pendant, globeLamp } from './furnish.js?v=a764b33';
+import { mix, WHITE } from './kit.js?v=1cbbb27';
+import { MENU } from './catalog.js?v=1cbbb27';
+import { hash } from '../../core/rng.js?v=1cbbb27';
+import { foodItem, aFrame, queuePoints } from './shopbuild.js?v=1cbbb27';
+import { WOOD, WOODS, FABRIC, GREENS, POTS, frameOf, obox, chair, barStool, sofa, armchair, cushion, roundTable, squareTable, cup, glass, laptop, book, plantPot, leafy, hangingPlant, pendant, globeLamp } from './furnish.js?v=1cbbb27';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -387,7 +387,7 @@ export function cafeInterior(S, c) {
         const j1 = (r() - 0.5) * 0.08; stoolSeat(a + j1, cj + 1.2, 0, -1); S.spot('seat', a + j1, cj + 1.2, 0, -1, { h: 0.73 });
       }
       for (let k = 0; k < 4; k++) if (r() < 0.6) cup(P, ci + 0.4 + k * 0.7, 0.78, cj + 0.3 + (k % 2) * 0.4);
-      P.cyl('env_matte', ci + 1.5, 0.78, 0.84, cj + 0.5, 0.12, [0.8, 0.76, 0.7]); P.geo('env_matte', 'plant', ci + 1.5, 0.84, cj + 0.5, 0.4, [0.3, 0.3, 0.3], GREENS[1]);
+      P.cyl('env_matte', ci + 1.5, 0.78, 0.84, cj + 0.5, 0.12, [0.8, 0.76, 0.7]); leafy(P, 'plant', ci + 1.5, 0.84, cj + 0.5, 0.4, [0.3, 0.3, 0.3], GREENS[1]);
       for (let k = 0; k < 3; k++) globeLamp(P, ci + 0.5 + k * 1.0, cj + 0.5, 2.05, ceil, 0.13);
       mark(ci - 1, ci + 3, cj - 2, cj + 2);
     }
@@ -419,7 +419,7 @@ export function cafeInterior(S, c) {
       P.box('env_wood', shA0, shA1, 1.5, 1.54, Dm - 0.3, Dm - 0.01, wood2, 'nsewt');
       P.box('env_wood', shA0, shA1, 1.1, 1.14, Dm - 0.3, Dm - 0.01, wood2, 'nsewt');
       for (let a = shA0 + 0.1; a < shA1 - 0.15; a += 0.18 + r() * 0.1) { const hh = 0.14 + r() * 0.12; P.box('env_matte', a, a + 0.1, 1.54, 1.54 + hh, Dm - 0.24, Dm - 0.08, FABRIC[Math.floor(r() * FABRIC.length)], 'nsewt'); }
-      P.cyl('env_matte', shA0 + 1.7, 1.14, 1.3, Dm - 0.15, 0.09, POTS[1]); P.geo('env_matte', 'plant', shA0 + 1.7, 1.28, Dm - 0.15, 0, [0.3, 0.3, 0.3], GREENS[2]);
+      P.cyl('env_matte', shA0 + 1.7, 1.14, 1.3, Dm - 0.15, 0.09, POTS[1]); leafy(P, 'plant', shA0 + 1.7, 1.28, Dm - 0.15, 0, [0.3, 0.3, 0.3], GREENS[2]);
       void da;
     }
   }

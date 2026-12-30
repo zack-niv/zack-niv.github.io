@@ -300,6 +300,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 @keyframes t-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .t-foot { position: absolute; left: 6vw; right: 6vw; bottom: 4.2vh; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; font: 400 11.5px/1 var(--g-sans); letter-spacing: .1em; color: var(--g-faint); animation: t-rise 2s var(--g-ease) 2.4s both; }
 .t-hint { display: flex; align-items: center; gap: 10px; color: var(--g-dim); }
+.t-legal { position: absolute; left: 6vw; top: 58px; max-width: min(620px, 70vw); font: 400 11px/1.4 var(--g-sans); letter-spacing: .02em; color: rgba(244, 241, 234, .82); text-shadow: 0 1px 5px rgba(0, 0, 0, .75); }
 .t-sep { opacity: .5; }
 .t-hp { filter: grayscale(1) brightness(1.6); font-size: 13px; }
 .t-keys { display: flex; gap: 22px; }

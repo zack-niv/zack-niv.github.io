@@ -14,7 +14,8 @@
 // self-illumination so printed matter stays readable in dim corners).
 // =============================================================================
 import * as THREE from 'three';
-import { lcanvas } from '../../render/canvasres.js?v=a764b33';
+import { lcanvas } from '../../render/canvasres.js?v=1cbbb27';
+import { settle } from '../../render/materials.js?v=1cbbb27';
 
 const PAD = 4;      // default gutter between regions (px); posters use 8
 
@@ -40,7 +41,7 @@ export class Atlas {
     } else {
       mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: this.boost });
     }
-    mat.name = `${this.name}_${this.pages.length}`;
+    mat.name = `${this.name}_${this.pages.length}`; settle(mat, mat.name);
     const page = { canvas: c, g, tex, mat, shelves: [], nextY: this.pad, used: 0 };
     this.pages.push(page);
     return page;

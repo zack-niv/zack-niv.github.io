@@ -20,11 +20,12 @@
 // back or tap. NPCs auto-tap (gatePass) and are never stopped.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
-import { CELL, EDGE } from '../world.js?v=a764b33';
-import { LEVELS } from '../layout.js?v=a764b33';
-import { canvas, canvasTex, JP, EN, fitText } from './textures.js?v=a764b33';
-import { roundRectPath } from './mesh.js?v=a764b33';
+import { GeoBatch } from '../../render/geobatch.js?v=1cbbb27';
+import { CELL, EDGE } from '../world.js?v=1cbbb27';
+import { LEVELS } from '../layout.js?v=1cbbb27';
+import { canvas, canvasTex, JP, EN, fitText } from './textures.js?v=1cbbb27';
+import { roundRectPath } from './mesh.js?v=1cbbb27';
+import { NEXT } from '../arch/terminal.js?v=1cbbb27';
 
 const MACH_LEN = 1.45, MACH_W = 0.26;
 const CAB_W = 0.24;              // drawn cabinet width
@@ -136,7 +137,7 @@ export class Gates {
     const { ctx } = this;
     const M = ctx.materials;
     const std = (o) => () => new THREE.MeshStandardMaterial(o);
-    M.define('transit_gate_shell', std({ color: 0xe3e5e7, roughness: 0.36, metalness: 0.22 }));
+    M.define('transit_gate_shell', NEXT ? M.pbr('brushed', { color: 0xffffff, rough: 0.8, metal: 0.4 }) : std({ color: 0xe3e5e7, roughness: 0.36, metalness: 0.22 }));      // new look: brushed steel
     M.define('transit_gate_plinth', std({ color: 0x3a3e44, roughness: 0.6, metalness: 0.3 }));
     M.define('transit_gate_top', std({ color: 0x15171a, roughness: 0.18, metalness: 0.2 }));
     M.define('transit_gate_reader', std({ color: 0x2a2f36, roughness: 0.25, metalness: 0.35 }));

@@ -25,16 +25,16 @@
 //      ctx.signage.facilities (toilets/lockers built here, for the phone).
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=a764b33';
-import { CELL } from './world.js?v=a764b33';
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from './layout.js?v=a764b33';
-import { rng, hash } from '../core/rng.js?v=a764b33';
-import { businessBySlot } from './directory.js?v=a764b33';
-import { LINES, DESTINATIONS, EXIT_INFO, FACILITIES, FACILITY_INFO, PLATFORM_BOARDS, NANKAI_TRACKS, ZONE_OPERATOR, walkStreet } from '../ui/phone/places.js?v=a764b33';
-import { computeDirections, STRIDE } from '../ui/phone/routes.js?v=a764b33';
-import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=a764b33';
-import { lcanvas } from '../render/canvasres.js?v=a764b33';
-import { FloorGuides } from './floorguide.js?v=a764b33';
+import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
+import { CELL } from './world.js?v=1cbbb27';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from './layout.js?v=1cbbb27';
+import { rng, hash } from '../core/rng.js?v=1cbbb27';
+import { businessBySlot } from './directory.js?v=1cbbb27';
+import { LINES, DESTINATIONS, EXIT_INFO, FACILITIES, FACILITY_INFO, PLATFORM_BOARDS, NANKAI_TRACKS, ZONE_OPERATOR, walkStreet } from '../ui/phone/places.js?v=1cbbb27';
+import { computeDirections, STRIDE } from '../ui/phone/routes.js?v=1cbbb27';
+import { drawFloor, THEMES } from '../ui/phone/maprender.js?v=1cbbb27';
+import { lcanvas } from '../render/canvasres.js?v=1cbbb27';
+import { FloorGuides } from './floorguide.js?v=1cbbb27';
 
 const CHUNK = 48;
 // font sizes are quantised (2 px steps above 14 px) so the glyph cache is reused
@@ -163,7 +163,7 @@ const WAY_SIGNS = [
 // `back` = what the other face says to people walking out (way-sign destination ids).
 const TRACK_BOARDS = [
   // centred on the bay between the two concourse columns (x -119.5 / -111.5), which would cover a board centred on the gate line
-  { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -82, nx: 0, nz: 1, h: 1.1, back: ['nankai', 'city'] },      // r2: z -80 -> -82, so that the columns at z -75.5 cover less of it on the slanting way in from the passage
+  { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -77.5, nx: 0, nz: 1, h: 1.1, back: ['nankai', 'city'] },      // in front of the red header over the gate line (arch/terminal.js lineHeader, z -79.1): behind it the header cut off the upper line
   { line: 'midosuji', mode: 'gate', level: 'B1', x: -115.5, z: -180, nx: 0, nz: -1, h: 1.1, single: true },      // r2: plain back: the departure board 2 m behind it hides that face from inside the gates
   // the south bank only: at the north one the departure board (z -178) hangs in front of this spot and names both tracks itself. Plain back: the gate board 6 m on says it
   // r2: over the first steps, not at their edge: from 12 m the gate board 6.6 m in front covered half of it
@@ -187,7 +187,7 @@ const TRACK_BOARDS = [
   ...[1, 2, 3, 4].flatMap(i => [-52, -28, -4, 32, 56].map(z => ({ line: 'nankai', plat: `nk_plat_${i}`, mode: z < -50 ? 'head' : 'across', level: '3F', x: -59.5 + i * 17, z, nx: 0, nz: -1, h: 1.0, maxW: 7.2, back: ['gatex'] }))),
 ];
 // v26: the Midosuji gate-name boards hang one bay beside the track board, on the side the walkers come from
-const GATE_SHIFT = { g_m_south: [8.6, -2], g_m_north: [-7.4, 0] };
+const GATE_SHIFT = { g_m_south: [8.6, 2.5], g_m_north: [-7.4, 0] };
 const ESC_SHIFT = { '6F|-2|316.6': 1.4 };      // r2: seen from the escalator foot this board hid the name blade of the restaurant beside it
 const TRACK_BANKS = new Set(['esc_m_n', 'esc_m_s', 'esc_s']);
 const NK_GAP = 1.84;

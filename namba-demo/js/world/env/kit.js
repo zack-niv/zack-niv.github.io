@@ -9,7 +9,11 @@
 // =============================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
+import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=1cbbb27';
+import { props } from '../../render/props.js?v=1cbbb27';
+import { defineGlass } from '../../render/glass.js?v=1cbbb27';
+import { GeoBatch } from '../../render/geobatch.js?v=1cbbb27';
+import { look } from '../../core/params.js?v=1cbbb27';
 
 // ---- colours -----------------------------------------------------------------
 export function rgb(hex, k = 1) {
@@ -88,12 +92,38 @@ export function defineMaterials(materials) {
   materials.define('env_gloss', vc({ roughness: 0.26 }, 0.10));
   materials.define('env_metal', vc({ roughness: 0.34, metalness: 0.75 }, 0.06));
   materials.define('env_wood', () => boosted(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, map: woodTexture() }), 0.12));
+  // ?look=scan: a photographed oak strip floor for the shops (GPU-native file; a plain oak colour until it has loaded)
+  materials.define('floor_shopwood', () => {
+    const px = new THREE.DataTexture(new Uint8Array([164, 138, 114, 255]), 1, 1); px.colorSpace = THREE.SRGBColorSpace; px.needsUpdate = true;
+    const m = boosted(new THREE.MeshStandardMaterial({ name: 'floor_shopwood', vertexColors: true, roughness: 0.42, map: px }), 0.03);
+    const e = materials.ctx && materials.ctx.engine, kind = e && gpuKind(e.renderer, e.mobile);
+    if (kind) loadGpuTexture(new URL('../../../assets/scans/oakfloor', import.meta.url).href, kind, { anisotropy: e.quality.anisotropy || 1, late: 'city', colour: [164, 138, 114, 255] })
+      .then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 0.45); m.map = t; m.needsUpdate = true; }).catch(er => console.warn('[scan]', er.message));
+    return m;
+  });
+  // ?look=props: the shops' printed cards, boards and posters (one GPU-native sheet, fetched with the scanned props)
+  const printed = (lit) => () => {
+    const px = props.print;
+    return lit ? new THREE.MeshBasicMaterial({ name: 'shop_print_lit', map: px, color: new THREE.Color(1.7, 1.7, 1.7) }) : boosted(new THREE.MeshStandardMaterial({ name: 'shop_print', roughness: 0.6, map: px }), 0.16);
+  };
+  materials.define('shop_print', printed(false)); materials.define('shop_print_lit', printed(true));
+  // raised letters and their glow, from the distance-field sheet of shop names
+  const sdf = (halo, dine) => () => {
+    const m = new THREE.MeshBasicMaterial({ name: halo ? 'shop_halo' : 'shop_letters', vertexColors: true, map: (dine ? props.dsigns : props.signs) && (dine ? props.dsigns : props.signs).tex, transparent: true, depthWrite: false });
+    m.defines = halo ? { NB_HALO: 1 } : { NB_LETTERS: 1 };
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', halo ? 'float sd = texture2D( map, vMapUv ).r; diffuseColor.a = smoothstep( 0.02, 0.6, sd ); diffuseColor.a *= diffuseColor.a * 0.8;'
+      : 'float sd = texture2D( map, vMapUv ).r; float sw = clamp( fwidth( sd ) * 0.8, 0.02, 0.45 ); diffuseColor.a = smoothstep( 0.47 - sw, 0.47 + sw, sd ); if ( diffuseColor.a < 0.02 ) discard;'); };
+    return m;
+  };
+  materials.define('shop_letters', sdf(false)); materials.define('shop_halo', sdf(true));
+  materials.define('dine_letters', sdf(false, true)); materials.define('dine_halo', sdf(true, true));
   materials.define('env_tile', () => boosted(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, map: tileTexture() }), 0.08));
   materials.define('env_water', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.15, transparent: true, opacity: 0.88, emissive: 0x1a4a66, emissiveIntensity: 0.5 }));
   materials.define('env_glow', () => new THREE.MeshBasicMaterial({ vertexColors: true }));
-  materials.define('env_glass', () => new THREE.MeshStandardMaterial({ color: 0xcfe4ea, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  materials.define('env_glass', () => new THREE.MeshStandardMaterial({ color: 0xcfe4ea, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: look('props') }));      // flat panes: once is enough (three draws see-through two-sided things twice)
   materials.define('env_glass_case', () => new THREE.MeshStandardMaterial({ color: 0xe8f6ff, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, emissive: 0x9fb8c0, emissiveIntensity: 0.15 }));
   materials.define('env_shutter', () => new THREE.MeshStandardMaterial({ map: shutterTexture(), roughness: 0.45, metalness: 0.55, color: 0xd0d4d8 }));
+  defineGlass(materials, () => props.low);
 }
 
 // ---- local frames ----------------------------------------------------------------
@@ -258,6 +288,8 @@ export class Painter {
     _m.compose(_p, _q, _s);
     this.gb.geometry(mat, typeof g === 'string' ? proto(g) : g, _m, col);
   }
+  // scanned prop (render/props.js); false = not available here: paint the old block
+  prop(type, a, y, d, rl = 0, sc = 1, tint = null, tilt = 0) { return props.add(this.f, type, a, y, d, rl, sc, tint, tilt); }
   cyl(mat, a, y0, y1, d, r, col = WHITE, kind = 'cyl') { this.geo(mat, kind, a, y0, d, 0, [r, y1 - y0, r], col); }
 }
 
@@ -267,7 +299,7 @@ const NOGB = { quad() {}, box() {}, geometry() {}, rectH() {}, wall() {}, cylind
 export class NullPainter extends Painter {
   constructor(frame) { super(NOGB, frame); }
   get isNull() { return true; }
-  box() {} rbox() {} qd() {} qa() {} qh() {} tq() {} ta() {} th() {} tbox() {} geo() {} geoT() {} cyl() {}
+  box() {} rbox() {} qd() {} qa() {} qh() {} tq() {} ta() {} th() {} tbox() {} geo() {} geoT() {} cyl() {} prop() { return false; }
 }
 // Stub atlas region returned during the logic pass (never drawn)
 const STUB_ATLAS = { name: 'stub', mat: () => null, uv: () => null, sub: (r) => r, pages: [] };

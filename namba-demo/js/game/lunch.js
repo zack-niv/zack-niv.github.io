@@ -9,9 +9,10 @@
 // Without a 3D shot possible (no interior / no seat) it degrades to a card over black with the same clock and lines.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=a764b33';
-import { params } from '../core/params.js?v=a764b33';
-import { LEVELS } from '../world/layout.js?v=a764b33';
+import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
+import { params } from '../core/params.js?v=1cbbb27';
+import { LEVELS } from '../world/layout.js?v=1cbbb27';
+import { canServe, serve } from './lunchset.js?v=1cbbb27';
 
 const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
@@ -184,7 +185,8 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     S.look = { yaw: me.yaw + d * 0.6, pitch: -0.17 };
     p.yaw = S.look.yaw; p.pitch = S.look.pitch;
     game.lookYaw(S.look.yaw, S.look.pitch, 6);
-    set = buildSet(ctx, biz.level, me, her);
+    if (canServe()) try { set = serve(ctx, biz.level, me, her); } catch (e) { log(e, 'dishes'); }      // ?look=props: the real dishes
+    set = set || buildSet(ctx, biz.level, me, her);
   };
 
   // -- back out of the door, facing the way you came

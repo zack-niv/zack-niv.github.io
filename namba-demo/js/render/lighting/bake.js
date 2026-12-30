@@ -15,8 +15,8 @@
 // Units: "shader irradiance" — a typical metro corridor floor is ≈ 2.5.
 // Pure JS, no THREE dependency (runs in node for tests).
 // =============================================================================
-import { LEVELS, LEVEL_ORDER } from '../../world/layout.js?v=a764b33';
-import { CELL } from '../../world/world.js?v=a764b33';
+import { LEVELS, LEVEL_ORDER } from '../../world/layout.js?v=1cbbb27';
+import { CELL } from '../../world/world.js?v=1cbbb27';
 
 // per-kind photometry: I0 (on-axis intensity, shader units), profile exponent
 // (0 = omni, 1 = Lambertian, >1 = beam), default range (m), default dir
@@ -55,7 +55,7 @@ export function normLight(l) {
     level: l.level, x: l.x, y, z: l.z, kind: l.kind || 'panel',
     r: col[0] * I, g: col[1] * I, b: col[2] * I, I, col,
     range: l.range || K.range, k: K.k, dir: d, size: l.size || K.size,
-    fallback: !!l.fallback,
+    fallback: !!l.fallback, ax: l.ax || l.axis,      // ax: which way a strip runs, for the offline bake
   };
 }
 

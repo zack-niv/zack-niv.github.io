@@ -4,10 +4,11 @@
 // bridges and decks — plus the exterior faces of the stepped terrace building.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, LEVEL_ORDER } from '../layout.js?v=a764b33';
-import { rng } from '../../core/rng.js?v=a764b33';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
-import { PALETTE, TERRACE_Z } from './canyon.js?v=a764b33';
+import { LEVELS, LEVEL_ORDER } from '../layout.js?v=1cbbb27';
+import { rng } from '../../core/rng.js?v=1cbbb27';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
+import { PALETTE, TERRACE_Z } from './canyon.js?v=1cbbb27';
+import { canyonLook } from './stone.js?v=1cbbb27';
 
 const SEQ = ['sand', 'ochre', 'cream', 'terracotta', 'sand', 'blush', 'umber', 'cream', 'rust', 'ochre'];
 
@@ -22,6 +23,10 @@ export function strataFace(acc, ax, az, bx, bz, y0, y1, nx, nz, seed = 1, opts =
   // (t x up) = (−tz, 0, tx)... we need geometric normal = (b-a) x (d-a) = t x up = (-tz*1... ) compute: t=(tx,0,tz), up=(0,1,0): t x up = (0*0 - tz*1, tz*0 - tx*0, tx*1 - 0*0) = (-tz, 0, tx)
   if (-tz * nx + tx * nz < 0) { A = [bx, bz]; B = [ax, az]; }
   const ut0 = opts.u0 || 0;
+  if (canyonLook()) {      // new look: one face, the layers are drawn by height; a little darker at its foot
+    const p = (q, yy) => [q[0], yy, q[1]], d = opts.groundAO && y1 - y0 > 1.5 ? 0.8 : 1, f = (a, b, k0, k1) => acc.quad(p(A, a), p(B, a), p(B, b), p(A, b), [nx, 0, nz], [[ut0, a / 4], [ut0 + len / 4, a / 4], [ut0 + len / 4, b / 4], [ut0, b / 4]], [[k0, k0, k0], [k0, k0, k0], [k1, k1, k1], [k1, k1, k1]]);
+    if (d < 1) f(y0, y0 + 0.9, d, 1); f(d < 1 ? y0 + 0.9 : y0, y1, 1, 1); return;
+  }
   let y = y0, k = Math.floor(R.range(0, 10));
   while (y < y1 - 0.01) {
     const h = Math.min(y1 - y, R.range(0.35, 1.3));

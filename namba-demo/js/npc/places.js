@@ -4,9 +4,9 @@
 // platforms with door markings, gates, ramps (escalator lanes + admission),
 // businesses (door points, queue slots, seats), gardens, landmarks, staff posts.
 // =============================================================================
-import { LEVELS, rampEnds, rampLength } from '../world/layout.js?v=a764b33';
-import { BUSINESSES, isOpen } from '../world/directory.js?v=a764b33';
-import { rng, hash } from '../core/rng.js?v=a764b33';
+import { LEVELS, rampEnds, rampLength } from '../world/layout.js?v=1cbbb27';
+import { BUSINESSES, isOpen } from '../world/directory.js?v=1cbbb27';
+import { rng, hash } from '../core/rng.js?v=1cbbb27';
 
 // Extra portals at the edges of the modelled world ("the city continues").
 // Validated at runtime; missing ones are skipped.
@@ -24,6 +24,7 @@ const EDGE_PORTALS = [
 ];
 const EXIT_WEIGHT = { exit_15: 1.0, exit_18: 1.6, exit_21: 0.9, exit_24: 0.9, exit_m1: 1.2 };
 
+const Q_STEP = 0.8, Q_ROW = 0.95;      // m between people in a line, and between two lines: shoulders and bags stay clear of each other
 export class Places {
   constructor({ world, nav, fields, col, ctx }) {
     this.world = world; this.nav = nav; this.fields = fields; this.col = col; this.ctx = ctx;
@@ -203,7 +204,7 @@ export class Places {
       const v = this.node(b.level, b.door.ox, b.door.oz);
       if (v < 0) continue;
       const info = b.info || {};
-      const rect = slot.rect;
+      const rect = b.rect || slot.rect;      // Namba CITY: only the front of the slot is a shop (world/env/citykit.js)
       const area = (rect[2] - rect[0]) * (rect[3] - rect[1]);
       const r = rng(hash('crowd:' + b.slot));
       const pop = Math.max(0.15, ((b.rating || 3.5) - 2.8) / 1.9) * (b.key === 'tempura_great' ? 2.2 : b.key === 'coffee_great' ? 1.8 : 1);
@@ -381,15 +382,15 @@ export class Places {
       for (const [ex, ez] of ends) {
         const sgn = ((ex - d.x) * tx + (ez - d.z) * tz) >= 0 ? 1 : -1;
         let n = 0;
-        for (let i = 0; i < 14; i++) { const px = ex + tx * sgn * (0.3 + i * 0.62) + d.nx * 0.7, pz = ez + tz * sgn * (0.3 + i * 0.62) + d.nz * 0.7; if (this.col.walkable(B.level, px, pz)) n++; else break; }
+        for (let i = 0; i < 14; i++) { const px = ex + tx * sgn * (0.3 + i * Q_STEP) + d.nx * 0.7, pz = ez + tz * sgn * (0.3 + i * Q_STEP) + d.nz * 0.7; if (this.col.walkable(B.level, px, pz)) n++; else break; }
         if (n > bestN) { bestN = n; best = { ex, ez, sgn }; }
       }
       const out = [];
       const { ex, ez, sgn } = best;
       let row = 0, i = 0;
       for (let k2 = 0; k2 < 42 && out.length < 24; k2++) {
-        let px = ex + tx * sgn * (-0.2 + i * 0.62) + d.nx * (0.65 + row * 0.7), pz = ez + tz * sgn * (-0.2 + i * 0.62) + d.nz * (0.65 + row * 0.7);
-        if (!this.col.walkable(B.level, px, pz) || i > 13) { row++; i = 0; px = ex + tx * sgn * (-0.2) + d.nx * (0.65 + row * 0.7); pz = ez + tz * sgn * (-0.2) + d.nz * (0.65 + row * 0.7); if (row > 2) break; }
+        let px = ex + tx * sgn * (-0.2 + i * Q_STEP) + d.nx * (0.65 + row * Q_ROW), pz = ez + tz * sgn * (-0.2 + i * Q_STEP) + d.nz * (0.65 + row * Q_ROW);
+        if (!this.col.walkable(B.level, px, pz) || i > 10) { row++; i = 0; px = ex + tx * sgn * (-0.2) + d.nx * (0.65 + row * Q_ROW); pz = ez + tz * sgn * (-0.2) + d.nz * (0.65 + row * Q_ROW); if (row > 2) break; }
         i++;
         if (this.nearRamp(B.level, px, pz, 3.05)) continue;                  // the line leaves an escalator landing clear
         out.push({ x: px, z: pz, yaw: Math.atan2(tx * sgn, tz * sgn) });

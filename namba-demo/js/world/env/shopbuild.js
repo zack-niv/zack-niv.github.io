@@ -7,14 +7,21 @@
 // and merchandise inside goes to a per-shop batch (S.inner) that the Shops
 // system hides beyond ~45 m.
 // =============================================================================
-import { rgb, mix, WHITE, protoUV, FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=a764b33';
-import * as D from './draw.js?v=a764b33';
-import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=a764b33';
-import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=a764b33';
-import { rng, hash } from '../../core/rng.js?v=a764b33';
-import { cafeInterior } from './cafe.js?v=a764b33';
-import { diningInterior } from './dining.js?v=a764b33';
-import { Cells, scatter } from './seating.js?v=a764b33';
+import { look } from '../../core/params.js?v=1cbbb27';
+import { rgb, mix, WHITE, protoUV, FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=1cbbb27';
+import * as D from './draw.js?v=1cbbb27';
+import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=1cbbb27';
+import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=1cbbb27';
+import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { cafeInterior } from './cafe.js?v=1cbbb27';
+import { bakeryInterior, canDress } from './bakery.js?v=1cbbb27';
+import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=1cbbb27';
+import { inKit, kitStyle, kitFinish, kitFront, kitClosed, kitMark, kitShade, KIT } from './citykit.js?v=1cbbb27';
+import { inDine, dineBuild } from './dinekit.js?v=1cbbb27';
+import { inDine as inCityDine, dineStyle, dineFinish, dineFront, bottles } from './dinefront.js?v=1cbbb27';
+import { diningInterior } from './dining.js?v=1cbbb27';
+import { Cells, scatter } from './seating.js?v=1cbbb27';
+import { leafy } from './furnish.js?v=1cbbb27';
 
 const K = (hex, k = 1) => rgb(hex, k);
 const GLOW = 2.0;   // lit atlas multiplier (keep band colours in step)
@@ -40,6 +47,7 @@ export function regions(env) {
     },
     // v25: one-off boards drawn by the caller (key must be unique), on the print atlas
     custom(key, w, h, draw) { return print.add(key, w, h, draw); },
+    customLit(key, w, h, draw) { return sign.add(key, w, h, draw); },
     blade(b, st, glyph) { return sign.add(`blade|${b.en}|${st.bg}|${glyph}`, 88, 132, (g, w, h) => D.drawBlade(g, w, h, b, st, glyph)); },
     // v26 R7: the whole name down the blade (Latin letters lie on their side, Japanese stands), for the shops without a trade word; never two letters cut from it
     bladeName(b, st) { return sign.add(`bladeN|${b.en}|${st.bg}`, 60, 144, (g, w, h) => bladeRows(g, w, h, st, st.primary === 'en' ? [[b.en.toUpperCase(), 1]] : [[b.ja, 1, true]])); },
@@ -134,11 +142,15 @@ export function buildShop(S, R) {
   S.R = R;
   S.st = S.styleOverride ? { ...S.styleOverride } : styleFor(S);
   S.wall = wallCol(S, c);
-  finish(S, c);
-  front(S, c);
-  const fn = (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
+  const kit = c.group !== 'closed' && inKit(S.slot.id), mark = kit ? kitMark(S) : null;
+  if (c.group !== 'closed' && inDine(S.slot.id)) { dineBuild(S, c, { finish, front, inner: INTERIOR['key:tempura_great'] }); S.light(S.W / 2, S.ceil - 0.3, Math.min(S.D / 2, 6), LIGHT[c.light] || LIGHT.warm, 1.8, Math.max(S.W, Math.min(S.D, 14)) * 0.8, 'panel'); return; }      // Namba Parks 6F, ?look=props
+  if (inCityDine(S.slot.id)) { dineStyle(S); dineFinish(S); dineFront(S, c, glassFront); }
+  else if (kit) { kitStyle(S); kitFinish(S, c); kitFront(S, c, glassFront); } else { finish(S, c); front(S, c); }
+  const kf = kit && (S.b.cat === 'outdoor' ? KIT.fashion : KIT[S.b.cat] || KIT[c.group]);
+  const fn = kf ? (S) => kf(S, S.inner) : (S.b.key && INTERIOR['key:' + S.b.key]) || INTERIOR[c.group] || INTERIOR.retail;
   fn(S, c);
   dressWalls(S, c);
+  if (kit) kitShade(S, mark);
   // shop light for the lighting system (aggregated)
   const lc = LIGHT[c.light] || LIGHT.neutral;
   if (c.group !== 'closed') S.light(S.W / 2, S.ceil - 0.3, Math.min(S.D / 2, 6), lc, 1.8, Math.max(S.W, Math.min(S.D, 14)) * 0.8, 'panel');
@@ -153,7 +165,7 @@ const POSTER_KINDS = {
   bakery: ['autumn'], sweets: ['autumn', 'halloween'], takoyaki: ['ramenfair'], rcounter: ['ramenfair', 'beer'], rtable: ['beer', 'ramenfair'], sushi: ['travel'],
 };
 function dressWalls(S, c) {
-  if (S.b.key === 'tempura_great' || S.b.key === 'canyon_coffee' || c.group === 'cafe') return;   // hand-dressed
+  if (S.b.key === 'tempura_great' || S.b.key === 'canyon_coffee' || c.group === 'cafe' || S.dressed) return;   // hand-dressed
   const P = S.inner, R = S.R, r = S.r;
   const kinds = POSTER_KINDS[c.group];
   if (!kinds || c.group === 'closed') return;
@@ -191,7 +203,7 @@ function dressWalls(S, c) {
 // floor / walls / ceiling lights (always visible: part of the front batch)
 function finish(S, c) {
   const P = S.front, W = S.W, Dp = S.D;
-  const [fm, fc] = FLOORS[c.floor] || FLOORS.tile;
+  const [fm, fc] = look('scan') && c.floor === 'wood' ? ['floor_shopwood', c.group === 'bakery' ? [1, 0.93, 0.84] : [1, 1, 1]] : FLOORS[c.floor] || FLOORS.tile;
   if (c.group !== 'closed') P.qh(fm, 0.02, W - 0.02, 0.02, Dp - 0.02, 0.006, true, fc);
   // wall finishes (inside faces)
   const wc = S.wall, h = S.ceil - 0.02;
@@ -217,6 +229,7 @@ function finish(S, c) {
   }
   // skirting
   P.qd('env_matte', 0, W, 0, 0.08, Dp - 0.02, -1, [0.15, 0.15, 0.15]);
+  if (look('bake')) { P.qa('env_matte', 0, Dp, 0, 0.082, 0.028, 1, [0.3, 0.29, 0.28]); P.qa('env_matte', 0, Dp, 0, 0.082, W - 0.028, -1, [0.3, 0.29, 0.28]); }   // the side walls stop 8 cm above the floor
   // ceiling plane (Architecture leaves room ceilings to the shops): without it the interior opens to the sky/street
   const dk = c.group === 'kissa' || c.group === 'rtable' || c.group === 'rcounter' || c.group === 'sushi' || c.group === 'okonomiyaki';
   P.qh('env_matte', 0.02, W - 0.02, 0.02, Dp - 0.02, S.ceil - 0.006, false, dk ? [0.3, 0.22, 0.17] : [0.9, 0.9, 0.88]);
@@ -247,6 +260,7 @@ function front(S, c) {
   const dt = S.doorTop, top = S.top;
   const bandTop = Math.min(top, S.outCeil);
   const lit = st.mode === 'lightbox';
+  if (c.group === 'closed' && inKit(S.slot.id)) { closedFront(S, true); return; }
   const bg = K(st.bg), fg = K(st.fg);
   // bulkhead (both faces) — inside face wall colour
   P.box('env_matte', 0, W, dt, top, -0.06, 0.12, mix(bg, [0.1, 0.1, 0.1], 0.5));
@@ -308,11 +322,13 @@ function front(S, c) {
   if (c.front === 'open') P.qh('env_matte', Math.max(da0, W / 2 - 1.2), Math.min(da1, W / 2 + 1.2), 0.15, 1.0, 0.012, true, [0.18, 0.18, 0.19]);
 }
 
-function closedFront(S) {
+function closedFront(S, kit) {
   const P = S.front, W = S.W, R = S.R;
   // full hoarding across the opening, slightly recessed
   const pil = S.doorA0;
   const d = 0.35;
+  if (kit) kitClosed(S);
+  else {
   P.box('env_matte', pil, W - pil, 0, S.doorTop, d - 0.05, d + 0.05, [0.95, 0.94, 0.9]);
   const reg = R.hoarding(S.b);
   const hw = Math.min(W - 2 * pil - 0.4, 3.2), hh = hw * reg.h / reg.w;
@@ -321,6 +337,7 @@ function closedFront(S) {
   const lr = R.label('改装中  CLOSED FOR RENOVATION', '#1c3f6e', '#ffffff', 512, 48);
   const lw = Math.min(W - 0.6, 3.0);
   P.tq(lr, W / 2 - lw / 2, W / 2 + lw / 2, S.doorTop + 0.08, S.doorTop + 0.08 + lw * 48 / 512, -0.07, -1);
+  }
   S.solid(pil, W - pil, d - 0.05, d + 0.05, { force: true });
   S.fillBehind = d + 0.05;
 }
@@ -362,8 +379,8 @@ function glassFront(S, c) {
   const nt = c.noren;
   if (nt) {
     const dark = S.st.mode === 'wood' || S.r() < 0.6;
-    const bgN = S.b.key === 'tempura_great' ? '#f4f1e8' : S.b.cat === 'yakiniku' ? '#3a0a0a' : dark ? '#1d2b4a' : '#7a1612';
-    const fgN = S.b.key === 'tempura_great' ? '#1a1a1a' : '#f5f1e8';
+    const bgN = S.kit && S.kit.dine ? S.kit.cloth : S.b.key === 'tempura_great' ? '#f4f1e8' : S.b.cat === 'yakiniku' ? '#3a0a0a' : dark ? '#1d2b4a' : '#7a1612';
+    const fgN = S.kit && S.kit.dine ? (S.kit.cloth === '#e9e3d4' ? '#2a2622' : '#f2ece0') : S.b.key === 'tempura_great' ? '#1a1a1a' : '#f5f1e8';
     const reg = R.noren(nt, S.b.key ? S.b.ja : null, bgN, fgN);
     const panels = 3, pw = (dA1 - dA0 - 0.06) / panels;
     const ny1 = dt - 0.03, ny0 = ny1 - Math.min(0.9, dt - 1.6);
@@ -424,7 +441,7 @@ function restaurantOutside(S, c, panes, dA0, dA1) {
     }
   }
   // --- nobori flags for casual places on wide corridors
-  if (['izakaya', 'kushikatsu', 'okonomiyaki', 'udon', 'curry', 'yakiniku'].includes(cat) && S.r() < 0.7) {
+  if (['izakaya', 'kushikatsu', 'okonomiyaki', 'udon', 'curry', 'yakiniku'].includes(cat) && !(S.kit && S.kit.dine) && S.r() < 0.7) {
     const words = { izakaya: ['生ビール', '宴会予約受付中'], kushikatsu: ['名物 串かつ', '昼飲み歓迎'], okonomiyaki: ['大阪名物', 'お好み焼'], udon: ['ランチ営業中', '手打ちうどん'], curry: ['ランチ営業中', 'カツカレー'], yakiniku: ['ランチ営業中', '黒毛和牛'] }[cat];
     const cols = [['#c8102e', '#ffffff'], ['#ffd400', '#c8102e'], ['#1d2b4a', '#ffffff'], ['#00703c', '#ffffff']];
     const na = dA1 + 0.9 < S.W - 0.2 ? dA1 + 0.9 : dA0 - 0.9;
@@ -444,7 +461,7 @@ function restaurantOutside(S, c, panes, dA0, dA1) {
         const a = side[1] > dA1 ? dA1 + 0.5 + k * 0.55 : dA0 - 0.5 - k * 0.55;
         if (a < 0.3 || a > S.W - 0.3) break;
         if (!S.outsideClear(a - 0.25, a + 0.25, -0.45, -0.05, 2.5)) break;
-        chair(P, a, -1.0 + 0.75, Math.PI, [0.2, 0.2, 0.22], [0.75, 0.2, 0.18]);
+        chair(P, a, -1.0 + 0.75, Math.PI, [0.2, 0.2, 0.22], S.kit ? [0.3, 0.2, 0.13] : [0.75, 0.2, 0.18]);
       }
     }
   }
@@ -600,11 +617,12 @@ export function shelfRun(S, P, o) {
       // v3 critic: shoes sit on open shelves (no printed product block behind them: with the upright packs in
       // front it read as a bookcase - "Sneaker Lab Kansai is furnished with bookshelves")
       if (kind !== 'shoes' && kind !== 'zakka') {
-        boxF('env_matte', u0, u1, y, y + ph, 0.05, depth - 0.03, [0.55, 0.52, 0.5]);
-        face(reg, u0, u1, y, y + ph, depth - 0.029);
+        // Namba CITY: a shadowed gap behind the goods, not a picture of other goods
+        boxF('env_matte', u0, u1, y, y + ph * (S.kit ? 0.5 : 1), 0.05, depth - (S.kit ? 0.13 : 0.03), S.kit ? [0.12, 0.11, 0.1] : [0.55, 0.52, 0.5]);
+        if (!S.kit) face(reg, u0, u1, y, y + ph, depth - 0.029);
       }
       if (!P.isNull) packs(S, P, { a, d, ra, rd, na, nd, kind, u0, u1, y, ph, depth, key: `${a.toFixed(1)}|${d.toFixed(1)}|${na}|${nd}|${lv}|${k}` }, L);
-      if (rail) face(R.rail(lv + k), u0, u1, y - 0.045, y - 0.003, depth + 0.012);
+      if (rail && !(S.kit && kind === 'book')) face(R.rail(lv + k), u0, u1, y - 0.045, y - 0.003, depth + 0.012);
     }
   }
   if (top) {
@@ -632,9 +650,11 @@ function packs(S, P, o, L) {
   const pr = rng(hash(S.slot.id + '|' + key));
   const front = na !== 0 ? (na > 0 ? 'e' : 'w') : (nd > 0 ? 's' : 'n');
   const faces = front + 't';
-  if (kind === 'shoes') { shoePairs(P, o, L, pal, pr); return; }
+  if (kind === 'shoes') { if (!scannedShoes(P, o, L, pr)) shoePairs(P, o, L, pal, pr); return; }
+  if (kind === 'bread' && scannedBread(P, o, L, pr)) return;
   if (kind === 'folded') { foldedStacks(P, o, L, pal, pr); return; }
   if (kind === 'zakka') { zakkaItems(P, o, L, pal, pr); return; }
+  if (S.kit) { kitPacks(P, o, L, pr); return; }
   const n0 = depth - 0.036, n1 = depth + 0.024;
   let u = u0 + 0.02;
   while (u < u1 - 0.08) {
@@ -650,6 +670,63 @@ function packs(S, P, o, L) {
     }
     u = uu1 + 0.012;
   }
+}
+
+// Namba CITY shops: the way a shelf is really filled. Goods: a few facings of the same pack, each with its label; books: spines, some covers turned to the front
+const COVER = [[0.8, 0.77, 0.69], [0.16, 0.2, 0.3], [0.55, 0.14, 0.12], [0.24, 0.34, 0.3], [0.86, 0.66, 0.3], [0.62, 0.68, 0.7], [0.1, 0.1, 0.11], [0.75, 0.42, 0.3], [0.9, 0.88, 0.84], [0.35, 0.28, 0.4]];
+const GOODS = [[0.88, 0.88, 0.85], [0.3, 0.5, 0.66], [0.36, 0.55, 0.44], [0.8, 0.55, 0.58], [0.88, 0.74, 0.4], [0.7, 0.24, 0.2], [0.85, 0.85, 0.8], [0.18, 0.26, 0.42], [0.78, 0.7, 0.58]];
+function kitPacks(P, o, L, pr) {
+  const { kind, u0, u1, y, ph, depth, na, nd } = o, front = na !== 0 ? (na > 0 ? 'e' : 'w') : (nd > 0 ? 's' : 'n'), books = kind === 'book' || kind === 'magazine' || kind === 'manga';
+  const box = (a, b, y0, y1, n0, n1, c) => { const p = L(a, n0), q = L(b, n1); P.box('env_matte', Math.min(p.a, q.a), Math.max(p.a, q.a), y0, y1, Math.min(p.d, q.d), Math.max(p.d, q.d), c, front + 't'); };
+  const mark = (a, b, y0, y1, n, c) => { const p = L(a, n), q = L(b, n); if (na !== 0) P.qa('env_matte', Math.min(p.d, q.d), Math.max(p.d, q.d), y0, y1, p.a, na > 0 ? 1 : -1, c); else P.qd('env_matte', Math.min(p.a, q.a), Math.max(p.a, q.a), y0, y1, p.d, nd > 0 ? 1 : -1, c); };
+  const n1 = depth + 0.024, pick = (l) => l[Math.floor(pr() * l.length)]; let u = u0 + 0.01;
+  while (u < u1 - 0.05) {
+    const c = pick(books ? COVER : GOODS), dark = c[0] + c[1] + c[2] < 1.3, ink = dark ? [0.86, 0.83, 0.75] : [0.12, 0.12, 0.14];
+    if (books && pr() < 0.7) { const w = 0.02 + pr() * 0.022, h = ph * (0.72 + pr() * 0.24), b = Math.min(u1 - 0.01, u + w); box(u, b, y, y + h, depth - 0.12, n1, c); mark(u + 0.004, b - 0.004, y + h * 0.5, y + h * 0.88, n1 + 0.0015, ink); u = b + 0.0015; continue; }
+    const w = books ? 0.13 : 0.06 + pr() * 0.06, h = ph * (books ? 0.95 : 0.55 + pr() * 0.4), n = books ? 1 : 2 + Math.floor(pr() * 3), acc = pick(GOODS);
+    for (let i = 0; i < n && u < u1 - w; i++, u += w + 0.008) { box(u, u + w, y, y + h, depth - 0.06, n1, c); mark(u + w * 0.12, u + w * 0.88, y + h * 0.56, y + h * 0.84, n1 + 0.0015, ink); mark(u, u + w, y + h * 0.1, y + h * (books ? 0.42 : 0.3), n1 + 0.0015, acc); }
+    u += 0.006;
+  }
+}
+// scanned goods (?look=props, render/props.js): one style per spot, as a shop sets them out
+const SHOE_TINT = [null, null, [1, 0.72, 0.6], [0.72, 0.86, 1], [0.8, 0.95, 0.75], [1, 0.9, 0.62], [0.62, 0.62, 0.66]];
+function shoeStyle(pr) {
+  const t = Math.floor(pr() * 3), type = ['shoe_midnight', 'shoe_beach', 'shoe_street'][t];
+  return [type, t === 2 ? SHOE_TINT[Math.floor(pr() * SHOE_TINT.length)] : null];
+}
+function scannedShoes(P, o, L, pr) {
+  const { u0, u1, y, depth, na, nd } = o, yaw = Math.atan2(-nd, na);
+  let u = u0 + 0.09 + pr() * 0.05, any = false;
+  while (u < u1 - 0.16) {
+    const [type, tint] = shoeStyle(pr), gap = 0.128;
+    for (let k = 0; k < 2; k++) {
+      const q = L(u + k * gap, depth - 0.165 + (pr() - 0.5) * 0.012);
+      if (!P.prop(type, q.a, y, q.d, yaw + (pr() - 0.5) * 0.07, 0.94, tint)) return any;
+      any = true;
+    }
+    u += gap + 0.17 + pr() * 0.06;
+  }
+  return true;
+}
+const BREAD = [['melonpan', 0.125, 1], ['croissant', 0.105, 0.95], ['melonpan', 0.125, 1.05]];
+function scannedBread(P, o, L, pr) {
+  const { u0, u1, y, depth, na, nd } = o, [type, step, sc] = BREAD[Math.floor(pr() * 3)], yaw = Math.atan2(-nd, na);
+  if (!P.prop(type, L(u0 + 0.07, depth - 0.08).a, y, L(u0 + 0.07, depth - 0.08).d, yaw + pr(), sc)) return false;
+  for (let row = 0; row < 3; row++) for (let u = u0 + 0.07; u < u1 - 0.05; u += step) {
+    if ((row === 0 && u === u0 + 0.07) || pr() < 0.06 + row * 0.03) continue;       // a few have been sold
+    const n = depth - 0.08 - row * (type === 'croissant' ? 0.15 : 0.125); if (n < 0.08) break;
+    const q = L(u + (pr() - 0.5) * 0.015, n + (pr() - 0.5) * 0.012);
+    P.prop(type, q.a, y, q.d, type === 'croissant' ? yaw + (pr() - 0.5) * 0.3 : pr() * 6.3, sc * (0.94 + pr() * 0.12), null);
+  }
+  return true;
+}
+// a tray of bread on a table: rows by kind; false = no scans here
+function scannedTray(P, ta, td, y, pr) {
+  const type = ['croissant', 'melonpan', 'hamburger_buns'][Math.floor(pr() * 3)];
+  const put = (a, d, r, s) => P.prop(type, a, y, d, r, s);
+  if (type === 'hamburger_buns') { let ok = false; for (let i = 0; i < 3; i++) ok = put(ta, td - 0.12 + i * 0.12, (pr() - 0.5) * 0.1, 1) || ok; return ok; }
+  if (type === 'melonpan') { let ok = false; for (let i = 0; i < 9; i++) if (i < 2 || pr() > 0.15) ok = put(ta - 0.14 + (i % 3) * 0.14, td - 0.12 + Math.floor(i / 3) * 0.12, pr() * 6.3, 0.95 + pr() * 0.1) || ok; return ok; }
+  let ok = false; for (let i = 0; i < 8; i++) if (i < 2 || pr() > 0.15) ok = put(ta - 0.11 + (i % 2) * 0.22, td - 0.135 + Math.floor(i / 2) * 0.09, (pr() - 0.5) * 0.25, 0.95 + pr() * 0.12) || ok; return ok;
 }
 
 // shoes: pairs side by side, toes to the aisle, low (a shoe wall, not a bookcase)
@@ -777,7 +854,7 @@ INTERIOR.drug = (S, c) => {
   const P = S.inner, W = S.W, cat = S.b.cat;
   const Dm = depthLimit(S);
   const kinds = { drugstore: ['drug', 'cosme', 'drug', 'snack', 'drink'], hyakuen: ['zakka', 'stationery', 'toys', 'snack', 'drug'], stationery: ['stationery', 'stationery', 'zakka'], souvenir: ['souvenir', 'snack', 'souvenir'], electronics: ['gadget', 'gadget', 'stationery'] }[cat] || ['drug', 'snack'];
-  const frame = cat === 'souvenir' ? [0.55, 0.38, 0.22] : [0.96, 0.96, 0.95];
+  const frame = cat === 'souvenir' ? [0.55, 0.38, 0.22] : S.kit ? [0.5, 0.49, 0.47] : [0.96, 0.96, 0.95];      // white shelves drown the goods in true light
   // wall shelves
   shelfRun(S, P, { a: 0, d: 1.2, ra: 0, rd: 1, na: 1, nd: 0, len: Dm - 2.2, h: 2.0, kinds, frame });
   shelfRun(S, P, { a: W, d: 1.2, ra: 0, rd: 1, na: -1, nd: 0, len: Dm - 4.2, h: 2.0, kinds: kinds.slice().reverse(), frame });
@@ -989,6 +1066,7 @@ function foldTable(S, P, ac, dc, w, dp, pal) {
 
 INTERIOR.shoes = (S, c) => {
   const P = S.inner, W = S.W, r = S.r;
+  if (canDressShoes(S)) { S.dressed = true; shoeInterior(S, P); return; }
   const Dm = depthLimit(S);
   for (const side of [0, 1]) {
     if (S.solid(side ? W - 0.4 : 0, side ? W : 0.4, 1.5, Dm - 1, { pocket: 4 }))
@@ -1005,7 +1083,13 @@ INTERIOR.shoes = (S, c) => {
   // display table at the front
   if (S.solid(W / 2 - 0.8, W / 2 + 0.8, 0.8, 1.5)) {
     P.box('env_gloss', W / 2 - 0.8, W / 2 + 0.8, 0, 0.6, 0.8, 1.5, [0.96, 0.96, 0.96]);
-    for (let k = 0; k < 4; k++) P.geo('env_gloss', 'sphere', W / 2 - 0.6 + k * 0.4, 0.66, 1.15, 0, [0.14, 0.07, 0.06], [[0.9, 0.9, 0.9], [0.1, 0.1, 0.1], [0.8, 0.2, 0.2], [0.3, 0.4, 0.6]][k]);
+    const pr = rng(hash(S.slot.id + '|table')); let real = false;
+    for (let k = 0; k < 4; k++) {
+      const [type, tint] = shoeStyle(pr), ca = W / 2 - 0.6 + k * 0.4, box = k % 2 ? 0 : 0.11;
+      real = P.prop(type, ca - 0.03, 0.6 + box, 1.0, Math.PI / 2 + 0.25, 1, tint) || real;
+      if (real) { P.prop(type, ca + 0.1, 0.6 + box, 1.04, Math.PI / 2 + 0.1, 1, tint); if (box) P.box('env_matte', ca - 0.16, ca + 0.17, 0.6, 0.6 + box, 0.84, 1.2, [0.86, 0.84, 0.8]); }
+    }
+    if (!real) for (let k = 0; k < 4; k++) P.geo('env_gloss', 'sphere', W / 2 - 0.6 + k * 0.4, 0.66, 1.15, 0, [0.14, 0.07, 0.06], [[0.9, 0.9, 0.9], [0.1, 0.1, 0.1], [0.8, 0.2, 0.2], [0.3, 0.4, 0.6]][k]);
   }
   register(S, P, W / 2 - 0.8, W / 2 + 0.8, Dm - 1.8, Dm - 1.2, [0.95, 0.95, 0.95]);
   S.solid(W / 2 - 0.8, W / 2 + 0.8, Dm - 1.8, Dm - 1.2, { pocket: 3 });
@@ -1142,7 +1226,7 @@ INTERIOR.zakka = (S, c) => {
     }
   }
   // plants
-  if (S.solid(0.5, 1.1, 0.4, 1.0)) { P.cyl('env_matte', 0.8, 0, 0.45, 0.7, 0.22, [0.85, 0.82, 0.78]); P.geo('env_matte', 'tallplant', 0.8, 0.3, 0.7, S.r() * 6, 0.9, [0.25, 0.45, 0.2]); }
+  if (S.solid(0.5, 1.1, 0.4, 1.0)) { P.cyl('env_matte', 0.8, 0, 0.45, 0.7, 0.22, [0.85, 0.82, 0.78]); leafy(P, 'tallplant', 0.8, 0.3, 0.7, S.r() * 6, 0.9, [0.25, 0.45, 0.2]); }
   // pendant lamps
   for (let d = 2; d < Dm - 1; d += 2.8) {
     P.box('env_metal', W / 2 - 0.004, W / 2 + 0.004, 2.1, S.ceil, d - 0.004, d + 0.004, [0.2, 0.2, 0.2]);
@@ -1312,7 +1396,7 @@ INTERIOR.cafeOld = (S, c) => {
     P.qh('env_glow', a - 0.1, a + 0.1, d - 0.1, d + 0.1, 2.08, false, [2.3, 1.9, 1.4]);
   }
   // plant at the entrance
-  if (S.solid(0.3, 0.8, 0.4, 0.9)) { P.cyl('env_matte', 0.55, 0, 0.4, 0.65, 0.2, [0.3, 0.3, 0.3]); P.geo('env_matte', 'tallplant', 0.55, 0.3, 0.65, 1, 0.8, [0.2, 0.42, 0.18]); }
+  if (S.solid(0.3, 0.8, 0.4, 0.9)) { P.cyl('env_matte', 0.55, 0, 0.4, 0.65, 0.2, [0.3, 0.3, 0.3]); leafy(P, 'tallplant', 0.55, 0.3, 0.65, 1, 0.8, [0.2, 0.42, 0.18]); }
   // A-frame outside
   const am = S.R.chalk('本日のおすすめ', MENU.cafe, hash(S.b.slot));
   const aa = right ? 0.7 : S.W - 0.7;
@@ -1447,6 +1531,7 @@ export function standingLedges(S, P, cd, wood) {
 // bakery
 INTERIOR.bakery = (S, c) => {
   const P = S.inner, W = S.W;
+  if (canDress(S)) { S.dressed = true; bakeryInterior(S, P, { queuePoints }); return; }
   const Dm = Math.min(depthLimit(S), 12);
   if (S.D > Dm + 1.5) backOfHouse(S, P, Dm);
   const wood = [0.7, 0.52, 0.34];
@@ -1459,6 +1544,7 @@ INTERIOR.bakery = (S, c) => {
         const ta = a - 0.27 + (k % 2) * 0.54, td = d + 0.27 + Math.floor(k / 2) * 0.46;
         P.box('env_wood', ta - 0.24, ta + 0.24, 0.8, 0.84, td - 0.2, td + 0.2, [0.5, 0.35, 0.2]);
         const reg = S.R.food('bread');
+        if (!P.isNull && scannedTray(P, ta, td, 0.842, rng(hash(`${S.slot.id}|tray|${row}|${a.toFixed(1)}|${k}`)))) continue;
         P.qh(reg.atlas.mat(reg), ta - 0.22, ta + 0.22, td - 0.18, td + 0.18, 0.842, true, WHITE, reg.atlas.uv(reg));
         for (let b = 0; b < 2; b++) P.geo('env_matte', 'blob', ta - 0.08 + b * 0.16, 0.87, td + (b % 2 - 0.5) * 0.12, b, [0.08, 0.045, 0.06], [0.75, 0.48, 0.2]);
       }
@@ -1476,6 +1562,23 @@ INTERIOR.bakery = (S, c) => {
   queuePoints(S, S.doorA0, S.doorA1, 2);
 };
 
+const ICE = ['ice_strawberry', 'ice_matcha', 'ice_blue', 'ice_mango'];
+function scannedSweet(S, P, f, a, k) {
+  const pr = rng(hash(`${S.slot.id}|case|${k}`));
+  const ice = (y, d, t, s) => {
+    if (!P.prop(t, a, y + 0.03, d, pr() * 6.3, s)) return false;
+    P.geo('env_gloss', 'bowl', a, y, d, 0, 0.056 * s, [0.9, 0.94, 0.97]); return true;
+  };
+  if (f === 'parfait') {
+    if (!ice(0.86, 1.02, ICE[(k * 3 + 1) % 4], 1.05)) return false;
+    ice(0.86, 0.76, ICE[k % 4], 1.12);
+    if (k % 4 === 1) P.prop('lemon', a + 0.11, 0.86, 0.66, pr() * 6, 0.9, null, 1.3);
+    return true;
+  }
+  if (f !== 'cake') return false;
+  return P.prop(k % 2 ? 'carrot_cake' : 'strawberry_chocolate_cake', a, 0.88, 0.9, pr() * 6.3, 0.82);
+}
+
 // sweets: case across the front, order from the corridor
 INTERIOR.sweets = (S, c) => {
   const P = S.inner, W = S.W;
@@ -1491,6 +1594,7 @@ INTERIOR.sweets = (S, c) => {
     for (let a = ca0 + 0.15; a < ca1 - 0.1; a += 0.22, k++) {
       const f = foods[Math.floor(S.r() * foods.length)];
       const reg = S.R.food(f);
+      if (!P.isNull && scannedSweet(S, P, f, a, k)) continue;
       P.qh(reg.atlas.mat(reg), a - 0.1, a + 0.1, 0.92, 1.12, 0.86, true, WHITE, reg.atlas.uv(reg));
       if (k % 3 === 0 && f !== 'wagashi' && f !== 'bread') foodItem(S, P, f, a, 0.86, 0.75, 0.07);
       else P.qh(reg.atlas.mat(reg), a - 0.1, a + 0.1, 0.65, 0.85, 0.86, true, WHITE, reg.atlas.uv(reg));
@@ -1622,8 +1726,8 @@ INTERIOR['key:tempura_great'] = (S, c) => {
   for (let k = 0; k < 3; k++) {
     const y = 1.35 + k * 0.42;
     P.box('env_wood', 0.5, W - 0.5, y, y + 0.03, wallD - 0.28, wallD, hinoki2);
-    for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1);
-    for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
+    if (S.kit) bottles(P, 0.6, W - 0.6, y + 0.03, wallD - 0.12); else for (let a = 0.6; a + 1.9 <= W - 0.55; a += 1.9) P.tq(bt, a, a + 1.9, y + 0.03, y + 0.35, wallD - 0.02, -1);
+    for (let a = 0.9; a < W - 0.8; a += 1.1 + r() * 0.5) if (!S.kit) P.cyl('env_gloss', a, y + 0.03, y + 0.2 + r() * 0.1, wallD - 0.14, 0.07, [0.9, 0.88, 0.82]);
   }
   P.qh('env_glow', 0.55, W - 0.55, wallD - 0.28, wallD - 0.1, 1.33, false, [1.6, 1.15, 0.7]);
   const nr = S.R.noren('厨房', null, '#1d2b4a', '#f5f1e8');
@@ -1683,7 +1787,7 @@ INTERIOR['key:tempura_great'] = (S, c) => {
   // ---- calligraphy panel, plant, warm light
   const cal = S.R.label('天', '#f4efe2', '#1a1a1a', 96, 96);
   P.ta(cal, 6.6, 7.6, 1.5, 2.5, 0.03, 1);
-  if (S.solid(W - 0.8, W - 0.2, 0.3, 0.9, { pocket: 3 })) P.geo('env_matte', 'tallplant', W - 0.5, 0.2, 0.6, 1, 0.9, [0.2, 0.42, 0.18]);
+  if (S.solid(W - 0.8, W - 0.2, 0.3, 0.9, { pocket: 3 })) leafy(P, 'tallplant', W - 0.5, 0.2, 0.6, 1, 0.9, [0.2, 0.42, 0.18]);
   S.light(W / 2, 2.2, 2.6, [1, 0.8, 0.55], 1.4, 7, 'panel');
   S.light(W / 2, 1.9, 5.7, [1, 0.74, 0.46], 1.2, 6, 'lamp');
 };
@@ -1731,7 +1835,7 @@ INTERIOR.rtableOld = (S, c) => {
     S.service('chef', [1.5, kd - 0.5], [1.5, kd + 1.1]);
     // sake bottles / beer crates
     const bt = S.R.prod('bottles', 1);
-    for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1);
+    if (S.kit) bottles(P, 0.6, W - 0.7, 1.05, kd + 0.35); else for (let a = 0.6; a < W - 1.8; a += 1.2) P.tq(bt, a, a + 1.15, 1.05, 1.35, kd + 0.3, -1);
   }
   // tables of four
   for (let d = 1.6; d < kd - 1.4; d += 2.4) {

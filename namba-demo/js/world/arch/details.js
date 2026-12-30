@@ -10,10 +10,11 @@
 // All of it is merged into the per-chunk GeoBatches (three extra materials in
 // total: arch_kit, arch_exit, arch_wear).
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=a764b33';
-import { styleOf } from './styles.js?v=a764b33';
-import { rng, hash } from '../../core/rng.js?v=a764b33';
-import { cellUV, KIT, WEAR } from '../../render/textures/kitatlas.js?v=a764b33';
+import { look } from '../../core/params.js?v=1cbbb27';
+import { CELL, EDGE } from '../world.js?v=1cbbb27';
+import { styleOf } from './styles.js?v=1cbbb27';
+import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { cellUV, KIT, WEAR } from '../../render/textures/kitatlas.js?v=1cbbb27';
 
 const UV = (i) => { const [u0, v0, u1, v1] = cellUV(i); return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 
@@ -155,6 +156,7 @@ export function wallKit(K) {
   }
   const types = ['hose', 'aed', 'door', 'notice', 'locker', 'exting', 'vent'];
   for (const run of runs.values()) {
+    if (styleOf(L.spaces[run.si]).own) continue;      // dressed by world/env/cityhalls.js
     run.iv.sort((p, q) => p[0] - q[0]);
     // merge touching intervals
     const merged = [];
@@ -226,6 +228,7 @@ export function wallKit(K) {
 // wear decals
 // ---------------------------------------------------------------------------
 export function wearKit(K) {
+  if (look('wear')) return 0;     // the scanned wear in the floor itself replaces them (and the traffic lane showed as a grey box on phones)
   const { world, L } = K;
   let n = 0;
   const grid = (lv) => world.grids[lv];

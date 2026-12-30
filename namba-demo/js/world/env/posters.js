@@ -9,8 +9,9 @@
 //   POSTER_KINDS                       the twelve kinds
 //   POSTER_TEXT                        every glyph used (so the webfont subsets are loaded before painting)
 // =============================================================================
-import { FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=a764b33';
-import { rng, hash } from '../../core/rng.js?v=a764b33';
+import { FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=1cbbb27';
+import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { look } from '../../core/params.js?v=1cbbb27';
 
 // (local copies of the draw.js helpers: draw.js delegates drawAd() to this module, so no import cycle)
 function fitText(g, text, x, y, maxW, size, weight = 700, fam = FONT_JA, align = 'center') {
@@ -39,7 +40,10 @@ function zones(L) {
     : { art: [0, 0, 400, 392], tx: 200, tw: 350, ty: 392, left: false };
 }
 // text stack: kicker (small caps), title (big), sub, tag. Portrait stacks downward from y; landscape is vertically centred.
+// ?look=props: the same posters without a season or a date
+const PLAIN = { 'ごくっと、秋。': 'ごくっと、爽快。', '秋、乾杯。': '生、乾杯。', 'AUTUMN LIMITED': 'BREWED IN OSAKA', '10.24 FRI  ROADSHOW': 'ROADSHOW', '10.1 – 10.31': 'OSAKA · KANSAI', 'NEW  10.1': 'NEW', '10.18 SAT  予約受付中': '予約受付中', '11.08 SAT  OPEN 17:00': 'OPEN 17:00', 'なんばパークス 10/10〜10/19': 'なんばパークス' };
 function stack(g, L, o, col) {
+  if (look('props')) { o = { ...o }; for (const k in o) if (PLAIN[o[k]]) o[k] = PLAIN[o[k]]; }
   const Z = zones(L);
   const items = [];
   if (o.kicker) items.push({ t: o.kicker, s: L ? 20 : 17, w: 700, f: FONT_EN, c: col.kicker || col.sub, gap: L ? 14 : 8 });
@@ -299,6 +303,7 @@ export const POSTER_TEXT = '南海電鉄特急こうや高野山へ、で。難�
 
 // Paint the poster `kind` over the whole canvas (aspect decides portrait/landscape).
 export function drawPoster(g, w, h, kind) {
+  if (look('props')) kind = { halloween: 'expo', autumn: 'museum' }[kind] || kind;      // nothing tied to a season
   const L = w > h;
   const DW = L ? 800 : 400, DH = L ? 450 : 600;
   const fn = DESIGNS[kind] || DESIGNS.autumn;

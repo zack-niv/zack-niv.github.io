@@ -112,6 +112,16 @@ export class MB {
     }
     g.dispose();
   }
+  // same geometry in 36 bytes a corner instead of 56 (?look=next): short normals and texture coordinates, half-float colours
+  pack(g) {
+    const A = g.attributes, half = (a, n) => { const o = new Uint16Array(a.array.length); for (let i = 0; i < o.length; i++) o[i] = THREE.DataUtils.toHalfFloat(a.array[i]); return new THREE.Float16BufferAttribute(o, n); };
+    const N = new Int8Array(A.normal.count * 4); for (let i = 0; i < A.normal.count; i++) for (let k = 0; k < 3; k++) N[i * 4 + k] = Math.round(A.normal.array[i * 3 + k] * 127);
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
+    let ok = true; for (const v of A.uv.array) if (v < 0 || v > 1) { ok = false; break; }
+    g.setAttribute('uv', ok ? new THREE.BufferAttribute(Uint16Array.from(A.uv.array, v => Math.round(v * 65535)), 2, true) : half(A.uv, 2));
+    g.setAttribute('color', half(A.color, 3)); g.setAttribute('aDoor', half(A.aDoor, 2)); g.setAttribute('aKind', half(A.aKind, 1));
+    return g;
+  }
   get count() { let s = 0; for (const l of this.L) s += l.p.length / 3; return s; }
   build() {
     const g = new THREE.BufferGeometry();

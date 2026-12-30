@@ -3,8 +3,8 @@
 // Nankai platform while the type sits quietly in the corner.
 //   new Title(ctx, { onBegin }) · show() · hide() · update(dt)
 // =============================================================================
-import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=a764b33';
-import { LAYOUT } from '../world/layout.js?v=a764b33';
+import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=1cbbb27';
+import { LAYOUT } from '../world/layout.js?v=1cbbb27';
 
 export class Title {
   constructor(ctx, { onBegin } = {}) {
@@ -29,6 +29,7 @@ export class Title {
           <button type="button" class="t-link" data-tab="settings">Settings</button>
         </div>
       </div>
+      <div class="t-legal">An unofficial, fan-made game. Not affiliated with the railways, stations or buildings it is inspired by.</div>
       <div class="t-main">
         <div class="t-kana">なんば</div>
         <div class="t-latin">Lost in Namba</div>

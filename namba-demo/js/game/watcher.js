@@ -12,12 +12,12 @@
 // ?nowatcher switches it off. Nothing in here may ever stop a run: every way in is guarded, and the first error switches him off for good.
 // =============================================================================
 import * as THREE from 'three';
-import { DEMO } from './script.js?v=a764b33';
-import { params } from '../core/params.js?v=a764b33';
-import { LEVELS } from '../world/layout.js?v=a764b33';
-import { CELL } from '../world/world.js?v=a764b33';
-import { businessBySlot } from '../world/directory.js?v=a764b33';
-import { BIT, makeLook } from '../npc/looks.js?v=a764b33';
+import { DEMO } from './script.js?v=1cbbb27';
+import { params } from '../core/params.js?v=1cbbb27';
+import { LEVELS } from '../world/layout.js?v=1cbbb27';
+import { CELL } from '../world/world.js?v=1cbbb27';
+import { businessBySlot } from '../world/directory.js?v=1cbbb27';
+import { BIT, makeLook } from '../npc/looks.js?v=1cbbb27';
 
 const MODE_STAND = 3, STAND = 1;
 export const START = true;                          // the sighting at the start of a run

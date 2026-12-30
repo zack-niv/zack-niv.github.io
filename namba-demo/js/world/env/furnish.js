@@ -10,7 +10,7 @@
 // RNG rule (see notes/environment.md): only S.r() and the answers of S.solid()/S.outside() may steer the layout;
 // never S.free()/S.areaFree() (they read the final occupancy, which differs between the logic pass and the replay).
 // =============================================================================
-import { mix, WHITE } from './kit.js?v=a764b33';
+import { mix, WHITE } from './kit.js?v=1cbbb27';
 
 export const WOOD = { pale: [0.9, 0.78, 0.6], oak: [0.8, 0.62, 0.42], walnut: [0.5, 0.33, 0.2], dark: [0.33, 0.21, 0.13] };
 export const WOODS = [WOOD.pale, WOOD.oak, WOOD.walnut, WOOD.dark];
@@ -92,14 +92,19 @@ export function laptop(P, a, y, d, th = 0) {
   P.rbox('env_metal', a + s * 0.11, y + 0.12, d + c * 0.11, 0.32, 0.2, 0.012, th + 0.15, [0.7, 0.71, 0.74], 'nsewt');
 }
 export function book(P, a, y, d, th, col, w = 0.2, l = 0.27) { P.rbox('env_matte', a, y + 0.015, d, w, 0.03, l, th, col, 'nsewt'); }
+// a photographed plant where the shop has scanned goods (render/props.js), the simple one elsewhere
+export function leafy(P, kind, a, y, d, rot, sc, green) {
+  const k = Array.isArray(sc) ? sc[1] : sc;
+  if (!P.prop('potted_plant_04', a, y - 0.05 * k, d, rot, (kind === 'tallplant' ? 3.6 : 2.2) * k)) P.geo('env_matte', kind, a, y, d, rot, sc, green);
+}
 export function plantPot(P, a, d, h, sc, rot, pot = POTS[0], green = GREENS[0], kind = 'tallplant') {
   P.cyl('env_matte', a, 0, h, d, 0.2 * sc + 0.02, pot);
-  P.geo('env_matte', kind, a, h - 0.1, d, rot, 0.85 * sc, green);
+  leafy(P, kind, a, h - 0.1, d, rot, 0.85 * sc, green);
 }
 export function hangingPlant(P, a, d, y, ceil, green = GREENS[1]) {
   P.box('env_metal', a - 0.004, a + 0.004, y + 0.2, ceil, d - 0.004, d + 0.004, [0.2, 0.2, 0.2]);
   P.cyl('env_matte', a, y, y + 0.14, d, 0.1, [0.8, 0.76, 0.68]);
-  P.geo('env_matte', 'plant', a, y + 0.1, d, 0, [0.55, 0.45, 0.55], green);
+  leafy(P, 'plant', a, y + 0.1, d, 0, [0.55, 0.45, 0.55], green);
 }
 // pendant: cord from the ceiling, shade (bowl) and a warm glow disc under it
 export function pendant(P, a, d, y, ceil, col = [0.14, 0.14, 0.15], r = 0.2, glow = [2.4, 1.9, 1.35]) {

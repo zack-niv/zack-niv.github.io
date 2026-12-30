@@ -5,8 +5,9 @@
 // Static geometry is batched per (level, 48 m chunk, material).
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
-import { MB } from './mesh.js?v=a764b33';
+import { GeoBatch } from '../../render/geobatch.js?v=1cbbb27';
+import { MB } from './mesh.js?v=1cbbb27';
+import { NEXT } from '../arch/terminal.js?v=1cbbb27';
 
 
 export class ChunkBatches {
@@ -68,6 +69,7 @@ export function defineEnvMaterials(ctx) {
 
 // -----------------------------------------------------------------------------
 // ?oldpit reproduces the v1 pits (3 m ballast strip, no bed) for before/after screenshots only
+const BALLAST = NEXT ? 'ballast_st' : 'ballast';
 const OLD_PIT = typeof location !== 'undefined' && /[?&]oldpit\b/.test(location.search);
 export function buildTrackEnv(ctx, cfgs) {
   const CB = new ChunkBatches(320);
@@ -138,7 +140,7 @@ export function buildTrackEnv(ctx, cfgs) {
         // ballasted track, concrete sleepers. The ballast bed spans the WHOLE pit (v2 item 1: the old 3 m strip left
         // 2 m of open pit through which the level below showed), and runs 0.65 m under the platform lip so the
         // refuge recess is sealed too.
-        T.box(b, 'ballast', sm, y - 1.06, bedC, len, 0.12, bedW, { faces: 'tnsew' });
+        T.box(b, BALLAST, sm, y - 1.06, bedC, len, 0.12, bedW, { faces: 'tnsew' });
         for (let q = s + 0.3; q < s1; q += 0.6) T.box(b, 'sleeper', q, yRail - 0.24, centre, 0.22, 0.16, 2.3, { faces: 'tnsew' });
       }
     }
@@ -215,7 +217,7 @@ export function buildTrackEnv(ctx, cfgs) {
       const lo = Math.min(c0, c1), hi = Math.max(c0, c1);
       const roofY = y + cfg.platformCeil;
       const shedEnd = cfg.platformRange[1];
-      for (let s = r0; s < shedEnd; s += step) {
+      if (!NEXT) for (let s = r0; s < shedEnd; s += step) {      // the new hall draws its own roof (arch/terminal.js)
         const s1 = Math.min(shedEnd, s + step);
         const b = bAt((s + s1) / 2);
         const a = T.P(s, roofY, lo), bb = T.P(s1, roofY, lo), c = T.P(s1, roofY, hi), d = T.P(s, roofY, hi);
@@ -259,10 +261,10 @@ export function buildTrackEnv(ctx, cfgs) {
       const z1 = Math.min(vEnd, z + step), zm = (z + z1) / 2;
       const b = CB.get('3F', (xlo + xhi) / 2, zm);
       // deck between and around the track beds (ballast is per track)
-      if (z >= tEnd - 0.01) b.rectH('ballast', xlo, z, xhi, z1, y - 1.11, true);
+      if (z >= tEnd - 0.01) b.rectH(BALLAST, xlo, z, xhi, z1, y - 1.11, true);
       else {
         // between track rect end and viaduct: only the non-track strips are missing; cover all slightly lower
-        b.rectH('ballast', xlo, z, xhi, z1, y - 1.112, true);
+        b.rectH(BALLAST, xlo, z, xhi, z1, y - 1.112, true);
       }
       // deck slab edge + underside. v3: the underside sits at y - 1.35 (10.65 m), above the Namba CITY 2F
       // ceiling + plenum (10.0 + 0.6) it spans; it was at 9.65 and showed as a flat concrete ceiling in CITY 2F.
@@ -293,7 +295,7 @@ export function buildTrackEnv(ctx, cfgs) {
       }
     }
     // roof trusses across the shed
-    for (let z = s0 + 4; z < sEnd; z += 12) {
+    if (!NEXT) for (let z = s0 + 4; z < sEnd; z += 12) {
       const b = CB.get('3F', (xlo + xhi) / 2, z);
       b.box('steel_painted_white', (xlo + xhi) / 2, roofY - 0.3, z, xhi - xlo, 0.6, 0.35, 0, { faces: 'bnsew' });
     }

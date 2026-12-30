@@ -18,14 +18,15 @@
 //      partitions), from the soffit line up to the next slab.
 // Slab edges at wells (surfaces.js buildSlabEdges) and roof slabs complete it.
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=a764b33';
-import { styleOf } from './styles.js?v=a764b33';
-import { face } from './surfaces.js?v=a764b33';
+import { CELL, EDGE } from '../world.js?v=1cbbb27';
+import { styleOf } from './styles.js?v=1cbbb27';
+import { face } from './surfaces.js?v=1cbbb27';
+import { canyonLook } from '../outdoor/stone.js?v=1cbbb27';
 
 const SOFFIT = 0.1;     // soffit line below a floor (m)
 const IN = 0.008;       // outer room faces sit this far inside the boundary (behind glass / facades)
 // exterior finish of a space's outer face: Namba Parks reads as strata from the canyon and terraces
-const outerMat = (sp) => sp.zone === 'parks' || sp.zone === 'parksGarden' ? 'wall_strata' : styleOf(sp).wall === 'glass' ? 'wall_stone_warm' : styleOf(sp).wall;
+const outerMat = (sp) => sp.zone === 'parks' || sp.zone === 'parksGarden' ? (canyonLook() ? 'wall_canyon' : 'wall_strata') : styleOf(sp).wall === 'glass' ? 'wall_stone_warm' : styleOf(sp).wall;
 
 export function buildShells(K) {
   const { world, L } = K;

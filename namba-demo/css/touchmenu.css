@@ -54,6 +54,9 @@ html.is-touch .g-seg { flex: none; gap: 8px; background: none; padding: 0; }
 html.is-touch .g-seg button { min-width: 50px; height: 44px; padding: 0 10px; font-size: 14px; border-radius: 10px; background: rgba(255, 255, 255, .1); }
 html.is-touch .g-seg button.on { background: var(--g-ink); }
 html.ios-iphone .g-settings::after { font-size: 12px; }
+/* the credits under the pause menu (js/game/game.js sets their size inline): readable, and links a thumb can hit (the padding takes the finger, the lines stay together) */
+html.is-touch .g-pause .p-credits { font-size: 12px !important; line-height: 1.6 !important; opacity: 1 !important; color: var(--g-dim); padding-bottom: 14px; }
+html.is-touch .g-pause .p-credits a { display: inline-block; padding: 13px 0; margin: -13px 0; text-decoration: underline; }
 
 /* the controls card */
 html.is-touch .g-ctl-en { font-size: 14px; }

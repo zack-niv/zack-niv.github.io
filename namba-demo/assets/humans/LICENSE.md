@@ -50,7 +50,15 @@ At runtime (`js/npc/humans.js`) further clips are derived procedurally from thos
 (sit, eat, phone, photo, bow, nod, browse, cart, suitcase…) and simple accessory
 shapes (bags, suitcase, cap, apron, mask, phone, cup) are added.
 
+## `people/` (textured people, `?look=people`)
+
+`people_m.glb`, `people_f.glb` and the atlases next to them are built by `tools/build.py` from **MakeHuman** data and assets,
+all released as **CC0 1.0**, and use the Quaternius clips above, retargeted. The bodies are generic parametric models, not likenesses
+of real people. Sources, the full asset list and how to rebuild: `tools/README.md`.
+
 ## Fallback
+
+If the textured people fail to load, the crowd uses `humans_m.glb` / `humans_f.glb`.
 
 If these files fail to load, the crowd falls back to the procedural v1 people
 (`js/npc/humanGeo.js`, our own code).

@@ -4,8 +4,11 @@
 // balustrades, slab edges around every hole, shop bulkheads (sign band),
 // ceiling steps and contact-shadow (AO) strips.
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=a764b33';
-import { styleOf, bandMat, doorHead } from './styles.js?v=a764b33';
+import { CELL, EDGE } from '../world.js?v=1cbbb27';
+import { styleOf, bandMat, doorHead } from './styles.js?v=1cbbb27';
+import { look } from '../../core/params.js?v=1cbbb27';
+const RAIL = look('esc') ? 'esc_deck' : 'stainless';      // railings around the wells: satin like the escalators (render/panels.js)
+const STEP_FIX = look('bake') && look('scan');
 
 // vertical face on the line a->b, facing the normal (nx, nz), offset along it
 export function face(b, mat, ax, az, bx, bz, y0, y1, nx, nz, off = 0, opt) {
@@ -33,14 +36,14 @@ export function balustrade(b, ax, az, bx, bz, y, nx, nz, h = 1.1) {
   // inset slightly from the edge onto the walkable side
   const ix = nx * 0.08, iz = nz * 0.08;
   b.wall('glass_rail', ax + ix, az + iz, bx + ix, bz + iz, y + 0.1, y + h - 0.04, false);
-  b.box('stainless', mx + ix, y + h - 0.02, mz + iz, vert ? 0.07 : len, 0.05, vert ? len : 0.07);
+  b.box(RAIL, mx + ix, y + h - 0.02, mz + iz, vert ? 0.07 : len, 0.05, vert ? len : 0.07);
   b.box('steel_dark', mx + ix, y + 0.05, mz + iz, vert ? 0.1 : len, 0.1, vert ? len : 0.1);
   // glass clamps / panel joints every ~1.2 m
   const n = Math.max(1, Math.round(len / 1.2));
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const px = ax + (bx - ax) * t + ix, pz = az + (bz - az) * t + iz;
-    b.box('stainless', px, y + h * 0.55, pz, 0.025, h - 0.15, 0.025);
+    b.box(RAIL, px, y + h * 0.55, pz, 0.025, h - 0.15, 0.025);
   }
   void sx; void sz;
 }
@@ -71,6 +74,15 @@ export function buildSurfaces(K) {
         flush();
         if (key) run = { key, sp, c0: cx, c1: cx + 1 };
       }
+    }
+    // the floor below an escalator or a stair: those cells are not walkable, and one looked through them to the storeys below
+    if (look('scan')) for (const r of L.ramps) {      // (new look only)
+      if (r.lower !== lv) continue;
+      const [x0, z0, x1, z1] = r.rect, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+      const c = [[x0 - 0.5, zm], [x1 + 0.5, zm], [x0 - 2.5, zm], [x1 + 2.5, zm], [xm, z0 - 0.5], [xm, z1 + 0.5]].map(p => K.cell(lv, p[0], p[1])).find(q => q && q.t === CELL.WALK && q.sp && !q.sp.outdoor);
+      if (!c) continue;
+      const under = q => !!q && q.t === CELL.RAMP && L.ramps[q.ri].lower === lv;
+      for (let z = z0; z < z1; z++) for (const [a, b] of K.runs(lv, 'x', z + 0.5, x0, x1, under)) K.B(lv, (a + b) / 2, z).rectH(styleOf(c.sp).floor, a, z, b, z + 1, y - 0.006, true);
     }
     // ---- material-change strips & zone thresholds -----------------------------
     for (let cz = 0; cz < g.h; cz++) for (let cx = 0; cx < g.w; cx++) {
@@ -106,17 +118,17 @@ export function buildSurfaces(K) {
       const inThis = (c) => c.si === si && c.t === CELL.WALK;
       // joints across every 18 m
       for (let p = Math.ceil((ax === 'x' ? x0 : z0) / 18) * 18; p < (ax === 'x' ? x1 : z1); p += 18) {
-        const rs = K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
+        const rs = st.line ? [] : K.runs(lv, ax === 'x' ? 'z' : 'x', p - 0.5, ax === 'x' ? z0 : x0, ax === 'x' ? z1 : x1, inThis);
         for (const [a, c] of rs) {
-          if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH('inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
-          else K.B(lv, (a + c) / 2, p).rectH('inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
+          if (ax === 'x') K.B(lv, p, (a + c) / 2).rectH(st.joint || 'inlay_steel', p - 0.02, a, p + 0.02, c, y + 0.003, true);
+          else K.B(lv, (a + c) / 2, p).rectH(st.joint || 'inlay_steel', a, p - 0.02, c, p + 0.02, y + 0.003, true);
         }
       }
       // decorative lane bands along the axis for corridors
       if (wide <= 14 && st.border) {
         const mid = ax === 'x' ? (z0 + z1) / 2 : (x0 + x1) / 2;
-        const offs = sp.style === 'city_mall' ? [[-0.6, 0.6, 'inlay_stone_light'], [-0.68, -0.6, 'inlay_granite'], [0.6, 0.68, 'inlay_granite']]
-          : sp.style === 'arcade' ? [[-2.15, -2.0, 'inlay_granite'], [2.0, 2.15, 'inlay_granite']] : [];
+        const offs = st.lanes || (sp.style === 'city_mall' ? [[-0.6, 0.6, 'inlay_stone_light'], [-0.68, -0.6, 'inlay_granite'], [0.6, 0.68, 'inlay_granite']]
+          : sp.style === 'arcade' ? [[-2.15, -2.0, 'inlay_granite'], [2.0, 2.15, 'inlay_granite']] : []);
         for (const [o0, o1, mat] of offs) {
           const rs = K.runs(lv, ax, mid + (o0 + o1) / 2, ax === 'x' ? x0 : z0, ax === 'x' ? x1 : z1, inThis);
           for (const [a, c] of rs) {
@@ -177,12 +189,12 @@ export function buildSurfaces(K) {
         // corridor face (sign band), room face, soffit
         face(b, cst.fascia, dx0, dz0, dx1, dz1, y + hh, y + ch, nx, nz, 0);
         face(b, styleOf(sp).wall, dx0, dz0, dx1, dz1, y + hh, y + top, -nx, -nz, 0.18);
-        if (horiz) b.rectH('stainless', Math.min(dx0, dx1), Math.min(dz0, dz0 - nz * 0.18), Math.max(dx0, dx1), Math.max(dz0, dz0 - nz * 0.18), y + hh, false);
-        else b.rectH('stainless', Math.min(dx0, dx0 - nx * 0.18), Math.min(dz0, dz1), Math.max(dx0, dx0 - nx * 0.18), Math.max(dz0, dz1), y + hh, false);
+        if (horiz) b.rectH(dz0 > 204 ? RAIL : 'stainless', Math.min(dx0, dx1), Math.min(dz0, dz0 - nz * 0.18), Math.max(dx0, dx1), Math.max(dz0, dz0 - nz * 0.18), y + hh, false);
+        else b.rectH(dz0 > 204 ? RAIL : 'stainless', Math.min(dx0, dx0 - nx * 0.18), Math.min(dz0, dz1), Math.max(dx0, dx0 - nx * 0.18), Math.max(dz0, dz1), y + hh, false);
         // floor border continues across the opening on the corridor side
         if (cst.border) strip(b, cst.border[0], dx0, dz0, dx1, dz1, nx, nz, cst.border[1], y + 0.002);
         // threshold strip
-        strip(b, 'inlay_steel', dx0, dz0, dx1, dz1, nx, nz, 0.05, y + 0.003, -0.025);
+        strip(b, cst.line || 'inlay_steel', dx0, dz0, dx1, dz1, nx, nz, 0.05, y + 0.003, -0.025);
         // shop-side face end returns are covered by the partition pilasters
         const shopId = sp.id;
         fascia[shopId] = { level: lv, ax: dx0, az: dz0, bx: dx1, bz: dz1, nx, nz, y0: y + hh + 0.05, y1: y + ch - 0.05, corridor: cor.id };
@@ -208,7 +220,8 @@ export function buildSurfaces(K) {
         // plenum over the next corridor and saw the floor above from underneath (CITY 1F court, z 50).
         const nx = low === A ? dx : -dx, nz = low === A ? dz : -dz; // facing the higher side
         const b = K.B(lv, X, Z);
-        const [ax, az, bx, bz] = dx ? [X, Z - 1, X, Z] : [X - 1, Z, X, Z];
+        // new look, edge of Nankai 2F and of the canyon hall: the face belongs to this cell, not to the one before it (left a hole at one end of CITY's header and a loose panel on the wall at the other)
+        const o = STEP_FIX && /^(nankai_2f$|parks_2f_hall$|city_b1)/.test(high.id) ? 1 : 0, [ax, az, bx, bz] = dx ? [X, Z - 1 + o, X, Z + o] : [X - 1 + o, Z, X + o, Z];
         face(b, styleOf(low).fascia, ax, az, bx, bz, y + low.ceil, y + high.ceil, nx, nz, 0);
         // a reveal line at the step
         face(b, 'steel_dark', ax, az, bx, bz, y + low.ceil, y + low.ceil + 0.04, nx, nz, 0.005);
@@ -224,6 +237,7 @@ export function buildSurfaces(K) {
 // contact shadow).
 export function wallProgram(K, b, lv, ax, az, bx, bz, nx, nz, sp, y, h) {
   const st = styleOf(sp);
+  if (st.own || st.endZ && az === st.endZ && bz === st.endZ) { aoFloor(b, ax, az, bx, bz, nx, nz, y + 0.004, 0.5); return; }      // dressed by world/env/cityhalls.js
   const len = Math.hypot(bx - ax, bz - az);
   let y0 = y;
   const top = y + h;

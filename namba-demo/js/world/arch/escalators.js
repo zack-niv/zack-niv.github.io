@@ -16,14 +16,17 @@
 // tunnel walls / soffit / street canopy for exits.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=a764b33';
-import { CELL } from '../world.js?v=a764b33';
-import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=a764b33';
-import { styleOf } from './styles.js?v=a764b33';
-import { KELVIN } from './kit.js?v=a764b33';
-import { balustrade } from './surfaces.js?v=a764b33';
+import { GeoBatch } from '../../render/geobatch.js?v=1cbbb27';
+import { CELL } from '../world.js?v=1cbbb27';
+import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=1cbbb27';
+import { styleOf } from './styles.js?v=1cbbb27';
+import { KELVIN } from './kit.js?v=1cbbb27';
+import { balustrade } from './surfaces.js?v=1cbbb27';
+import { look } from '../../core/params.js?v=1cbbb27';
 
 const STEP = 0.4;   // chain pitch along the step path (m)
+const ESC = look('esc');   // satin panels (render/panels.js): they need metres along the flight as texture coordinate
+const STEEL = ESC ? 'esc_deck' : 'stainless';
 const SPEED = 0.5;  // m/s (= world.conveyor)
 const WEDGE = new Set(['midosuji', 'sennichimae', 'nankai', 'nambawalk', 'link', 'takashimaya']);
 
@@ -66,7 +69,8 @@ function samples(F, sA, sB) {
 function ribbon(b, mat, ss, fa, fb, n) {
   for (let i = 0; i < ss.length - 1; i++) {
     const s0 = ss[i], s1 = ss[i + 1];
-    Q(b, mat, fa(s0), fb(s0), fb(s1), fa(s1), typeof n === 'function' ? n((s0 + s1) / 2) : n);
+    const A = fa(s0), B = fb(s0), w = ESC ? Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) : 0;
+    Q(b, mat, A, B, fb(s1), fa(s1), typeof n === 'function' ? n((s0 + s1) / 2) : n, ESC ? [[s0, 0], [s0, w], [s1, w], [s1, 0]] : undefined);
   }
 }
 
@@ -86,6 +90,7 @@ export class Ramps {
     const mk = (name) => {
       const m = base.clone();
       if (base.map) { m.map = mats.cloneTexture ? mats.cloneTexture(base.map) : base.map.clone(); m.map.repeat.copy(base.map.repeat); }
+      if (ESC) { m.map = null; m.color.setRGB(0.022, 0.022, 0.024); m.roughnessMap = m.normalMap = null; m.roughness = 0.5; m.metalness = 0; }      // plain satin rubber: the painted marks looked like a chain of blocks
       m.side = THREE.DoubleSide;
       m.name = name;
       return m;
@@ -146,7 +151,7 @@ export class Ramps {
       // inner decking
       ribbon(b, 'esc_deck', ss, s => P(s, side * 0.505, prof(s) + 0.12), s => P(s, side * 0.6, prof(s) + 0.2), UP);
       // glass
-      ribbon(b, 'glass_rail', ssB, s => P(s, side * 0.6, prof(s) + 0.2), s => P(s, side * 0.6, prof(s) + 0.94), n);
+      ribbon(b, 'glass_rail', ssB, s => P(s, side * 0.6, prof(s) + 0.2), s => P(s, side * 0.6, prof(s) + (ESC ? 0.92 : 0.94)), n);      // up to the rail's guide, not into it
       // newel glass caps (half discs) at both ends
       for (const [sn, dirS] of [[sN0, -1], [sN1, 1]]) {
         const R = 0.4, yc = prof(sn) + 0.98 - R;
@@ -169,7 +174,7 @@ export class Ramps {
       const prof2 = [[-0.025, -0.045], [0.018, -0.045], [0.028, -0.03], [0.028, 0.03], [0.018, 0.045], [-0.025, 0.045]];
       b.sweep(r.move > 0 ? 'esc_handrail_up' : 'esc_handrail_down', path, prof2, { up: U });
       // handrail guide profile under the rail (stainless)
-      ribbon(b, 'stainless', ssB, s => P(s, side * 0.6, prof(s) + 0.92), s => P(s, side * 0.6, prof(s) + 0.95), n);
+      ribbon(b, STEEL, ssB, s => P(s, side * 0.6, prof(s) + 0.92), s => P(s, side * 0.6, prof(s) + 0.95), n);
       // outer decking
       const esc2 = other && other.kind === 'escalator';
       const edge = esc2 ? 1.0 : 0.95;
@@ -178,17 +183,20 @@ export class Ramps {
         // anti-slide knobs on the intermediate decking (Japanese escalators)
         for (let s = F.flat + 1.5; s < len - F.flat - 1.0; s += 1.6) {
           const p = P(s, 1.0, prof(s) + 0.26);
-          b.box('stainless', p[0], p[1], p[2], 0.12, 0.12, 0.12, F.ax ? 0 : 0);
+          if (ESC) b.box('esc_deck', p[0], p[1] - 0.035, p[2], F.ax ? 0.05 : 0.09, 0.05, F.ax ? 0.09 : 0.05); else b.box('stainless', p[0], p[1], p[2], 0.12, 0.12, 0.12, F.ax ? 0 : 0);
         }
       }
       if (!esc2) {
         // outer cladding: down to the floor (wedge) or the truss soffit
         const bot = (s) => wedge ? F.yl : Math.max(F.yl, prof(s) - 1.05);
         ribbon(b, wedge ? 'esc_cladding' : 'esc_cladding_white', ss, s => P(s, side * 0.95, bot(s)), s => P(s, side * 0.95, prof(s) + 0.15), out);
-        b.sweep('stainless', ss.map(s => P(s, side * 0.95, prof(s) + 0.15)), [[0, 0], [0.03, 0], [0.03, 0.03], [0, 0.03]], { up: UP });
+        b.sweep(STEEL, ss.map(s => P(s, side * 0.95, prof(s) + 0.15)), [[0, 0], [0.03, 0], [0.03, 0.03], [0, 0.03]], { up: UP });
       }
     }
-    if (!wedge) { this._soffit(b, F, ss); this._underfloor(r, F); }
+    if (!wedge) { if (!ESC) this._soffit(b, F, ss); if (!look('scan')) this._underfloor(r, F); }      // new look: the satin panels below, and the floor of surfaces.js
+    const under = (o) => ESC && o && o.kind === 'escalator' ? 1 : 0.95;      // between two lanes the undersides used to stop 5 cm short of each other: the moving steps showed through the slot
+    // soffit (free-standing) — underside of the truss
+    if (!wedge && ESC) ribbon(b, 'esc_cladding_white', ss.filter(s => prof(s) - 1.05 > F.yl + 0.05), s => P(s, -under(nb.lo), prof(s) - 1.05), s => P(s, under(nb.hi), prof(s) - 1.05), [0, -1, 0]);
     // landing plates, comb plates, floor infill across the lane at both ends
     for (const [s0, s1, sc0, sc1, yy, lv] of [[0, 0.85, 0.85, 0.95, F.yl, r.lower], [len - 0.85, len, len - 0.95, len - 0.85, F.yu, r.upper]]) {
       const bb = K.B(lv, mid[0], mid[2]);
@@ -198,8 +206,8 @@ export class Ramps {
       const fl = this._floorMat(lv, r);
       for (const sd of [-1, 1]) Q(bb, fl, P(s0, sd * 0.55, yy + 0.002), P(s0, sd * 1.0, yy + 0.002), P(s1, sd * 1.0, yy + 0.002), P(s1, sd * 0.55, yy + 0.002), UP);
       // a stainless frame around the landing plate
-      Q(bb, 'stainless', P(s0, -0.58, yy + 0.008), P(s0, -0.55, yy + 0.008), P(s1, -0.55, yy + 0.008), P(s1, -0.58, yy + 0.008), UP);
-      Q(bb, 'stainless', P(s0, 0.55, yy + 0.008), P(s0, 0.58, yy + 0.008), P(s1, 0.58, yy + 0.008), P(s1, 0.55, yy + 0.008), UP);
+      Q(bb, STEEL, P(s0, -0.58, yy + 0.008), P(s0, -0.55, yy + 0.008), P(s1, -0.55, yy + 0.008), P(s1, -0.58, yy + 0.008), UP);
+      Q(bb, STEEL, P(s0, 0.55, yy + 0.008), P(s0, 0.58, yy + 0.008), P(s1, 0.58, yy + 0.008), P(s1, 0.55, yy + 0.008), UP);
       // under the step band between comb and the end of the visible steps: dark pit
       Q(bb, 'steel_dark', P(sc0, -0.5, yy - 0.3), P(sc0, 0.5, yy - 0.3), P(sc1, 0.5, yy - 0.3), P(sc1, -0.5, yy - 0.3), UP);
     }

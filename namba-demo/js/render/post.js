@@ -19,8 +19,8 @@
 // ?nopost or quality.post=false → renderer tone mapping only (exposure still adapts).
 // =============================================================================
 import * as THREE from 'three';
-import { params } from '../core/params.js?v=a764b33';
-import { VERT, DOWN, UP, SSAO, AOBLUR, SSR, SSRBLUR, TEMPORAL, TAA, SHARPEN, COMPOSITE, FXAA } from './shaders/post.glsl.js?v=a764b33';
+import { params, look } from '../core/params.js?v=1cbbb27';
+import { VERT, DOWN, UP, SSAO, AOBLUR, SSR, SSRBLUR, TEMPORAL, TAA, SHARPEN, COMPOSITE, FXAA } from './shaders/post.glsl.js?v=1cbbb27';
 
 // subtle per-district looks: gain = white balance, lift = shadow tint
 const GRADES = {
@@ -31,10 +31,20 @@ const GRADES = {
   mall:       { gain: [1.045, 1.0, 0.94], lift: [0.25, 0.08, -0.12], gamma: [1.0, 1.0, 1.0], sat: 1.1, contrast: 1.1, bloom: 0.07 },
   terminal:   { gain: [0.99, 1.0, 1.02], lift: [0.0, 0.05, 0.1], gamma: [1.0, 1.0, 1.0], sat: 1.03, contrast: 1.09, bloom: 0.05 },
   dining:     { gain: [1.06, 1.0, 0.9], lift: [0.3, 0.1, -0.1], gamma: [1.0, 1.0, 1.0], sat: 1.08, contrast: 1.08, bloom: 0.08 },
+  // Namba CITY B1 with the new look (lighting.tint): close to the passage next door, a small step warmer
+  cityB1:     { gain: [1.0, 1.0, 0.99], lift: [0.0, 0.08, 0.05], gamma: [1.0, 1.0, 1.0], sat: 0.98, contrast: 1.09, bloom: 0.055 },
+  cityB1dine: { gain: [1.02, 1.0, 0.965], lift: [0.1, 0.06, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.0, contrast: 1.08, bloom: 0.07 },
   street:     { gain: [1.01, 1.0, 0.99], lift: [0.0, 0.0, 0.05], gamma: [1.0, 1.0, 1.0], sat: 1.08, contrast: 1.08, bloom: 0.04 },
   parks:      { gain: [1.02, 1.0, 0.97], lift: [0.0, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.12, contrast: 1.09, bloom: 0.045 },
   garden:     { gain: [1.02, 1.0, 0.97], lift: [0.0, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.14, contrast: 1.09, bloom: 0.045 },
 };
+// ?look=sun: open-air moods graded closer to neutral (strong sat + vibrance pushed Parks' sandstone to neon). The canyon is a slot
+// that mostly lies in shade, so it is also exposed for shade; the roof garden sits in open sun and only gets a small lift.
+if (look('sun')) {
+  Object.assign(GRADES.parks, { sat: 0.86, contrast: 1.02, vib: 0.08, ev: 0.55 });
+  Object.assign(GRADES.garden, { sat: 1.02, contrast: 1.06, vib: 0.2, ev: 0.3 });
+}
+if (look('canyon')) GRADES.atrium = { gain: [0.99, 1.0, 1.012], lift: [0.05, 0.05, 0.0], gamma: [1.0, 1.0, 1.0], sat: 1.04, contrast: 1.11, bloom: 0.06, ev: 0.2 };      // Namba Parks 2F-5F: white stays white
 const TONEMAP = { agx: 0, neutral: 1, aces: 2 };
 
 export class Post {
@@ -139,7 +149,7 @@ export class Post {
       uCA: { value: q.ca != null ? q.ca : 0.003 }, uTime: { value: 0 }, uFlash: { value: 0 }, uHalo: { value: 0.16 }, uHaloT: { value: 1.1 }, uVib: { value: 0.35 }, uClarity: { value: q.bloom ? 0.22 : 0 },
       uTonemap: { value: TONEMAP[params.get('tonemap')] != null ? TONEMAP[params.get('tonemap')] : 0 },
     }, defs);
-    this.mFXAA = this._mat(FXAA, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    this.mFXAA = this._mat(FXAA, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 } });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mComp);
     this.quad.frustumCulled = false;
     this.qscene = new THREE.Scene(); this.qscene.add(this.quad);
@@ -182,7 +192,7 @@ export class Post {
       const L = Math.max(1e-3, lum);
       // brighter places stay a little brighter after adaptation (key compensation)
       const comp = Math.max(-0.6, Math.min(1.1, 0.42 * Math.log2(L / 0.5)));
-      this.evTarget = Math.log2(0.16 / L) + comp - 0.15 + (engine.quality.evBias || 0);
+      this.evTarget = Math.log2(0.16 / L) + comp - 0.15 + (engine.quality.evBias || 0) + ((GRADES[lighting.mood] || {}).ev || 0);
       this.evTarget = Math.max(-6, Math.min(4, this.evTarget));
       if (!this._evInit) { this.ev = this.evTarget; this._evInit = true; }
       const brighter = this.evTarget < this.ev; // scene got brighter → exposure goes down
@@ -192,11 +202,12 @@ export class Post {
     this.exposure = Math.pow(2, this.ev);
     if (!this.enabled) { engine.renderer.toneMappingExposure = this.exposure; return; }
     // ---- grading cross-fade ----
-    const G = GRADES[lighting && lighting.mood] || GRADES.metro;
+    const G = GRADES[lighting && (lighting.tint || lighting.mood)] || GRADES.metro;
     const k = 1 - Math.exp(-dt / 0.8);
     const g = this.grade;
     for (const key of ['gain', 'lift', 'gamma']) for (let i = 0; i < 3; i++) g[key][i] += (G[key][i] - g[key][i]) * k;
     for (const key of ['sat', 'contrast', 'bloom']) g[key] += (G[key] - g[key]) * k;
+    this.vib = (this.vib == null ? 0.35 : this.vib) + ((G.vib != null ? G.vib : 0.35) - (this.vib == null ? 0.35 : this.vib)) * k;
     this.flashAmt *= Math.exp(-dt * 2.5);
   }
 
@@ -278,7 +289,7 @@ export class Post {
     u.uGain.value.set(g.gain[0], g.gain[1], g.gain[2]);
     u.uLift.value.set(g.lift[0], g.lift[1], g.lift[2]);
     u.uGamma.value.set(g.gamma[0], g.gamma[1], g.gamma[2]);
-    u.uSat.value = g.sat; u.uContrast.value = g.contrast;
+    u.uSat.value = g.sat; u.uContrast.value = g.contrast; if (this.vib != null) u.uVib.value = this.vib;
     u.uTime.value = (u.uTime.value + dt) % 1000;
     u.uFlash.value = this.flashAmt * 0.6;
     if (q.taa) {
@@ -294,9 +305,12 @@ export class Post {
       this.mSharp.uniforms.uSharp.value = this.scale < 0.99 ? 0.9 : 0.45;
       pass(this.mSharp, null);
     } else if (q.fxaa) {
+      // under the pixel ceiling the picture is enlarged more: sharpen in the same pass (it already reads these texels)
+      if (engine.pxCapped && !this.mFXAA.defines.NB_SHARP) { this.mFXAA.defines.NB_SHARP = 1; this.mFXAA.needsUpdate = true; }
       pass(this.mComp, this.ldrRT);
       this.mFXAA.uniforms.tSrc.value = this.ldrRT.texture;
       this.mFXAA.uniforms.uTexel.value.set(1 / this.ldrRT.width, 1 / this.ldrRT.height);
+      this.mFXAA.uniforms.uSharp.value = this.scale < 0.99 ? 0.9 : 0.45;
       pass(this.mFXAA, null);
     } else pass(this.mComp, null);
     this.prevVP.copy(this.curVP);

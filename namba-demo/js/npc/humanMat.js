@@ -277,29 +277,42 @@ export function makeHumanMaterial(blend = false) {
   return m;
 }
 
-export function makeBlobMaterial() {
+// soft (?look=people / bake): a tight contact under the shoes in a broad faint pool, as under a ceiling full of lights. linear: this tier
+// blends in linear light (post), where the same alpha looks half as strong as on a phone, which blends display values
+export function makeBlobMaterial({ soft = false, linear = false } = {}) {
   return new THREE.ShaderMaterial({
-    name: 'crowd_blob',
+    name: 'crowd_blob', defines: soft ? { SOFT: 1, ...(linear ? { LINEAR: 1 } : {}) } : {},
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     uniforms: {},
     vertexShader: /* glsl */`
       attribute vec4 iBlob; // x, y, z, size
       attribute vec4 iBlobB; // alpha, stretch, yaw, -
-      varying vec2 vUv; varying float vA;
+      varying vec2 vUv; varying float vA; varying float vSun;
       void main() {
-        vUv = uv; vA = iBlobB.x;
+        vSun = 1.0; vUv = uv; vA = iBlobB.x;
         float c = cos(iBlobB.z), s = sin(iBlobB.z);
-        vec3 p = position * vec3(iBlob.w, 1.0, iBlob.w * iBlobB.y);
+        float w = iBlob.w;
+        #ifdef SOFT
+          w *= iBlobB.w < 0.5 ? 2.1 : 1.0; vSun = iBlobB.w;   // sun shadows keep their shape
+        #endif
+        vec3 p = position * vec3(w, 1.0, w * iBlobB.y);
         p = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
         p += iBlob.xyz + vec3(0.0, 0.012, 0.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vUv; varying float vA;
+      varying vec2 vUv; varying float vA; varying float vSun;
       void main() {
         float d = length(vUv - 0.5) * 2.0;
         float a = 0.42 * exp(-d * d * 5.5) + 0.22 * (1.0 - smoothstep(0.35, 1.0, d));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, a * vA);
+        #ifdef SOFT
+          if (vSun < 0.5) a = 0.42 * exp(-d * d * 10.0) + 0.36 * exp(-d * d * 2.6) * (1.0 - smoothstep(0.55, 1.0, d));
+        #endif
+        a *= vA;
+        #ifdef LINEAR
+          a = 1.0 - pow(1.0 - a, 2.2);
+        #endif
+        gl_FragColor = vec4(0.0, 0.0, 0.0, a);
       }`,
   });
 }

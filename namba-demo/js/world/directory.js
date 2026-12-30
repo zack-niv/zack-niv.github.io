@@ -8,8 +8,9 @@
 // else is generated from zone-appropriate pools. All names are invented (no
 // real brands) but true to type.
 // =============================================================================
-import { LAYOUT } from './layout.js?v=a764b33';
-import { rng, hash } from '../core/rng.js?v=a764b33';
+import { LAYOUT } from './layout.js?v=1cbbb27';
+import { rng, hash } from '../core/rng.js?v=1cbbb27';
+import { look } from '../core/params.js?v=1cbbb27';
 
 // category -> display info + crowd behaviour hints
 export const CATEGORIES = {
@@ -100,11 +101,11 @@ const NAMES = {
   hyakuen: [['Daily 100', 'デイリー100'], ['Hyakkin Plaza', '百均プラザ'], ['Can★Do Namba', 'キャンドゥ なんば']],
   books: [['Shoseki Namba', '書籍 なんば'], ['Kinokuni Books', '紀之国書房'], ['Manga Sōko', 'まんが倉庫'], ['Asahiya Books', '旭屋書房'], ['Bunko Hitotsubashi', '文庫 一ツ橋']],
   stationery: [['Bungu-dō', '文具堂'], ['Pen & Note', 'ペン＆ノート'], ['Loft Note', 'ロフトノート']],
-  eyewear: [['Megane Square', 'メガネスクエア'], ['Zoff Eye Lab', 'アイラボ'], ['Megane no Sanjō', 'メガネの三城']],
+  eyewear: [['Megane Square', 'メガネスクエア'], ['Miru Eye Lab', 'みるアイラボ'], ['Megane no Sanjō', 'メガネの三城']],
   phone: [['Mobile Station', 'モバイルステーション'], ['au Shop Namba', 'モバイル なんば'], ['Phone Square', 'フォンスクエア']],
   souvenir: [['Naniwa Omiyage', 'なにわ おみやげ'], ['Osaka Kuidaore Shop', '大阪くいだおれ堂'], ['Kansai Meisan-dō', '関西名産堂']],
   florist: [['Hana-ya Kasumi', '花屋 かすみ'], ['Flower Shop Tsubomi', 'フラワーショップ つぼみ']],
-  lifestyle: [['Kurashi no Dōgu', '暮らしの道具'], ['Tane Tane', 'たねたね'], ['Mokume Living', 'もくめリビング'], ['Moss & Stone', 'モス＆ストーン'], ['Kitchen Hakobune', 'キッチン 方舟'], ['Washi Paper Kami', '和紙 紙'], ['Candle House', 'キャンドルハウス'], ['Utsuwa Shiki', '器 四季'], ['Room Ninety', 'ルーム90'], ['Tenugui Kamawanu', '手ぬぐい かまわぬ'], ['Aroma Garden', 'アロマガーデン'], ['Tea Utensils Chaki', '茶器 ちゃき'], ['Ichigo Ichie Zakka', '一期一会 雑貨'], ['Sofa & Light', 'ソファ＆ライト']],
+  lifestyle: [['Kurashi no Dōgu', '暮らしの道具'], ['Tane Tane', 'たねたね'], ['Mokume Living', 'もくめリビング'], ['Moss & Stone', 'モス＆ストーン'], ['Kitchen Hakobune', 'キッチン 方舟'], ['Washi Paper Kami', '和紙 紙'], ['Candle House', 'キャンドルハウス'], ['Utsuwa Shiki', '器 四季'], ['Room Ninety', 'ルーム90'], ['Tenugui Wakaba', '手ぬぐい わかば'], ['Aroma Garden', 'アロマガーデン'], ['Tea Utensils Chaki', '茶器 ちゃき'], ['Ichigo Ichie Zakka', '一期一会 雑貨'], ['Sofa & Light', 'ソファ＆ライト']],
   outdoor: [['Trail Head', 'トレイルヘッド'], ['Yama to Umi', '山と海'], ['Camp Kansai', 'キャンプ関西'], ['Summit Gear', 'サミットギア'], ['River Side Outdoor', 'リバーサイド アウトドア'], ['Mori Gurashi', '森ぐらし'], ['North Ridge', 'ノースリッジ']],
   electronics: [['Denki Land', 'でんきランド'], ['Gadget Base', 'ガジェットベース'], ['Audio Plaza', 'オーディオプラザ']],
   gacha: [['Gacha Gacha no Mori', 'ガチャガチャの森'], ['Capsule Land', 'カプセルランド'], ['Gacha Paradise', 'ガチャパラダイス']],
@@ -225,6 +226,12 @@ function hoursFor(cat, slot, r) {
   }
 }
 
+// names that sound too much like a real chain, replaced on every floor with the new look (letters: assets/props/tools/signs_low.json)
+const RENAME = {
+  'Manga Sōko': ['Manga Yokochō', 'まんが横丁'], 'Cheesecake Ojisan': ['Cheesecake Marugetsu', 'チーズケーキ 円月'], 'Kokumin no Kusuri': ['Machi no Kusuri', 'まちの薬'], 'Megane no Sanjō': ['Megane Hiyori', 'めがね日和'], 'Kinokuni Books': ['Kinoshita Books', '木の下書房'],
+  'Cosme Kitchen Namba': ['Botanical Table', 'ボタニカルテーブル'], 'Asahiya Books': ['Yonaga Books', '夜長書房'], 'ABC Footwear': ['Ashiba Footwear', 'アシバ フットウェア'], 'Sun Drug Namba': ['Drug Hidamari', 'ドラッグ ひだまり'], 'Hada Lab': ['Suhada Studio', '素肌スタジオ'],
+  'Okonomiyaki Chibō-ya': ['Okonomiyaki Kogane', 'お好み焼き こがね'], 'Can★Do Namba': ['Hyakkin Hiroba', '百均ひろば'], 'au Shop Namba': ['Mobile Namba', 'モバイル なんば'], 'Loft Note': ['Yohaku Note', '余白ノート'], 'Tonkatsu Marugo': ['Tonkatsu Kayaba', 'とんかつ 茅場'], 'Grill Jūjiya': ['Grill Akatsuki', 'グリル 暁'],
+};
 export const BUSINESSES = [];
 export const businessBySlot = {};
 export const businessByKey = {};
@@ -261,6 +268,7 @@ export const businessByKey = {};
     const ex = (dx0 + dx1) / 2, ez = (dz0 + dz1) / 2;
     const out = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[slot.front];
     b.door = { x: ex, z: ez, ox: ex + out[0] * 1.2, oz: ez + out[1] * 1.2, nx: out[0], nz: out[1] };
+    if (look('props') && RENAME[b.en]) [b.en, b.ja] = RENAME[b.en];
     b.info = CATEGORIES[b.cat];
     BUSINESSES.push(b);
     businessBySlot[slot.id] = b;

@@ -25,11 +25,16 @@
 //      map only updated near outdoors; sky irradiance follows ctx.exterior.sun.
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=a764b33';
-import { CELL } from '../world/world.js?v=a764b33';
-import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=a764b33';
-import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=a764b33';
-import { EnvMaps } from './lighting/envmaps.js?v=a764b33';
+import { look } from '../core/params.js?v=1cbbb27';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=1cbbb27';
+import { inKit } from '../world/env/citykit.js?v=1cbbb27';
+import { inDine } from '../world/env/dinekit.js?v=1cbbb27';
+import { CELL } from '../world/world.js?v=1cbbb27';
+import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=1cbbb27';
+import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=1cbbb27';
+import { Slices, BAKE, REFL } from './lighting/slice.js?v=1cbbb27';
+import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=1cbbb27';
+import { EnvMaps } from './lighting/envmaps.js?v=1cbbb27';
 
 // install as early as possible: before any lit material compiles
 installMaterialHook();
@@ -37,7 +42,7 @@ installMaterialHook();
 const FOG = {
   metro: { c: [0.55, 0.6, 0.6], d: 0.0085 }, passage: { c: [0.55, 0.58, 0.58], d: 0.009 },
   arcade: { c: [0.62, 0.58, 0.52], d: 0.0075 }, department: { c: [0.65, 0.6, 0.55], d: 0.007 },
-  mall: { c: [0.62, 0.55, 0.46], d: 0.0072 }, terminal: { c: [0.6, 0.62, 0.64], d: 0.006 },
+  mall: { c: [0.62, 0.55, 0.46], d: 0.0072 }, cityB1: { c: [0.59, 0.58, 0.555], d: 0.0072 }, cityB1dine: { c: [0.36, 0.33, 0.3], d: 0.009 }, atrium: { c: [0.62, 0.59, 0.54], d: 0.006 }, terminal: { c: [0.6, 0.62, 0.64], d: 0.006 },
   dining: { c: [0.4, 0.32, 0.26], d: 0.009 }, street: { c: [0.72, 0.8, 0.9], d: 0.0021 },
   parks: { c: [0.74, 0.83, 0.93], d: 0.0017 }, garden: { c: [0.74, 0.83, 0.93], d: 0.0016 },
 };
@@ -62,10 +67,16 @@ export class Lighting {
     const r = engine.renderer;
     const q = engine.quality;
     // environment maps per mood
-    this.env = new EnvMaps(r, q.envSize || 128);
+    this.env = new EnvMaps(r, REFL ? Math.min(q.envSize || 128, 128) : q.envSize || 128);
     try { engine.scene.environment = this.env.build(); }
     catch (e) { console.error('[render] env build failed', e); }
     engine.scene.environmentIntensity = 1.0;
+    if (look('wear')) {
+      const kind = gpuKind(r, engine.mobile);
+      if (kind) loadGpuTexture(new URL('../../assets/wear/wear', import.meta.url).href, kind, { srgb: false, anisotropy: q.anisotropy || 1 })
+        .then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; U.nbWear.value = t; }).catch(e => console.warn('[wear]', e.message));
+    }
+    if (BAKE || REFL) this.slices = new Slices(this.ctx, this.env, U);
     // the sun — always present (stable shader permutation), masked & faded indoors
     const sun = this.sun = new THREE.DirectionalLight(0xfff2e0, 0);
     sun.position.set(40, 80, 30);
@@ -157,7 +168,7 @@ export class Lighting {
     }
     const out = [];
     return Promise.all(buckets.filter(b => b.jobs.length).map(b => new Promise((resolve, reject) => {
-      const w = new Worker(new URL('./lighting/bakeworker.js?v=a764b33', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./lighting/bakeworker.js?v=1cbbb27', import.meta.url), { type: 'module' });
       const timer = setTimeout(() => { w.terminate(); reject(new Error('bake worker timeout')); }, 60000);
       w.onmessage = (ev) => {
         const d = ev.data;
@@ -216,6 +227,11 @@ export class Lighting {
     });
   }
 
+  // shops that hang their own track lights (world/env/citykit.js) need no office panels
+  _ownLamps(f) {
+    if (!this._kit) this._kit = LAYOUT.shopSlots.filter(s => inKit(s.id) || inDine(s.id));
+    return this._kit.some(s => f.level === s.level && f.x > s.rect[0] && f.x < s.rect[2] && f.z > s.rect[1] && f.z < s.rect[3]);
+  }
   // emissive geometry for synthesised fixtures (instanced, chunked for culling)
   _buildFallbackFixtures(fb) {
     if (!fb.length) return;
@@ -225,6 +241,9 @@ export class Lighting {
       down: new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12),
       strip: new THREE.BoxGeometry(1.5, 0.03, 0.12),
     };
+    if (look('canyon') && (engine.mobile || engine.qualityName === 'low')) {      // phones: a lamp is only ever seen from below: eight sides, and no lid (there are a thousand of them)
+      const g = geos.down = new THREE.CylinderGeometry(0.09, 0.09, 0.02, 8), I = [...g.index.array], [sd, , bt] = g.groups; g.setIndex(I.slice(sd.start, sd.start + sd.count).concat(I.slice(bt.start, bt.start + bt.count))); g.clearGroups();
+    }
     const mats = new Map();
     const matFor = (hex, kind) => {
       const k = hex + kind;
@@ -238,6 +257,9 @@ export class Lighting {
     const CH = 96;
     const groups = new Map();
     for (const f of fb) {
+      if (this._ownLamps(f)) continue;
+      // ?look=props: no lamp hangs in the air where the court of Namba CITY B1 opens to 1F
+      if (look('props') && f.level === 'B1' && f.x > -30 && f.x < 30 && f.z > 50 && f.z < 86) { const t = this.ctx.world.grids['1F'].typeAt(f.x, f.z); if (t === 2 || t === 4) continue; }      // CELL.VOID, CELL.RAMP
       const key = `${f.level}|${Math.floor(f.x / CH)}|${Math.floor(f.z / CH)}|${f.kind}|${f.color}`;
       let g = groups.get(key); if (!g) groups.set(key, g = []);
       g.push(f);
@@ -336,7 +358,7 @@ export class Lighting {
     const sky = U.nbSky.value;
     const skyL = 0.2126 * sky.x + 0.7152 * sky.y + 0.0722 * sky.z;
     const sunL = this._sunE || 0;
-    return 0.5 * (0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b) + 0.5 * s.side + s.sky * skyL * 0.75 + s.sun * sunL * 0.6;
+    return 0.5 * (0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b) + 0.5 * s.side + s.sky * skyL * 0.75 + s.sun * sunL * (look('sun') && this.mood === 'parks' ? 0.12 : 0.6);
   }
   // Exposure metering: average log luminance of what the camera is looking at,
   // estimated from the light field along a fan of view rays.
@@ -384,6 +406,7 @@ export class Lighting {
   update(dt) {
     const { player, engine, events } = this.ctx;
     if (!player) return;
+    if (look('floor')) U.nbFloorEnv.value = engine.quality.ssr && this.ctx.post && this.ctx.post.enabled ? 0.12 : 1;
     const b = player.body;
     // ---- mood (env map, fog, grading) ----
     let loc = this.ctx.world.locate(b);
@@ -398,12 +421,16 @@ export class Lighting {
     if (mood === 'parks' && sp && !sp.outdoor) mood = 'mall';
     if (sp && sp.outdoor && mood !== 'garden') mood = mood === 'street' ? 'street' : 'parks';
     if (sp && sp.style && sp.style.startsWith('city_')) mood = 'mall';
+    if (mood === 'mall' && look('canyon') && sp && /^parks_[2-5]F_/.test(sp.id)) mood = 'atrium';
+    // ?look=props: haze and grading of Namba CITY B1 (its shops too), so that the walk from the passage has no jump in colour
+    this.tint = look('props') && sp && /^city_(b1|d)/.test(sp.id) ? (mood === 'dining' ? 'cityB1dine' : 'cityB1') : null;
     if (mood !== this.mood) { this.mood = mood; events.emit('render:mood', { mood, zone: loc.zone }); }
-    if (this.env) { this.env.setMood(mood); this.env.update(dt); U.nbEnvRef.value = this.env.refLum; }
+    const local = this.slices ? this.slices.update(dt, b) : null;
+    if (this.env) { if (local !== '') this.env.setMood(local || mood); this.env.update(dt); if (this.slices) this.slices.aim(); U.nbEnvRef.value = this.env.refLum; }
     // ---- sun & sky ----
     this._updateSun(dt);
     // ---- fog ----
-    const F = FOG[mood] || FOG.metro;
+    const F = FOG[this.tint || mood] || FOG.metro;
     const L = this.baked ? Math.max(0.2, this.lumAt(b.level, b.x, b.z)) : 2;
     const k = 1 - Math.exp(-dt * 1.5);
     this.fogDensity += (F.d * (engine.quality.fogScale || 1) - this.fogDensity) * k;
@@ -435,7 +462,8 @@ export class Lighting {
       engine.scene.fog.color.copy(this.fogColor); engine.scene.fog.density = this.fogDensity;
       // v27: what lies behind everything is the haze, never the boot near-black (0x0a0b0d), same clamp as the haze branch above
       const bg = engine.scene.background;
-      if (bg && bg.isColor) {
+      if (bg && bg.isColor && look('bake')) bg.copy(this.fogColor).multiplyScalar(0.6);      // new look: the far end of a long corridor is dim haze
+      else if (bg && bg.isColor) {
         bg.copy(this.fogColor);
         const mx = Math.max(bg.r, bg.g, bg.b);
         if (mx > 0.75) bg.multiplyScalar(0.75 / mx); else if (mx < 0.10) { if (mx > 1e-6) bg.multiplyScalar(0.10 / mx); else bg.setRGB(0.10, 0.10, 0.10); }
@@ -486,7 +514,7 @@ export class Lighting {
       U.nbSky.value.set(skyE * 0.82, skyE * 0.93, skyE * 1.12);
     }
     const sun = this.sun;
-    sun.color.copy(col);
+    sun.color.copy(col); if (look('canyon')) { sun.color.r *= 1.05; sun.color.b *= 0.86; }      // open air: warm where the sun lands, the sky keeps the shade cool
     sun.intensity = this._sunE;
     const b = player.body;
     const near = this.baked ? this.sample(b.level, b.x, b.z) : { sky: 1 };
@@ -552,6 +580,7 @@ export class Lighting {
   }
   _fadePool(dt) {
     const k = Math.min(1, dt / 0.3);
+    const pr = this.slices ? this.slices.pool() : 1;      // where a photo of the room is reflected, the lamps are already in it
     this.pool.forEach((s, i) => {
       const P = U.nbDynPos.value[i], C = U.nbDynCol.value[i], D = U.nbDynDir.value[i];
       if (s.id < 0) { P.w = 0; return; }
@@ -559,7 +588,7 @@ export class Lighting {
       if (s.next === -2 && s.w < 0.02) { s.id = -1; P.w = 0; return; }
       const l = this.lights[s.id];
       P.set(l.x, l.y, l.z, l.range * 1.4);
-      C.set(l.r * s.w, l.g * s.w, l.b * s.w, Math.max(0.12, l.size));
+      C.set(l.r * s.w * pr, l.g * s.w * pr, l.b * s.w * pr, Math.max(0.12, l.size));
       D.set(l.dir[0], l.dir[1], l.dir[2], l.k);
     });
   }

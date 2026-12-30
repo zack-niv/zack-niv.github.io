@@ -11,9 +11,9 @@
 //  * Cheap grid collision (per-cell open-side masks) for thousands of agents
 //  * Local BFS paths inside a rectangle (platforms, shop interiors, gardens)
 // =============================================================================
-import { CELL } from '../world/world.js?v=a764b33';
-import { rampEnds } from '../world/layout.js?v=a764b33';
-import { dijkstra } from './fieldworker.js?v=a764b33';
+import { CELL } from '../world/world.js?v=1cbbb27';
+import { rampEnds } from '../world/layout.js?v=1cbbb27';
+import { dijkstra } from './fieldworker.js?v=1cbbb27';
 
 const UNREACH = 65535;
 
@@ -166,7 +166,7 @@ export class FieldStore {
     this.worker = null;
     if (!want || typeof Worker === 'undefined') return;
     try {
-      const w = new Worker(new URL('./fieldworker.js?v=a764b33', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./fieldworker.js?v=1cbbb27', import.meta.url), { type: 'module' });
       const nav = this.nav;
       w.postMessage({ type: 'init', N: this.N, inStart: nav.inStart, inSrc: nav.inSrc, inCost: nav.inCost, penalty: this.penalty, paid: this.paid, cut: this.cutIn });
       w.onmessage = (ev) => this._onResult(ev.data);

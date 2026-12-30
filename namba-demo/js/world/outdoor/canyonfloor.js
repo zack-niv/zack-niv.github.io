@@ -5,9 +5,11 @@
 // and crowd nav match. Keeps >= 6 m clear walking width.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=a764b33';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=a764b33';
-import { PALETTE } from './canyon.js?v=a764b33';
+import { rng } from '../../core/rng.js?v=1cbbb27';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
+import { PALETTE } from './canyon.js?v=1cbbb27';
+import { canyonLook } from './stone.js?v=1cbbb27';
+import { canyonFoot } from './canyonfoot.js?v=1cbbb27';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const M4 = () => new THREE.Matrix4();
@@ -27,7 +29,7 @@ export function canyonFloor(ctx, parks, veg) {
     // need a clear run of wall (no door / ramp / shop recess) around the planter
     let ok = true;
     for (let j = i - 10; j <= i + 10; j++) if (C.gOpen[j] || F[j].side !== f.side) { ok = false; break; }
-    for (let j = i - 7; ok && j <= i + 7; j++) if (C.shopAt[j] >= 0) ok = false;   // v26: planters stood across the shops' doors and windows
+    if (!canyonLook(ctx)) for (let j = i - 7; ok && j <= i + 7; j++) if (C.shopAt[j] >= 0) ok = false;   // ?look=off: no planter across the shops' doors and windows. The new look keeps its planters where its baked light has them
     if (!ok) continue;
     // clearance in front of the wall: planter depth 1.7 m, bench 0.7 m
     const a = F[i - 5], b = F[i + 5];
@@ -43,6 +45,7 @@ export function canyonFloor(ctx, parks, veg) {
     stone.geometry(BOX, new THREE.Matrix4().compose(new THREE.Vector3(cx, yG + h + 0.04, cz), q, new THREE.Vector3(len + 0.14, 0.08, depth + 0.14)), PALETTE.cream);
     const ys = yG + h + 0.04;
     soil.quad([cx - ux * len / 2 - nx * depth / 2 * 0.9, ys + 0.05, cz - uz * len / 2 - nz * depth / 2 * 0.9], [cx + ux * len / 2 - nx * depth / 2 * 0.9, ys + 0.05, cz + uz * len / 2 - nz * depth / 2 * 0.9], [cx + ux * len / 2 + nx * depth / 2 * 0.9, ys + 0.05, cz + uz * len / 2 + nz * depth / 2 * 0.9], [cx - ux * len / 2 + nx * depth / 2 * 0.9, ys + 0.05, cz - uz * len / 2 + nz * depth / 2 * 0.9], [0, 1, 0], [[0, 0], [len / 3, 0], [len / 3, 0.5], [0, 0.5]]);
+    (parks.canyonBeds || (parks.canyonBeds = [])).push([cx, cz, ux, uz, nx, nz, len / 2, depth / 2]);
     // the collision box (rotated rect)
     world.addBox('2F', cx, cz, len / 2, depth / 2, ang);
     // planting: one tree + understorey
@@ -52,7 +55,7 @@ export function canyonFloor(ctx, parks, veg) {
       const t = R.range(-len / 2 + 0.3, len / 2 - 0.3), d = R.range(-depth / 2 + 0.3, depth / 2 - 0.3);
       veg.add(R.pick(['shrub', 'azalea', 'flower', 'grass', 'fern']), cx + ux * t + nx * d, ys, cz + uz * t + nz * d, R.range(0.7, 1.1), R.range(0, 6.28));
     }
-    veg.add('hang', cx + nx * depth / 2, ys, cz + nz * depth / 2, R.range(0.7, 1.0), Math.atan2(nx, nz));
+    veg.add('hang', cx + nx * depth / 2, ys, cz + nz * depth / 2, R.range(0.7, 1.0) * (canyonLook() ? 0.42 : 1), Math.atan2(nx, nz));
     // bench on the free side of the planter, two of them every other planter
     if (k % 2 === 0) {
       const bx = cx + nx * (depth / 2 + 0.55), bz = cz + nz * (depth / 2 + 0.55);
@@ -71,5 +74,8 @@ export function canyonFloor(ctx, parks, veg) {
   parks.root.add(soil.mesh(M.get('parks_groundcover'), { name: 'parks:canyon_soil', cast: false }));
   if (!wood.empty) parks.root.add(wood.mesh(M.get('parks_bench_wood'), { name: 'parks:canyon_benches' }));
   if (!metal.empty) parks.root.add(metal.mesh(M.get('parks_steel_dark'), { name: 'parks:canyon_bench_legs' }));
+  // the stone trough beside the coffee stand (env/stratacoffee.js)
+  if (canyonLook() && C.stand) { const [sx, , , sz] = C.stand.slot.rect; for (const [k, a, d, sc, t] of [['olive', 9.55, -0.5, 0.42, 1], ['grass', 9.28, -0.75, 0.62, 2], ['fern', 9.72, -0.75, 0.6, 3], ['shrub', 9.35, -0.35, 0.5, 4], ['flower', 9.68, -0.36, 0.6, 5]]) veg.add(k, sx + d, yG + 0.55, sz - a, sc, t); }
   parks.canyonPlanters = n;
+  if (canyonLook()) canyonFoot(ctx, parks);
 }
