@@ -23,7 +23,7 @@ export const DEMO = {
   offerMin: 100,                    // ...and never before this (asking for help / answering her check-in while lost)
   whereMin: 95,                     // check-ins never before this (the player is still taking in the station)...
   checkinsPerLeg: 2, checkinGap: 60,// ...at most 2 per leg, 60 s apart (v14: was 40), and only when behind expectation or really lost
-  engageQuiet: 70, engageGap: 75, engageGapAfter: 80,   // after Lodestone: a little sparser (the app talks too)
+  engageQuiet: 90, engageGap: 110, engageGapAfter: 80,   // after Lodestone: a little sparser (the app talks too)
     // v11: a light text after N s of no contact while you walk. v14 (playtest: "Aya's communication is too intensive,
     // widen it"): 38/40/45 → 70/75/80 s, so a quiet walk stays quiet for over a minute
   openingBreath: 2.4,               // v14: seconds between her ack and the next opening question (was 0.9)
@@ -104,7 +104,7 @@ export const AYA = {
   askBack: { meet: 'so, are you coming? 🏃', default: 'so?? 👀' },
   helloAck: { yes: 'yay!! 🎉', huge: 'it\'s a whole city down there 😂' },
   meetAnyway: 'ok I\'ll assume you landed 😂 ',
-  meetLost: 'lol it\'s Namba, everyone\'s lost 😂 tap my link, Maps will get you close. stuck? send me a pic 📸',
+  meetLost: 'lol it\'s Namba, everyone\'s lost 😂 start with the Central Gate signs',      // v36: one step at a time; the 📸 comes later, in Namba CITY (AYA.moments)
   coffeeReplies: [{ id: 'yes', text: 'Sure! ☕' }, { id: 'no', text: 'Not today 🙈' }],
   coffeeRepliesYes: [{ id: 'yes', text: 'Sure! ☕' }, { id: 'yes2', text: 'Only for you 😂' }],
   coffeeYes: '🥹🙏',
@@ -128,26 +128,42 @@ export const AYA = {
   photoAsk: { id: 'photo', text: 'send me a pic of something near you 📸 I\'ll tell you where you are',
     replies: [{ id: 'photo', text: '📸 Send photo', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
   photoFine: 'ok ok 😌 shout if you need me',
+  // v36: the conversation follows the walk. Each moment is said once, when you get to a place where it helps (story.js _moments); time is only the safety net.
+  // Aya cannot see you, so she asks or guesses ("yet?"), never states where you are. Bubbles stay under 70 characters. The lowered phone's card shows two lines (about 30 characters
+  // on a phone), so the first 30 carry the instruction. She names what the boards really say: "Namba Parks" from the gate to the bridge, ▼2F at the escalators, red M in leg 2
+  moments: {
+    gate: { id: 'm_gate', text: 'down to 2F, Namba Parks signs 👇 past the gates yet?' },
+    picLead: 'CITY\'s a maze 🛍️ in there yet?',
+    pic: { id: 'photo', text: 'send me a pic of a sign or a shop 📸 I\'ll tell you the way',
+      replies: [{ id: 'photo', text: '📸 Send a pic', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
+    picFine: 'ok! Namba Parks signs, all the way. lost? send a pic 📸',
+    picAgain: 'send another if you get lost 📸',
+    way: { id: 'way', text: 'escalators or canyon up to 6F? fast or pretty 🌿 Parks is next',
+      replies: [{ id: 'fast', text: 'Fast way 🏃' }, { id: 'pretty', text: 'Pretty way 🌿' }] },
+    wayAck: { fast: 'straight on, escalators to 6F 👆 follow the Namba Parks signs', pretty: 'Canyon Street, garden stairs 🌿 cross the bridge, escalators to 6F' },
+    b1: { id: 'm_b1', text: 'follow the red M signs on B1. all looks the same? send a pic 📸' },
+  },
   photoNone: 'hmm it didn\'t come through 😅 where are you?',
   // {lm} = the landmark in the photo ("Megane Square", "the Central Gate", "the escalators"); {esc} = where the escalator
   // she means is from where you stand ("right ahead", "behind you", "to your left"…)
   spot: {
     platform: 'omg that\'s the Nankai platforms 🚃 the Central Gate is {gate}, then down to 2F 👇',
-    nankai: 'that\'s Nankai Namba, by {lm}! go down to 2F 👇 and follow the signs to Namba CITY',
-    nankai2: 'that\'s Nankai Namba 2F, by {lm}! follow the signs to Namba CITY 👉',
-    nankaiLow: 'that\'s the Nankai station hall, by {lm}! go up to 2F 👆 and follow the signs to Namba CITY',
-    city2: { cafe: 'omg that\'s Namba CITY 2F, by {lm}! the café\'s one floor down 👇 escalator {esc}', dk: 'that\'s Namba CITY 2F, by {lm}! keep straight, Parks is at the far end 👉' },
+    nankai: 'that\'s Nankai Namba, by {lm}! go down to 2F 👇 and follow the Namba Parks signs',
+    nankai2: 'that\'s Nankai Namba 2F, by {lm}! follow the Namba Parks signs 👉',
+    nankaiLow: 'that\'s the Nankai station hall, by {lm}! go up to 2F 👆 and follow the Namba Parks signs',
+    city2: { cafe: 'omg that\'s Namba CITY 2F, by {lm}! the café\'s one floor down 👇 escalator {esc}', dk: 'that\'s CITY 2F, by {lm}! follow the Namba Parks signs to the far end 👉' },
     city1: { cafe: 'that\'s CITY 1F, by {lm}! you\'re on the right floor, the café\'s by the big escalators ☕', dk: 'that\'s CITY 1F, by {lm}! go up to 2F 👆 (escalator {esc}) and head south to Parks' },
     cityB1: { cafe: 'lol that\'s CITY B1, by {lm} 😂 one floor too low, the café\'s on 1F 👆 escalator {esc}', dk: 'that\'s CITY B1, by {lm} 😂 way too low, go up to 2F 👆 and head south to Parks' },
     walk: 'that\'s NAMBAWALK, by {lm} 😂 you\'re underground! go up into Namba CITY 👆',
     street: 'that\'s outside on Midosuji! come back inside to Namba CITY 👉',
     canyon: 'that\'s the Parks canyon!! 🌿 so pretty right? go up the garden stairs, I\'m on 6F',
-    parks: 'that\'s Namba Parks, by {lm}! 🌿 head up through the canyon, I\'m on 6F',
+    parks: 'that\'s Namba Parks, by {lm}! 🌿 keep going up, I\'m on 6F 👆',
     parksHigh: 'omg you\'re close!! that\'s by {lm}, Daikichi\'s on 6F, the one with the noren 👋',
     other: 'hmm is that by {lm}? 😅 head for Namba CITY 2F and follow the signs to Parks',
     otherCafe: 'hmm is that by {lm}? 😅 head for Namba CITY 1F, the café\'s by the big escalators ☕',   // v22: the latte leg points at the café, not Parks
     ramp: 'lol that\'s an escalator 😂 send me another one when you get off',
   },
+  spotShop: 'oh, {shop}! ',      // v36: in front of the canyon / street answers, which name no shop themselves
   // v11 (lead): she reads what is IN the photo — a wall, the floor or a plain corridor tells her nothing
   photoBlur: { id: 'photo_again', text: 'hmm that could be anywhere 😅 send one with a sign or a shop in it?',
     replies: [{ id: 'photo', text: '📸 Send another', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
@@ -172,8 +188,10 @@ export const AYA = {
   // 3.5 lines of ~22 characters above the pinned place card, so a bubble over ~70 characters is clipped at the top
   steps: {
     dk: {
-      nankai: { at: 'around Nankai station', go: 'out the Central Gate, escalator down to 2F, then Namba CITY signs' },
+      nankai: { at: 'around Nankai station', go: 'out the Central Gate, down to 2F, then the Namba Parks signs' },
+      nankaiOut: { at: 'around Nankai station', go: 'down to 2F, then follow the Namba Parks signs' },      // v36: past the Central Gate
       city: { at: 'around Namba CITY', go: 'get to 2F, follow the Namba Parks signs. Parks is past CITY' },
+      city2: { at: 'in Namba CITY, 2F', go: 'right floor! follow the Namba Parks signs to the far end' },      // v36: on 2F already
       walk: { at: 'down in NAMBAWALK', go: 'too low 😂 up into Namba CITY, to 2F, follow the Parks signs' },
       street: { at: 'out on the street', go: 'go inside via Nankai station into CITY, then up to 2F' },
       parks: { at: 'at Namba Parks', go: 'so close!! escalators to 6F, the noren with 天 on it' },
@@ -234,7 +252,7 @@ export const AYA = {
   stepLead: 'your dot: {at} 📍',
   // v11 (item 2): light engagement in long quiet stretches while you walk (≤ 1 per DEMO.engageGap, never over a
   // question, never stacking). Before Lodestone, then after it. Each line once.
-  engageBefore: ['take your time, it\'s a maze lol 😅', 'the line just moved!! 🍤 no rush tho', 'the guy in front of me ordered for 6 people 😭'],
+  engageBefore: ['omg the tempura smell from here 🤤', 'the line just moved!! 🍤', 'the guy in front of me ordered for 6 people 😭'],
   okAsk: { id: 'ok', text: 'you ok? 😊', replies: [{ id: 'ok', text: 'All good 👍' }, { id: 'lost', text: 'I\'m lost 😭', lost: true }] },
   okAck: 'yay 😌',
   okLostEarly: 'lol it\'s Namba, everyone\'s lost 😂 try my link in Maps, and send me a pic 📸 if it gets bad',
@@ -247,6 +265,7 @@ export const AYA = {
   where: { id: 'where', text: 'Where are you?? The line is moving. It\'s 6F, Parks, the one with the big green terraces',
     replies: [{ id: 'lost', text: 'I\'m lost 😭', lost: true }, { id: 'omw', text: 'On my way!' }] },
   whereAck: { omw: 'ok!! 🙏 pic if you get stuck 📸', almost: 'yesss 🙏 pic if it gets confusing 📸' },
+  whereAckEarly: { omw: 'ok!! 🙏 shout if you get stuck', almost: 'yesss 🙏 shout if it gets confusing' },      // v36: the same before she has introduced the 📸 (leg 1, before Namba CITY)
   // v4: the coffee errand ({cafe} = the café's name, read at runtime). Sent right after "meet"; the café is
   // suggested ("Aya's pick") in both apps' destination lists.
   coffee: { id: 'coffee', text: 'oh!! can you bring me an iced latte from {cafe}? Namba CITY 1F, it\'s on your way 🙏 the queue here is forever' },
@@ -397,7 +416,7 @@ export const TUTORIAL = {
 
 // Queue banter as the route shortens (remaining metres → text), once each.
 export const QUEUE_LINES = [
-  [170, 'I\'m 2nd in line!! 🍤'],
+  [230, 'I\'m 2nd in line!! 🍤'],      // v36: was 170: mid Namba CITY, between the 📸 and the "which way up" question
   [45, 'I\'m right by the door btw, look for the noren with 天 on it 👋'],   // v11 critic: no guess at all (an always-right "you must be close" read as uncanny)
 ];
 // Lodestone routes up through the Namba Parks canyon; Aya texts once, as you reach the bridge.

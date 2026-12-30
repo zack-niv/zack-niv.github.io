@@ -134,6 +134,8 @@ class PacedAya extends Aya {
   }
   // the next thing she is going to say is a direct answer: the camera button waits for it
   answering() { return !!(this.cur && this.cur.direct) || this.q.some(it => it.direct); }
+  // v36: written but not on the phone yet (waiting or being typed)
+  unsent(id) { return !!(this.cur && this.cur.msg && this.cur.msg.id === id) || this.q.some(it => it.msg && it.msg.id === id); }
   // she is typing now, or a bubble of the beat she has started is still to come (waiting beats do not count: they are "later")
   busy() { return !!this.cur || this.q.some(it => it.direct || (it.beat === this.beatNo && this.beatSent < DEMO.beatMax)); }
   // a question is open and still inside its R3 protection
@@ -231,9 +233,10 @@ class PacedAya extends Aya {
       const tut = this.story.tut;
       if (tut && tut.pointing) for (const it of this.q) if (!it.direct) it.coach += dt;
       let pick = -1, head = -1;
+      const answer = this.q.some(it => it.direct);      // v36: while a direct answer waits (for the burst window) nothing unprompted goes before it, wherever it sits in the queue
       for (let i = 0; i < this.q.length; i++) {
         const it = this.q[i];
-        if (!it.direct) { if (head >= 0) continue; head = i; }       // the unprompted queue stays in order
+        if (!it.direct) { if (answer || head >= 0) continue; head = i; }       // the unprompted queue stays in order
         if (this._ready(it) && this._sendOk(it)) { pick = i; break; }
       }
       if (pick >= 0) { this.cur = this.q.splice(pick, 1)[0]; this.cur.t = 0; }
@@ -577,8 +580,20 @@ export class Story {
       onReply: (r, reply) => {
         done('reply');
         // "Which way?? 😵": an early cry for help — she points at Maps for now; it earns the offer sooner (see _beforeOffer)
-        if (reply && reply.lost) { this.engaged = this.engaged || 'early'; this.aya.say(this._w('meetLost'), { wait: 0.6 }); }
+        if (reply && reply.lost) { this.engaged = this.engaged || 'early'; this._whichWay(); }
       } });
+  }
+  // "Which way?? 😵": before the gate tap the Central Gate signs are the way; after it they point back, so she gives the next step instead (the gate moment itself, once)
+  _whichWay() {
+    const aya = this.aya, G = AYA.moments.gate;
+    if (this.classic || !this.f.gateTapped) { aya.say(this._w('meetLost'), { wait: 0.6 }); return; }
+    const past = this._inCity || /^(city|parks)/.test(this._space()), waiting = aya.unsent(G.id);
+    if (!past && (!this._mf.gate || waiting)) {
+      if (aya.cur && aya.cur.msg && aya.cur.msg.id === G.id) return;      // she is typing it right now
+      if (waiting) aya.q = aya.q.filter(it => !(it.msg && it.msg.id === G.id)); else this._moment('gate', { via: 'lost' });
+      aya.say(G, { wait: 0.6 }); return;
+    }
+    const step = this._stepFor('dk', this._zoneKey()); aya.say(step ? step.go : G.text, { wait: 0.6 });
   }
   // v24: walking on no longer closes or hurries a question (v9's _walkPatience took the pills away after 25 m): R3 is about active seconds only
 
@@ -687,6 +702,8 @@ export class Story {
     if (this._tick > 0) return;
     this._tick = 0.5;
     if (!this._free()) return;
+    this._cityWatch();
+    this._moments();
     if (!this.classic && this.mission.leg === 2) return;      // v22: leg 2 has its own, quieter conversation (v23: its help is the stall ladder, _ladderTick)
     // the phone buzzes once you have had a look and a few steps (or after a few seconds anyway)
     if (this.helloT == null && (this.tut.isDone('move') || this.t >= this.tHold + 8)) {
@@ -694,9 +711,10 @@ export class Story {
       this._beat('hello', this.tut.isDone('move') ? 'moved' : 'standing');
       this._sendHello();
     }
+    // v36: past the gate without answering "Landed??": you clearly have. The plan goes out now
+    if (!this.classic && !this._meetQueued && this.f.gateTapped && aya.open && aya.open.msg.id === 'hello' && this.at - aya.open.at >= 15) this._sendMeet(0.4, true);
     // v9: unanswered questions — walking on brings the nudge / the follow-up sooner; then the latte gate
     this._coffeeGate();
-    this._cityWatch();
     this._engage();
     if (!demo.offered && !this._offering && aya.wasSent('meet')) this._beforeOffer();
     this._checkSkip();
@@ -712,7 +730,7 @@ export class Story {
     }
     if (this.engaged && t >= demo._offerMin && (demo._isLost() || (this.engaged === 'early' && !moving)) && !aya.fresh()) { this._offer(this.engaged); return; }
     // v10 (V10.md 3-4): the places where Maps really fails — reality creates the need, not a timer
-    if (t >= demo._offerMin && !aya.fresh()) {
+    if (this.classic && t >= demo._offerMin && !aya.fresh()) {      // v36: the mission arc has _moments for these places
       if (this._cityFloors()) { this._offer('floors'); return; }
       if (this._parksEntry()) { this._offer('parks'); return; }
     }
@@ -755,7 +773,7 @@ export class Story {
     this.ctx.events.emit('story:where', { t: +t.toFixed(1), why: kind, leg: key, n: n + 1 });
     this._beat(id, kind);
     const rs = key === 'cafe' ? AYA.whereCoffee.replies : AYA.where.replies;
-    aya.say({ id, text, replies: [rs[0], AYA.photoChip, rs[1]] }, {      // v11: I'm lost · 📸 Send a pic · On my way
+    aya.say({ id, text, replies: this._pic() ? [rs[0], AYA.photoChip, rs[1]] : [rs[0], rs[1]] }, {      // v11: I'm lost · 📸 Send a pic · On my way
       // v24: one nudge after openGuardS active s, the pills stay (lapse = the long safety net); the stall ladder carries on from here
       patience: this.classic ? [DEMO.whereNudge, DEMO.whereGiveUp] : [DEMO.openGuardS, null], nudge: AYA.whereNudge, lapse: this.classic ? null : DEMO.lapseS,
       onTimeout: () => this._offer(kind === 'behind' ? 'behind' : 'silent'),
@@ -763,7 +781,7 @@ export class Story {
         if (reply && reply.lost) { this._offer('lost'); return; }
         if (reply && reply.photo) { this._photoReply(true); return; }          // v11: she reads your photo, then helps
         if (kind === 'behind') { this._behindReplied = true; this._offer('behind'); return; }   // "On my way!" — at that pace? (v10 critic: she answers it)
-        const WA = this._w('whereAck'); aya.say(WA[r] || WA.omw, { wait: 0.5 });
+        const WA = this._pic() ? this._w('whereAck') : AYA.whereAckEarly; aya.say(WA[r] || WA.omw, { wait: 0.5 });
         if (d._isLost()) this._offer('checkin'); else this.engaged = 'checkin';   // answered while clearly lost
       } });
   }
@@ -811,13 +829,13 @@ export class Story {
     const quiet = this.at - this._atTalk;      // v24: active seconds since she or you last spoke
     // the photo ask, timed by where you are (internal): just inside Namba CITY, the first mall floor puzzle (not held by
     // the engagement gap: it is the beat that matters here; it still never stacks — 8 s of quiet, no open question)
-    if (!this._photoAsked && !d.offered && this._cityT != null && quiet >= DEMO.photoQuiet) { this._lastEngageT = t; this._askPhoto('city'); return; }
+    if (this.classic && !this._photoAsked && !d.offered && this._cityT != null && quiet >= DEMO.photoQuiet) { this._lastEngageT = t; this._askPhoto('city'); return; }
     if (this._lastEngageT != null && t - this._lastEngageT < (d.offered ? DEMO.engageGapAfter : DEMO.engageGap)) return;
     if (quiet < DEMO.engageQuiet || !moving) return;
     this._lastEngageT = t;
     if (!d.offered) {
-      if (!this._okAsked) { this._askOk(); return; }
-      if (!this._photoAsked && t >= 120) { this._askPhoto('quiet'); return; }
+      if (!this._okAsked && (this.classic || !this._mf.pic)) { this._askOk(); return; }      // v36: before Namba CITY only; after it she has asked for a pic
+      if (this.classic && !this._photoAsked && t >= 120) { this._askPhoto('quiet'); return; }
       return this._engageLine(AYA.engageBefore, 'before');
     }
     this._engageLine(AYA.engageAfter, 'after');
@@ -826,7 +844,7 @@ export class Story {
     // v11 critic: the queue must only move forward. "almost our turn" / "we're next" wait until "I'm 2nd in line!!"
     // (demo QUEUE_LINES, 170 m) has gone out, else she'd be "next" and then "2nd" again
     const k = '_engUsed_' + tag, used = this[k] || (this[k] = new Set());
-    const q2 = !!(this.demo && this.demo._sent && this.demo._sent.has(170));
+    const q2 = !!(this.demo && this.demo._sent && this.demo._sent.has(230));
     const isQ = (s) => /our turn|we're next/.test(s);
     let i = q2 ? pool.findIndex((s, j) => !used.has(j) && isQ(s)) : -1;     // once she's 2nd, the queue lines come first
     if (i < 0) i = pool.findIndex((s, j) => !used.has(j) && !isQ(s));
@@ -840,9 +858,60 @@ export class Story {
     this.ctx.events.emit('story:engage', { t: +this.t.toFixed(1), text: AYA.okAsk.text });
     this.aya.say(AYA.okAsk, { patience: this.classic ? [null, 25] : null, lapse: this.classic ? null : DEMO.lapseS, onReply: (r, reply) => {
       if (!(reply && reply.lost)) { this.aya.say(AYA.okAck, { wait: 0.5 }); return; }
-      if (this.t >= this.demo._offerMin) { this._offer('lost'); return; }
+      if (!this.classic || this.t >= this.demo._offerMin) { this._offer('lost'); return; }
       this.engaged = this.engaged || 'early'; this.aya.say(this._w('okLostEarly'), { wait: 0.6 });
     } });
+  }
+  // v36: may she talk about photos? In leg 1 only once her 📸 question in Namba CITY is on your phone (or you sent a photo yourself)
+  _pic() { return this.classic || this.mission.leg > 1 || (!!this._mf.pic && !this.aya.unsent(AYA.moments.pic.id)); }
+  _moment(id, o) { this._mf[id] = 1; this._beat('m:' + id, 'place'); this.ctx.events.emit('story:moment', Object.assign({ id, t: +this.t.toFixed(1) }, o || {})); }
+  // v36: the conversation follows the walk, not a clock. Leg 1: past the gate -> the way to Namba CITY; inside CITY -> the 📸 (the first place it helps);
+  // at the Parks bridge -> fast or pretty. Leg 2: B1 -> the red M signs. Once each, one at a time, never over a question that is still fresh (R2 / R3 hold)
+  _moments() {
+    if (this.classic || this.demo.over) return;
+    const f = this._mf, m = this.mission, aya = this.aya, M = AYA.moments, b = this.ctx.player.body, sp = this._space();
+    if (!m.leg || m.leg > 2 || !aya.wasSent('meet')) return;
+    if (/^city/.test(sp)) this._inCity = true;
+    if (aya.busy() || aya.q.some(it => it.msg && (it.msg.id === M.pic.id || it.msg.id === M.way.id))) return;
+    // her opening questions protect their pills for 25 active s here (elsewhere longer): if you have walked on to the next place, that is your answer
+    const o = aya.open;
+    if (o && aya.guarded() && !(m.leg === 1 && o.msg.id === 'meet' && this.at - o.at >= 25)) return;
+    // the place matters now: ahead of any small talk still waiting, but behind the seats / train warnings (the queue goes out in order; direct answers go first anyway)
+    const first = (n) => { const its = aya.q.splice(-n); let i = aya.q.length; while (i > 0 && !aya.q[i - 1].urgent) i--; aya.q.splice(i, 0, ...its); };
+    if (m.leg === 2) {
+      if (this.gate) return;      // v26: tapped in: the red M signs are behind you, only Track 2 matters
+      if (!f.b1 && b.level === 'B1' && /^(city|link|walk|namba)/.test(sp) && !(this.errand.state === 'asked' && this._coffeeYes)) { this._moment('b1'); aya.say(M.b1, { stale: () => this.demo.over || !!this.gate }); }
+      return;
+    }
+    const past = this._inCity || /^parks/.test(sp);
+    if (!f.gate && this.f.gateTapped && !past) { this._moment('gate'); aya.say(M.gate, { supersede: true, stale: () => this._inCity || this.demo.over }); first(1); return; }
+    if (!f.pic && this._inCity && !/^parks/.test(sp)) {
+      // the pills of an older, unanswered question make way: you are in the mall, it has answered itself
+      this._moment('pic'); f.gate = 1;      // (in the mall: "down to 2F" is behind you, also after a crash resume)
+      const gone = () => this.demo.over || !!this._picSent || (!aya.wasSent(M.pic.id) && /^parks/.test(this._space()));
+      aya.say(M.picLead, { newBeat: true, supersede: true, stale: gone });
+      aya.say(M.pic, { supersede: true, stale: gone, lapse: DEMO.lapseS, valid: () => !this._picSent, onReply: (r, reply) => {
+        if (reply && reply.photo) this._photoReply(false); else aya.say(M.picFine, { wait: 0.6 });
+      } });
+      first(2);
+      return;
+    }
+    const rem = this.demo._lost && this.demo._lost.rem;      // the last stretch of CITY before the bridge: time to answer before you choose
+    if (!f.way && b.level === '2F' && ((this._inCity && rem != null && rem < 165) || /^parks/.test(sp))) {
+      this._moment('way');
+      aya.say(M.way, { supersede: true, lapse: DEMO.lapseS, stale: () => this.demo.over || !['2F'].includes(this.ctx.player.body.level), valid: () => this.ctx.player.body.level === '2F' || this.ctx.player.body.ramp >= 0,
+        onReply: (r) => { if (M.wayAck[r]) aya.say(M.wayAck[r], { wait: 0.5 }); } });
+      first(1);
+    }
+  }
+  // her answer to "I'm lost" / a stall before the 📸 has been introduced: the next step in words, from the station's own signs
+  _stepNow(via) {
+    const key = this._ltarget(), zone = this._zoneKey(), step = this._stepFor(key, zone); if (!step) return false;
+    const S = this._stall; S.tBest = this.at; this._stallT = this.at; if (S.n < 1) S.n = 1; this._helpT = this.at;
+    this.ctx.events.emit('story:rescue', { t: +this.t.toFixed(1), n: 0, zone, target: key, rem: this._remRound(), via });
+    this._beat('step', via);
+    this._sayAll(this._stepBubbles(step, AYA.rescueLead[0]), { stale: () => this.demo.over });
+    return true;
   }
   _askPhoto(why) {
     this._photoAsked = true; this._beat('photo', why);
@@ -877,13 +946,55 @@ export class Story {
       return;
     }
     // v23: a floor guide board in the picture: her usual answer for where you are, with the board named first
-    const text = (sc.fg ? 'oh nice, the floor guide 🗺️ ' : '') + this._spot(sc);
+    const text = (sc.fg ? 'oh nice, the floor guide 🗺️ ' : sc.shop ? AYA.spotShop.replace('{shop}', sc.shop) : '') + this._spot(sc);      // v36: outdoors her answer is about the place only, so the shop you framed goes in front
     if (this.mission.leg) this.mission.hints++;      // v22: a photo she could read
     this._beat('spot', sc.lm || sc.zone);
     this.ctx.events.emit('story:photo', { t: +this.t.toFixed(1), ok: true, coarse: false, lm: sc.lm, zone: sc.zone, via, space: sp, level: p.level, text });
     aya.say(text, { wait: 1.6 });
+    if (!this.classic && !this._mf.again) { this._mf.again = 1; aya.say(AYA.moments.picAgain); }      // v36: once: the photo is a tool to come back to
     if (!this.classic) this._stall.tBest = this.at;      // v23: she told you where to go: the stall window restarts
     follow();
+  }
+  // every shopfront she can read, as a line on the ground { level, en, ax, az, bx, bz, nx, nz (towards the visitor), open: outdoors }: the shops of the layout, and the named
+  // fronts that stand outside it: the canyon wall (world/outdoor/canyon.js) and the streets (streetshops.js)
+  _fronts() {
+    if (this._frontList) return this._frontList;
+    const L = this._frontList = [], ctx = this.ctx;
+    for (const slot of LAYOUT.shopSlots) {
+      const b = businessBySlot[slot.id]; if (!b || !b.en || b.cat === 'closed' || !b.door) continue;
+      const [x0, z0, x1, z1] = slot.rect, nx = b.door.nx, nz = b.door.nz, fx = nx > 0 ? x1 : x0, fz = nz > 0 ? z1 : z0;
+      L.push(nx ? { level: slot.level, en: b.en, ax: fx, az: z0, bx: fx, bz: z1, nx, nz } : { level: slot.level, en: b.en, ax: x0, az: fz, bx: x1, bz: fz, nx, nz });
+    }
+    try {
+      const C = ctx.parks && ctx.parks.canyon, S = ctx.exterior && ctx.exterior.streetShops;
+      for (const sh of C ? C.shops : []) { const a = C.F[sh.i0], b = C.F[sh.i1], m = C.F[(sh.i0 + sh.i1) >> 1]; if (!sh.dead && sh.name) L.push({ level: '2F', en: sh.name.en, open: true, ax: a.x, az: a.z, bx: b.x, bz: b.z, nx: m.nx, nz: m.nz }); }
+      for (const f of S || []) L.push({ level: '1F', en: f.en, open: true, ax: f.x - f.nz * f.w / 2, az: f.z + f.nx * f.w / 2, bx: f.x + f.nz * f.w / 2, bz: f.z - f.nx * f.w / 2, nx: f.nx, nz: f.nz });
+    } catch (e) { console.warn('[story] outdoor fronts', e); }
+    return L;
+  }
+  // v36: the shopfront that fills most of the framed picture. Each front is sampled along its width: what counts is how wide it looks from
+  // here (near and face-on beats far and side-on), the middle (where the name hangs) counts more, and only what is inside the frame counts
+  _framedShop() {
+    const pl = this.ctx.player, p = pl.body, eng = this.ctx.engine, cam = eng && eng.camera, ph = this.ctx.phone, fr = ph && ph.camera && ph.camera.frameFrac;
+    const T = cam && cam.fov ? Math.tan(cam.fov * Math.PI / 360) * (cam.aspect || 1.6) : 0.9, w = fr && fr.w ? fr : { x: 0.2, w: 0.6 };
+    const lo = (2 * w.x - 1) * T, hi = (2 * (w.x + w.w) - 1) * T, sn = Math.sin(pl.yaw), cs = Math.cos(pl.yaw);
+    const wd = this.ctx.world; let best = null, top = 0.12;
+    for (const { level, en, open, ax, az, bx, bz, nx, nz } of this._fronts()) {
+      if (level !== p.level || Math.abs((ax + bx) / 2 - p.x) > 40 || Math.abs((az + bz) / 2 - p.z) > 40) continue;
+      const W = Math.hypot(bx - ax, bz - az);
+      if ((p.x - (ax + bx) / 2) * nx + (p.z - (az + bz) / 2) * nz < 0.4) continue;      // behind its front
+      let s = 0, n = 0, dm = 99;
+      for (let i = 0; i < 12; i++) {
+        const u = (i + 0.5) / 12, x = ax + u * (bx - ax), z = az + u * (bz - az), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+        if (d > 24) continue;
+        const f = -dx * sn - dz * cs, r = dx * cs - dz * sn; if (f < 0.6 || r / f < lo || r / f > hi) continue;
+        if (wd && !wd.visible(p.level, p.x, p.z, x + nx * 0.7, z + nz * 0.7)) continue;      // round a corner or behind a wall
+        const face = -(dx * nx + dz * nz) / d, core = u > 0.25 && u < 0.75;
+        s += (core ? 1 : 0.35) * W / 12 * face / Math.max(1.5, d); n++; if (d < dm) dm = d;
+      }
+      if (n >= 3 && s > top) { top = s; best = { en, d: dm, s, open: !!open }; }
+    }
+    return best;
   }
   // the camera at capture: pitch (floor / ceiling = nothing), then the most specific landmark within ~22 m inside the
   // ±35° view cone — a directory shop, a gate, an escalator — or a distinctive zone (platforms, canyon, Parks bridges)
@@ -901,6 +1012,9 @@ export class Story {
       const b = businessBySlot[k]; if (!b || !b.door || b.level !== p.level || !b.en) continue;
       const d = inView(b.door.ox, b.door.oz, bd); if (d != null) { bd = d; lm = b.en; }
     }
+    // v36: the shop you actually framed, not the one whose door happens to be nearest: she names the sign a friend would read off the picture
+    let framed = false, shop = null;
+    if (!this.classic) { const s = this._framedShop(); if (s) { lm = s.en; bd = s.d; framed = true; if (s.open) shop = s.en; } }
     // v23: the floor guide boards (フロアガイド) and the hand-placed way-finding signs are landmarks too. A board counts only from
     // its readable side (the viewer stands in front of it), inside the view cone and within 8 m; it wins over a shop that is
     // not clearly nearer (Aya: "oh nice, the floor guide"). A way sign counts within 12 m under the same two rules.
@@ -922,7 +1036,7 @@ export class Story {
         const eff = isBoard ? d * 0.6 : d;
         if (eff < fgd) { fgd = eff; bestFg = s; }
       }
-      if (bestFg && fgd < bd) { bd = fgd; lm = bestFg.kind === 'fguide' ? 'the escalators' : bestFg.lm; fgBoard = bestFg.kind === 'fguide'; }
+      if (bestFg && fgd < bd && !(framed && bestFg.kind !== 'fguide')) { bd = fgd; lm = bestFg.kind === 'fguide' ? 'the escalators' : bestFg.lm; fgBoard = bestFg.kind === 'fguide'; }
     }
     const g = this.game, gates = (g && g._gates) || [];
     let gateNear = null, gd = Infinity;
@@ -946,7 +1060,7 @@ export class Story {
     const leg2 = !this.classic && this.mission.leg === 2;
     const want = leg2 && this.gate ? 'B2' : leg2 ? (tg === 'gates' ? LEVEL_ORDER[Math.max(0, li - 1)] : '2F') : tg === 'gates' ? (li < LEVEL_ORDER.indexOf('3F') ? LEVEL_ORDER[li + 1] : '3F') : tg === 'cafe' && E.biz ? (li > LEVEL_ORDER.indexOf(E.biz.level) ? LEVEL_ORDER[li - 1] : LEVEL_ORDER[li + 1]) : '2F';
     const esc = ends(want);
-    return { ok: true, lm, fg: fgBoard, distinct: fgBoard ? null : distinct, zone, id, esc: esc ? rel(esc.x, esc.z) : 'nearby', gate: gateNear ? rel(gateNear.x, gateNear.z) : 'ahead' };
+    return { ok: true, lm, shop: fgBoard ? null : shop, fg: fgBoard, distinct: fgBoard ? null : distinct, zone, id, esc: esc ? rel(esc.x, esc.z) : 'nearby', gate: gateNear ? rel(gateNear.x, gateNear.z) : 'ahead' };
   }
   // v25: leg 2: a photo answer from AYA.spotCafe (the coffee is still wanted: the stand) or AYA.spotGates (the Midosuji gates). The same zone keys as the steps
   _spotLeg2(S, sc) {
@@ -988,7 +1102,13 @@ export class Story {
     return Object.assign({}, pos, { t: Math.round(d.t), st: Math.round(this.t), meet: !!this._meetQueued, err: this.errand.state,
       got: this.errand.got ? this.errand.got.name || null : null, dest: this._destSlot(), lode: ph.upgradeStage || 'none',
       tut: !!this.tut.finished, gate: !!this.f.gateTapped, leg2: !!this._leg2,
-      ms: this.mission.leg ? { leg: this.mission.leg, e1: +this.mission.seats.seconds.toFixed(1), sm: this.mission.seats.made ? 1 : 0, e2: +this.mission.train.seconds.toFixed(1), h: this.mission.hints, c: this.mission.coffee ? 1 : 0, f: this._mf, g: this.gate ? +d.ride.since(this.gate.clock).toFixed(1) : undefined, gt: this.gate ? Math.round(this.gate.t) : undefined } : undefined });      // v22: the leg and both clocks survive a crash
+      ms: this.mission.leg ? { leg: this.mission.leg, e1: +this.mission.seats.seconds.toFixed(1), sm: this.mission.seats.made ? 1 : 0, e2: +this.mission.train.seconds.toFixed(1), h: this.mission.hints, c: this.mission.coffee ? 1 : 0, f: this._saidFlags(), g: this.gate ? +d.ride.since(this.gate.clock).toFixed(1) : undefined, gt: this.gate ? Math.round(this.gate.t) : undefined } : undefined });      // v22: the leg and both clocks survive a crash
+  }
+  // v36: a place moment is saved as said only once its text is on the phone: killed in between, she says it after the resume
+  _saidFlags() {
+    const f = Object.assign({}, this._mf), M = AYA.moments;
+    for (const [k, id] of [['gate', M.gate.id], ['pic', M.pic.id], ['way', M.way.id], ['b1', M.b1.id]]) if (f[k] && this.aya.unsent(id)) delete f[k];
+    return f;
   }
   resume(cp) {
     const { aya, game, demo } = this, E = this.errand, ph = this.ctx.phone;
@@ -1009,7 +1129,7 @@ export class Story {
       m.leg = ms.leg || 1; S.seconds = ms.e1 || 0; S.made = !!ms.sm; S.left = Math.max(0, S.limit - S.seconds); T.seconds = ms.e2 || 0; T.left = Math.max(0, T.limit - T.seconds);
       m.hints = ms.h || 0; m.coffee = !!ms.c; m.seconds = S.seconds + T.seconds; if (m.leg >= 2) m.t1 = Math.round(S.seconds * 10);
       this._t1 = this.t - S.seconds; this._t2 = this.t - T.seconds;
-      this._mf = Object.assign({}, ms.f); this._photoAsked = true;
+      this._mf = Object.assign({}, ms.f);
       if (m.leg >= 2) { demo.arrived = true; demo.arriveT = demo.t; demo._seeded = true; game.setQuest('tempura', 'done', 'Lunch', true); game.setQuest('train', 'active', null, true); }
       // v26: killed aboard, after the result was latched: straight to the end card, nothing is scored or reported twice
       if (m.leg === 3) {
@@ -1101,8 +1221,7 @@ export class Story {
     const M = AYA.mission;
     // v24: two beats, never on top of the "meet me" question (R3) or of the coach (R7): the seats + the Shinkansen, then (>= quietS later) the 📸 tip
     this.aya.say(fill(M.seats), {});
-    this.aya.say(fill(M.shinkansen), {});
-    this.aya.say(M.teach, { newBeat: true, run: () => { this._photoAsked = true; } });      // (her 📸 ask in CITY would repeat this)
+    // v36: that is all on the platform. The Shinkansen waits for leg 2 (it matters then), the 📸 for Namba CITY (_moments)
   }
   _fire(k, text, ev) {
     const f = this._mf; if (f[k]) return; f[k] = 1;
@@ -1197,6 +1316,8 @@ export class Story {
     if (this._nearTarget()) return false;      // v23: within 25 m of the door (or at the café counter) she stays quiet: you are nearly there
     const key = why === 'floors' ? 'floors' : why === 'parks' ? 'parks' : why === 'behind' ? 'behind' : 'lost';
     if ((key === 'floors' || key === 'parks') && this._helpUsed.has(key)) return false;
+    if (!this._pic()) return this._stepNow(why);      // v36: before the 📸 has been introduced in Namba CITY: the way in words, wherever you have got to
+    this._mf.pic = 1;
     this._helpUsed.add(key); this._helpT = this.at;
     // v23: whichever path made it, a photo offer is the ladder's first rung: the window restarts, outright steps follow
     if (!this.classic) { const S = this._stall; S.tBest = this.at; this._stallT = this.at; if (S.n < 1) S.n = 1; }
@@ -1252,6 +1373,7 @@ export class Story {
   // the step for a target and a zone; a `go` list gives a different text per rung r (1, 2, 3 ...)
   _stepFor(key, zone, r) {
     const T = AYA.steps[key]; if (!T) return null;
+    if (key === 'dk' && zone === 'nankai' && this.f.gateTapped) zone = 'nankaiOut';      // v36: through the Central Gate already: its signs point back
     const e = this._entry(T, zone) || T.other; if (!e) return null;
     return Array.isArray(e.go) ? Object.assign({}, e, { go: e.go[(Math.max(1, r || 1) - 1) % e.go.length] }) : e;
   }
@@ -1352,7 +1474,7 @@ export class Story {
     const m = this.ctx.phone && this.ctx.phone.messages;
     if (!m || typeof m.sendPhoto !== 'function' || this.snapState() !== 'ready') return false;      // (v24: no `m.pending` test: the pills may stay up)
     const r = m.sendPhoto(img); if (!r) return false;
-    this._photoT = this.t; this._blurs = 0; this._photoOk = r.img !== false;
+    this._photoT = this.t; this._blurs = 0; this._photoOk = r.img !== false; this._picSent = true; this._mf.pic = 1;
     this.ctx.events.emit('story:snap', { t: +this.t.toFixed(1), open: this.aya.open ? this.aya.open.msg.id : null });
     const aya = this.aya; aya.lastReplyT = aya.t; this._atTalk = this.at;      // (R2: a photo counts as your reply)
     // a photo is the answer to a question that asks for one (the photo offer / check-in pills); any other open question keeps its pills (R4)

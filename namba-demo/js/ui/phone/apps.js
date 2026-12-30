@@ -123,8 +123,8 @@ export class MessagesApp {
     const reps = Array.isArray(m.replies) ? m.replies.filter(r => r && r.text).slice(0, 3) : [];
     if (reps.length) this.pending = { msgId: id, from, replies: reps.map((r, i) => ({ id: r.id != null ? r.id : 'r' + i, text: String(r.text), photo: !!r.photo })), at: this.phone._now || 0 };
     if (m.link === 'lodestone') this.phone._noteOffer();
-    // v23: Aya's "send me a pic of whatever's near you 📸" is the cue to the camera button: it pulses once the thread is on screen
-    if (/send me a pic of whatever/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
+    // v23: Aya's first "send me a pic of ... 📸" (v36: in Namba CITY) is the cue to the camera button: it pulses once the thread is on screen
+    if (/^send me a pic of/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
     const reading = this.phone.showing('messages');      // v26: on screen, active or not
     if (!reading) this.unread++;
     this.render();
