@@ -2,7 +2,7 @@
 //   desktop GPUs: BC7 (8 bit/px), phones and Apple: ASTC 6x6 (3.6 bit/px); an ordinary RGBA texture takes 32.
 // Nothing is decoded, on the CPU or anywhere else: gunzip, upload, done. Returns null when the GPU knows neither format.
 import * as THREE from 'three';
-import { isLate, later } from '../../core/late.js?v=1cbbb27';
+import { isLate, later } from '../../core/late.js?v=4e660df';
 
 export function gpuKind(renderer, mobile) {
   const e = renderer.extensions, astc = e.has('WEBGL_compressed_texture_astc'), bc = e.has('EXT_texture_compression_bptc');

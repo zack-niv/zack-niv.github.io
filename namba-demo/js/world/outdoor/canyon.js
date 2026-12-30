@@ -9,14 +9,14 @@
 // Openings: canyon-view doorways, the garden stairs, bridges and skywalks.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=1cbbb27';
-import { LEVELS } from '../layout.js?v=1cbbb27';
-import { rng } from '../../core/rng.js?v=1cbbb27';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
-import { STAND, CANYON } from '../directory.js?v=1cbbb27';
-import { envFor } from '../shops.js?v=1cbbb27';
-import { shopViewMaterial } from './shopview.js?v=1cbbb27';
-import { canyonLook, setBands } from './stone.js?v=1cbbb27';
+import { CELL } from '../world.js?v=4e660df';
+import { LEVELS } from '../layout.js?v=4e660df';
+import { rng } from '../../core/rng.js?v=4e660df';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=4e660df';
+import { STAND, CANYON } from '../directory.js?v=4e660df';
+import { envFor } from '../shops.js?v=4e660df';
+import { shopViewMaterial } from './shopview.js?v=4e660df';
+import { canyonLook, setBands } from './stone.js?v=4e660df';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
