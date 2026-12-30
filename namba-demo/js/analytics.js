@@ -162,6 +162,7 @@ export function setupAnalytics(ctx) {
   // v23: the stall ladder and her photo answers. namba_help = her "want me to look?" offer (src stall = the ladder's first rung);
   // namba_rescue = a step she sent unasked (via stall | seatsLost | seatsWarn | trainWarn); namba_photo = every photo she read, from the
   // camera button or a reply chip (ok = a landmark answer; coarse = a plain shot answered with the zone step; why = plain | floor | ceiling | nocapture)
+  E.on('story:moment', (e) => { if (e) send('namba_moment', { id: e.id, t: t() }); });      // v36: which place-moments of Aya's talk were reached
   E.on('story:help', (e) => { if (e) send('namba_help', { why: e.why, key: e.key, src: e.src, t: t() }); });
   E.on('story:rescue', (e) => { if (e) send('namba_rescue', { n: e.n, zone: e.zone, target: e.target, rem: e.rem, via: e.via, t: t() }); });
   E.on('story:photo', (e) => { if (e) send('namba_photo', { ok: !!e.ok, coarse: !!e.coarse, why: e.why || null, via: e.via || null, lm: e.lm || null, zone: e.zone || null, target: e.target || null, level: e.level || null, t: t() }); });

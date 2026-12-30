@@ -151,7 +151,7 @@ export class Demo {
       this._checkRoute(0.5);
     }
     // Lodestone's route runs through the Namba Parks canyon: Aya says so as the player reaches the bridge
-    if (!this._canyonSent && !game.busy && !game.intro && !game.paused) {
+    if (this.story.classic && !this._canyonSent && !game.busy && !game.intro && !game.paused) {
       const sp = ctx.player.space && ctx.player.space.id;
       if (sp === 'parks_bridge' || (b.level === '2F' && b.x > -6 && b.x < 6 && b.z > 188 && b.z < 206)) this._canyonAt = this._canyonAt != null ? this._canyonAt : this.t;
       // v10: not on top of a Lodestone offer that is landing right now (Parks entry); dropped if 40 s late
@@ -216,7 +216,7 @@ export class Demo {
         while (L.hist.length > 2 && L.hist[1][0] < this.t - 62) L.hist.shift();
         // queue banter as the route shortens ("the noren" line only once you are on the dining floor)
         if (this.offered || !this.story.classic) for (const [at, text] of QUEUE_LINES) {      // v22: no Lodestone offer any more: the queue banter runs on its own
-          if (d < at && !this._sent.has(at) && !game.busy && (at > 100 || b.level === this.biz.level)) { this._sent.add(at); this._banter(text); }
+          if (d < (at === 230 && this.story.classic ? 170 : at) && !this._sent.has(at) && !game.busy && (at > 100 || b.level === this.biz.level)) { this._sent.add(at); this._banter(text); }
         }
       }
     }
@@ -322,7 +322,7 @@ export class Demo {
       this.offered = true; this.upgraded = true;
       this.readyT = this.t; this.readyDist = game.journal.distance;
       this.remReady = this._navRem();
-      game.after(3.0, () => { if (!this.arrived) game.message(this.story.readyText ? this.story.readyText(this._sent.has(170)) : UPGRADE.ready); });
+      game.after(3.0, () => { if (!this.arrived) game.message(this.story.readyText ? this.story.readyText(this._sent.has(230)) : UPGRADE.ready); });
     }
   }
 
