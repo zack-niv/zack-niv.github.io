@@ -10,10 +10,10 @@
 // Two texture arrays (colour variation, normal + roughness + cavity) replace six canvas pictures: less memory than before.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../../core/params.js?v=641bf13';
-import { gpuKind, gunzip } from '../../render/textures/gpu.js?v=641bf13';
-import { later } from '../../core/late.js?v=641bf13';
-import { loadGreenery } from './greenery.js?v=641bf13';
+import { look } from '../../core/params.js?v=1cbbb27';
+import { gpuKind, gunzip } from '../../render/textures/gpu.js?v=1cbbb27';
+import { later } from '../../core/late.js?v=1cbbb27';
+import { loadGreenery } from './greenery.js?v=1cbbb27';
 
 const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2';
 let ready = null;      // null: not asked yet

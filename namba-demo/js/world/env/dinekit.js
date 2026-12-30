@@ -11,11 +11,11 @@
 // names = assets/props/tools/signs_dine.js, surfaces = render/dinemat.js.
 // =============================================================================
 import * as THREE from 'three';
-import { NullPainter, Painter, STUB_REGION, WHITE } from './kit.js?v=641bf13';
-import { props, dineShop } from '../../render/props.js?v=641bf13';
-import { rng, hash } from '../../core/rng.js?v=641bf13';
-import { HINOKI, CEDAR, WALNUT, OAK, PLASTER, GRANITE, LINEN, TATAMI, TILE, STONE, WASHI, BOARDS, SIZE, GRAIN } from '../../render/dinemat.js?v=641bf13';
-import { daikichi } from './daikichi.js?v=641bf13';
+import { NullPainter, Painter, STUB_REGION, WHITE } from './kit.js?v=1cbbb27';
+import { props, dineShop } from '../../render/props.js?v=1cbbb27';
+import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { HINOKI, CEDAR, WALNUT, OAK, PLASTER, GRANITE, LINEN, TATAMI, TILE, STONE, WASHI, BOARDS, SIZE, GRAIN } from '../../render/dinemat.js?v=1cbbb27';
+import { daikichi } from './daikichi.js?v=1cbbb27';
 
 export const inDine = (id) => props.dine && dineShop(id);
 const LUNCH = ['w06', 'e01', 'e06'], DEPTH = 10, STUB = new Proxy({}, { get: () => () => STUB_REGION });

@@ -6,9 +6,9 @@
 // F = always built (big pieces), P = built when near (small gear and the scanned goods, assets/canyon/stand).
 // =============================================================================
 import * as THREE from 'three';
-import { WHITE } from './kit.js?v=641bf13';
-import { rng } from '../../core/rng.js?v=641bf13';
-import { props } from '../../render/props.js?v=641bf13';
+import { WHITE } from './kit.js?v=1cbbb27';
+import { rng } from '../../core/rng.js?v=1cbbb27';
+import { props } from '../../render/props.js?v=1cbbb27';
 
 const OAK = [1, 0.95, 0.87], OAK2 = [0.72, 0.64, 0.55], WALNUT = [0.42, 0.32, 0.25], INK = [0.05, 0.047, 0.045], CREAM = [0.86, 0.82, 0.74], STEEL = [0.78, 0.78, 0.77], BRASS = [0.86, 0.62, 0.32], PORC = [0.93, 0.91, 0.87];
 const WARM = [2.6, 2.1, 1.55], G = new Map(), geo = (k, f) => { let g = G.get(k); if (!g) { g = f(); if (g.index) g = g.toNonIndexed(); G.set(k, g); } return g; };

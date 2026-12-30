@@ -6,9 +6,9 @@
 // Draw calls are independent of the number of trains: ≤ 4 per model in view.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../../core/params.js?v=641bf13';
-import { buildCar, SPECS, lampPoints } from './cars.js?v=641bf13';
-import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H } from './textures.js?v=641bf13';
+import { look } from '../../core/params.js?v=1cbbb27';
+import { buildCar, SPECS, lampPoints } from './cars.js?v=1cbbb27';
+import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H } from './textures.js?v=1cbbb27';
 
 const NEXT = look('bake');
 // ?look=next: real car bodies are welded sheet: long shallow waves in the reflection, brake dust that climbs from the skirt, rain streaks

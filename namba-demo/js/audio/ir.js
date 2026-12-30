@@ -5,7 +5,7 @@
 // discrete slapback from building faces outdoors), pre-delay and build-up.
 // Worker-safe.
 // =============================================================================
-import { rng, Biquad, clamp } from './dsp.js?v=641bf13';
+import { rng, Biquad, clamp } from './dsp.js?v=1cbbb27';
 
 // rt: mid RT60 (s); lo/hi: RT multipliers for <300 Hz and >3 kHz bands;
 // ceil: ceiling height (flutter echoes); pre: pre-delay; gain: wet level
