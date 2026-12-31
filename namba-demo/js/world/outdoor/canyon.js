@@ -19,6 +19,7 @@ import { envFor } from '../shops.js?v=1cbbb27';
 import { shopViewMaterial } from './shopview.js?v=1cbbb27';
 import { canyonLook, setBands } from './stone.js?v=1cbbb27';
 import { buildCanyonShops } from './canyonshops.js?v=1cbbb27';
+import { isGardenStairs } from './gardenstairs.js?v=1cbbb27';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
@@ -232,7 +233,7 @@ export function buildCanyon(ctx, parks) {
   const UVs = (fa, fb, y0, y1) => [[fa.s / 4, y0 / 4], [fb.s / 4, y0 / 4], [fb.s / 4, y1 / 4], [fa.s / 4, y1 / 4]];
   const openAt = (i, b) => {
     if (b.ground && (gOpen[i] || shopAt[i] >= 0)) return gOpen[i] ? { depth: gOpen[i] === 'stand' ? STAND_REVEAL : 2.6 } : { depth: 0.6, shop: true };
-    if (gOpen[i] === 'ramp' && b.y0 < F[i].H) return { depth: 9 };
+    if (gOpen[i] === 'ramp' && b.y0 < F[i].H) return { depth: canyonLook() ? 0.3 : 9 };      // the new stairs' own walls line the cut; these jambs stand square to the curved wall and ran slantwise over the garden path
     const u = upOpen(F[i], b.y0, b.y1);
     if (u) return { depth: Math.max(1, (F[i].nx > 0 ? F[i].x - u.x0 : u.x1 - F[i].x) + 0.3), up: u };
     return null;
@@ -261,9 +262,10 @@ export function buildCanyon(ctx, parks) {
       if (nxt && nxt.y0 < H - 0.01) {
         const opN = segOpen(i, nxt);
         const oa2 = bandOff(nxt, fa), ob2 = bandOff(nxt, fb);
-        const y = b.y1;
+        let y = b.y1;
         if (!op && !opN) {
           const up = (oa + ob) > (oa2 + ob2);
+          if (NEW && up && L.spaces.some(q => q.style === 'canyon_bridge' && Math.abs(LEVELS[q.level].y - y) < 0.02 && fa.x > q.rect[0] - 1 && fa.x < q.rect[2] + 1 && Math.max(fa.z, fb.z) > q.rect[1] - 1 && Math.min(fa.z, fb.z) < q.rect[3] + 1)) y -= 0.04;      // under the bridge's boards, not in their plane: it showed as a pale line across the 4F deck
           const c = mulc(WALL.cream, 0.95);
           acc.quadAuto(V(fa, oa2, y), V(fb, ob2, y), V(fb, ob, y), V(fa, oa, y), null, up ? c : mulc(c, 0.7));
           if (b.fin) {
@@ -338,7 +340,7 @@ export function buildCanyon(ctx, parks) {
     if (!Number.isFinite(x0)) continue;
     const north = f.z < g1.z, ze = north ? z0 - 0.01 : z1 + 0.01, gap = north ? ze - f.z : f.z - ze;
     if (gap < 0.05 || gap > 2.5) continue;
-    const dir = Math.sign(-f.nx) || 1, xe = f.x + dir * 9;       // away from the canyon, as deep as the jamb (9 m)
+    const dir = Math.sign(-f.nx) || 1, xe = isGardenStairs(stairs) && dir > 0 ? Math.min(f.x + 9, stairs.rect[2] - 0.1) : f.x + dir * 9;       // away from the canyon, as deep as the jamb (9 m); not past the stairs, where it stood on the garden path as a thin sheet
     const face = (P, n, uv, col) => {                            // wind the quad towards n
       const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[3][0] - P[0][0], P[3][1] - P[0][1], P[3][2] - P[0][2]];
       const c = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
@@ -349,6 +351,8 @@ export function buildCanyon(ctx, parks) {
       const y1 = Math.min(b.y1, f.H), o = bandOff(b, f), x = f.x + f.nx * o, zj = f.z + f.nz * o;
       const s0 = f.s / 4, s1 = (f.s + gap) / 4, d1 = (f.s + gap + 9) / 4;
       face([[x, b.y0, zj], [x, b.y0, ze], [x, y1, ze], [x, y1, zj]], [-dir, 0, 0], [[s0, b.y0 / 4], [s1, b.y0 / 4], [s1, y1 / 4], [s0, y1 / 4]], mulc(b.col, 0.95));
+      const nx = bands[bands.indexOf(b) + 1];      // the ledge between two layers of different depth: open, it let a sliver of sky through
+      if (NEW && nx && nx.y0 < f.H - 0.01) { const o2 = bandOff(nx, f), x2 = f.x + f.nx * o2, z2 = f.z + f.nz * o2; if (Math.abs(o2 - o) > 0.001) face([[x, y1, zj], [x, y1, ze], [x2, y1, ze], [x2, y1, z2]], [0, o > o2 ? 1 : -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(WALL.cream, o > o2 ? 0.95 : 0.66)); }
       // along the stairs: only the first 0.3 m rises over the terrace deck behind (12.0), the rest stays under it
       const deck = f.H - 0.62, deep = (y, xx) => (y > deck + 0.01 ? x + dir * 0.3 : xx);
       for (const [ya, yb] of y1 > deck && b.y0 < deck ? [[b.y0, deck], [deck, y1]] : [[b.y0, y1]]) {
@@ -358,7 +362,8 @@ export function buildCanyon(ctx, parks) {
     }
     // the stairs start in front of the wall (x0) between one-sided side walls: from outside you looked through them, under
     // the treads, at the city ground. Close that up to the line of the treads only, so the stairs stay in view from the canyon.
-    if (dir > 0 && x0 < f.x) {
+    const old = !isGardenStairs(stairs);      // the new flight has solid walls of its own (gardenstairs.js)
+    if (old && dir > 0 && x0 < f.x) {
       const flat = rampFlat(stairs), len = stairs.rect[2] - stairs.rect[0], rise = 6 / (len - 2 * flat), top = (x) => GROUND + 0.25 + Math.max(0, x - x0 - flat) * rise;
       const xs = [x0, x0 + flat, f.x].filter((x, q) => q !== 1 || x < f.x);
       const col = mulc(WALL.brown, 0.85);
@@ -368,7 +373,7 @@ export function buildCanyon(ctx, parks) {
       }
     }
     // v26: the treads stop 0.12 m short of the side wall (seen edge-on you looked down that slit): a sloping strip under them
-    {
+    if (old) {
       const len = stairs.rect[2] - stairs.rect[0], fl = rampFlat(stairs), yL = (q) => GROUND - 0.06 + 6 * Math.min(1, Math.max(0, (q - fl) / (len - 2 * fl)));
       const zb = ze + (north ? 0.16 : -0.16), qs = [0, fl, len - fl, len];
       for (let q = 0; dir > 0 && q < 3; q++) face([[x0 + qs[q], yL(qs[q]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), zb], [x0 + qs[q], yL(qs[q]), zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(WALL.brown, 0.7));

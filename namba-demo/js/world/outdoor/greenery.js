@@ -37,7 +37,7 @@ export function leafMaterial(patch) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D nbGrN;')
       // a flat picture seen from its edge gives itself away: let it go
       .replace('#include <alphatest_fragment>', `
-        vec3 gF = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); float gE = abs( dot( gF, normalize( vViewPosition ) ) ); diffuseColor.a *= smoothstep( 0.05, 0.32, gE );
+        vec3 gF = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); float gE = abs( dot( gF, normalize( vViewPosition ) ) ); diffuseColor.a *= smoothstep( 0.14, 0.46, gE );
         #include <alphatest_fragment>`)
       .replace('#include <normal_fragment_maps>', low ? '' : `
         vec4 gN = texture( nbGrN, vMapUv );

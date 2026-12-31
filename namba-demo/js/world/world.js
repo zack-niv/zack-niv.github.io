@@ -357,6 +357,11 @@ export class World {
       b.push(i);
     }
   }
+  // loose collision lines for the player (kerbs); the crowd's grid does not know them
+  addSegs(lv, list) {
+    const ex = this._rampExtra || (this._rampExtra = {}); (ex[lv] = ex[lv] || []).push(...list);
+    if (this.hash[lv]) for (const s of list) { this.segs[lv].push(s); this._hashSeg(this.hash[lv], s, this.segs[lv].length - 1); }
+  }
   _insertBox(lv, o) {
     for (const s of this._boxSegs(o)) { this.segs[lv].push(s); this._hashSeg(this.hash[lv], s, this.segs[lv].length - 1); }
   }

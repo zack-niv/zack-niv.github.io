@@ -14,6 +14,8 @@ import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
 import { Vegetation } from './vegetation.js?v=1cbbb27';
 import { PALETTE } from './canyon.js?v=1cbbb27';
 import { canyonFloor } from './canyonfloor.js?v=1cbbb27';
+import { canyonLook } from './stone.js?v=1cbbb27';
+import { buildGardenStairs, isGardenStairs } from './gardenstairs.js?v=1cbbb27';
 
 // Paths per terrace: polylines [x,z] + width. 'deck' areas are timber.
 export const GARDENS = {
@@ -137,6 +139,7 @@ export function buildGardens(ctx, parks) {
     }
     const dAt = (x, z) => { const i = Math.round((x - x0) / S), j = Math.round((z - z0) / S); if (i < 0 || j < 0 || i >= NX || j >= NZ) return -1; return D[j * NX + i]; };
     // ---- marching squares: soil fill + kerbs ---------------------------------
+    const rim = [];
     const ys = y + 0.42, yk = y + 0.48;
     const lerpP = (ax, az, va, bx, bz, vb) => { const t = va / (va - vb); return [ax + (bx - ax) * t, az + (bz - az) * t]; };
     // fully-inside cells are merged into one quad per horizontal run (the soil mesh was 70k+ triangles)
@@ -183,9 +186,12 @@ export function buildGardens(ctx, parks) {
         kerb.quad(p, q, [q[0], yk, q[2]], [p[0], yk, p[2]], [ox, 0, oz], [[0, 0], [ol, 0], [ol, 0.5], [0, 0.5]], [mulc(c, 0.75), mulc(c, 0.75), c, c]);
         const ia = [p[0] - ox * 0.2, yk, p[2] - oz * 0.2], ib = [q[0] - ox * 0.2, yk, q[2] - oz * 0.2];
         kerb.quadAuto([p[0], yk, p[2]], [q[0], yk, q[2]], ib, ia, null, c);
+        rim.push([a[0], a[1], b[0], b[1]]);
       }
     }
     }
+    // the kerbs themselves are solid (the boxes below start up to a metre behind them: one walked over the kerb, into the shrubs)
+    world.addSegs(lv, rim);
     // collision: cells well inside beds
     for (let cz = z0; cz < z1; cz++) {
       let run = -1;
@@ -197,7 +203,12 @@ export function buildGardens(ctx, parks) {
       }
     }
     // ---- path surface & decks ------------------------------------------------
-    pave.quad([x0, y + 0.012, z1], [x1, y + 0.012, z1], [x1, y + 0.012, z0], [x0, y + 0.012, z0], [0, 1, 0], [[x0 / 2.4, z1 / 2.4], [x1 / 2.4, z1 / 2.4], [x1 / 2.4, z0 / 2.4], [x0 / 2.4, z0 / 2.4]]);
+    const slab = (a0, b0, a1, b1) => { if (a1 - a0 > 0.01 && b1 - b0 > 0.01) pave.quad([a0, y + 0.012, b1], [a1, y + 0.012, b1], [a1, y + 0.012, b0], [a0, y + 0.012, b0], [0, 1, 0], [[a0 / 2.4, b1 / 2.4], [a1 / 2.4, b1 / 2.4], [a1 / 2.4, b0 / 2.4], [a0 / 2.4, b0 / 2.4]]); };
+    // open over the stairs that come up here: the paving lay across the well like a lid
+    const wells = L.ramps.filter(r => r.upper === lv && isGardenStairs(r)).map(({ rect: q }) => [Math.max(x0, q[0]), Math.max(z0, q[1]), Math.min(x1, q[2]), Math.min(z1, q[3])]).filter(q => q[2] > q[0] && q[3] > q[1]);
+    let zc = z0;
+    for (const [a0, b0, a1, b1] of wells) { slab(x0, zc, x1, b0); slab(x0, b0, a0, b1); slab(a1, b0, x1, b1); zc = b1; }
+    slab(x0, zc, x1, z1);
     for (const [a0, b0, a1, b1] of decks) {
       deck.quad([a0, y + 0.1, b1], [a1, y + 0.1, b1], [a1, y + 0.1, b0], [a0, y + 0.1, b0], [0, 1, 0], [[a0 / 2, b1 / 2], [a1 / 2, b1 / 2], [a1 / 2, b0 / 2], [a0 / 2, b0 / 2]]);
       for (const [ax, az, bx, bz] of [[a0, b0, a1, b0], [a1, b1, a0, b1], [a0, b1, a0, b0], [a1, b0, a1, b1]]) wood.geometry(BOX, M4().makeTranslation((ax + bx) / 2, y + 0.05, (az + bz) / 2).multiply(M4().makeScale(Math.abs(bx - ax) + 0.08, 0.1, Math.abs(bz - az) + 0.08)));
@@ -268,7 +279,7 @@ export function buildGardens(ctx, parks) {
         const off = p.w / 2 - 0.35;
         const bx = b[0] + nx * off * side, bz = b[1] + nz * off * side;
         // a bench needs a bed (or the parapet) behind it and clear path in front
-        if (dAt(bx + nx * side * 0.9, bz + nz * side * 0.9) > 0 && pathD(bx - nx * side * 1.2, bz - nz * side * 1.2) < -0.6 && !nearCol(bx, bz, 1.5)) {
+        if (dAt(bx + nx * side * 0.9, bz + nz * side * 0.9) > 0 && pathD(bx - nx * side * 1.2, bz - nz * side * 1.2) < -0.6 && !nearCol(bx, bz, 1.5) && !(canyonLook() && stairs.some(q => bx > q[0] - 2 && bx < q[2] + 2 && bz > q[1] - 2.5 && bz < q[3] + 2.5))) {      // none in the way of a flight of stairs
           const rot = Math.atan2(-tz, tx);
           bench(wood, metal, bx, y, bz, rot, side);
           world.addBox(lv, bx, bz, 0.95, 0.3, Math.atan2(tz, tx)); boxes++;
@@ -284,6 +295,8 @@ export function buildGardens(ctx, parks) {
   }
   // ---- planter strips from the canyon & facades ------------------------------------
   const R = rng(777);
+  // nothing grows through a bridge's rail onto its deck
+  const decks = canyonLook() ? L.spaces.filter(s => s.style === 'canyon_bridge') : [], onDeck = (x, yy, z, m) => decks.some(({ rect: q, level }) => Math.abs(LEVELS[level].y - yy) < 1 && x > q[0] && x < q[2] + 0.2 && z > q[1] - m && z < q[3] + m);
   for (const p of parks.planters) {
     const [ax, ay, az] = p.a, [bx, , bz] = p.b, [cx, , cz] = p.a2, [dx, , dz] = p.b2;
     const ysl = ay + (p.kind === 'rim' ? 0.02 : 0.25);
@@ -296,7 +309,7 @@ export function buildGardens(ctx, parks) {
     const depth = Math.hypot(cx - ax, cz - az);
     const rot = Math.atan2(p.n[0], p.n[1]);
     // hanging greenery over the front edge
-    if (R.chance(p.outer ? 0.5 : 0.75)) veg.add('hang', ax + p.n[0] * 0.1, ay + 0.05, az + p.n[1] * 0.1, R.range(0.8, 1.4), rot, [R.range(0.85, 1.0), R.range(0.95, 1.1), 0.85]);
+    if (R.chance(p.outer ? 0.5 : 0.75)) { const a = [R.range(0.8, 1.4), rot, [R.range(0.85, 1.0), R.range(0.95, 1.1), 0.85]]; if (!onDeck(ax, ay, az, 1.3)) veg.add('hang', ax + p.n[0] * 0.1, ay + 0.05, az + p.n[1] * 0.1, ...a); }
     if (p.outer) continue;
     // shrubs / grasses in the strip
     if (depth > 0.8 && R.chance(Math.min(1, len * 0.9))) {
@@ -304,10 +317,11 @@ export function buildGardens(ctx, parks) {
       const k = R.range(0.25, 0.75);
       const x = ax + (cx - ax) * k + (bx - ax) * t, z = az + (cz - az) * k + (bz - az) * t;
       const kind = R.chance(0.6) ? 'shrub' : R.chance(0.6) ? 'grass' : 'azalea';
-      veg.add(kind, x, ysl, z, R.range(0.8, 1.3), R.range(0, 6));
+      const a = [R.range(0.8, 1.3), R.range(0, 6)]; if (!onDeck(x, ysl, z, 0.7)) veg.add(kind, x, ysl, z, ...a);
       if (depth > 4 && R.chance(0.08)) veg.add(R.pick(['olive', 'momiji', 'pine']), x, ysl, z, R.range(0.7, 1.0), R.range(0, 6));
     }
   }
+  try { buildGardenStairs(ctx, parks); } catch (e) { console.error('[gardenStairs]', e); ctx.errors.push('gardenStairs: ' + e.message); }
   try { canyonFloor(ctx, parks, veg); } catch (e) { console.error('[canyonFloor]', e); ctx.errors.push('canyonFloor: ' + e.message); }
   veg.build();
   const M = materials;

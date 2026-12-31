@@ -23,6 +23,7 @@ export function canyonFloor(ctx, parks, veg) {
   const yG = 6; // 2F
   const trees = ['momiji', 'sakura', 'keyaki', 'momiji', 'kusu', 'sakura'];
   let k = 0, last = -1e9, n = 0;
+  const bridges = world.layout.spaces.filter(s => s.style === 'canyon_bridge' && s.level === '3F').map(s => s.rect);
   for (let i = 12; i < N - 12; i++) {
     const f = F[i];
     if (f.s - last < 15 + R.range(0, 6)) continue;
@@ -49,7 +50,9 @@ export function canyonFloor(ctx, parks, veg) {
     // the collision box (rotated rect)
     world.addBox('2F', cx, cz, len / 2, depth / 2, ang);
     // planting: one tree + understorey
-    veg.add(trees[k % trees.length], cx + ux * R.range(-1, 1), ys, cz + uz * R.range(-1, 1), R.range(0.75, 0.95), R.range(0, 6.28), [R.range(0.92, 1.06), R.range(0.94, 1.04), 0.95]);
+    // no tall crown under a bridge: it grew through the deck of the 3F bridge. There a small olive, its top 1.5 m below the beams
+    const low = canyonLook() && bridges.some(([a0, b0, a1, b1]) => cx > a0 - 5 && cx < a1 + 5 && cz > b0 - 5.5 && cz < b1 + 5.5);
+    veg.add(low ? 'olive' : trees[k % trees.length], cx + ux * R.range(-1, 1), ys, cz + uz * R.range(-1, 1), R.range(0.75, 0.95), R.range(0, 6.28), [R.range(0.92, 1.06), R.range(0.94, 1.04), 0.95]);
     const m = Math.round(len * 1.6);
     for (let p = 0; p < m; p++) {
       const t = R.range(-len / 2 + 0.3, len / 2 - 0.3), d = R.range(-depth / 2 + 0.3, depth / 2 - 0.3);
