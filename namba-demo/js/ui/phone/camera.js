@@ -128,7 +128,7 @@ export class CameraMode {
     if (!this.active) return;
     this._end();
     this.ctx.events.emit('phone:camera', { on: false });
-    if (toPhone && this.phone._canUse()) this.phone.open('messages'); else this.phone._setPose(this.phone._wantDown() ? 'down' : 'glance');
+    if (toPhone && this.phone._canUse() && !this.phone.float) this.phone.open('messages'); else this.phone._setPose(this.phone._wantDown() ? 'down' : 'glance');
   }
   _end() {
     this.active = false; this.reply = null; clearTimeout(this._hT); clearTimeout(this._lT); clearTimeout(this._lT2);
@@ -158,7 +158,7 @@ export class CameraMode {
       if (!sent) sent = !!(S && S.sendPhoto && S.sendPhoto(img));
       M._late = false;
       this.ctx.events.emit('phone:camera', { on: false, shot: true });
-      ph.open('messages');
+      if (ph.float) ph._setPose(ph._wantDown() ? 'down' : 'glance'); else ph.open('messages');      // (floating messages: the picture floats in over the street)
     });
   }
   // a toast on the world (the phone is down)

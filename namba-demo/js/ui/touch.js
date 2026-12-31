@@ -347,7 +347,7 @@ export class TouchUI {
     }
     const playing = !!(g && g.started && !g.titleUp && !g.paused && !g._endCard && !g.ended);
     const free = playing && !g.intro && !g.busy;
-    const up = !!(ph && ph.isOpen);
+    const up = !!(ph && ph.isOpen && !ph.floating);
     // Use mirrors the HUD prompt (it already knows the phone / panel / vignette gating)
     const hp = this._hp || (this._hp = document.querySelector('#hud .h-prompt'));
     let use = null;
@@ -446,8 +446,9 @@ export class TouchUI {
     if (ph && ph.wrap && ph.pose !== 'down') {
       const b = ph.device ? ph.device.getBoundingClientRect() : null;
       if (b && b.width > 0) {
+        const isUp = ph.isOpen && !ph.floating;
         const dr = ph.isOpen && ph.duo ? ph._duo('hudRight') : null;      // v26: Duo's own number, one step per fold change
-        if (ph.isOpen) right = dr != null ? dr : Math.max(0, innerWidth - b.left + 10);
+        if (isUp) right = dr != null ? dr : Math.max(0, innerWidth - b.left + 10);
         else if (ph._sp && ph._sp.a.x > 0.005 && this._b != null) bottom = Math.max(this._b, Math.round(innerHeight - b.top + 4));   // v13 critic: hold the cluster while an alert pops the card; v23: but only ever upwards, so it rises with the card instead of leaving the Run button on top of its 'tap reply' pill
         else bottom = Math.max(0, innerHeight - b.top + 4);
       }

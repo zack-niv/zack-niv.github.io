@@ -57,7 +57,7 @@ export class Glance {
     if (this._t > 0) { this._spin(dt); return; }
     this._t = 0.25;
     const info = this._info();
-    const M = this.phone.messages;
+    const M = this.phone.float ? null : this.phone.messages;      // (floating messages have their own button)
     info.unread = M && (M.unread > 0 || !!M.pending) && info.kind !== 'note';
     info.rep = !!(M && M.pending);
     info.typing = M && M.typingFrom && info.kind !== 'note' ? M.typingFrom : null;
@@ -110,7 +110,7 @@ export class Glance {
 
   _render(i) {
     // the key hint teaches itself away: shown until the phone has been raised a few times
-    const rep = this.phone.messages && this.phone.messages.pending;
+    const rep = !this.phone.float && this.phone.messages && this.phone.messages.pending;
     const k = (i.typing ? `<i class="gl-typing" title="${esc(i.typing)} is typing"><b></b><b></b><b></b></i>` : rep && i.kind !== 'note' ? `<i class="gl-rep" title="${esc(rep.from)} is waiting for your reply">${esc((rep.from || 'A')[0])}<b>↩</b></i>` : i.unread ? '<i class="gl-unread" title="Unread message"></i>' : '') + (this.touch || ((this.phone._raises || 0) >= 3 && i.kind !== 'pick' && !(i.kind === 'arr' && /^Next/.test(i.sub || ''))) ? '' : `<kbd class="gl-k">Q</kbd>`);
     const tail = i.kind === 'note' ? `<span class="gl-read">${this.touch ? 'tap' : '<kbd>Q</kbd>'} ${this.note && this.note.reply ? 'reply' : 'read'}</span>` : k;
     this.hdr.render(i, i.kind === 'idle' ? '' : tail);

@@ -371,6 +371,7 @@ export class Story {
     this.f.walk0 = game.journal.distance;
     this.tHold = tHold;
     ev.on('phone:pose', (e) => { if (e && e.pose === 'up') { this.f.raised = true; this.tut.poke('raise'); } });
+    ev.on('phone:float', () => { this.f.raised = true; });      // floating messages: her question is already in view, there is no phone to raise for it
     ev.on('phone:open', (e) => { this.f.raised = true; if (e && e.app === 'maps' && this.aya.wasSent('meet')) this.f.mapsEv = true; });
     ev.on('phone:app', (e) => { if (e && e.app === 'maps' && this.aya.wasSent('meet')) { this.f.maps = true; this.f.mapsEv = true; } });      // (v24: mapsEv = you SWITCHED to Maps after her text came: the "meet me" question is moot)
     ev.on('interact', () => { this.f.interacted = true; });

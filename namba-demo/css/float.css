@@ -1,0 +1,137 @@
+/* =============================================================================
+   Floating glass messages (concept, ?glass): js/ui/phone/float.js. Loaded only when it is on.
+   .fl-gl: the glass is drawn in the game's canvas behind these boxes (ui/phone/liquid.js), so the boxes themselves are empty. Without it
+   (the browser refused) they get plain see-through fills. No backdrop-filter here: css/touch.css says why.
+   ============================================================================= */
+.fl { --gl-x: calc(14px + var(--tu-sl, 0px)); --gl-rail: 44px; --gl-low: calc(136px + var(--tu-sb, 0px));
+  --glass: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.03) 42%, rgba(255,255,255,.09)), rgba(16,20,30,.66);
+  --glass-me: linear-gradient(160deg, rgba(255,255,255,.26), rgba(255,255,255,.02) 45%, rgba(255,255,255,.10)), rgba(0,84,200,.80);
+  --rim: inset 0 1px 0 rgba(255,255,255,.55), inset 1px 0 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,255,255,.20), inset 0 -7px 12px -8px rgba(255,255,255,.38), 0 6px 20px rgba(0,0,0,.24);
+  position: fixed; left: var(--gl-x); top: 64px; bottom: var(--gl-low); width: min(400px, calc(50vw - 30px)); z-index: 26; pointer-events: none;
+  font-family: Inter, "Noto Sans JP", system-ui, sans-serif; color: #fff; }
+.fl[data-mode="focus"] { top: 0; bottom: 0; width: min(500px, 58vw); }
+.fl[data-mode="off"] { display: none; }
+
+/* the street, dimmed on the reading side only */
+.fl-scrim { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(4,6,12,.40), rgba(4,6,12,.24) 45%, rgba(4,6,12,0) 82%); opacity: 0; transition: opacity .3s ease; }
+.fl[data-mode="focus"] .fl-scrim { opacity: 1; }
+
+/* the thread's own sheet of glass */
+.fl-sheet { display: none; position: absolute; left: calc(var(--gl-rail) + 10px); right: 0; top: 10px; bottom: calc(10px + var(--tu-sb, 0px)); border-radius: 26px; background: var(--glass); box-shadow: var(--rim); }
+.fl[data-mode="focus"] .fl-sheet { display: block; }
+
+/* ---- the rail: minimize, Aya, camera ---- */
+.fl-rail { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px; }
+.fl:has(.ms-cam) .fl-rail { bottom: 52px; }
+.fl[data-mode="focus"] .fl-rail { bottom: calc(12px + var(--tu-sb, 0px)); }
+.fl[data-mode="focus"]:has(.ms-cam) .fl-rail { bottom: calc(64px + var(--tu-sb, 0px)); }
+.fl-btn, #phone-root#phone-root .fl .ms-cam { pointer-events: auto; position: relative; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer;
+  background: var(--glass); box-shadow: var(--rim); touch-action: manipulation; transition: transform .14s ease; }
+.fl-btn:active, #phone-root#phone-root .fl .ms-cam:active { transform: scale(.92); }
+.fl-btn svg { width: 22px; height: 22px; }
+.fl[data-mode="rest"] .fl-min { display: none; }
+.fl-aya > span { font: 700 18px/1 Inter, sans-serif; }
+.fl-dot { position: absolute; right: 0; top: 0; width: 13px; height: 13px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.fl-dot[hidden] { display: none; }
+.fl-dots { display: none; gap: 3px; } .fl-dots u { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: flDot 1.2s ease-in-out infinite; }
+.fl-dots u:nth-child(2) { animation-delay: .15s; } .fl-dots u:nth-child(3) { animation-delay: .3s; }
+.fl-aya.typing > span { display: none; } .fl-aya.typing .fl-dots { display: flex; }
+@keyframes flDot { 0%, 60%, 100% { opacity: .4; } 30% { opacity: 1; transform: translateY(-2px); } }
+
+/* ---- the thread, taken out of the phone ---- */
+#phone-root#phone-root .fl .ms { position: absolute; inset: 0 0 0 calc(var(--gl-rail) + 12px); padding: 0; background: none; opacity: 1; visibility: visible; transform: none; transition: none; display: flex; flex-direction: column; justify-content: flex-end; }
+#phone-root#phone-root .fl .ms-h, #phone-root#phone-root .fl .ms-field, #phone-root#phone-root .fl .ms-cap { display: none; }
+#phone-root#phone-root .fl .ms-list { flex: 0 1 auto; min-height: 0; padding: 2px 6px 6px 10px; gap: 6px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+#phone-root#phone-root .fl[data-mode="rest"] .ms > :not(.ms-in) { display: none; }
+#phone-root#phone-root .fl .fl-hide { display: none !important; }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-list { flex: 1 1 auto; overflow-y: auto; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 14px 6px 12px 10px; scrollbar-width: none; }
+.fl .ms-list::-webkit-scrollbar { display: none; }
+
+/* name // time above the bubble, once per run of texts */
+#phone-root#phone-root .fl .ms-b { max-width: 90%; padding: 0; display: flex; flex-direction: column; align-items: flex-start; flex: 0 0 auto; }
+#phone-root#phone-root .fl .ms-b.me { align-items: flex-end; }
+#phone-root#phone-root .fl .ms-b small:last-child { order: -1; margin: 0 4px 3px; font-size: 11.5px; line-height: 1.2; font-weight: 600; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.9), 0 1px 5px rgba(0,0,0,.75); }
+.fl .ms-b:not(.ms-typing) small:last-child::before { content: 'Aya // '; } .fl .ms-b.me small:last-child::before { content: 'You // ' !important; }
+#phone-root#phone-root .fl .ms-b:not(.me):not(.fl-hide) + .ms-b:not(.me) small:last-child, #phone-root#phone-root .fl .ms-b.me:not(.fl-hide) + .ms-b.me small:last-child { display: none; }
+#phone-root#phone-root .fl .ms-day { color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.9), 0 1px 5px rgba(0,0,0,.75); }
+
+/* the glass */
+#phone-root#phone-root .fl .ms-b p { pointer-events: auto; position: relative; margin: 0; padding: 8px 13px 9px; border-radius: 17px 17px 17px 5px; font-size: 16px; line-height: 1.3; font-weight: 500; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  background: var(--glass); box-shadow: var(--rim); }
+#phone-root#phone-root .fl .ms-b.me p { background: var(--glass-me); border-radius: 17px 17px 5px 17px; }
+.fl .ms-typing i { background: #fff; }
+.fl .fl-in p, .fl .fl-in .ms-place { animation: flIn .42s cubic-bezier(.2,.9,.25,1.12) both; transform-origin: 0 100%; }
+@keyframes flIn { from { opacity: 0; transform: translateY(12px) scale(.92); } }
+#phone-root#phone-root .fl .ms-b.ms-photo { max-width: 74%; }
+#phone-root#phone-root .fl .ms-b.ms-photo img { pointer-events: auto; width: auto; max-width: 100%; max-height: 130px; border: 0; border-radius: 16px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.65), 0 6px 20px rgba(0,0,0,.35); }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-b.ms-photo img { max-height: 190px; }
+
+/* Aya's place link */
+#phone-root#phone-root .fl .ms-place { pointer-events: auto; width: auto; min-width: 230px; max-width: 100%; margin-top: 5px; color: #fff; background: var(--glass); box-shadow: var(--rim); }
+#phone-root#phone-root .fl .ms-p-ph { flex-basis: 56px; width: 56px; min-height: 56px; }
+#phone-root#phone-root .fl .ms-p-t small, #phone-root#phone-root .fl .ms-p-t em, #phone-root#phone-root .fl .ms-p-t small u { color: #fff; }
+#phone-root#phone-root .fl .ms-p-t em { font-size: 12.5px; }
+#phone-root#phone-root .fl .ms-p-t small { order: 0; margin: 1px 0 0; font-size: 11.5px; font-weight: 500; text-shadow: none; } .fl .ms-p-t small::before { content: none !important; }
+#phone-root#phone-root .fl .ms-pinrow { background: none; border: 0; height: 44px; padding: 4px 6px 4px 10px; pointer-events: auto; }
+#phone-root#phone-root .fl .ms-pinrow[hidden], #phone-root#phone-root .fl[data-mode="float"] .ms-pinrow { display: none; }
+#phone-root#phone-root .fl .ms-pinrow .ms-pin { height: 36px; border-radius: 18px; } #phone-root#phone-root .fl .ms-pin b, #phone-root#phone-root .fl .ms-pin em { color: #fff; }
+
+/* on the sheet the bubbles are plain tints (they scroll; the sheet does not) */
+#phone-root#phone-root .fl[data-mode="focus"] .ms { inset: 10px 0 calc(10px + var(--tu-sb, 0px)) calc(var(--gl-rail) + 10px); border-radius: 26px; overflow: visible; }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-list { border-radius: 26px; -webkit-mask-image: linear-gradient(180deg, transparent 2px, #000 26px); mask-image: linear-gradient(180deg, transparent 2px, #000 26px); padding: 24px 16px 14px; }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-b p, #phone-root#phone-root .fl[data-mode="focus"] .ms-place { background: rgba(255,255,255,.17); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-b.me p { background: rgba(10,104,232,.82); }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-replies .ms-chip { background: rgba(10,96,216,.42); box-shadow: inset 0 0 0 1.5px rgba(160,210,255,.9); }
+
+/* the replies: your next bubble, still to be sent */
+#phone-root#phone-root .fl .ms-replies { flex: 0 0 auto; background: none; border: 0; padding: 4px 6px 4px 10px; gap: 8px; justify-content: flex-end; max-height: none; overflow: visible; animation: none; }
+#phone-root#phone-root .fl .ms-replies .ms-chip { pointer-events: auto; flex: 0 1 auto; min-height: 44px; padding: 8px 17px; border: 0; border-radius: 22px; color: #fff; font: 600 15.5px/1.2 Inter, "Noto Sans JP", sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.35); touch-action: manipulation; transition: transform .14s ease;
+  background: linear-gradient(160deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 45%, rgba(255,255,255,.08)), rgba(0,72,176,.66); box-shadow: var(--rim), inset 0 0 0 1.5px rgba(150,205,255,.85); }
+#phone-root#phone-root .fl .ms-replies .ms-chip:active { transform: scale(.95); }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-replies { padding: 6px 14px 14px; }
+
+/* the camera sits at the foot of the rail */
+#phone-root#phone-root .fl .ms-in { display: block; position: absolute; left: calc(-12px - var(--gl-rail)); right: auto; bottom: 0; width: 44px; height: auto; padding: 0; border: 0; background: none; pointer-events: none; }
+#phone-root#phone-root .fl[data-mode="focus"] .ms-in { left: calc(-10px - var(--gl-rail)); bottom: 2px; }
+#phone-root#phone-root .fl .ms-cam::before { content: none; }
+#phone-root#phone-root .fl .ms-cam:not([data-s="ready"]) { opacity: .5; }
+
+.fl-new { pointer-events: auto; position: absolute; left: calc(50% + 28px); bottom: 70px; transform: translateX(-50%); min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; color: #fff; font: 600 14px/1 Inter, sans-serif; background: rgba(8,88,204,.96); box-shadow: var(--rim); }
+.fl-new[hidden] { display: none; }
+
+/* ---- the HUD round it ---- */
+html.fl-focus .tu-ghost, html.fl-focus #hud .h-amb, html.fl-focus #hud .h-captions { opacity: 0 !important; }
+html.fl-focus #hud .h-mission { left: calc(min(500px, 58vw) + var(--tu-sl, 0px) + 72px); transition: left .3s ease; }
+/* a short screen: no room for a station announcement above the texts */
+@media (max-height: 350px) {
+  .fl { top: 10px; --gl-low: calc(120px + var(--tu-sb, 0px)); }
+  html.fl-float #hud .h-amb { opacity: 0 !important; }
+}
+@media (prefers-reduced-motion: reduce) { .fl .fl-in p, .fl .fl-in .ms-place, .fl-dots u { animation: none; } .fl-scrim, .fl-btn { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .fl { --glass: #1b2130; --glass-me: #0058cc; } #phone-root#phone-root .fl .ms-replies .ms-chip { background: #0a3f8c; } }
+
+/* drawn by liquid.js: nothing to paint here (last, so it wins) */
+.fl-gl .fl-btn, #phone-root#phone-root .fl-gl.fl .ms-cam, .fl-gl .fl-sheet { background: none; box-shadow: none; }
+#phone-root#phone-root .fl-gl.fl[data-mode="float"] .ms-b p, #phone-root#phone-root .fl-gl.fl[data-mode="float"] .ms-place, #phone-root#phone-root .fl-gl.fl[data-mode="float"] .ms-replies .ms-chip { background: none; box-shadow: none; }
+.fl .fl-out { opacity: 0; transition: opacity .3s ease; }
+/* a sent reply flies from its pill to its place; the glass is already there, so no colour change on the way */
+#phone-root#phone-root .fl .ms-b.me.ms-sent p { animation: flIn .42s cubic-bezier(.2,.9,.25,1.12) both; transform-origin: 100% 100%; }
+#phone-root#phone-root .fl .ms-b.me.ms-sent.fly p { animation: flFly .36s cubic-bezier(.2,.8,.25,1) both; }
+@keyframes flFly { from { transform: translate(var(--fx, 0), var(--fy, 0)); } }
+/* in the thread one button is enough: minimize takes the place of Aya's */
+.fl[data-mode="focus"] .fl-aya { display: none; }
+/* the opening look / walk lesson gives way to a text on the side it is on */
+html.fl-focus .tu-coach { opacity: 0 !important; }
+html.fl-float .tcz-look::before { opacity: 0; }
+html.fl-float .tcz-walk .tcz-lab { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #phone-root#phone-root .fl .ms-b.me.ms-sent p { animation: none !important; } }
+html.fl-tall .fl { top: 8px; width: min(470px, 64vw); }
+html.fl-tall #hud .h-mission { left: calc(min(470px, 64vw) + var(--tu-sl, 0px) + 72px); }
+#phone-root#phone-root .fl .fl-clip .ms-b p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 0; border-bottom: 9px solid transparent; }
+html.fl-tall #phone-root#phone-root .fl .ms-place { align-items: center; min-height: 44px; }
+html.fl-tall #phone-root#phone-root .fl .ms-p-ph, html.fl-tall #phone-root#phone-root .fl .ms-p-t small { display: none; }
+html.fl-tall #phone-root#phone-root .fl .ms-p-t { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 15px; }
+html.fl-tall #phone-root#phone-root .fl .ms-p-t em { margin: 0; }
+html.fl-tall #hud .h-amb { opacity: 0 !important; }
+html.fl-tall .tcz-look { left: 64vw; }
+.fl.fl-still * { animation: none !important; }

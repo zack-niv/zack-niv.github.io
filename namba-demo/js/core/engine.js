@@ -183,6 +183,7 @@ export class Engine {
     if (this.gpuTimerOK) this._gpuPoll();
     const info = this._sceneInfo || { calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles };
     this.stats.calls = info.calls; this.stats.tris = info.tris;
+    if (this.overlay) this.overlay(dt);      // drawn over the finished frame (glass message panes: ui/phone/liquid.js)
   }
   // one-line summary for the test harness / debug overlay
   renderStats() {

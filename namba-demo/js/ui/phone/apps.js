@@ -125,7 +125,7 @@ export class MessagesApp {
     if (m.link === 'lodestone') this.phone._noteOffer();
     // v23: Aya's first "send me a pic of ... 📸" (v36: in Namba CITY) is the cue to the camera button: it pulses once the thread is on screen
     if (/^send me a pic of/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
-    const reading = this.phone.showing('messages');      // v26: on screen, active or not
+    const reading = this.phone.showing('messages') || !!(this.phone.float && this.phone.float.mode === 'float');      // v26: on screen, active or not
     if (!reading) this.unread++;
     this.render();
     this.phone.notify('messages', { title: from, text: m.text, reply: !!reps.length });
@@ -370,9 +370,11 @@ export class MessagesApp {
     if (this.typingFrom) list.insertAdjacentHTML('beforeend', this._typingHtml());
     const sm = this.root.querySelector('.ms-h small'); if (sm) sm.textContent = this.typingFrom ? 'typing…' : 'Osaka · usually replies fast';
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
+    const F = this.phone.float; if (F) { if (F.keep() != null) return; F._fit(); }
     this._pin();
   }
   render(sentNow) {
+    const F = this.phone.float, keep = F && !sentNow ? F.keep() : null, had = this._drawn || 0; this._drawn = this.msgs.length;
     const last = this.msgs.length - 1;
     let lastPlI = -1; for (let i = last; i >= 0; i--) if (this.msgs[i].place) { lastPlI = i; break; }
     const lastPl = lastPlI >= 0 ? this.msgs[lastPlI].place : null;
@@ -389,7 +391,9 @@ export class MessagesApp {
       <div class="ms-in">${this._camHtml()}<div class="ms-field"><span>iMessage</span><i>↑</i></div></div>`;
     this.root.classList.toggle('ms-has-replies', !!this.pending);
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
-    this._pin();
+    if (F) F.painted();
+    if (keep != null) { this.root.querySelector('.ms-list').scrollTop = keep; if (this.msgs.length > had) F.arrivedBelow(); }
+    else this._pin();
     const lst = this.root.querySelector('.ms-list'); if (lst) lst.addEventListener('scroll', () => this._syncPin(), { passive: true });
     // v23: the tapped pill flies into the thread and turns into the blue bubble (FLIP: from the pill's rect to the bubble's)
     if (sentNow && this._flyFrom && !reduceMotion()) {

@@ -233,6 +233,13 @@ export class Tutorial {
 // the on-screen control a touch hint is about ({ sel, last }: the last match = the newest message card), or null
 function touchTarget(id, h, ph, up) {
   const at = h.at;
+  // floating messages: the pills, Aya's link and the camera are on the street itself; Aya's button when they are put away
+  if (ph && ph.float && (!up || ph.floating)) {
+    const v = '#phone-root .fl', aya = `${v}:not([data-mode="focus"]):not([data-mode="float"]) .fl-aya`;
+    if (id === 'reply') return { sel: `${v} .ms-replies .ms-chip, ${aya}` };
+    if (/^(snap|photo|pic|camera)($|[^a-z])/i.test(String(id || '')) || h.target === 'camera' || /\b(pic|photo|camera)\b/i.test(String(h.html || ''))) return { sel: `${v} .ms-cam` };
+    if ((id === 'pick' || id === 'pick2') && (ph.float.visible)) return { sel: `${v} .ms-b:not(.fl-hide) .ms-place, ${v} .ms-pinrow:not([hidden]) .ms-place`, last: true };
+  }
   // v23: a hint that is about SENDING AYA A PHOTO points at the camera button (.ms-cam) while Messages is open, at the Messages dock icon
   // while another app is open, and at the phone button while the phone is down. (Recognised by the step id, a h.target of 'camera', or the
   // words pic / photo / camera in the line; no line is drawn while the labelled control is on screen: see _touchCoach.)

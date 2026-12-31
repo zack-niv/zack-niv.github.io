@@ -267,6 +267,8 @@ export class Phone {
     ctx.events.on('settings:change', (e) => { if (e && e.key === 'duo') this._duoResolve(); });
     addEventListener('resize', () => this._duoResolve());
     this._duoResolve();
+    addEventListener('resize', () => this._floatResolve());
+    this._floatResolve();
   }
 
   // ---- v26: Duo, the foldable (ui/phone/duo.js, css/duo.css) ----------------------------------------------------------
@@ -291,6 +293,24 @@ export class Phone {
     if (ctx.errorLog && ctx.errorLog.length < 30) ctx.errorLog.push(er);        // (analytics may load later: it reads this list first)
     ctx.events.emit('app:error', er);
   }
+  // floating glass messages (concept, ?glass; ui/phone/float.js): only where the raised phone is the horizontal iPhone
+  get floating() { return !!this.float && this.isOpen && this.app === 'messages'; }
+  _floatResolve() {
+    const on = !!this._hz && this.ctx.params.has('glass');
+    if (!on) { if (this.float) { const F = this.float; this.float = null; F.unmount(); this._poseDirty = true; this._wideCls(); } return; }
+    if (this.float || this._floatBusy) return;
+    this._floatBusy = true;
+    const css = new Promise((ok, no) => {
+      if (document.querySelector('link[data-namba="float-css"]')) { ok(); return; }
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/float.css?v=4060743'; l.dataset.namba = 'float-css'; l.onload = ok; l.onerror = no; document.head.appendChild(l);
+    });
+    Promise.all([import('./phone/float.js?v=4060743'), css]).then(([m]) => {
+      this._floatBusy = false; if (!this._hz || this.float) return;
+      this.float = new m.FloatMessages(this); this.float.mount(); this._wideCls();
+    }).catch((e) => { this._floatBusy = false; console.warn('[phone] floating messages', e); });      // (the phone's own Messages carries on)
+  }
+  // html.ph-wide: the HUD makes room for the raised phone. Floating messages take no room on the right
+  _wideCls() { document.documentElement.classList.toggle('ph-wide', !!((this.land || this._flat) && this.isOpen && !this.floating)); }
   // the horizontal iPhone: phones only (a tablet has room for the tall one), and not while the player has asked for Duo
   _hzWant() {
     const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
@@ -533,7 +553,7 @@ export class Phone {
     // v23: the flat phone reuses the v12 wide-phone hooks (html.ph-wide + --ph-wide-gap): the touch buttons stack in the
     // free strip left of it, the tutorial hints step aside, and the upper half of the left strip turns the view
     document.documentElement.style.setProperty('--ph-wide-gap', (wide || flat ? this.upGap : 0) + 'px');
-    if (this.land || flat) document.documentElement.classList.toggle('ph-wide', this.isOpen);
+    if (this.land || flat) this._wideCls();
     if (this.duo) this._duo('layout');
     this._poseDirty = true;
     this._landDirty = true;
@@ -544,7 +564,7 @@ export class Phone {
     if (on === !!this.land) return;
     this.land = on;
     this.root.classList.toggle('ph-land', on);
-    document.documentElement.classList.toggle('ph-wide', on && this.isOpen);
+    document.documentElement.classList.toggle('ph-wide', on && this.isOpen && !this.floating);
     if (!on) { this.wrap.style.width = ''; this._curW = 340; }
     this._landDirty = true; this._poseDirty = true;
     try { this.lodestone && this.lodestone.onLayout && this.lodestone.onLayout(); if (this.maps) this.maps._dirty = true; } catch (e) { /* ignore */ }
@@ -559,7 +579,7 @@ export class Phone {
     if (this.ctx.input && this.ctx.input.dropRun) this.ctx.input.dropRun();      // running lowers the phone: a sticky run must not
     this._upAt = this._now; this._walkUp = 0; this._raises = (this._raises || 0) + 1;
     if (this._wideOK) this._setLand(true);
-    document.documentElement.classList.toggle('ph-wide', !!(this.land || this._flat));
+    this._wideCls();
     this.wrap.classList.add('open');
     this.root.classList.add('ph-is-open');
     if (!hold) this._unlockForUse();
@@ -633,6 +653,7 @@ export class Phone {
       this.el.screen.dataset.app = id;
       this.el.dock.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.app === id));
     }
+    if (this.float) { this._poseDirty = true; this._wideCls(); }
     const a = this.apps && this.apps[id];
     if (a && a.onShow) a.onShow();
     this._badges();
@@ -674,6 +695,7 @@ export class Phone {
       if (this.isOpen && !this.showing('messages')) {
         this.el.notif.innerHTML = html; this.el.notif.hidden = false;
         clearTimeout(this._nT); this._nT = setTimeout(() => { this.el.notif.hidden = true; }, 5000);
+      } else if (this.float) { if (!this.isOpen) this._rattle([80, 70, 80]);        // (it floats in: no card, no "tap your phone")
       } else if (!this.isOpen) {
         this.glance.showNote(msg);
         // v13: buzz up into view (once the phone is lowered, not pocketed: _alertTick)
@@ -783,7 +805,11 @@ export class Phone {
     else if (pressed && !tabbed && this._canUse()) {
       this._lastPhoneInput = this._now;
       const M = this.messages;
-      if (this.isOpen && this._held) { this._held = false; this._unlockForUse(); }          // Q while holding: keep it up, free the cursor
+      if (this.float) {                                              // the button is the phone itself: Maps. Messages have their own button
+        if (this.isOpen && !this.floating) this.close();
+        else { const id = this.app !== 'messages' ? this.app : this.upgradeStage === 'ready' ? 'lodestone' : 'maps'; if (this.isOpen) this._showApp(id); else this.open(id); }
+      }
+      else if (this.isOpen && this._held) { this._held = false; this._unlockForUse(); }          // Q while holding: keep it up, free the cursor
       else if (!this.isOpen && (this.glance.note || (M.pending && M.unread > 0))) { this.open('messages'); this._openTo = null; }
       else this.toggle();
     }
@@ -795,6 +821,7 @@ export class Phone {
     // the upgrade: keyboard (Enter / E while the offer is on screen). v3: no timer fallback — Story calls offerLodestone()
     if (ctx.started && !ctx.paused && !(ctx.game && ctx.game.paused)) this._play += dt;
     this.messages.update(dt);
+    if (this.float) this.float.update(dt);
     if (this.camera.active) { const g = ctx.game; if (g && (g.paused || g._endCard || g.titleUp || g.ended)) this.camera.close(false); }
     if (this.el.screen.dataset.stage !== this.upgradeStage) this.el.screen.dataset.stage = this.upgradeStage;   // (the dock hides during install / calibration)
     if (this._buzzT > 0) { this._buzzT -= dt; this._poseDirty = true; }
@@ -860,7 +887,7 @@ export class Phone {
   // the hand: spring-driven transform (lift, tilt, settle) + walking bob
   _applyPose(dt, snap) {
     const S = this._sp, pose = this.pose;
-    const uT = pose === 'up' ? 1 : 0, dT = pose === 'down' ? 1 : 0;
+    const fl = this.floating, uT = pose === 'up' && !fl ? 1 : 0, dT = pose === 'down' || fl ? 1 : 0;
     if (snap) { S.u.x = uT; S.tilt.x = uT; S.d.x = dT; S.u.v = S.tilt.v = S.d.v = 0; }
     else {
       spring(S.u, uT, dt, 13, 0.82);
