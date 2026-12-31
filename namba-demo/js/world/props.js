@@ -539,7 +539,7 @@ export class Props {
     if (this.screens) return this.screens;
     const S = [];
     for (let i = 0; i < 4; i++) {
-      const c = document.createElement('canvas'); c.width = 768; c.height = 432;
+      const c = document.createElement('canvas'), k = this.ctx.engine.mobile ? 2 / 3 : 1; c.width = 768 * k; c.height = 432 * k; c.getContext('2d').scale(k, k);      // phones: 512 x 288, less than half to send
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       tex.userData.dynamicCanvas = true;     // v17 memdiet: redrawn every few seconds
       const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1, 1, 1).multiplyScalar(1.8) });
@@ -555,7 +555,7 @@ export class Props {
     const kinds = D.AD_KINDS;
     S.forEach((sc, i) => {
       const slide = Math.floor(time / 6 + i * 2.7);
-      if (!force && sc.slide === slide && Math.abs(time - sc.t) < 1.9) return;
+      if (!force && sc.slide === slide && (Math.abs(time - sc.t) < 1.9 || i !== 3 && this.ctx.engine.mobile)) return;      // phones: an advert is sent again when it changes, not for its faint moving line
       sc.t = time; const g = sc.g, w = 768, h = 432;
       if (i === 3) {
         // info board: clock + weather + ticker (designed on 512x288, drawn at 1.5x)

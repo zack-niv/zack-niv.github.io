@@ -25,6 +25,7 @@ import { Loader } from './core/loader.js?v=1cbbb27';
 import { precompileVisible, precompileRest } from './render/precompile.js?v=1cbbb27';
 import { bootTouch, TouchUI } from './ui/touch.js?v=1cbbb27';
 import { setCanvasRes } from './render/canvasres.js?v=1cbbb27';
+import { flushAtlases } from './world/env/atlas.js?v=1cbbb27';
 import { readRecovery, armRecovery } from './core/resilience.js?v=1cbbb27';
 import { setGeoCompact } from './render/geobatch.js?v=1cbbb27';
 
@@ -314,7 +315,7 @@ async function boot() {
   // failing frames in a row of player / game / visibility / render, core/resilience.js reloads (stored reason `syserr`).
   // h[k] counts consecutive failures (only written when something throws, or to reset after it did).
   const CRITICAL = ['player.update', 'game.update', 'visibility.update', 'render'];
-  const core = { input: 0, clock: 0, render: 0, endFrame: 0 };
+  const core = { input: 0, clock: 0, atlas: 0, render: 0, endFrame: 0 };
   const fail = (h, k, where, e) => {
     const n = h[k] = (h[k] || 0) + 1;
     if (!h[k + 'Told']) {
@@ -341,6 +342,7 @@ async function boot() {
     }
     for (const { name, sys } of ctx.systems) if (sys.lateUpdate) try { sys.lateUpdate(dt); if (sys.__fl) sys.__fl = 0; } catch (e) { fail(sys, '__fl', `${name}.late`, e); }
     { const t1 = performance.now(); if (t1 - tp > slow) { slow = t1 - tp; slowName = 'late'; } tp = t1; }
+    try { flushAtlases(engine.renderer); } catch (e) { fail(core, 'atlas', 'atlas', e); }
     try { engine.render(dt); if (core.render) core.render = 0; } catch (e) { fail(core, 'render', 'render', e); }
     { const t1 = performance.now(); if (t1 - tp > slow) { slow = t1 - tp; slowName = 'render'; } lastTickMs = t1 - T0; }
     lastTickSys = slowName;

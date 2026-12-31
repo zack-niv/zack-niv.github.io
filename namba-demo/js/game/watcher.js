@@ -18,6 +18,7 @@ import { LEVELS } from '../world/layout.js?v=1cbbb27';
 import { CELL } from '../world/world.js?v=1cbbb27';
 import { businessBySlot } from '../world/directory.js?v=1cbbb27';
 import { BIT, makeLook } from '../npc/looks.js?v=1cbbb27';
+import { MOVES, smooth01 } from '../npc/render.js?v=1cbbb27';
 
 const MODE_STAND = 3, STAND = 1;
 export const START = true;                          // the sighting at the start of a run
@@ -27,6 +28,9 @@ const HOLD_S = 3, AWAY_S = 0.6, NEAR_M = 3.5;       // once seen he stays this l
 const WAIT_S = 60, WAIT_M = 30;                     // never seen: he waits this long, while you are this near
 const TITLE_S = 6.9, AHEAD_M = 7, LATE_M = 30;                      // the start: the chapter title is over; how near you are when he should be in plain view
 const ALONE = 4;                                    // nobody else stands or walks this close to him
+// v40: what he does while he stands there, in this order, over and over: the first move FIRST_S after he is in the picture, the next ones EVERY_S (+ up to 3 s) after the last
+const HABITS = { start: ['tie', 'watch'], lunch: ['watch', 'tie'], coffee: ['tie', 'watch'], train: ['watch', 'tie'] }, FIRST_S = 0.9, EVERY_S = 4;
+const CHIN = 0.17, WRIST = [0.12, -0.42];      // the glare: his chin this much lower than facing you, his eyes up from under the brows (rad); his wristwatch: yaw, pitch
 const CAFES = ['cafe', 'kissaten', 'coffeestand', 'bakery'];
 const TURN_ON = 0.45, TURN_OFF = 0.1, TURN_V = 0.7;  // his shoulders follow (rad, rad/s) once his head is turned further than TURN_ON from his chest, until TURN_OFF
 const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
@@ -175,7 +179,7 @@ export class Watcher {
     const s = this.s, sim = this._sim(), q = s.spot, b = this.ctx.player.body;
     const a = this.ctx.crowd.behave.director.makeAgent('commuter', { look: { female: false } });
     s.a = a; s.serial = a.serial;
-    this._dress(a);
+    this._dress(a); s.moves = 0; s.wait = FIRST_S;
     sim.setPos(a, q[0], q[1], q[2]);
     // the pattern of ride.js: a tiny seatH keeps the crowd from steering him
     a.legs = null; a.mode = MODE_STAND; a.spot = null; a.seatH = 1e-4; a.seatK = 1; a.pose = STAND; a.vx = a.vz = 0; a.spd = 0;
@@ -261,6 +265,7 @@ export class Watcher {
     const a = this._him(); if (!a) { this.s = null; return; }      // faded out, or the crowd took him
     if (a.fadeDir < 0) return;
     const cam = this.ctx.engine.camera.position, dx = cam.x - a.x, dz = cam.z - a.z, d = Math.hypot(dx, dz);
+    this._habit(a, dt);
     this._gaze(a, yawOf(dx, dz), Math.atan2(cam.y - a.y - 1.72, d) - 0.045, dt);      // (0.045: the idle pose holds the chin that much too high)
     this._sim().near(q[0], q[1], q[2], ALONE, this._push);
     if (s.at !== 'train' && d < NEAR_M) { this._end(); return; }
@@ -289,7 +294,22 @@ export class Watcher {
     const v = s.turn ? Math.sign(rel) * (TURN_V * Math.min(1, r / 0.5) + Math.max(0, r - 0.95) * 8) : 0;
     s.w += (v - s.w) * Math.min(1, dt * 5);
     a.faceYaw = a.yaw = wrap(a.yaw + s.w * dt);
-    a.lookYaw = wrap(want - a.yaw); a.lookPitch = pitch; a.lookT = 1;
+    let y = wrap(want - a.yaw), p = pitch - CHIN; const m = a.act;
+    if (m && m.of === a.serial) {      // the head goes with the move: down to the watch and back to you, or the chin up while he pulls the tie tight
+      const t = this._sim().time - m.at, H = MOVES[m.id].head; let i = 0; while (i + 2 < H.length && t >= H[i + 1][0]) i++;
+      const k = smooth01((t - H[i][0]) / (H[i + 1][0] - H[i][0])), w = H[i][1] + (H[i + 1][1] - H[i][1]) * k;
+      y += (WRIST[0] - y) * w; p += (WRIST[1] - p) * w + H[i][2] + (H[i + 1][2] - H[i][2]) * k;
+    }
+    a.lookYaw = y; a.lookPitch = p; a.lookT = 1;
+  }
+  // now and then he tightens his tie or looks at his watch; only while he is in the picture, so that you do not miss it
+  _habit(a, dt) {
+    const s = this.s, T = this._sim().time;
+    if (a.act && a.act.of === a.serial && T - a.act.at < MOVES[a.act.id].dur) return;
+    if (!this._in || this.game.intro) return;
+    s.wait -= dt; if (s.wait > 0) return;
+    const L = HABITS[s.at]; s.moves = (s.moves || 0) + 1; s.wait = s.at === 'train' ? 0.6 : EVERY_S + Math.random() * 3;      // (the train: you have six seconds of him: the time first, then the tie as you slide away)
+    a.act = { id: L[(s.moves - 1) % L.length], at: T, of: a.serial };
   }
   // nothing solid between you; aboard: he shows through the door you stand behind
   _clear(b, a) {
