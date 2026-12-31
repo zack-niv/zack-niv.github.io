@@ -139,7 +139,6 @@ export function buildGardens(ctx, parks) {
     }
     const dAt = (x, z) => { const i = Math.round((x - x0) / S), j = Math.round((z - z0) / S); if (i < 0 || j < 0 || i >= NX || j >= NZ) return -1; return D[j * NX + i]; };
     // ---- marching squares: soil fill + kerbs ---------------------------------
-    const rim = [];
     const ys = y + 0.42, yk = y + 0.48;
     const lerpP = (ax, az, va, bx, bz, vb) => { const t = va / (va - vb); return [ax + (bx - ax) * t, az + (bz - az) * t]; };
     // fully-inside cells are merged into one quad per horizontal run (the soil mesh was 70k+ triangles)
@@ -186,16 +185,11 @@ export function buildGardens(ctx, parks) {
         kerb.quad(p, q, [q[0], yk, q[2]], [p[0], yk, p[2]], [ox, 0, oz], [[0, 0], [ol, 0], [ol, 0.5], [0, 0.5]], [mulc(c, 0.75), mulc(c, 0.75), c, c]);
         const ia = [p[0] - ox * 0.2, yk, p[2] - oz * 0.2], ib = [q[0] - ox * 0.2, yk, q[2] - oz * 0.2];
         kerb.quadAuto([p[0], yk, p[2]], [q[0], yk, q[2]], ib, ia, null, c);
-        rim.push([a[0], a[1], b[0], b[1]]);
       }
     }
     }
-    // the kerbs themselves are solid (the boxes below start up to a metre behind them: one walked over the kerb, into the shrubs).
-    // Not one that runs within 0.6 m of a wall or the terrace's edge: a body (0.28 m) does not fit between the two, a running step
-    // squeezed it through the edge and out of the map. The edge already stops the player there.
-    const clear = ([ax, az, bx, bz]) => world.edges[lv].every(e => Math.min(segDist(ax, az, e.ax, e.az, e.bx, e.bz), segDist(bx, bz, e.ax, e.az, e.bx, e.bz),
-      segDist(e.ax, e.az, ax, az, bx, bz), segDist(e.bx, e.bz, ax, az, bx, bz)) >= 0.6);
-    world.addSegs(lv, rim.filter(clear));
+    // the kerbs have no collision lines of their own: a line in front of the bed boxes (they start up to a metre behind it) closed
+    // slots and corners that a 0.28 m body got into and could not leave. Walking a little way over a kerb is the lesser fault.
     // collision: cells well inside beds
     for (let cz = z0; cz < z1; cz++) {
       let run = -1;
