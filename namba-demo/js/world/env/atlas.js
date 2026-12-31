@@ -17,6 +17,27 @@ import * as THREE from 'three';
 import { lcanvas } from '../../render/canvasres.js?v=2489d19';
 import { settle } from '../../render/materials.js?v=2489d19';
 
+// A new sign used to send its whole page to the GPU again (4 MB on a phone, 16 MB on desktop, plus the time to copy it): shops are built as you walk, so
+// 200 MB went over between CITY B1 and the Midosuji platform alone. Now only the new region goes; main.js calls this once per frame, before the picture.
+const DIRTY = new Set(), _at = new THREE.Vector3(); let _cut = null;
+export function flushAtlases(renderer) {
+  if (!DIRTY.size) return;
+  for (const p of DIRTY) {
+    const t = p.tex, C = p.canvas, L = p.dirty; p.dirty = [];
+    const up = renderer.properties.get(t);
+    let area = 0; for (const r of L) area += r[2] * r[3];
+    if (!up.__webglTexture || up.__version !== t.version || L.length > 40 || area > C.width * C.height * 0.4) { t.needsUpdate = true; continue; }      // not there yet, or most of it is new: the whole page
+    if (!_cut) { const c = document.createElement('canvas'); _cut = { c, g: c.getContext('2d'), t: new THREE.Texture(c) }; }
+    L.forEach(([x, y, w, h], i) => {
+      _cut.c.width = w; _cut.c.height = h; _cut.g.drawImage(C, x, y, w, h, 0, 0, w, h);
+      t.generateMipmaps = i === L.length - 1;      // the small versions once, after the last one
+      renderer.copyTextureToTexture(_cut.t, t, null, _at.set(x, C.height - y - h, 0));
+    });
+    t.generateMipmaps = true;
+  }
+  DIRTY.clear(); if (_cut) _cut.c.width = _cut.c.height = 0;
+}
+
 const PAD = 4;      // default gutter between regions (px); posters use 8
 
 export class Atlas {
@@ -42,7 +63,7 @@ export class Atlas {
       mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: this.boost });
     }
     mat.name = `${this.name}_${this.pages.length}`; settle(mat, mat.name);
-    const page = { canvas: c, g, tex, mat, shelves: [], nextY: this.pad, used: 0 };
+    const page = { canvas: c, g, tex, mat, shelves: [], nextY: this.pad, used: 0, dirty: [] };
     this.pages.push(page);
     return page;
   }
@@ -90,7 +111,8 @@ export class Atlas {
       g.drawImage(page.canvas, X0, Math.max(0, Math.floor((y - B) * s)), 1, HB, x - B, y - B, B, h + 2 * B);
       g.drawImage(page.canvas, X1, Math.max(0, Math.floor((y - B) * s)), 1, HB, x + w, y - B, B, h + 2 * B);
     } catch (e) { /* ignore */ }
-    page.tex.needsUpdate = true;
+    { const s = page.canvas.ls || 1, B = Math.max(2, PAD >> 1) + 1, x0 = Math.max(0, Math.floor((x - B) * s)), y0 = Math.max(0, Math.floor((y - B) * s));
+      page.dirty.push([x0, y0, Math.min(page.canvas.width, Math.ceil((x + w + B) * s)) - x0, Math.min(page.canvas.height, Math.ceil((y + h + B) * s)) - y0]); DIRTY.add(page); }
     const S = this.size;
     return { page: this.pages.indexOf(page), x, y,
       u0: (x + 0.5) / S, u1: (x + w - 0.5) / S, v0: 1 - (y + h - 0.5) / S, v1: 1 - (y + 0.5) / S };
