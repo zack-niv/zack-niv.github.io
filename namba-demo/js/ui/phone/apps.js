@@ -390,7 +390,7 @@ export class MessagesApp {
       <div class="ms-list">${this.msgs.map(bubble).join('')}${this._typingHtml()}</div>
       <div class="ms-pinrow" hidden></div>
       ${this._chips()}
-      <div class="ms-in">${this._camHtml() || '<span class="ms-hz ms-plus" aria-hidden="true">+</span>'}<div class="ms-field"><span>Message</span><i>↑</i><svg class="ms-hz ms-wave" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 7.500v3M6 4.500v9M10 1.500v15M14 4.500v9M18 7.500v3"/></svg></div></div>`;
+      <div class="ms-in">${this._camHtml() || `<button type="button" class="ms-hz ms-cam ms-cam-off" data-s="off" aria-label="Camera: nothing to photograph yet" aria-disabled="true"><span class="ms-cam-ic">${CAM_ICON}</span></button>`}<div class="ms-field"><span>Message</span><i>↑</i><svg class="ms-hz ms-wave" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 7.500v3M6 4.500v9M10 1.500v15M14 4.500v9M18 7.500v3"/></svg></div></div>`;
     this.root.classList.toggle('ms-has-replies', !!this.pending);
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
     this._pin();

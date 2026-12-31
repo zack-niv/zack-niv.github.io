@@ -108,6 +108,7 @@ const FLAT_BEZ = 8;            // v23: the raised touch phone's bezel (device px
 const FLAT_TOP = 6;            // v23: the raised touch phone's top edge sits this far under the viewport's top edge
 const HZ_FRAC = 0.62;          // v41: the horizontal iPhone's height as a share of the viewport's
 const HZ_MIN_H = 236, HZ_MAX_H = 300;      // ... within these (CSS px)
+const HZ_SCALE = 0.8;            // ... drawn at this scale: the phone keeps its size on the glass, its screen holds 1.25x more each way
 const HZ_RATIO = 2.16;         // ... and its length (an iPhone's proportions)
 const WALK_LOWER_S = 3.5;      // seconds of walking with the phone up before it lowers itself
 const WIDE_FRAC = 0.70;        // v12: the raised landscape phone's share of the screen width
@@ -486,8 +487,10 @@ export class Phone {
       viewH = Math.max(120, H - FLAT_TOP - bez - st - dk);
       if (hz) {
         const room = W - 12 - safeRight() - Math.max(222, Math.ceil(safeLeft()) + 170);      // what is left beside the walk stick and the buttons
-        dh = Math.round(Math.max(HZ_MIN_H, Math.min(HZ_MAX_H, H * HZ_FRAC)));
-        this._landW = Math.round(Math.min(room, dh * HZ_RATIO));
+        s = HZ_SCALE;
+        const ph = Math.max(HZ_MIN_H, Math.min(HZ_MAX_H, H * HZ_FRAC));      // on the glass
+        dh = Math.round(ph / s);
+        this._landW = Math.round(Math.min(room, ph * HZ_RATIO) / s);
         PW = 340; st = 0; dk = 0; viewH = dh - 2 * bez;
       }
     }
