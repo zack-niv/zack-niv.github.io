@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { look } from '../../core/params.js?v=1cbbb27';
 import { buildCar, SPECS, lampPoints } from './cars.js?v=1cbbb27';
+import { shadeFine, shadeGlass } from './cabin.js?v=1cbbb27';
 import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H, ICON } from './textures.js?v=1cbbb27';
 
 const NEXT = look('bake');
@@ -29,7 +30,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), tDust * 0.5); r
   normal = normalize(normal + (viewMatrix * vec4(0.0, tw.y, tw.x, 0.0)).xyz * 0.045 * tF); }`);
 }
 
-export function patchTrainMaterial(mat, uniforms) {
+// more: what cabin.js adds on top (a material keeps one hook: render/lighting/inject.js)
+export function patchTrainMaterial(mat, uniforms, more = null) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
@@ -56,8 +58,9 @@ if (aKind > 1.5 && aKind < 2.5) vColor.rgb *= (iA.w > 0.5 ? 1.0 : 0.05);
 if (aKind > 2.5 && aKind < 3.5) vColor.rgb *= ((iA.w > -0.5 && iA.w < 0.5) ? 1.0 : 0.05);
 if (aKind > 3.5 && aKind < 4.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.06);
 #endif`);
+    if (more) more(sh);
   };
-  mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '') + (NEXT && mat.name === 'transit_train_body' ? 's' : '');
+  mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '') + (NEXT && mat.name === 'transit_train_body' ? 's' : '') + (more ? more.name : '');
   return mat;
 }
 
@@ -133,13 +136,20 @@ export class TrainRenderer {
     this.mats = [body, glass, int, emit];
     const cabin = shadeCabin(patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms));      // v26
     cabin.name = 'transit_train_cabin'; cabin.userData.nbUnlit = true;
+    let fine = null, pane = null;
+    if (NEXT) {      // the cars you can ride: everything inside in detail, panes that mirror it (cabin.js)
+      fine = patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms, shadeFine);
+      fine.name = 'transit_train_cabin_fine'; fine.userData.nbUnlit = true;
+      pane = patchTrainMaterial(glass.clone(), this.uniforms, shadeGlass); pane.name = 'transit_train_glass_fine'; pane.forceSinglePass = true;
+      this.pane = pane;
+    }
     for (const [base, level] of Object.entries(modelLevels)) for (const lo of NEXT ? [false, true] : [false]) {
       const geo = buildCar(base, lo), key = lo ? base + ':lo' : base;
       const cap = caps[base] || 48;
       const iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       iA.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('iA', iA);
-      const im = new THREE.InstancedMesh(geo, key[0] === 'm' ? [body, glass, cabin, emit] : this.mats, cap);
+      const im = new THREE.InstancedMesh(geo, key[0] === 'm' ? (NEXT && !lo ? [body, pane, fine, emit] : [body, glass, cabin, emit]) : this.mats, cap);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.count = 0;
       im.name = 'transit_cars:' + key;
@@ -173,7 +183,7 @@ export class TrainRenderer {
   }
   begin() {
     // while you ride (transit.ride): clear glass, so the platform, the people on it and the tunnel lamps are seen through it; from outside it stays the dark mirror
-    const T = this.ctx.transit, aboard = !!(T && T._ride), g = this.mats && this.mats[1];
+    const T = this.ctx.transit, aboard = !!(T && T._ride), g = this.pane || this.mats && this.mats[1];
     if (NEXT && g && aboard !== this._aboard) { this._aboard = aboard; g.color.set(aboard ? 0x223038 : 0x0b1216); g.opacity = aboard ? 0.3 : 0.68; }
     // at the tunnel's loop (and at the cut) the train around you jumps, the camera only follows after it: for that one frame every car is drawn
     const at = aboard ? T.carAt(T._ride.track, T._ride.svc, 0) : null, z = at ? at.along : null;
