@@ -125,7 +125,7 @@ export class Phone {
   constructor(ctx) {
     this.ctx = ctx;
     this.isOpen = false;
-    this.app = 'maps';
+    this.app = 'messages';
     this.handlesMessages = true;
     // the final key bindings (for Story's hints): see notes/v3-phone.md
     this.keys = { raise: 'Q', lower: 'Q', apps: 'Tab', reply: ['1', '2', '3'], appSlots: ['1', '2', '3'], stack: 'V', install: 'Enter', pick: DEST_KEYS, search: '/', endRoute: 'X', openLink: 'Enter' };
@@ -249,7 +249,7 @@ export class Phone {
     this.glance = new Glance(this, this.el.isl);
     this.camera = new CameraMode(this);          // v23: camera mode (a viewfinder over the world)
     this.apps = { home: this.home, maps: this.maps, notes: this.notes, messages: this.messages, transit: this.transit, lodestone: this.lodestone };
-    this._showApp('maps');
+    this._showApp('messages');
     this._applyPose(0, true);
     // signage finishes its content in the background (never awaited here)
     if (ctx.signage && ctx.signage.start) ctx.signage.start();
@@ -427,7 +427,7 @@ export class Phone {
     this.el.cue.addEventListener('click', (e) => { e.stopPropagation(); if (this._canUse()) this.open(this._alertMsg && this._alertMsg.app || 'messages'); });
     this.el.dock.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { this._lastPhoneInput = this._now; this._showApp(b.dataset.app); }));
     if (this.ctx.input && this.ctx.input.touch) this.el.dock.querySelector('.ph-d-k').remove();
-    r.querySelector('.ph-homebar').addEventListener('click', () => this._showApp(this.app === 'home' ? (this.upgradeStage === 'ready' ? 'lodestone' : 'maps') : 'home'));
+    r.querySelector('.ph-homebar').addEventListener('click', () => this._showApp(this.app === 'home' ? (this.upgradeStage === 'ready' ? 'lodestone' : 'messages') : 'home'));
     this.el.notif.addEventListener('click', () => { this.el.notif.hidden = true; this.openApp(this._notifApp || 'messages'); });
     // the glance card is a button when the cursor is free (paused-less touch / unlocked mouse)
     this.el.isl.addEventListener('click', () => { if (this.pose === 'glance' && this._canUse()) this.open(this.glance.note ? 'messages' : null); });

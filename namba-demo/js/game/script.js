@@ -391,18 +391,10 @@ export const TUTORIAL = {
   raiseHold: '{k:Q} or hold right-click: your phone buzzed',
   reply: '{k:1} {k:2} Answer Aya, or click a reply',
   replyDown: '{k:Q} Answer Aya: she asked you something',
-  maps: '{k:Tab} Open <b>Maps</b>, or click it in the dock',
-  mapsDown: '{k:Q} then open <b>Maps</b>',
-  // v4: choose where to go (validated by 'nav:destination'; any pick counts)
-  pick: '{k:1} Go to <b>Aya\'s pick</b>, or click any place',
-  pickGo: '{k:Enter} Get directions, or click another place',      // Maps shows a place: its button is Enter
-  pickDown: '{k:Q} Open <b>Maps</b> and pick where to go',
   pick2: 'Next stop: pick <b>Tempura Daikichi</b> — Aya\'s pick, top of the list',
   pick2Down: '{k:Q} — pick your next stop',
   pick2Route: '{k:1} Next stop: <b>Tempura Daikichi</b> ({k:X} ends this route)',
   pick2RouteLs: '{k:1} Next stop: <b>Tempura Daikichi</b> ({k:X} ends this route)',
-  // v5: on Messages, Aya's place link opens the map on that place
-  pickMsg: '{k:Enter} Open Aya\'s link, or click the card',
   order: '{k:E} Order at the counter: walk up to it',
   interact: '{k:E} interacts — machines, doors, café counters',
   interactHere: '{k:E} — try it',

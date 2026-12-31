@@ -614,19 +614,6 @@ export class Story {
         available: () => !!aya.open,
         done: () => aya.replied > 0 || aya.wasSent('coffee') || (this._meetDone && !aya.open && this._noLatte()),
         hint: () => (up() ? (aya.rich ? { html: TUTORIAL.reply, at: 'phoneup' } : readHint) : { html: TUTORIAL.replyDown, at: 'phone' }) },
-      // v4: "choose where to go" — open Maps and pick a place (Aya's pick is highlighted; any pick counts).
-      // Without the phone's destination list (older phone) the v3 rule holds: opening Maps is enough.
-      { id: 'pick', core: true, delay: 1.0,
-        // v9: never beside fresh latte chips (one glance, one decision); a dropped errand picks from Meet's card
-        available: () => (aya.wasSent('coffee') || (this._meetDone && this._noLatte())) && !aya.busy()
-          && !(aya.open && aya.fresh()),     // v9 critic: nor beside a fresh "Where are you??" (silent-110.png)
-        done: () => this.f.picked || (!this.dests && this.f.maps),
-        hint: () => {
-          if (!up()) return { html: this.dests ? TUTORIAL.pickDown : TUTORIAL.mapsDown, at: 'phone' };
-          const app = ph().app;
-          if (this.dests && app === 'messages' && ph().messages && ph().messages.lastPlace) return { html: TUTORIAL.pickMsg, at: 'phoneup' };
-          return this.dests && (app === 'maps' || app === 'lodestone') ? { html: TUTORIAL.pick, at: 'phoneup' } : { html: TUTORIAL.maps, at: 'phoneup' };
-        } },
     ]);
     this._gateSteps();
   }

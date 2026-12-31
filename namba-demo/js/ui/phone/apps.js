@@ -301,9 +301,9 @@ export class MessagesApp {
     const meta = [levelLabel(d.level), zoneShort(d.zone)].filter(Boolean).join(' · ');
     const st = sub ? (sub.closed ? '<u class="cl">Closed</u>' : '<u class="op">Open</u>') : '';
     const kb = newest && !(this.ctx.input && this.ctx.input.touch) && ph.upgradeStage !== 'offer' ? '<kbd>Enter</kbd>' : '';
-    return `<button class="ms-place ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}: open in ${ld ? 'Lodestone' : 'Maps'}">
+    return `<button class="ms-place ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}${ld ? ': open in Lodestone' : ''}">
       ${tile}<span class="ms-p-t"><b>${esc(d.name)}</b><small>${esc(meta)} · <span class="ms-p-d">${esc(this._placeDist(id))}</span></small>
-      <em>${ld ? 'Open in Lodestone' : 'Open in Maps'} ›${kb}</em></span></button>`;
+      ${ld ? `<em>Open in Lodestone ›${kb}</em>` : ''}</span></button>`;
   }
   // the distance as the active app sees it: Maps' crow-flies from where it THINKS you are, Lodestone's true path
   _placeDist(id) {
@@ -345,6 +345,7 @@ export class MessagesApp {
   _syncPin() {
     const pin = this.root.querySelector('.ms-pinrow'), list = this.root.querySelector('.ms-list');
     if (!pin || !list) return;
+    if (this.phone.upgradeStage !== 'ready') return;          // no docked line for the Maps link: the player is not pushed into Maps
     const lr = list.getBoundingClientRect(); if (!lr.height) return;           // (the view is hidden: leave it as it is)
     const id = this.lastPlace, d = this.phone.destination;
     let show = false;
@@ -361,7 +362,7 @@ export class MessagesApp {
   _pinStrip(id) {
     const ph = this.phone, d = ph.dest && ph.dest.resolve(id); if (!d) return '';
     const ld = ph.upgradeStage === 'ready';
-    return `<button type="button" class="ms-place ms-pin ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}: open in ${ld ? 'Lodestone' : 'Maps'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg><b>${esc(d.name)}</b><em>${ld ? 'Open in Lodestone' : 'Open in Maps'} ›</em></button>`;
+    return `<button type="button" class="ms-place ms-pin ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}${ld ? ': open in Lodestone' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg><b>${esc(d.name)}</b><em>Open in Lodestone ›</em></button>`;
   }
   _typingHtml() { return this.typingFrom ? `<div class="ms-b ms-typing" aria-label="${esc(this.typingFrom)} is typing"><p><i></i><i></i><i></i></p></div>` : ''; }
   _renderTyping() {
