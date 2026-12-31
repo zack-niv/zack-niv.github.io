@@ -1444,3 +1444,4 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root#phone-root.ph-hz.ph-land .mq-rt-t, #phone-root#phone-root.ph-hz.ph-land .mq-rt-t * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #phone-root.ph-hz.ph-land .mq-rt-t { min-width: 0; }
 #phone-root.ph-hz.ph-land .mq:has(.mq-panel:not([hidden]):not(.mq-p-place)) .mq-bar { display: none; }
+#phone-root#phone-root.ph-hz.ph-land .ms-b.me small { display: block; text-align: right; }
