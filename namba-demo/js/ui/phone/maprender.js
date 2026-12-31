@@ -33,6 +33,19 @@ export const THEMES = {
     track: '#d3d0ca', rails: '#a9a49b', platformEdge: '#f2c300', rampFill: '#d9dde4', rampLine: '#9aa3b1', stairsFill: '#e2ddd5',
     gate: '#6b7380', wallW: 0.45, shopW: 0.18,
   },
+  // v41: Maps at night (the horizontal iPhone): navy ground, slate roads, the complex a shade lighter
+  night: {
+    bg: '#1c2742', hall: '#43455f', outdoor: '#28324f', garden: '#22463f', canyon: '#373c58', deck: '#3d4058',
+    zone: { midosuji: '#454560', sennichimae: '#464561', nankai: '#46475f', nambawalk: '#46475e', city: '#424763', parks: '#41465f',
+      takashimaya: '#434760', link: '#40435c', plaza: '#28324f', street: '#28324f', parksGarden: '#22463f' },
+    shop: { food: '#4b3f4d', cafe: '#4a424f', retail: '#2c3356', service: '#2b3b5e', closed: '#282d42' },
+    shopStroke: '#1a2038', wall: '#10152a', partition: '#2a3150', rail: '#6d86a8', voidFill: '#18213a',
+    track: '#27314b', rails: '#56627f', platformEdge: '#b6932a', rampFill: '#2b3757', rampLine: '#91a8d0', stairsFill: '#323b5a',
+    gate: '#a0adc6', wallW: 0.45, shopW: 0.18,
+    // the drawing round the plan (Maps' own; the light theme keeps its literals)
+    city: '#1f2b4a', foot: '#2b3353', road: '#3e5169', roadEdge: '#32435a', roadDash: '#5a6e84',
+    halo: 'rgba(14,19,36,.92)', text: '#e8eaed', textFood: '#e9b07a', textShop: '#8ab4f8', textDest: '#ff9a90', textDim: '#8d94a8', textRoad: '#c6d0df',
+  },
   // in-world floor guide board (printed backlit panel)
   guide: {
     bg: '#d9d5cc', hall: '#f4f2ec', outdoor: '#d9d6cf', garden: '#b9d8a8', canyon: '#e2d3bb', deck: '#d8c39f',
@@ -201,9 +214,9 @@ export function drawRoads(g, theme, alpha = 1) {
   g.save(); g.globalAlpha = alpha;
   for (const r of ROADS) {
     const [x0, z0, x1, z1] = r.rect;
-    g.fillStyle = '#ffffff'; g.fillRect(x0, z0, x1 - x0, z1 - z0);
-    g.strokeStyle = '#d9d3c6'; g.lineWidth = 0.6; g.strokeRect(x0, z0, x1 - x0, z1 - z0);
-    g.strokeStyle = '#f3d98b'; g.lineWidth = 0.5; g.setLineDash([3, 3]);
+    g.fillStyle = theme.road || '#ffffff'; g.fillRect(x0, z0, x1 - x0, z1 - z0);
+    g.strokeStyle = theme.roadEdge || '#d9d3c6'; g.lineWidth = 0.6; g.strokeRect(x0, z0, x1 - x0, z1 - z0);
+    g.strokeStyle = theme.roadDash || '#f3d98b'; g.lineWidth = 0.5; g.setLineDash([3, 3]);
     g.beginPath();
     if (r.axis === 'x') { const c = (z0 + z1) / 2; g.moveTo(x0, c); g.lineTo(x1, c); } else { const c = (x0 + x1) / 2; g.moveTo(c, z0); g.lineTo(c, z1); }
     g.stroke(); g.setLineDash([]);
