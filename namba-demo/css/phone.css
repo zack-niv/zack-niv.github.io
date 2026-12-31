@@ -1330,3 +1330,63 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root .ms-in { padding: 2px 10px 4px; }
 /* the goal card: a title of up to two lines over ONE line of detail (three lines fit the lowered card) */
 #phone-root#phone-root .gl-pick .gl-t span { -webkit-line-clamp: 1; }
+
+/* =============================================================================
+   v41: the horizontal iPhone (phone.js _layout, .ph-hz): on a phone-sized touch screen the raised phone is a whole iPhone on its
+   side at real size (scale 1). It builds on the v12 .ph-land layout above; the lowered card keeps the .ph-flat look.
+   ============================================================================= */
+#phone-root.ph-hz.ph-land .ph-screen { --rail: 52px; --isl: 32px; --pan: min(218px, 46%); --side: calc(var(--rail) + var(--pan) + 4px); }
+#phone-root.ph-hz.ph-land .ph-device { border-radius: 40px; }
+#phone-root.ph-hz.ph-land .ph-screen, #phone-root.ph-hz.ph-land .ph-glare { border-radius: 32px; }
+#phone-root.ph-hz.ph-land .ph-views { top: 0; bottom: 0; height: auto; }
+#phone-root.ph-hz.ph-land .ph-view { box-sizing: border-box; }
+#phone-root.ph-hz.ph-land .ph-wrap[data-pose="up"] .ph-isl { left: 7px; right: auto; width: 19px; top: calc(50% - 34px); height: 68px; border-radius: 10px; }
+#phone-root.ph-hz.ph-land .ph-dock { left: auto; right: 0; top: 0; bottom: 0; width: var(--rail); height: auto; flex-direction: column; justify-content: center; align-items: stretch; gap: 4px; padding: 12px 4px; }
+#phone-root.ph-hz.ph-land .ph-dock button { flex: 0 1 50px; height: auto; min-height: 44px; }
+#phone-root.ph-hz.ph-land .ph-notif { top: 8px; left: var(--isl); right: calc(var(--rail) + 8px); }
+#phone-root.ph-hz.ph-land .ph-toast { top: auto; bottom: 12px; left: calc((100% - var(--rail)) / 2); }
+/* every app keeps clear of the island (left) and the dock rail (right); the map itself runs under the island, its controls do not */
+#phone-root#phone-root.ph-hz.ph-land .ms { padding: 0 var(--rail) 0 var(--isl); }
+#phone-root.ph-hz.ph-land .ms-b { max-width: 74%; }
+#phone-root.ph-hz.ph-land .ph-view[data-v="maps"] { right: var(--rail); width: auto; }
+#phone-root.ph-hz.ph-land .mq-bar, #phone-root.ph-hz.ph-land .mq-strip { padding-left: var(--isl); }
+#phone-root.ph-hz.ph-land .mq-chips, #phone-root.ph-hz.ph-land .mq-aya { left: var(--isl); }
+#phone-root.ph-hz.ph-land .mq-gps { left: calc(var(--isl) + 2px); transform: none; }
+#phone-root.ph-hz.ph-land .mq-aya { min-height: 44px; }
+#phone-root.ph-hz.ph-land .mq-panel .mq-pb, #phone-root.ph-hz.ph-land .mq-ph { padding-left: calc(var(--isl) + 4px); }
+/* a 226 px tall view: slim header, compact pills (two rows show whole), the map's two round buttons side by side */
+#phone-root#phone-root.ph-hz.ph-land .ms-h { padding: 4px 12px 3px 4px; min-height: 0; }
+#phone-root#phone-root.ph-hz.ph-land .ms-replies { gap: 6px; padding: 5px 6px 7px; max-height: 100px; }
+#phone-root#phone-root.ph-hz.ph-land .ms-replies .ms-chip { padding: 0 13px; font-size: 14.5px; }
+#phone-root#phone-root.ph-hz.ph-land .mq-ctl { flex-direction: row; top: 54px; bottom: auto; }
+#phone-root.ph-hz.ph-land .mq-chips { right: 112px; }
+#phone-root.ph-hz.ph-land .ld-c-txt { top: 14px; }
+#phone-root.ph-hz.ph-land .ld-c-txt h2 { font-size: 18px; }
+#phone-root.ph-hz.ph-land .ld-c-steps { top: 84px; gap: 4px; }
+#phone-root.ph-hz.ph-land .ms-cap { display: none; }
+/* Lodestone: the side panel holds the instruction and the trip card only (all the steps are in the 3D view's panel) */
+#phone-root.ph-hz.ph-land .ld-install { gap: 6px; }
+#phone-root.ph-hz.ph-land .ld-i-icon { width: 64px; height: 64px; padding: 12px; border-radius: 17px; }
+#phone-root.ph-hz.ph-land .ld-install h1 { margin-top: 4px; font-size: 22px; }
+#phone-root#phone-root.ph-hz.ph-land .ld-hdr .gl { min-height: 64px; padding: 8px 10px; gap: 9px; }
+#phone-root#phone-root.ph-hz.ph-land .ld-hdr .gl-ic { flex: 0 0 38px; width: 38px; height: 38px; }
+#phone-root#phone-root.ph-hz.ph-land .ld-hdr .gl-t b { font-size: 14.5px; }
+#phone-root#phone-root.ph-hz.ph-land .ld-hdr .gl-t span { font-size: 12px; }
+#phone-root.ph-hz.ph-land .ld-hdr { border-radius: 22px; }
+#phone-root#phone-root.ph-hz.ph-land .ld-main:not([data-view="stack"]) .ld-sheet { display: none; }
+#phone-root.ph-hz.ph-land .ld-trip { padding: 9px 11px 10px; border-radius: 22px; }
+#phone-root.ph-hz.ph-land .ld-trip b { font-size: 14px; gap: 6px; }
+#phone-root.ph-hz.ph-land .ld-trip-a { margin-top: 7px; gap: 6px; }
+#phone-root.ph-hz.ph-land .ld-trip-a button { gap: 4px; padding: 0 4px; font-size: 12px; white-space: nowrap; }
+#phone-root.ph-hz.ph-land .ld-recenter { display: none; }
+#phone-root.ph-hz.ph-land .ld-seg button { padding: 5px 9px; }
+#phone-root.ph-hz.ph-land .ld-ctl { gap: 6px; }
+#phone-root.ph-hz.ph-land .ld-done { padding: 0 11px; }
+#phone-root.ph-hz.ph-land .ld-main[data-view="stack"] .ld-ladder { bottom: 48px; overflow: hidden; }
+#phone-root.ph-hz.ph-land .ld-card, #phone-root.ph-hz.ph-land .ld-card.big { left: calc((100% - var(--side) + var(--isl)) / 2); max-width: calc(100% - var(--side) - var(--isl) - 8px); box-sizing: border-box; padding: 8px 12px 8px 8px; gap: 8px; border-radius: 20px; }
+#phone-root.ph-hz.ph-land .ld-card.big b { font-size: 16px; } #phone-root.ph-hz.ph-land .ld-card small { font-size: 11px; }
+#phone-root.ph-hz.ph-land .ld-card .ld-c-ck, #phone-root.ph-hz.ph-land .ld-card.big .ld-c-ck { width: 28px; height: 28px; flex-basis: 28px; }
+#phone-root.ph-hz.ph-land .ld-main[data-view="stack"] .ld-ladder button { height: 15px; }
+/* the chat bar stays (its camera button is how you send Aya a picture); as on the tall phone it steps aside for the reply pills */
+#phone-root.ph-hz.ph-land .ms-in { display: flex; }
+#phone-root#phone-root.ph-hz.ph-land .ms-has-replies .ms-in { display: none; }

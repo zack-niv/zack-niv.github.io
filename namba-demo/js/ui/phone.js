@@ -107,6 +107,9 @@ const ALERT_AGAIN = [20, 45];  // seconds after an unanswered text: nudge again 
 const CUE_MAX = 4;             // touch: the "tap your phone" cue shows on the first few alerts
 const FLAT_BEZ = 8;            // v23: the raised touch phone's bezel (device px)
 const FLAT_TOP = 6;            // v23: the raised touch phone's top edge sits this far under the viewport's top edge
+const HZ_FRAC = 0.62;          // v41: the horizontal iPhone's height as a share of the viewport's
+const HZ_MIN_H = 236, HZ_MAX_H = 300;      // ... within these (CSS px)
+const HZ_RATIO = 2.1;          // ... and its length (an iPhone's proportions)
 const WALK_LOWER_S = 3.5;      // seconds of walking with the phone up before it lowers itself
 const WIDE_FRAC = 0.70;        // v12: the raised landscape phone's share of the screen width
 const WALK_LOWER_WIDE_S = 1.0; // v12: the wide phone covers the crosshair and the look area: walking lowers it to the
@@ -288,6 +291,12 @@ export class Phone {
     if (ctx.errorLog && ctx.errorLog.length < 30) ctx.errorLog.push(er);        // (analytics may load later: it reads this list first)
     ctx.events.emit('app:error', er);
   }
+  // the horizontal iPhone: phones only (a tablet has room for the tall one), and not while the player has asked for Duo
+  _hzWant() {
+    const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
+    if (has('tallphone') || Math.min(innerWidth, innerHeight) > 500) return false;
+    return !(has('duo') || (!has('noduo') && (ctx.settings || loadSettings()).duo === 'on'));
+  }
   // the right margin of the unfolded phone: the bezel may sit in the notch-side inset, the screen may not
   _duoMargin() { return Math.max(12, safeRight() - FLAT_BEZ); }
   // two panes beside a world strip on a W px wide touch screen: the pane width (at most today's), or 0. The strip (>= 180 px) may
@@ -308,10 +317,13 @@ export class Phone {
     // auto: a phone (touch only, main.js touchOnly; never a tablet), and wide enough in landscape
     if (!(ctx.input && ctx.input.touchOnly)) return { on: false, why: 'auto: not touch-only' };
     if (Math.min(screen.width, screen.height) > 500) return { on: false, why: 'auto: tablet' };
+    // v41: a phone now gets the plain horizontal iPhone; Duo stays a choice in the settings
+    if (!has('tallphone')) return { on: false, why: 'auto: horizontal phone' };
     const W = Math.max(innerWidth, innerHeight);
     return this._duoFit(W, Math.max(300, Math.min(400, Math.floor(W * 0.4)))) ? { on: true, why: 'auto: phone' } : { on: false, why: 'auto: too narrow' };
   }
   _duoResolve() {
+    if (this._flat && this._hz !== this._hzWant()) this._layout();
     const w = this._duoWhy = this._duoWant();
     if (!w.on) { const D = this.duo; if (D) { this.duo = null; this._duoLast = D.info(); D.unmount(); this._layout(); } return; }
     if (this.duo || this._duoBusy) return;
@@ -461,6 +473,9 @@ export class Phone {
     // right. Slim chrome: no status row (iOS hides it in landscape too) and a 40 px icon dock. The lowered glance card keeps its old size (_sRef).
     const flat = touch && W > H && !legacyWide;
     this._flat = flat;
+    // v41 (Zack: "a simple iphone, just held horizontally"): on a phone-sized screen the raised phone is a whole iPhone on its
+    // side, real size, in the bottom right corner: the street stays in view above it and to its left. ?tallphone: the v23 one.
+    const hz = this._hz = flat && this._hzWant();
     // v11 touch (portrait "play anyway", or ?widephone): legibility first. A 390-px-tall landscape phone would get a 0.55 phone.
     if (touch && !flat) {
       if (H > W) { s = Math.max(0.6, Math.min(1, (W - 24) / 340, (H * 0.8) / 700)); dh = Math.round(Math.min(700, Math.max(430, (H - 14) / s))); }
@@ -478,6 +493,12 @@ export class Phone {
       if (this.duo) sw = this._duo('paneW', W, sw) || sw;      // v26: folded and unfolded panes are the same box
       s = 1; PW = sw + 2 * bez; dh = Math.max(Math.round(PW * 2.1), H - FLAT_TOP + bez + 60);
       viewH = Math.max(120, H - FLAT_TOP - bez - st - dk);
+      if (hz) {
+        const room = W - 12 - safeRight() - Math.max(222, Math.ceil(safeLeft()) + 170);      // what is left beside the walk stick and the buttons
+        dh = Math.round(Math.max(HZ_MIN_H, Math.min(HZ_MAX_H, H * HZ_FRAC)));
+        this._landW = Math.round(Math.min(room, dh * HZ_RATIO));
+        PW = 340; st = 0; dk = 0; viewH = dh - 2 * bez;
+      }
     }
     this._dh = dh; this._sRef = sRef; this._flatPW = PW; this._bez = bez;
     this.wrap.style.height = dh + 'px';
@@ -492,15 +513,17 @@ export class Phone {
     rs.setProperty('--bez', bez + 'px'); rs.setProperty('--ph-st', st + 'px'); rs.setProperty('--ph-dk', dk + 'px');
     const vh2 = viewH != null ? viewH : dh - 2 * bez - st - dk;
     rs.setProperty('--ph-sb', sbot + 'px');
-    rs.setProperty('--ph-view-w', (PW - 2 * bez) + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
-    this.viewBox = { w: PW - 2 * bez, h: vh2 };
+    const vw2 = (hz ? this._landW : PW) - 2 * bez;
+    rs.setProperty('--ph-view-w', vw2 + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
+    this.viewBox = { w: vw2, h: vh2 };
+    this.root.classList.toggle('ph-hz', hz);
     // v12 (item 2b): on a short landscape screen (a phone held sideways) the RAISED phone turns sideways too (opt-in now: ?widephone)
-    const wide = legacyWide && dh < 640;
+    const wide = hz || (legacyWide && dh < 640);
     this._wideOK = wide;
     // v12 (lead / Zack: the lowered card was 301×100 at 852×393, too big): a phone-sized screen holds it further away
     // v23: relative to _sRef; the flat phone's screen is 24 px wider than v13's, so the card gets a touch smaller scale
     this._gS = flat ? GLANCE_S_COMPACT * 0.93 : touch && dh < 640 ? GLANCE_S_COMPACT : GLANCE_S;
-    this._landW = wide ? Math.round(Math.min(820, Math.max(540, (innerWidth * WIDE_FRAC) / s))) : 340;
+    if (!hz) this._landW = wide ? Math.round(Math.min(820, Math.max(540, (innerWidth * WIDE_FRAC) / s))) : 340;
     if (!wide && this.land) this._setLand(false);
     else if (wide && this.isOpen && !this.land) this._setLand(true);
     // where the raised phone starts, from the right edge (CSS px): the touch HUD keeps left of it (contract: Shell)
@@ -831,7 +854,7 @@ export class Phone {
     if (running) { this.close(); return; }
     if (this._held) { this._walkUp = 0; return; }                    // holding it up on purpose
     this._walkUp = moving ? this._walkUp + dt : Math.max(0, this._walkUp - dt * 2);
-    if (this._walkUp > (this.land ? WALK_LOWER_WIDE_S : WALK_LOWER_S)) this.close();
+    if (this._walkUp > (this.land && !this._hz ? WALK_LOWER_WIDE_S : WALK_LOWER_S)) this.close();
   }
 
   // the hand: spring-driven transform (lift, tilt, settle) + walking bob
@@ -882,7 +905,7 @@ export class Phone {
     // left thumb's stick; portrait: centred.
     const uw = PW * s;
     let upCx = Math.max(uw / 2 + 8, Math.min(vw - uw / 2 - 16, vw / 2 + uw / 2 + 28)), upY = 35;
-    if (this._touch) { upY = flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
+    if (this._touch) { upY = this._hz ? -Math.max(6, safeBottom() - 8) : flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
     if (this.duo) { const x = this._duo('upCx', uw, vw); if (x != null) upCx = x; }
     // glance: bottom-right corner, only the top GLANCE_H shows
     const gw = (flat ? PW : 340) * sg, gCx = Math.min(vw - gw / 2 - 8 - (this._touch ? safeRight() : 0), Math.max(vw * 0.62, vw - 36 - gw / 2)), gY = DH * sg - GH * sg;
@@ -891,7 +914,7 @@ export class Phone {
     let y = lerp(gY, upY, u);
     y += d * (GH * sg + 60);                                          // pocketed: slides out of view
     // (a wide phone tilts less: its corners stay on screen; v13: popped up by an alert, it turns toward you a little)
-    const rz = lerp(3.2 - a * 2.4, this.land ? -0.35 : flat ? 0 : -1.2, u) + br;
+    const rz = lerp(3.2 - a * 2.4, flat ? 0 : this.land ? -0.35 : -1.2, u) + br;
     const rx = lerp(9, flat ? 0 : 2.5, tl);                                      // tilted away a little when lowered
     const lift = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) * -14; // a little arc on the way up
     this.wrap.style.transform = `translate3d(${(cx - PW / 2 + bx).toFixed(1)}px, ${(y + by + lift).toFixed(1)}px, 0) scale(${sc.toFixed(4)}) rotate(${rz.toFixed(2)}deg)`;
