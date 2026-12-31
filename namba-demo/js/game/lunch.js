@@ -37,7 +37,7 @@ export const LUNCH_LINES = {
 // Two neighbouring counter stools nearest the door: the camera sits on one, Aya on the other. Returns null when the
 // shop has no usable seat pair (then the caller plays the card version).
 // far (the watcher stands in the door, watcher.js SEAT): the two stools at the end of the counter past the door, Aya on the door's side.
-const HIM_X = 0.62, FAR_ASPECT = 1.5;      // where he is across the picture (0 middle, 1 edge). A narrower picture would cut Aya: today's shot
+const HIM_X = 0.62, FAR_ASPECT = 1.5, FAR_END = 3.5;      // where he is across the picture (0 middle, 1 edge). A narrower picture would cut Aya: today's shot
 function pickSeats(ctx, biz, far = false) {
   const slot = biz.slot, sh = ctx.shops;
   const P = ctx.crowd && ctx.crowd.sim && ctx.crowd.sim.places, B = P && P.bizBySlot && P.bizBySlot[slot];
@@ -56,7 +56,7 @@ function pickSeats(ctx, biz, far = false) {
     if (far ? best === null || dd > bd : dd < bd) { bd = dd; best = [a, b]; }
   }
   if (best && far) best.sort((a, b) => Math.hypot(b.x - d.x, b.z - d.z) - Math.hypot(a.x - d.x, a.z - d.z));
-  if (!best) return null;
+  if (!best || (far && best[0].z - d.z < FAR_END)) return null;      // (far: the end stool itself or nothing)
   // the camera takes the stool whose neighbour lies on the door-ward side
   let [me, her] = best;
   return { me, her, B, P };
