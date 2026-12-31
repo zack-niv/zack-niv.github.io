@@ -16,6 +16,7 @@
 // =============================================================================
 import { icon, logo } from './lodestone.js?v=1cbbb27';
 import { levelLabel, zoneShort } from './destinations.js?v=1cbbb27';
+import { AYA } from '../../game/script.js?v=1cbbb27';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // v23: a text shows as the big card for about 6 s, then shrinks to the small badge on the peeking phone (still tappable)
@@ -73,7 +74,7 @@ export class Glance {
     if (this.note) return { kind: 'note', cls: 'gl-note', title: this.note.title, sub: this.note.text };
     // v23 integration: the strip always states the CURRENT GOAL, read from the mission (not from one-off flags that nothing clears):
     //   before Aya's "meet me" text   the quiet pill (below)        lunch beat     "You've arrived"
-    //   leg 1, nothing picked         "Open Aya's link in Maps"      leg 1, picked  "Tempura Daikichi · Namba Parks 6F" + the last-known line
+    //   leg 1                         "Tempura Daikichi · Namba Parks 6F" (Aya's place, or your pick) + the last-known line or the signs
     //   leg 2 (train)                 "Train · Midosuji, B1" (v25; v22-v24: the Nankai gates, 3F) (+ the café line while the coffee is wanted and not ordered)
     //   after the run / free roam     the quiet pill (the clock and the unread dot are all that is left)
     const G = this.ctx.game, dm = G && G.demo, S0 = G && G.story;
@@ -86,7 +87,7 @@ export class Glance {
         const pin = ph.maps && ph.maps.known && ph.maps._clk - ph.maps.known.t0 < 90 ? ph.maps.known.glance : '';
         if (leg === 1) {
           const d = ph.destination;
-          if (!d || d.arrived) return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: 'Open Aya’s link in Maps', sub: pin || 'Aya sent you a place', warn: '' };
+          if (!d || d.arrived) { const q = AYA.meet.place, m = D && D.resolve(q); return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: m ? `${m.name} · ${place(q)}` : 'Where to?', sub: pin || 'Follow the Namba Parks signs', warn: '' }; }
           return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: `${d.name} · ${place(d.slotId)}`, sub: pin, warn: '' };
         }
         const E = S0.errand, cafe = E && E.state === 'asked' && E.slot ? `☕ ${place(E.slot).replace(/^Namba /, '')} · ${E.name}` : '';

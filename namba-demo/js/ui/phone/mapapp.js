@@ -1057,7 +1057,7 @@ export class MapApp {
     const D = this.phone.dest, C = D && D.current, nx = D && D.next(), sug = nx && D.name(nx);
     if (C && C.arrived) return { kind: 'arr', icon: 'check', title: `Arrived · ${C.name}`, sub: sug ? `Next: ${sug}` : (pinTxt || ''), warn: '' };
     if (this.phone._ended) return { kind: 'pick', icon: 'pin', title: 'No route', sub: pinTxt || (sug ? `Where to? · Aya: ${sug}` : 'Where to?'), warn: '' };
-    return { kind: 'pick', icon: 'pin', title: 'Pick a place in Maps', sub: pinTxt || (sug ? `Aya: ${sug}` : 'Where to?'), warn: '' };
+    return { kind: 'pick', icon: 'pin', title: 'Where to?', sub: pinTxt || (sug ? `Aya: ${sug}` : 'Where to?'), warn: '' };
   }
   showResults() {
     const mins = this.ctx.clock.minutes;

@@ -100,7 +100,7 @@ export const AYA = {
   helloNudge: 'hello?? 👀 did you land?',
   // v24: the one nudge for the "meet me" question (she never withdraws it), and the very short re-ask when a photo exchange sat between her question and
   // your answer (askBack[<question id>] or .default; the same pills come back with it)
-  meetNudge: 'psst, tap my link 👆 it opens the map',
+  meetNudge: 'psst, just follow the Namba Parks signs 👉',
   askBack: { meet: 'so, are you coming? 🏃', default: 'so?? 👀' },
   helloAck: { yes: 'yay!! 🎉', huge: 'it\'s a whole city down there 😂' },
   meetAnyway: 'ok I\'ll assume you landed 😂 ',
