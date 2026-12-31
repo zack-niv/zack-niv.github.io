@@ -57,7 +57,6 @@ import { Glance } from './phone/glance.js?v=1cbbb27';
 import { buzzSound } from './phone/track.js?v=1cbbb27';
 import { Destinations, DEST_KEYS } from './phone/destinations.js?v=1cbbb27';
 import { CameraMode } from './phone/camera.js?v=1cbbb27';
-import { loadSettings } from '../game/settings.js?v=1cbbb27';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -261,7 +260,6 @@ export class Phone {
     addEventListener('keydown', (e) => this._listKey(e), true);
     ctx.events.on('nav:destination', () => { this._ended = false; });
     // v26: the foldable (never awaited: until it has loaded, and whenever it is off, this is the classic phone)
-    ctx.events.on('settings:change', (e) => { if (e && e.key === 'duo') this._duoResolve(); });
     addEventListener('resize', () => this._duoResolve());
     this._duoResolve();
   }
@@ -303,13 +301,7 @@ export class Phone {
     if (this._duoDead) return { on: false, why: 'failed' };
     if (has('noduo')) return { on: false, why: '?noduo' };
     if (has('duo')) return { on: true, why: '?duo' };
-    const v = (ctx.settings || loadSettings()).duo;
-    if (v === 'on' || v === 'off') return { on: v === 'on', why: 'setting ' + v };
-    // auto: a phone (touch only, main.js touchOnly; never a tablet), and wide enough in landscape
-    if (!(ctx.input && ctx.input.touchOnly)) return { on: false, why: 'auto: not touch-only' };
-    if (Math.min(screen.width, screen.height) > 500) return { on: false, why: 'auto: tablet' };
-    const W = Math.max(innerWidth, innerHeight);
-    return this._duoFit(W, Math.max(300, Math.min(400, Math.floor(W * 0.4)))) ? { on: true, why: 'auto: phone' } : { on: false, why: 'auto: too narrow' };
+    return { on: false, why: 'off' };                                          // switched off for everyone: ?duo is the only way in
   }
   _duoResolve() {
     const w = this._duoWhy = this._duoWant();

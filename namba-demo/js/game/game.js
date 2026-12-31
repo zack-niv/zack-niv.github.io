@@ -272,7 +272,7 @@ export class Game {
         body.scrollTo({ top: body.scrollHeight, behavior: calm() ? 'auto' : 'smooth' });
       };
       idle();
-      // the Duo row in Controls comes and goes with the Duo setting further down: keep what is under the finger where it is
+      // if the Controls block changes height (the Duo row, ?duo only, arrives late): keep what is under the finger where it is
       if (this._phoneRO) this._phoneRO.disconnect();
       if (window.ResizeObserver) {
         let h = 0;

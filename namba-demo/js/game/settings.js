@@ -3,11 +3,9 @@ import { params } from '../core/params.js?v=1cbbb27';
 import { buildDeskControls } from '../ui/deskcoach.js?v=1cbbb27';
 
 const KEY = 'namba.settings';
-const DEFAULTS = { quality: 'high', sensitivity: 1, headBob: 1, volume: 0.8, subtitles: true, duo: 'auto' };
-// v26: the foldable phone (js/ui/phone/duo.js). 'auto' = phones only. The words are working copy, kept here.
-export const DUO_MODES = ['auto', 'on', 'off'];
-const DUO_COPY = { label: 'Duo (foldable phone)', ja: '折りたたみスマホ', auto: 'Auto', on: 'On', off: 'Off', key: 'Fold / unfold Duo (phone up)',
-  note: 'The phone in the game, not yours.' };      // the note: touch devices only
+const DEFAULTS = { quality: 'high', sensitivity: 1, headBob: 1, volume: 0.8, subtitles: true };
+// v26: the foldable phone (js/ui/phone/duo.js) is off unless the address says ?duo (js/ui/phone.js); it has no setting.
+const DUO_KEY = 'Fold / unfold Duo (phone up)';
 export const QUALITIES = ['low', 'medium', 'high', 'ultra'];
 
 export function loadSettings() {
@@ -19,7 +17,6 @@ export function loadSettings() {
   s.headBob = clamp(+s.headBob, 0, 1);
   s.volume = clamp(+s.volume, 0, 1);
   s.subtitles = s.subtitles !== false;
-  if (!DUO_MODES.includes(s.duo)) s.duo = 'auto';
   return s;
 }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, isNaN(v) ? a : v)); }
@@ -137,16 +134,6 @@ export function buildSettingsPanel(ctx, onChange) {
   tog.setAttribute('aria-label', 'Subtitles');
   tog.addEventListener('click', (e) => { e.stopPropagation(); s.subtitles = !s.subtitles; tog.classList.toggle('on', s.subtitles); saveSettings(s); applySettings(ctx, s, 'subtitles'); onChange && onChange('subtitles'); });
   el.appendChild(row('Announcement subtitles', '字幕', tog));
-  // v26: Duo, applied live (js/ui/phone.js listens for settings:change)
-  const dseg = document.createElement('div'); dseg.className = 'g-seg g-seg-duo';
-  for (const m of DUO_MODES) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = DUO_COPY[m]; b.classList.toggle('on', m === s.duo);
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (s.duo === m) return; s.duo = m; dseg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); saveSettings(s); applySettings(ctx, s, 'duo'); onChange && onChange('duo'); });
-    dseg.appendChild(b);
-  }
-  const drow = row(DUO_COPY.label, DUO_COPY.ja, dseg);
-  if (touchUI()) { const n = document.createElement('em'); n.textContent = DUO_COPY.note; drow.querySelector('.g-set-label').appendChild(n); }
-  el.appendChild(drow);
   return el;
 }
 
@@ -175,5 +162,5 @@ export function buildControlsCard() {
     return el;
   }
   // desktop: the same tiles as the H sheet (js/ui/deskcoach.js); v26: the fold key only while Duo is on
-  return buildDeskControls(document.documentElement.classList.contains('duo-on') ? [['F', DUO_COPY.key]] : []);
+  return buildDeskControls(document.documentElement.classList.contains('duo-on') ? [['F', DUO_KEY]] : []);
 }
