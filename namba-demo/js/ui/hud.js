@@ -16,12 +16,12 @@
 //      hud.ic({balance,fare,ok,reason,label,note}) · hud.cup(on, label?, count?) · hud.fade(alpha, ms) → Promise
 //      hud.chapter({ja,en,sub}) · hud.hint('keys'|'phone'|html, seconds) · hud.setVisible(bool)
 // =============================================================================
-import { params } from '../core/params.js?v=115e509';
-import { LEVEL_ORDER } from '../world/layout.js?v=115e509';
+import { params } from '../core/params.js?v=4060743';
+import { LEVEL_ORDER } from '../world/layout.js?v=4060743';
 
 export function ensureGameCss() {
-  if (document.querySelector('link[data-game-css]') || document.querySelector('link[href$="css/game.css?v=115e509"]')) return;
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/game.css?v=115e509'; l.dataset.gameCss = '1';
+  if (document.querySelector('link[data-game-css]') || document.querySelector('link[href$="css/game.css?v=4060743"]')) return;
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/game.css?v=4060743'; l.dataset.gameCss = '1';
   document.head.appendChild(l);
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -20,12 +20,12 @@
 // back or tap. NPCs auto-tap (gatePass) and are never stopped.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=115e509';
-import { CELL, EDGE } from '../world.js?v=115e509';
-import { LEVELS } from '../layout.js?v=115e509';
-import { canvas, canvasTex, JP, EN, fitText } from './textures.js?v=115e509';
-import { roundRectPath } from './mesh.js?v=115e509';
-import { NEXT } from '../arch/terminal.js?v=115e509';
+import { GeoBatch } from '../../render/geobatch.js?v=4060743';
+import { CELL, EDGE } from '../world.js?v=4060743';
+import { LEVELS } from '../layout.js?v=4060743';
+import { canvas, canvasTex, JP, EN, fitText } from './textures.js?v=4060743';
+import { roundRectPath } from './mesh.js?v=4060743';
+import { NEXT } from '../arch/terminal.js?v=4060743';
 
 const MACH_LEN = 1.45, MACH_W = 0.26;
 const CAB_W = 0.24;              // drawn cabinet width

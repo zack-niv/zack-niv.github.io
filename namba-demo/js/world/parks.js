@@ -5,7 +5,7 @@
 // hides it when the player is deep indoors.
 // =============================================================================
 import * as THREE from 'three';
-import { defineOutdoorMaterials } from './outdoor/mats.js?v=115e509';
+import { defineOutdoorMaterials } from './outdoor/mats.js?v=4060743';
 
 export class Parks {
   constructor(ctx) {
@@ -20,10 +20,10 @@ export class Parks {
     this.root = new THREE.Group(); this.root.name = 'parks';
     (ctx.exterior && ctx.exterior.root ? ctx.exterior.root : ctx.engine.globalRoot).add(this.root);
     const steps = [
-      ['./outdoor/canyon.js?v=115e509', 'buildCanyon'],
-      ['./outdoor/structures.js?v=115e509', 'buildStructures'],
-      ['./outdoor/terraces.js?v=115e509', 'buildTerraces'],
-      ['./outdoor/garden.js?v=115e509', 'buildGardens'],
+      ['./outdoor/canyon.js?v=4060743', 'buildCanyon'],
+      ['./outdoor/structures.js?v=4060743', 'buildStructures'],
+      ['./outdoor/terraces.js?v=4060743', 'buildTerraces'],
+      ['./outdoor/garden.js?v=4060743', 'buildGardens'],
     ];
     this.timings = {};
     for (const [path, fn] of steps) {

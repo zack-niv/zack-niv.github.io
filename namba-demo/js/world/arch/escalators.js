@@ -16,14 +16,14 @@
 // tunnel walls / soffit / street canopy for exits.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=115e509';
-import { CELL } from '../world.js?v=115e509';
-import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=115e509';
-import { styleOf } from './styles.js?v=115e509';
-import { KELVIN } from './kit.js?v=115e509';
-import { balustrade } from './surfaces.js?v=115e509';
-import { isGardenStairs } from '../outdoor/gardenstairs.js?v=115e509';
-import { look } from '../../core/params.js?v=115e509';
+import { GeoBatch } from '../../render/geobatch.js?v=4060743';
+import { CELL } from '../world.js?v=4060743';
+import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } from '../layout.js?v=4060743';
+import { styleOf } from './styles.js?v=4060743';
+import { KELVIN } from './kit.js?v=4060743';
+import { balustrade } from './surfaces.js?v=4060743';
+import { isGardenStairs } from '../outdoor/gardenstairs.js?v=4060743';
+import { look } from '../../core/params.js?v=4060743';
 
 const STEP = 0.4;   // chain pitch along the step path (m)
 const ESC = look('esc');   // satin panels (render/panels.js): they need metres along the flight as texture coordinate

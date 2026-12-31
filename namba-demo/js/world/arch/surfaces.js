@@ -4,10 +4,10 @@
 // balustrades, slab edges around every hole, shop bulkheads (sign band),
 // ceiling steps and contact-shadow (AO) strips.
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=115e509';
-import { styleOf, bandMat, doorHead } from './styles.js?v=115e509';
-import { look } from '../../core/params.js?v=115e509';
-import { isGardenStairs } from '../outdoor/gardenstairs.js?v=115e509';
+import { CELL, EDGE } from '../world.js?v=4060743';
+import { styleOf, bandMat, doorHead } from './styles.js?v=4060743';
+import { look } from '../../core/params.js?v=4060743';
+import { isGardenStairs } from '../outdoor/gardenstairs.js?v=4060743';
 const RAIL = look('esc') ? 'esc_deck' : 'stainless';      // railings around the wells: satin like the escalators (render/panels.js)
 const STEP_FIX = look('bake') && look('scan');
 

@@ -5,7 +5,7 @@
 //   dine_floor…  one fixed layer, laid by world position: the halls (world/arch)
 // =============================================================================
 import * as THREE from 'three';
-import { gunzip } from './textures/gpu.js?v=115e509';
+import { gunzip } from './textures/gpu.js?v=4060743';
 
 // layers and the metres one picture covers; grain: 0 runs along u, 1 along v, -1 none
 export const HINOKI = 0, CEDAR = 1, WALNUT = 2, OAK = 3, PLASTER = 4, GRANITE = 5, LINEN = 6, TATAMI = 7, TILE = 8, STONE = 9, WASHI = 10, BOARDS = 11;

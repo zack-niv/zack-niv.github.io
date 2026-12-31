@@ -7,10 +7,10 @@
 // One mesh per material for all flights: treads, copings and piers | strata walls | steel.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=115e509';
-import { LEVELS, rampLength, rampEnds, rampFlat } from '../layout.js?v=115e509';
-import { MeshAcc, mulc } from './meshacc.js?v=115e509';
-import { canyonLook } from './stone.js?v=115e509';
+import { CELL } from '../world.js?v=4060743';
+import { LEVELS, rampLength, rampEnds, rampFlat } from '../layout.js?v=4060743';
+import { MeshAcc, mulc } from './meshacc.js?v=4060743';
+import { canyonLook } from './stone.js?v=4060743';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1), TUBE = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), KNOB = new THREE.SphereGeometry(1, 8, 6), UP = new THREE.Vector3(0, 1, 0);
 const TREAD = [0.56, 0.48, 0.375], RISER = [0.56, 0.475, 0.375], NOSE = [0.13, 0.115, 0.1], COPE = [0.66, 0.59, 0.48], WALL = [0.95, 0.95, 0.95];

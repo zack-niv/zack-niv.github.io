@@ -9,17 +9,17 @@
 // Openings: canyon-view doorways, the garden stairs, bridges and skywalks.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=115e509';
-import { LEVELS, rampFlat } from '../layout.js?v=115e509';
-import { rng } from '../../core/rng.js?v=115e509';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=115e509';
-import { GeoBatch } from '../../render/geobatch.js?v=115e509';
-import { STAND, CANYON } from '../directory.js?v=115e509';
-import { envFor } from '../shops.js?v=115e509';
-import { shopViewMaterial } from './shopview.js?v=115e509';
-import { canyonLook, setBands } from './stone.js?v=115e509';
-import { buildCanyonShops } from './canyonshops.js?v=115e509';
-import { isGardenStairs } from './gardenstairs.js?v=115e509';
+import { CELL } from '../world.js?v=4060743';
+import { LEVELS, rampFlat } from '../layout.js?v=4060743';
+import { rng } from '../../core/rng.js?v=4060743';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=4060743';
+import { GeoBatch } from '../../render/geobatch.js?v=4060743';
+import { STAND, CANYON } from '../directory.js?v=4060743';
+import { envFor } from '../shops.js?v=4060743';
+import { shopViewMaterial } from './shopview.js?v=4060743';
+import { canyonLook, setBands } from './stone.js?v=4060743';
+import { buildCanyonShops } from './canyonshops.js?v=4060743';
+import { isGardenStairs } from './gardenstairs.js?v=4060743';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),

@@ -12,11 +12,11 @@
 // o = metres in front of the wall face (negative = inside).
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=115e509';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=115e509';
-import { lcanvas } from '../../render/canvasres.js?v=115e509';
-import { CANYON } from '../directory.js?v=115e509';
-import { envFor } from '../shops.js?v=115e509';
+import { rng } from '../../core/rng.js?v=4060743';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=4060743';
+import { lcanvas } from '../../render/canvasres.js?v=4060743';
+import { CANYON } from '../directory.js?v=4060743';
+import { envFor } from '../shops.js?v=4060743';
 
 const Y0 = 6;                 // 2F floor
 const DEEP = -1.5;            // back wall
