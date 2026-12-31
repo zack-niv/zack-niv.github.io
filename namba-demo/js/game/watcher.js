@@ -34,6 +34,8 @@ const TITLE_S = 6.9, AHEAD_M = 7, LATE_M = 30;                      // the start
 const ALONE = 4;                                    // nobody else stands or walks this close to him
 // v40: what he does while he stands there, in this order, over and over: the first move FIRST_S after he is in the picture, the next ones EVERY_S (+ up to 3 s) after the last
 const HABITS = { start: ['tie', 'watch'], lunch: ['watch', 'tie'], coffee: ['tie', 'watch'], train: ['watch', 'tie'] }, FIRST_S = 0.9, EVERY_S = 4;
+// he stands a little turned to his left, his head still on you: the briefcase in his right hand shows its broad side (head on it is a 7 cm sliver, lost on a phone)
+const SIDE = 0.55;                             // rad
 const CHIN = 0.17, WRIST = [0.12, -0.42];      // the glare: his chin this much lower than facing you, his eyes up from under the brows (rad); his wristwatch: yaw, pitch
 // at: level, x, z. when(b, slot): you are on the stretch it is meant for (b: your body, slot: the counter). edge: [z, y] of the floor edge between you and
 // him: he shows while the sight line passes above it. round(b): you are walking round to him: he goes the moment you look elsewhere.
@@ -252,7 +254,7 @@ export class Watcher {
     sim.setPos(a, q[0], q[1], q[2]);
     // the pattern of ride.js: a tiny seatH keeps the crowd from steering him
     a.legs = null; a.mode = MODE_STAND; a.spot = null; a.seatH = 1e-4; a.seatK = 1; a.pose = STAND; a.vx = a.vz = 0; a.spd = 0;
-    a.faceYaw = a.yaw = q.length > 3 ? yawOf(q[3] - q[1], q[4] - q[2]) : yawOf(b.x - q[1], b.z - q[2]); a.faceSet = true; s.turn = false; s.w = 0;
+    a.faceYaw = a.yaw = wrap((q.length > 3 ? yawOf(q[3] - q[1], q[4] - q[2]) : yawOf(b.x - q[1], b.z - q[2])) + SIDE); a.faceSet = true; s.turn = false; s.w = 0;
     a.fade = 1; a.fadeDir = 0;
     a.still = a.serial;                // npc/render.js: slow idle, never the fidget, a head that follows without lag, and always the near model (the far one cannot turn its head)
     s.clear = !s.fix; sim.near(q[0], q[1], q[2], s.fix || s.seat ? ROOM : ALONE, this._push); s.clear = false;
@@ -360,9 +362,9 @@ export class Watcher {
   }
   // his face is on you in every frame (npc/render.js takes it as it is, for him); past TURN_ON his body comes round too, so the head never reaches its stop
   _gaze(a, want, pitch, dt) {
-    const s = this.s, rel = wrap(want - a.yaw), r = Math.abs(rel);
+    const s = this.s, rel = wrap(want + SIDE - a.yaw), r = Math.abs(rel), neck = Math.abs(wrap(want - a.yaw));
     if (r > TURN_ON) s.turn = true; else if (r < TURN_OFF) s.turn = false;
-    const v = s.turn ? Math.sign(rel) * (TURN_V * Math.min(1, r / 0.5) + Math.max(0, r - 0.95) * 8) : 0;
+    const v = s.turn ? Math.sign(rel) * (TURN_V * Math.min(1, r / 0.5) + Math.max(0, neck - 0.95) * 8) : 0;      // (neck: how far his head is turned; it must never reach its stop)
     s.w += (v - s.w) * Math.min(1, dt * 5);
     a.faceYaw = a.yaw = wrap(a.yaw + s.w * dt);
     let y = wrap(want - a.yaw), p = pitch - CHIN; const m = a.act;
