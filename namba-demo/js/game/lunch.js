@@ -203,7 +203,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     if (S.far) { const cam = ctx.engine.camera, off = Math.atan(HIM_X * Math.tan((ctx.input.settings && ctx.input.settings.fov || cam.fov) * Math.PI / 360) * cam.aspect); S.look.yaw = Math.atan2(-(SEAT.at[1] - cx), -(SEAT.at[2] - cz)) + off; }
     p.yaw = S.look.yaw; p.pitch = S.look.pitch;
     game.lookYaw(S.look.yaw, S.look.pitch, 6);
-    if (canServe()) try { set = serve(ctx, biz.level, me, her); } catch (e) { log(e, 'dishes'); }      // ?look=props: the real dishes
+    if (canServe()) try { set = serve(ctx, biz.level, me, S.far ? null : her); } catch (e) { log(e, 'dishes'); }      // ?look=props: the real dishes
     set = set || buildSet(ctx, biz.level, me, her);
   };
 

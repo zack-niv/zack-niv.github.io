@@ -31,7 +31,8 @@ export function serve(ctx, level, me, her) {
     const rest = (f, r, h, a, o) => (gb) => { for (const s of [-1, 1]) { const [x, z] = at(f + s * o, r); gb.box('env_gloss', x, y + h, z, 0.215, 0.0055, 0.0055, rot + a + s * 0.02, { col: [0.2, 0.06, 0.035] }); } };
     parts.push({ t: 0.86, show: false, ms: batch(rest(0.366, -0.01, 0.014, 0, 0.007)) }, { t: 0.86, show: true, ms: batch(rest(0.52, -0.035, 0.044, 0.25, 0.008)) });
   };
-  one(me, true, [0.88, 0.75, 0.5, 0.3]); one(her, false, [0.85, 0.55, 0.3]); lathe.dispose(); cupG.dispose();
+  one(me, true, [0.88, 0.75, 0.5, 0.3]); if (her) one(her, false, [0.85, 0.55, 0.3]);      // (no her: the counter has a meal at her place already, daikichi.js)
+  lathe.dispose(); cupG.dispose();
   const apply = (k) => { for (const q of parts) { const v = q.show ? k >= q.t : k < q.t; for (const m of q.ms) if (m.visible !== v) m.visible = v; } };
   apply(0);
   return { meshes, apply, dispose() { for (const m of meshes) { m.parent && m.parent.remove(m); m.geometry && m.geometry.dispose(); } } };
