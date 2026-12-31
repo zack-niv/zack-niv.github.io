@@ -755,7 +755,7 @@ export class Signage {
     return best;
   }
   // v26 R3: what a real Midosuji column wears: a red band with one big code. Metro halls only; the bands with 1-2 px arrows on every other column of the complex are gone.
-  // v39: the code is the FLOOR. It was a grid reference (row letter + number) that no map or board used, and its second row read "B1", "B2", "B3" ... on the B1 floor.
+  // v39: the code is the FLOOR. It was a grid reference (row letter + number: J26, C7, B8) that no map or board used.
   _placeColumns(world) {
     const cols = (world.obstacles.B1 || []).filter(o => {
       if (o.rot && Math.abs(Math.sin(o.rot * 2)) > 0.01) return false;
