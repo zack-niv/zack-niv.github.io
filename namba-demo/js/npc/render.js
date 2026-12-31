@@ -472,10 +472,12 @@ export class CrowdRenderer {
     if (T >= f.jump) { f.jump = T + 0.7 + Math.random() * 1.3; f.jx = (Math.random() - 0.5) * 0.05; f.jy = (Math.random() - 0.5) * 0.03; }
     const cam = this.ctx.engine && this.ctx.engine.camera, i = a._rig.boneIdx.Head;
     if (!cam || !head || i === undefined) { G.set(0, 0, 1); return; }
+    if (f.up) this._look3(head, s.root, 0, f.up);            // she lifts her chin to face you (the seated clips look down at the food: from under the brows that is a glare)
     s.root.updateMatrixWorld(true);
     this._m.multiplyMatrices(head.matrixWorld, a._rig.boneInverses[i]).invert();
     G.copy(cam.position).applyMatrix4(this._m); G.y -= e.y; G.z -= e.z;
     const far = G.length(); G.divideScalar(far || 1);
+    { const want = a.smile === a.serial && far < 4 && G.z > 0.3 ? Math.max(-0.15, Math.min(0.42, (f.up || 0) + Math.asin(Math.max(-1, Math.min(1, G.y))) * 0.9)) : 0; f.up = (f.up || 0) + (want - (f.up || 0)) * Math.min(1, dt * 5); if (Math.abs(f.up) < 1e-3) f.up = 0; }
     const c = Math.max(-1, Math.min(1, G.z)), an = Math.acos(c), max = 0.45, w = far > 6 || an > 1.5 ? 0 : 1;                       // behind her or far off: straight ahead
     const k = (Math.min(an, max) * w) / (an || 1), sn = Math.sin(an) || 1, l = Math.sin(an * k) / sn;
     f.gx = (f.gx || 0) + (G.x * l + f.jx - (f.gx || 0)) * Math.min(1, dt * 14); f.gy = (f.gy || 0) + (G.y * l + f.jy - (f.gy || 0)) * Math.min(1, dt * 14);
