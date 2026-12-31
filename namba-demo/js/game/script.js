@@ -132,13 +132,13 @@ export const AYA = {
   // Aya cannot see you, so she asks or guesses ("yet?"), never states where you are. Bubbles stay under 70 characters. The lowered phone's card shows two lines (about 30 characters
   // on a phone), so the first 30 carry the instruction. She names what the boards really say: "Namba Parks" from the gate to the bridge, ▼2F at the escalators, red M in leg 2
   moments: {
-    gate: { id: 'm_gate', text: 'down to 2F, Namba Parks signs 👇 past the gates yet?' },
+    gate: { id: 'm_gate', text: 'down to 2F 👇 then the Namba Parks signs. through the gates yet?' },
     picLead: 'CITY\'s a maze 🛍️ in there yet?',
     pic: { id: 'photo', text: 'send me a pic of a sign or a shop 📸 I\'ll tell you the way',
       replies: [{ id: 'photo', text: '📸 Send a pic', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
     picFine: 'ok! Namba Parks signs, all the way. lost? send a pic 📸',
     picAgain: 'send another if you get lost 📸',
-    way: { id: 'way', text: 'escalators or canyon up to 6F? fast or pretty 🌿 Parks is next',
+    way: { id: 'way', text: 'escalators (fast) or canyon (pretty) up to 6F? 🌿 Parks is next',
       replies: [{ id: 'fast', text: 'Fast way 🏃' }, { id: 'pretty', text: 'Pretty way 🌿' }] },
     wayAck: { fast: 'straight on, escalators to 6F 👆 follow the Namba Parks signs', pretty: 'Canyon Street, garden stairs 🌿 cross the bridge, escalators to 6F' },
     b1: { id: 'm_b1', text: 'follow the red M signs on B1. all looks the same? send a pic 📸' },
