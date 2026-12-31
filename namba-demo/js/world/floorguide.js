@@ -27,6 +27,7 @@ export const BW = 3.0, BH = 2.2, LW = 1.85, PW = 1.05;
 // texture density (logical px per metre): lists carry small tenant text, plans are shapes
 // v23 signs2: 270 / 190 so that two lists (499 px) fit a 1024 page side by side and five plans fill the shelf under them (3 pages)
 const LD = 230, PD = 190;      // v25 round 5: 270 -> 230 so four per-floor lists (426 x 506) share one 1024 page
+const PLAN_HEAD = 0.21;      // the header's share of the plan panel
 const LPX = [Math.round(LW * LD), Math.round(BH * LD)], PPX = [Math.round(PW * PD), Math.round(BH * PD)];
 
 // ---- buildings -------------------------------------------------------------
@@ -369,10 +370,11 @@ export class FloorGuides {
     const { JA, EN, picto, rr, measW } = this.K, sig = this.sig, world = sig.ctx.world, bld = BLD[s.bld];
     const [x0, z0, x1, z1] = rec.fp, th = -rec.rot * Math.PI / 4;
     g.fillStyle = '#f8f6ef'; g.fillRect(0, 0, W, H);
-    const hh = Math.round(H * 0.105);
+    // v39: the floor you are on is the headline (0.36 m, it was 0.18 m): read from the landing, the words under it from close by
+    const hh = Math.round(H * PLAN_HEAD);
     g.fillStyle = '#24272c'; g.fillRect(0, 0, W, hh); g.fillStyle = bld.color; g.fillRect(0, hh - 5, W, 5);
-    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = EN(34, 900); g.fillText(LEVELS[s.level].label, 10, hh * 0.5);
-    g.font = JA(15, 900); g.fillText('フロアマップ', 74, hh * 0.34); g.fillStyle = '#d3d7dd'; g.font = EN(11.5, 700); g.fillText('FLOOR MAP', 74, hh * 0.72);
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = EN(68, 900); g.fillText(LEVELS[s.level].label, 8, hh * 0.4);
+    g.font = JA(13, 900); g.fillText('フロアマップ', 10, hh * 0.83); g.fillStyle = '#d3d7dd'; g.font = EN(11.5, 700); g.fillText('FLOOR MAP', 96, hh * 0.835);
     const mx = 5, my = hh + 5, mw = W - 10, mh = H - my - 5;
     // v27: the plan is a WINDOW on the floor. A mall 220 m long drawn whole across a panel 1 m wide was a strip 5 cm high (Namba CITY), and a floor turned by
     // 45 degrees filled a fifth of the panel (Parks). The scale now fills the panel's tighter side (`fill` of it) and the window slides along the building to
@@ -430,7 +432,7 @@ export class FloorGuides {
     }
     g.restore();
     // north mark
-    g.save(); g.translate(W - 20, hh * 0.52); g.rotate(th);
+    g.save(); g.translate(W - 18, hh * 0.72); g.rotate(th);
     g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(6, 4); g.lineTo(-6, 4); g.closePath(); g.fill();
     g.rotate(-th); g.fillStyle = '#ffffff'; g.font = EN(10, 900); g.textAlign = 'center'; g.fillText('N', Math.sin(-th) * 0 + 0, 14); g.restore();
   }
@@ -462,7 +464,7 @@ export class FloorGuides {
       let bs = null;
       for (const [a, e] of spots) {
         const qx = px + a * k - tW * k / 2, qy = py - e * k - tH * k / 2, w = tW * k, h = tH * k; let bad = Math.hypot(a, e) * 10;
-        bad += (Math.max(0, 6 - qx) + Math.max(0, qx + w - s.plan.W + 6)) * 8 + (Math.max(0, s.plan.H * 0.12 - qy) + Math.max(0, qy + h - s.plan.H + 6)) * 8;
+        bad += (Math.max(0, 6 - qx) + Math.max(0, qx + w - s.plan.W + 6)) * 8 + (Math.max(0, s.plan.H * (PLAN_HEAD + 0.015) - qy) + Math.max(0, qy + h - s.plan.H + 6)) * 8;
         for (const m of s.plan.marks) bad += Math.max(0, Math.min(qx + w, m[0] + m[2]) - Math.max(qx, m[0])) * Math.max(0, Math.min(qy + h, m[1] + m[3]) - Math.max(qy, m[1])) * 0.5;
         if (!bs || bad < bs.bad) bs = { bad, a, e };
       }
