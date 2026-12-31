@@ -9,10 +9,10 @@
 // Without a 3D shot possible (no interior / no seat) it degrades to a card over black with the same clock and lines.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=4e660df';
-import { params } from '../core/params.js?v=4e660df';
-import { LEVELS } from '../world/layout.js?v=4e660df';
-import { canServe, serve } from './lunchset.js?v=4e660df';
+import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
+import { params } from '../core/params.js?v=1cbbb27';
+import { LEVELS } from '../world/layout.js?v=1cbbb27';
+import { canServe, serve } from './lunchset.js?v=1cbbb27';
 
 const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
@@ -169,6 +169,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
         aya.fade = 1; aya.fadeDir = 1;
         // she turns a little towards you
         S.aya = aya; S.herSeat = her;
+        aya.smile = aya.serial;      // v26: the ride's smile (npc/render.js), while she sits beside you
       } catch (e) { log(e, 'aya'); }
     }
     // you sit a little back from the counter and lean away from her so that she fits the frame beside the plates
@@ -201,10 +202,12 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
   const cleanup = () => {
     if (S.clean) return; S.clean = true;
     S.dead = true; flush();
+    if (S.aya) S.aya.smile = 0;
     try { clearInterval(tick); } catch (e) { /* ok */ }
     removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); document.removeEventListener('visibilitychange', onHide);
     try { if (p.eye !== saved.eye) p.eye = saved.eye; } catch (e) { /* ok */ }
     if (S.seated) { try { outside(); } catch (e) { log(e, 'outside'); } }
+    demo.watcher.lunch();      // (still under black: he is standing ahead of you when the picture comes back)
     try { if (seats) seats.me.s.used = 0; } catch (e) { /* ok */ }
     try { if (seats && seats.P) delete seats.P.takeSpot; } catch (e) { /* ok */ }
     try { set && set.dispose(); } catch (e) { /* ok */ }

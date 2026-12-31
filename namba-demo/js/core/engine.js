@@ -12,8 +12,8 @@
 // down after a short benchmark if the machine can't hold the frame rate.
 // Dynamic resolution (engine.drs, 0.5..1) scales the internal render size.
 import * as THREE from 'three';
-import { LEVEL_ORDER } from '../world/layout.js?v=4e660df';
-import { params } from './params.js?v=4e660df';
+import { LEVEL_ORDER } from '../world/layout.js?v=1cbbb27';
+import { params } from './params.js?v=1cbbb27';
 
 // post: HDR pipeline on/off; bloom/ssao/ssr/fxaa/msaa: post passes;
 // specLights: real specular fixtures in the light-field shader; envSize: PMREM size
@@ -114,6 +114,7 @@ export class Engine {
   }
   resize() {
     const w = innerWidth, h = innerHeight;
+    if (!w || !h) return;      // v26: a bar / keyboard transition can report 0: keep the previous size
     if (this.pxCapped) {   // the ceiling depends on the window size: refit whenever it changes
       this.basePR = this._fitPR();
       const post = this.ctx && this.ctx.post;

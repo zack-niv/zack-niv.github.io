@@ -21,20 +21,20 @@
 //   buildNear(level,x,z,r)-> force-build geometry around a point
 // Solid furniture is registered with ctx.world.addBox; wall art is flush (no box).
 // =============================================================================
-import { canyonLook } from './outdoor/stone.js?v=4e660df';
+import { canyonLook } from './outdoor/stone.js?v=1cbbb27';
 import * as THREE from 'three';
-import { envFor } from './shops.js?v=4e660df';
-import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=4e660df';
-import * as D from './env/draw.js?v=4e660df';
-import { CELL } from './world.js?v=4e660df';
-import { LAYOUT, LEVELS } from './layout.js?v=4e660df';
-import { GeoBatch } from '../render/geobatch.js?v=4e660df';
-import { rng, hash } from '../core/rng.js?v=4e660df';
-import { look } from '../core/params.js?v=4e660df';
-import { props } from '../render/props.js?v=4e660df';
-import { settle } from '../render/materials.js?v=4e660df';
-import { styleOf } from './arch/styles.js?v=4e660df';
-import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=4e660df';
+import { envFor } from './shops.js?v=1cbbb27';
+import { Frame, Painter, ChunkBatches, rgb, mix, WHITE } from './env/kit.js?v=1cbbb27';
+import * as D from './env/draw.js?v=1cbbb27';
+import { CELL } from './world.js?v=1cbbb27';
+import { LAYOUT, LEVELS } from './layout.js?v=1cbbb27';
+import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
+import { rng, hash } from '../core/rng.js?v=1cbbb27';
+import { look } from '../core/params.js?v=1cbbb27';
+import { props } from '../render/props.js?v=1cbbb27';
+import { settle } from '../render/materials.js?v=1cbbb27';
+import { styleOf } from './arch/styles.js?v=1cbbb27';
+import { planHalls, CITY_BUILD } from './env/cityhalls.js?v=1cbbb27';
 
 const CHUNK = 32;
 const BUILD_R = 90;
@@ -487,7 +487,7 @@ export class Props {
     this._makeCrystal(lv, cx, cz, grp);
     this.ctx.engine.levelRoot(lv).add(grp);
   }
-  // vertical hanging banners (縦バナー) down the centre of the shopping streets, every ~12 m
+  // vertical hanging banners (縦バナー) down both sides of the shopping streets, every ~12 m
   _flags() {
     const STY = new Set(['arcade', 'city_mall', 'passage', 'dining_street', 'city_plaza']);
     for (const sp of LAYOUT.spaces) {
@@ -497,7 +497,7 @@ export class Props {
       const r = rng(hash('flag|' + sp.id));
       const g = this.world.grids[sp.level];
       for (let u = 6 + r() * 5; u < long - 4; u += 11 + r() * 3) {
-        const lat = short / 2 + (r() - 0.5) * 1.2;
+        const lat = r() < 0.5 ? 1.3 : short - 1.3;      // v26 R5: along the shop fronts; down the middle they hung in front of the overhead boards
         const x = alongX ? x0 + u : x0 + lat, z = alongX ? z0 + lat : z0 + u;
         const i = g.cellOf(x, z);
         if (i < 0 || g.type[i] !== CELL.WALK || LAYOUT.spaces[g.space[i]].kind === 'room') continue;
@@ -861,8 +861,8 @@ const BUILD = {
     P.box('env_matte', -hx, hx, 0, 0.5, -0.45, 0.45, stone, 'nsew');
     planterTop(P, -hx, hx, -0.45, 0.45, 0.5, 0.05);
     const r = rng(it.seed);
-    green(P, it, 'tallplant', -hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 1.5, [0.2, 0.5, 0.2], 1.35);
-    green(P, it, 'tallplant', hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 1.3, [0.25, 0.5, 0.2], 1.1);
+    green(P, it, 'tallplant', -hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 0.9, [0.2, 0.5, 0.2], 1.35);
+    green(P, it, 'tallplant', hx * 0.4, 0.5 - SOIL_DROP, 0, r() * 6, 0.8, [0.25, 0.5, 0.2], 1.1);
     P.box('env_wood', -hx, hx, 0.4, 0.45, -hz, -0.45, wood); P.box('env_wood', -hx, hx, 0.4, 0.45, 0.45, hz, wood);
     P.box('env_metal', -hx, hx, 0, 0.4, -hz + 0.05, -hz + 0.1, steel); P.box('env_metal', -hx, hx, 0, 0.4, hz - 0.1, hz - 0.05, steel);
   },

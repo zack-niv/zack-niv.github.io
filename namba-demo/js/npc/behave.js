@@ -19,10 +19,10 @@
 //   window  {B, dur}               stand at a shop window, looking in (v2)
 //   order   {B}                    café: line up at the counter (beside the player's order spot), order, then dine (v2)
 // =============================================================================
-import { MODE, POSE } from './sim.js?v=4e660df';
-import { BIT } from './looks.js?v=4e660df';
-import { Director } from './trips.js?v=4e660df';
-import { rng } from '../core/rng.js?v=4e660df';
+import { MODE, POSE } from './sim.js?v=1cbbb27';
+import { BIT } from './looks.js?v=1cbbb27';
+import { Director } from './trips.js?v=1cbbb27';
+import { rng } from '../core/rng.js?v=1cbbb27';
 
 export class Behave {
   constructor(sim, ctx) {
@@ -488,6 +488,19 @@ export class Behave {
     if (a.legs) { this.endLeg(a); a.legs = null; }
     a.fadeDir = -1; a.mode = MODE.STAND;
   }
+  // the line at the escalator ahead is full: look at a shop on this floor first, then carry on with the trip (sim._beginRamp). At most twice per
+  // person; false = no shop near, or enough of that: join the line.
+  detour(a) {
+    const L = a.legs && a.legs[a.leg];
+    if (!L || L.t !== 'go' || a._aya || a._ride || a.still === a.serial || a.detours >= 2 || a.d && (a.d.hes || a.d.aside || a.d.back)) return false;
+    const B = this.director.errandNear(a); if (!B) return false;
+    a.detours++;
+    const legs = [{ t: 'go', en: this.P.bizField(B, 4), arrive: 1.5 }, this.r() < 0.4 ? { t: 'window', B, dur: 8 + this.r() * 14 } : { t: 'browse', B, n: 1 + Math.floor(this.r() * 2) }];
+    const rest = a.legs.slice(a.leg);
+    this.endLeg(a);
+    this.begin(a, legs.concat(rest));
+    return true;
+  }
   onRideEnd(a) { if (a.legs && a.legs[a.leg] && a.legs[a.leg].t === 'go') a.pose = a.phoneWalk ? POSE.PHONE : POSE.WALK; }
 
   // ---------------------------------------------------------------------------
@@ -532,7 +545,7 @@ export class Behave {
         if (Math.abs(u) < 1.4) continue;          // keep the doorway clear
         const x = d.x + tx * u + nx * 0.62, z = d.z + tz * u + nz * 0.62;
         const inX = x >= x0 - 1.2 && x <= x1 + 1.2 && z >= z0 - 1.2 && z <= z1 + 1.2;
-        if (!inX || !S.col.walkable(B.level, x, z)) continue;
+        if (!inX || !S.col.walkable(B.level, x, z) || this.P.nearRamp(B.level, x, z, 3)) continue;
         const probe = { level: B.level, x, z }; S.col.move(probe, -nx * 0.9, -nz * 0.9, 0.2);
         if (Math.hypot(probe.x - x, probe.z - z) > 0.45) continue;            // must be glass / wall in front, not an opening
         B.wins.push({ x, z, yaw: Math.atan2(nx, nz), used: 0 });

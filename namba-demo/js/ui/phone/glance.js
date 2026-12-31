@@ -14,8 +14,8 @@
 // Data comes from LodestoneApp.glanceInfo() / MapApp.glanceInfo(); this file
 // only renders (DOM rewrites only when the text changes; the arrow rotates).
 // =============================================================================
-import { icon, logo } from './lodestone.js?v=4e660df';
-import { levelLabel, zoneShort } from './destinations.js?v=4e660df';
+import { icon, logo } from './lodestone.js?v=1cbbb27';
+import { levelLabel, zoneShort } from './destinations.js?v=1cbbb27';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // v23: a text shows as the big card for about 6 s, then shrinks to the small badge on the peeking phone (still tappable)
@@ -90,7 +90,7 @@ export class Glance {
           return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: `${d.name} · ${place(d.slotId)}`, sub: pin, warn: '' };
         }
         const E = S0.errand, cafe = E && E.state === 'asked' && E.slot ? `☕ ${place(E.slot).replace(/^Namba /, '')} · ${E.name}` : '';
-        return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: 'Train · Midosuji, B1', sub: cafe || pin, warn: '' };
+        return { cls: 'gl-mp', kind: 'pick', icon: 'pin', title: S0.gate ? 'Train · Track 2, B2' : 'Train · Midosuji, B1', sub: cafe || pin, warn: '' };
       }
     }
     if (this.finale) return { kind: 'arr', cls: ph.upgradeStage === 'ready' ? 'gl-ld' : 'gl-mp', icon: 'check', title: 'You’ve arrived', sub: this.finale };

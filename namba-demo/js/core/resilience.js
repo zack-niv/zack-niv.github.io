@@ -8,10 +8,16 @@
 //   * if a boot finds the marker, the last run died while on screen: main.js starts a SAFE mobile tier (fewer
 //     people, lower resolution, smaller sign textures) and tells the player in one calm line;
 //   * a lost WebGL context (GPU process out of memory) shows a calm card and reloads into the safe tier.
+// v26: a context lost while the page is hidden (or reported just after it comes back: iOS freezes JS in the background)
+// reloads once it is visible, without raising the tier (`ctxlost_bg`);
+// a system that keeps failing reloads the same way (`syserr`); automatic reloads are capped at 2 in 10 minutes, then the
+// card waits for a tap.
 //
 // Contract (main.js / analytics):
 //   const rec = readRecovery()          before the engine tiers are set; null, or { lastStage, t, safe, reason, ago }
 //   armRecovery(ctx, rec)               after ctx exists: marker upkeep, the context-loss card, the toast
+//   ctx.tickError(where, msg)           v26: a contained frame error (main.js): into the marker and 'app:error'
+//   ctx.sysRecover()                    v26: a system keeps failing: snapshot `syserr`, card, reload (same cap)
 //   ctx.recovered                       = rec (null when this is a normal boot)
 //   ctx.memEstimate()                   → { texMB, canvasMB, tex } rough GPU texture + 2D canvas estimate
 //   ctx.lastRunHidden                   = { lastStage, t, ago, sinceStage, mem } when the last run's tab was hidden
@@ -53,6 +59,20 @@ const KEY = 'namba_run';
 const MAX_CRUMBS = 30;
 const CARRY_KEY = 'namba_bootcarry';    // v24: see ctx.bootReload
 const FRESH_MS = 20 * 60 * 1000;      // a localStorage marker older than this is stale (not "the last run")
+
+// v26: the automatic reloads of this module, as timestamps next to the marker (store.clear() and pagehide leave them)
+const RELOADS_KEY = 'namba_reloads', RELOADS_MAX = 2, RELOADS_MS = 10 * 60 * 1000;
+function takeReload() {
+  const now = Date.now(), seen = new Set();
+  try { for (const t of JSON.parse(sessionStorage.getItem(RELOADS_KEY) || '[]')) if (Math.abs(now - t) < RELOADS_MS) seen.add(t); } catch (e) { /* private mode */ }
+  try { for (const t of JSON.parse(localStorage.getItem(RELOADS_KEY) || '[]')) if (Math.abs(now - t) < RELOADS_MS) seen.add(t); } catch (e) { /* ignore */ }
+  if (seen.size >= RELOADS_MAX) return false;
+  const s = JSON.stringify([...seen, now]);
+  let kept = false;
+  try { sessionStorage.setItem(RELOADS_KEY, s); kept = true; } catch (e) { /* ignore */ }
+  try { localStorage.setItem(RELOADS_KEY, s); kept = true; } catch (e) { /* ignore */ }
+  return kept;      // nowhere to write it down = no loop guard = no automatic reload
+}
 
 const store = {
   get() {
@@ -101,7 +121,8 @@ export function readRecovery() {
   return {
     lastStage: m ? m.stage || 'play' : 'forced', t: m ? m.t || 0 : 0, reason: m ? m.reason || 'killed' : 'param',
     ago: m ? Math.round((Date.now() - (m.at || Date.now())) / 1000) : 0,
-    safe: forced || Math.min(2, prevSafe + 1),     // a second crash in safe mode steps down once more
+    // a second crash in safe mode steps down once more; v26: a background context loss or a system error says nothing about the tier
+    safe: forced || (m && (m.reason === 'ctxlost_bg' || m.reason === 'syserr') ? prevSafe : Math.min(2, prevSafe + 1)),
     sinceStage: m ? m.ss : null, mem: m ? m.mem || null : null,
     crumbs: m ? m.cr || null : null, quality: m ? m.q || null : null, errs: m ? m.err || null : null, cp: m ? m.cp || null : null,
     ...(m ? flight(m) : {}),
@@ -164,6 +185,7 @@ export function armRecovery(ctx, rec) {
   // armed from boot: a tab that dies while loading (or on the title) counts too; hiding the tab flags it (v12.1)
   let stage = 'loading', running = true, stageAt = performance.now(), mem = null;
   let reloading = false;      // our own reload after a lost context must keep its marker
+  let bgLost = null;          // v26: the snapshot of a context lost while hidden, waiting for the page to be visible
   // v24: main.js is about to reload this page deliberately (healBoot). The boot's own marker goes (a normal pagehide would clear it
   // too, but not every browser fires it before a reload), and a recovery this boot consumed is carried to the next one.
   ctx.bootReload = () => {
@@ -197,14 +219,17 @@ export function armRecovery(ctx, rec) {
   const write = (reason, hidden) => {
     if (ctx.dead) return;      // v20: a page that has been torn down (main.js teardown on pagehide) never writes a marker again
     if ((document.hidden || reloading) && !reason && !hidden) return;
+    if (bgLost && !reason) return;      // v26: nothing overwrites the waiting snapshot
     if (running || reason) store.set(snapshot(reason, hidden));
   };
   // JS errors: kept for the marker, and handed to analytics live ('app:error'; analytics.js sends namba_error)
   ctx.errorLog = [];
+  const tickErrs = [];      // v26: one "<msg> @<where>" per failing (system, phase), for the `syserr` snapshot
   const onErr = (kind, msg, where) => {
     try {
       const m = String(msg || 'unknown').slice(0, 160), w = where ? String(where).replace(/^.*\/namba-demo\//, '').replace(/\?v=[a-z0-9]+/, '').slice(0, 80) : '';
-      if (errs.length && errs[errs.length - 1].startsWith(m.slice(0, 60))) return;      // the same error every frame: once
+      if (kind === 'tick') tickErrs.push(`${m.slice(0, 60)} @${w}`);      // already once per (system, phase): main.js
+      else if (errs.length && errs[errs.length - 1].startsWith(m.slice(0, 60))) return;      // the same error every frame: once
       errs.push(w ? `${m} @${w}` : m); if (errs.length > 4) errs.shift();
       const e = { kind, msg: m, where: w || null, stage, t: playT() };
       if (ctx.errorLog.length < 30) ctx.errorLog.push(e);
@@ -212,6 +237,7 @@ export function armRecovery(ctx, rec) {
       write();
     } catch (e) { /* never throw from the error handler */ }
   };
+  ctx.tickError = (where, msg) => onErr('tick', msg, where);
   addEventListener('error', (e) => { if (e && e.message) onErr('error', e.message, e.filename ? `${e.filename}:${e.lineno}` : ''); });
   addEventListener('unhandledrejection', (e) => { const r = e && e.reason; onErr('rejection', r && (r.message || r), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
   // the memory picture at each stage (memEstimate walks the scene: at most every 20 s, except Lodestone's stages)
@@ -258,7 +284,7 @@ export function armRecovery(ctx, rec) {
   // v20: the breadcrumb 'leave' goes in first (it only lives in memory now: the marker is gone right after), then the clear as before
   addEventListener('pagehide', () => { if (!reloading) { crumb('leave'); store.clear(); } });
   // v12.1: hidden is flagged, not cleared (a tab iOS kills may well be "hidden" first); visible again un-flags it
-  document.addEventListener('visibilitychange', () => { if (reloading || ctx.dead) return; crumb(document.hidden ? 'hidden' : 'visible'); if (document.hidden) write(null, true); else if (running) write(); });
+  document.addEventListener('visibilitychange', () => { if (bgLost && !document.hidden && !ctx.dead) { const s = bgLost; bgLost = null; recover(s); return; } if (reloading || ctx.dead) return; crumb(document.hidden ? 'hidden' : 'visible'); if (document.hidden) write(null, true); else if (running) write(); });
   write();
   // keep `t` and the live readings fresh (v18: every 3 s, was 10; only while playing and visible). memdiet has no event: its pass count is read here.
   let dietN = 0;
@@ -267,6 +293,39 @@ export function armRecovery(ctx, rec) {
     try { const n = ctx.memdiet && ctx.memdiet.stats && ctx.memdiet.stats.passes; if (n > dietN) { dietN = n; crumb('diet'); } } catch (e) { /* optional */ }
     if (running && !document.hidden) write();
   }, 3000);
+
+  // v26: when the page was last away. iOS freezes JS in the background, so a loss there is often reported only after the
+  // return, with document.hidden already false (Date.now: the other clock may stand still while suspended)
+  let hiddenAt = document.hidden ? Date.now() : null, backAt = -1e12, awayMs = 0;
+  const seen = () => {
+    if (document.hidden) { if (hiddenAt == null) hiddenAt = Date.now(); }
+    else if (hiddenAt != null) { backAt = Date.now(); awayMs = backAt - hiddenAt; hiddenAt = null; }
+  };
+  document.addEventListener('visibilitychange', seen);
+  addEventListener('pageshow', seen);
+  // away 1 s or more, and back under 2 s ago (or back, with the visibilitychange still to come)
+  const justBack = () => { const n = Date.now(); return hiddenAt != null ? n - hiddenAt >= 1000 : awayMs >= 1000 && n - backAt <= 2000; };
+
+  // v26: one way out for every reason: keep the marker, then reload, or (cap reached) wait for a tap
+  let recovering = false;
+  const reload = () => { try { location.reload(); } catch (err) { /* ignore */ } };
+  const recover = (snap) => {
+    if (recovering || ctx.dead) return;
+    recovering = true; reloading = true;
+    snap.at = Date.now();      // the resume's freshness counts from the reload (a background loss may be old by now)
+    store.set(snap);
+    if (!takeReload()) showCard(safe >= 2, reload, snap.reason);
+    else if (snap.reason === 'ctxlost_bg') reload();      // back from the background: no card, straight to the loading screen
+    else { showCard(safe >= 2, null, snap.reason); setTimeout(reload, 2600); }
+  };
+  // a system that keeps failing (main.js): the same path, with the failing `where`s in the snapshot's errors
+  ctx.sysRecover = () => {
+    if (recovering || bgLost || ctx.dead) return;
+    sampleMem(true);
+    const s = snapshot('syserr');
+    s.err = [...tickErrs, ...errs.filter((x) => !tickErrs.some((t) => x.endsWith(t.slice(t.lastIndexOf('@')))))].slice(0, 8);
+    recover(s);
+  };
 
   // WebGL context loss (iOS: the GPU process ran out of memory): calm card → reload into the safe tier
   const canvas = ctx.engine && ctx.engine.renderer && ctx.engine.renderer.domElement;
@@ -277,33 +336,40 @@ export function armRecovery(ctx, rec) {
       e.preventDefault();
       console.warn('[resilience] WebGL context lost');
       ctx.contextLost = true;
-      reloading = true;
+      if (recovering || bgLost) return;
       sampleMem(true);
-      store.set(snapshot('ctxlost'));
-      showCard(safe >= 2);
-      setTimeout(() => { try { location.reload(); } catch (err) { /* ignore */ } }, 2600);
+      // v26: lost in the background (iOS reclaimed the GPU): nothing to show and no reload until the player is back
+      if (document.hidden) { bgLost = snapshot('ctxlost_bg'); store.set(bgLost); return; }
+      recover(snapshot(justBack() ? 'ctxlost_bg' : 'ctxlost'));
     }, false);
   }
-  if (rec && rec.reason !== 'param') E.on('game:ready', () => toast(!!ctx.resumeFrom));
+  if (rec && rec.reason !== 'param') E.on('game:ready', () => toast(!!ctx.resumeFrom, rec.safe));
 }
 
-function showCard(already) {
+// v26: `retry` = the reload cap is reached: no automatic reload, one button instead (wording: owner to sign off)
+function showCard(already, retry, reason) {
+  const sys = reason === 'syserr';      // v26: our own fault, not the phone's
   if (document.getElementById('ctxlost')) return;
   const d = document.createElement('div');
   d.id = 'ctxlost';
   d.setAttribute('role', 'alert');
   d.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(8,10,14,.92);color:#eef1f5;font:500 16px/1.45 Inter,system-ui,sans-serif;text-align:center;padding:24px';
   d.innerHTML = `<div style="max-width:420px"><div style="font-size:13px;letter-spacing:.14em;opacity:.6;margin-bottom:10px">なんば · NAMBA</div>
-    <div style="font-size:20px;font-weight:600;margin-bottom:8px">Your phone needs a breather</div>
-    <div style="opacity:.8">${already ? 'Reloading with the lightest settings…' : 'Reloading in a lighter mode — you’ll be back in a moment.'}</div></div>`;
+    <div style="font-size:20px;font-weight:600;margin-bottom:8px">${sys ? 'Something went wrong' : 'Your phone needs a breather'}</div>
+    <div style="opacity:.8">${retry ? 'Tap below to reload.' : sys ? 'Reloading. You’ll be back in a moment.' : already ? 'Reloading with the lightest settings…' : 'Reloading in a lighter mode — you’ll be back in a moment.'}</div>${retry ? '<button type="button" style="margin-top:16px;min-width:180px;min-height:48px;padding:10px 24px;border:0;border-radius:12px;background:#eef1f5;color:#0a0c10;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;touch-action:manipulation">Try again</button>' : ''}</div>`;
   document.body.appendChild(d);
+  if (retry) {
+    d.querySelector('button').addEventListener('click', retry);
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* desktop only */ }
+  }
 }
 
-function toast(resume) {
+function toast(resume, safe) {
   const d = document.createElement('div');
   d.className = 'recover-toast';
   d.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9000;max-width:min(92vw,520px);padding:9px 14px;border-radius:12px;background:rgba(10,12,16,.82);color:#eef1f5;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center;pointer-events:none;transition:opacity .8s';
-  d.textContent = resume ? 'Restarted in a lighter mode. You’ll pick up where you left off.' : 'Restarted in a lighter mode, so Namba fits your phone’s memory.';
+  d.textContent = !safe ? (resume ? 'Namba reloaded. You’ll pick up where you left off.' : 'Namba reloaded.')      // v26: tier unchanged
+    : resume ? 'Restarted in a lighter mode. You’ll pick up where you left off.' : 'Restarted in a lighter mode, so Namba fits your phone’s memory.';
   document.body.appendChild(d);
   setTimeout(() => { d.style.opacity = '0'; }, 7000);
   setTimeout(() => d.remove(), 8200);

@@ -4,7 +4,7 @@
 // and clips.js). v20: the `walla` crowd texture at the bottom is not played either
 // (ambience.js uses recorded crowd loops); the recipe code stays.
 // =============================================================================
-import { TAU, rng, Biquad, clamp, softclip, normalize, peak } from './dsp.js?v=4e660df';
+import { TAU, rng, Biquad, clamp, softclip, normalize, peak } from './dsp.js?v=1cbbb27';
 
 // ---- kana → mora ----------------------------------------------------------------
 const HIRA = 'あいうえおかきくけこがぎぐげごさしすせそざじずぜぞたちつてとだぢづでどなにぬねのはひふへほばびぶべぼぱぴぷぺぽまみむめもやゆよらりるれろわを';

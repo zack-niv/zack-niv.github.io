@@ -7,11 +7,11 @@
 // All faces sit just OUTSIDE the walkable spaces, facing out.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=4e660df';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=4e660df';
-import { facadeMat, facadeAcc, facadeQuad, facadeBox, FACADE_U } from './facade.js?v=4e660df';
-import { PALETTE } from './canyon.js?v=4e660df';
-import { strataFace } from './terraces.js?v=4e660df';
+import { rng } from '../../core/rng.js?v=1cbbb27';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
+import { facadeMat, facadeAcc, facadeQuad, facadeBox, FACADE_U, DAY_FILL, dayFill } from './facade.js?v=1cbbb27';
+import { PALETTE } from './canyon.js?v=1cbbb27';
+import { strataFace } from './terraces.js?v=1cbbb27';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
@@ -175,6 +175,7 @@ export function buildMassing(ctx, ex) {
     update(dt) {
       FACADE_U.uNight.value = ex.daylight.night;
       FACADE_U.uSkyCol.value.copy(ex.daylight.hor).multiplyScalar(1.4);
+      FACADE_U.uFill.value = DAY_FILL * dayFill(ex); FACADE_U.uSunDir.value.copy(ex.sun.direction);   // v26
       const t = performance.now() / 1000;
       av.visible = (t % 1.6) < 0.5;
       av.material.color.setRGB(8, 0.4, 0.2).multiplyScalar(0.3 + ex.daylight.night);

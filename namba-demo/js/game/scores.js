@@ -5,7 +5,7 @@
 // Both promises NEVER reject: any failure (no url, network, CORS, 5 s timeout, bad status, bad JSON, wrong shape) resolves to
 // { ok:false, error }. No retries, no credentials, no cookies. The card shows a friendly line on any failure, so the game never depends on this.
 // =============================================================================
-import { SCORES } from './script.js?v=4e660df';
+import { SCORES } from './script.js?v=1cbbb27';
 
 // the deploy stamp, read from this module's own URL (?v=...)
 const STAMP = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch (e) { return ''; } })();
@@ -36,7 +36,21 @@ async function call(path, init) {
   try { return await Promise.race([run, guard]); } catch (e) { return { ok: false, error: 'network' }; } finally { clearTimeout(timer); }
 }
 
+// A preview build cannot reach the score service (it answers the live site only), so the card would hide the board and the name field
+// with it. On a preview address, or with ?practiceboard, a practice board stands in: sample rows, nothing sent, nothing saved.
+const PRACTICE = (() => { try { return /\.vercel\.app$/.test(location.hostname) || /[?&]practiceboard\b/.test(location.search); } catch (e) { return false; } })();
+const SAMPLE = [['AYA', 9100, 1, 1], ['ZAK', 8650, 1, 0], ['NIV', 8200, 1, 1], ['MIKA', 7750, 1, 0], ['KEN', 7300, 0, 1], ['YUKI', 6850, 1, 0], ['RIO', 6400, 0, 0], ['SORA', 5950, 0, 0], ['HANA', 5500, 0, 1], ['TARO', 5050, 0, 0]]
+  .map(([name, score, seats, coffee]) => ({ name, score, seats: !!seats, coffee: !!coffee }));
+const SAMPLE_TOTAL = 50;
+const practicePost = (run) => new Promise(res => setTimeout(() => {
+  const score = run.score | 0, rank = 1 + SAMPLE.filter(r => r.score >= score).length;
+  const below = SAMPLE.filter(r => r.score < score).length, behind = below ? 0 : Math.round((SAMPLE_TOTAL - SAMPLE.length) * Math.max(0, 1 - score / SAMPLE[SAMPLE.length - 1].score));
+  const top = [...SAMPLE, { name: run.name, score, seats: (run.t1 | 0) > 0, coffee: !!run.coffee }].sort((x, y) => y.score - x.score).slice(0, 10);
+  res({ ok: true, rank: rank + behind, total: SAMPLE_TOTAL + 1, top: clean(top), you: null });
+}, 500));
+
 export async function fetchScores() {
+  if (PRACTICE) return { ok: true, top: clean(SAMPLE), total: SAMPLE_TOTAL, practice: true };
   try {
     const j = await call('/api/scores', { method: 'GET' });
     if (j.ok === false) return { ok: false, error: j.error || 'failed' };
@@ -46,9 +60,10 @@ export async function fetchScores() {
 }
 
 export async function postScore(run) {
+  if (PRACTICE) return practicePost(run);
   try {
     const body = { name: run.name, score: run.score | 0, t1: run.t1 | 0, t2: run.t2 | 0, coffee: !!run.coffee, hints: run.hints | 0, m: run.m | 0, v: STAMP, id: run.id };
-    const j = await call('/api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await call('/api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true });      // keepalive: "Run it again" may reload the page while this is in flight
     if (j.ok !== true) return { ok: false, error: String(j.error || 'failed').slice(0, 60), reason: String(j.reason || '').slice(0, 40) };
     if (!isFinite(j.rank) || !isFinite(j.total) || !Array.isArray(j.top)) return { ok: false, error: 'bad_response' };
     return { ok: true, rank: +j.rank, total: +j.total, top: clean(j.top), you: clean([j.you])[0] || null };

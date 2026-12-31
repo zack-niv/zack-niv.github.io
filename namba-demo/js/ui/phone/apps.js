@@ -2,10 +2,10 @@
 // Phone apps other than Maps: home screen, Notes (quest checklist), Messages
 // (texts from Aya via 'phone:message'), Transit (lines + departures).
 // =============================================================================
-import { LINES } from './places.js?v=4e660df';
-import { businessBySlot } from '../../world/directory.js?v=4e660df';
-import { placeArt } from './art.js?v=4e660df';
-import { bizSub, levelLabel, zoneShort } from './destinations.js?v=4e660df';
+import { LINES } from './places.js?v=1cbbb27';
+import { businessBySlot } from '../../world/directory.js?v=1cbbb27';
+import { placeArt } from './art.js?v=1cbbb27';
+import { bizSub, levelLabel, zoneShort } from './destinations.js?v=1cbbb27';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = (m) => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -123,9 +123,9 @@ export class MessagesApp {
     const reps = Array.isArray(m.replies) ? m.replies.filter(r => r && r.text).slice(0, 3) : [];
     if (reps.length) this.pending = { msgId: id, from, replies: reps.map((r, i) => ({ id: r.id != null ? r.id : 'r' + i, text: String(r.text), photo: !!r.photo })), at: this.phone._now || 0 };
     if (m.link === 'lodestone') this.phone._noteOffer();
-    // v23: Aya's "send me a pic of whatever's near you 📸" is the cue to the camera button: it pulses once the thread is on screen
-    if (/send me a pic of whatever/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
-    const reading = this.phone.isOpen && this.phone.app === 'messages';
+    // v23: Aya's first "send me a pic of ... 📸" (v36: in Namba CITY) is the cue to the camera button: it pulses once the thread is on screen
+    if (/^send me a pic of/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
+    const reading = this.phone.showing('messages');      // v26: on screen, active or not
     if (!reading) this.unread++;
     this.render();
     this.phone.notify('messages', { title: from, text: m.text, reply: !!reps.length });
@@ -271,8 +271,8 @@ export class MessagesApp {
       if (!was || (c.s === 'hide') !== (was.s === 'hide')) this.render();
       else { const b = this.root.querySelector('.ms-cam'); if (b) { b.dataset.s = c.s; b.style.setProperty('--p', c.p.toFixed(2)); b.setAttribute('aria-disabled', c.s !== 'ready'); } }
     }
-    if (this._pulsePending && this.phone.isOpen && this.phone.app === 'messages') this._pulseCam();
-    this._pinC = (this._pinC || 0) - dt; if (this._pinC <= 0) { this._pinC = 0.5; if (this.phone.isOpen && this.phone.app === 'messages') this._syncPin(); }
+    if (this._pulsePending && this.phone.showing('messages')) this._pulseCam();
+    this._pinC = (this._pinC || 0) - dt; if (this._pinC <= 0) { this._pinC = 0.5; if (this.phone.showing('messages')) this._syncPin(); }
     if (this._typT > 0) { this._typT -= dt; if (this._typT <= 0 && this.typingFrom) { this.typingFrom = null; this._renderTyping(); } }
   }
   // the camera button pulses once, the first time the thread is on screen after Aya's "send me a pic" line

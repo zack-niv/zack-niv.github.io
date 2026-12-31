@@ -8,7 +8,7 @@ export const QUESTS = {
   tempura: { text: 'Meet Aya at Tempura Daikichi', textJa: '天ぷら大吉でアヤと合流', detail: 'Namba Parks, 6F. She\'s already in the queue.' },
   coffee: { text: 'Iced coffees for the ride', textJa: '電車用のアイスコーヒー', detail: 'Optional. The coffee stand in the Parks canyon, 2F.' },
   // v25: leg 2 ends at the Midosuji subway line (red, B1 gates), not at the Nankai gates. made / lost = the quest's closing notes (story.js leg2Done)
-  train: { text: 'Catch the Midosuji line', textJa: '御堂筋線に乗る', detail: 'Tap in at the red line gates, B1, before it leaves.', made: 'You made the Midosuji line.', lost: 'The Shinkansen left without you.' },
+  train: { text: 'Catch the Midosuji line', textJa: '御堂筋線に乗る', detail: 'Track 2, Midosuji line for Umeda / Shin-Osaka, B2. Tap in at the red gates, B1.', detail2: 'Track 2, Midosuji line for Umeda / Shin-Osaka, B2. Step in when the doors open.', made: 'You made the Midosuji line.', lost: 'The Shinkansen left without you.' },
 };
 
 // The demo's destination and pacing knobs.
@@ -51,6 +51,10 @@ export const DEMO = {
   // v25 final QA: a walker on rails measured 467.5 s with coffee (22 % to spare), too thin for a first-time player who reads signs, and a missed train scores 0. 600 -> 720: a player 1.5x slower than
   // the rails walker still makes it with coffee; the clock still costs 10 points a second, so pace matters for the board. The score service accepts legs up to 720 s (tools/scores/api/_lib.js TRAIN_T).
   seatsS: 480, trainS: 720,
+  platPlace: 't:tp_m_plat2', platAt: ['B2', -111.5, -130], track: 'm_track2', trackWrong: 'm_track1',      // v26: leg 2 ends aboard a Track 2 train (js/game/ride.js); once tapped in, the phone's destination and the ladder point at the platform
+  // v26: at the gate tap the Track 2 services are laid out from that instant: doors open 28 s after it, stay open 21 s, then every 79 s. holdM / holdOutM: before
+  // the tap no Track 2 train runs while the player is this near the Midosuji concourse (nothing of it can be seen or heard from there when it starts)
+  cue: { open: 28, dwell: 21, headway: 79, n: 14, swap: { nakatsu: 'shinosaka' } }, holdM: 60, holdOutM: 90,
   gatesPlace: 't:tp_m_sgate',      // v25: leg 2's finish in the phone's list: Midosuji Line, South Gate (a transit place in Maps). v22-v24: 't:tp_nk_gate'
   helpGap: 60, photoGap: 15,         // v22: Aya's "want me to look?" at most once per helpGap s; the 📸 button's cooldown
   // v23: the stall ladder (story.js _ladderTick). Progress = the smallest nav distance to the CURRENT target seen so far (route metres,
@@ -125,27 +129,28 @@ export const AYA = {
     replies: [{ id: 'photo', text: '📸 Send photo', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
   photoFine: 'ok ok 😌 shout if you need me',
   // v36: the conversation follows the walk. Each moment is said once, when you get to a place where it helps (story.js _moments); time is only the safety net.
-  // Aya cannot see you, so she asks or guesses ("yet?"), never states where you are. Bubbles stay under ~70 characters (the thread clips longer ones)
+  // Aya cannot see you, so she asks or guesses ("yet?"), never states where you are. Bubbles stay under 70 characters. The lowered phone's card shows two lines (about 30 characters
+  // on a phone), so the first 30 carry the instruction. She names what the boards really say: "Namba Parks" from the gate to the bridge, ▼2F at the escalators, red M in leg 2
   moments: {
-    gate: 'past the gates yet? escalator down to 2F, then the Namba CITY signs 👇',
-    picLead: 'Namba CITY yet? 🛍️ it\'s a maze in there',
+    gate: { id: 'm_gate', text: 'down to 2F, Namba Parks signs 👇 past the gates yet?' },
+    picLead: 'CITY\'s a maze 🛍️ in there yet?',
     pic: { id: 'photo', text: 'send me a pic of a sign or a shop 📸 I\'ll tell you the way',
       replies: [{ id: 'photo', text: '📸 Send a pic', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
-    picFine: 'ok ok 😌 follow the Namba Parks signs. pic if you get lost 📸',
-    picAgain: 'lost again? just send another 📸',
-    way: { id: 'way', text: 'Parks is next! 6F: escalators are fast, the canyon is pretty 🌿',
+    picFine: 'ok! Namba Parks signs, all the way. lost? send a pic 📸',
+    picAgain: 'send another if you get lost 📸',
+    way: { id: 'way', text: 'escalators or canyon up to 6F? fast or pretty 🌿 Parks is next',
       replies: [{ id: 'fast', text: 'Fast way 🏃' }, { id: 'pretty', text: 'Pretty way 🌿' }] },
-    wayAck: { fast: 'over the bridge, then escalators all the way up to 6F 👆', pretty: 'out to the canyon, garden stairs, glass bridge, then up to 6F 🌿' },
-    b1: 'on B1 yet? red M signs all the way. pic if it all looks the same 📸',
+    wayAck: { fast: 'straight on, escalators to 6F 👆 follow the Namba Parks signs', pretty: 'Canyon Street, garden stairs 🌿 cross the bridge, escalators to 6F' },
+    b1: { id: 'm_b1', text: 'follow the red M signs on B1. all looks the same? send a pic 📸' },
   },
   photoNone: 'hmm it didn\'t come through 😅 where are you?',
   // {lm} = the landmark in the photo ("Megane Square", "the Central Gate", "the escalators"); {esc} = where the escalator
   // she means is from where you stand ("right ahead", "behind you", "to your left"…)
   spot: {
     platform: 'omg that\'s the Nankai platforms 🚃 the Central Gate is {gate}, then down to 2F 👇',
-    nankai: 'that\'s Nankai Namba, by {lm}! go down to 2F 👇 and follow the signs to Namba CITY',
-    nankai2: 'that\'s Nankai Namba 2F, by {lm}! follow the signs to Namba CITY 👉',
-    nankaiLow: 'that\'s the Nankai station hall, by {lm}! go up to 2F 👆 and follow the signs to Namba CITY',
+    nankai: 'that\'s Nankai Namba, by {lm}! go down to 2F 👇 and follow the Namba Parks signs',
+    nankai2: 'that\'s Nankai Namba 2F, by {lm}! follow the Namba Parks signs 👉',
+    nankaiLow: 'that\'s the Nankai station hall, by {lm}! go up to 2F 👆 and follow the Namba Parks signs',
     city2: { cafe: 'omg that\'s Namba CITY 2F, by {lm}! the café\'s one floor down 👇 escalator {esc}', dk: 'that\'s CITY 2F, by {lm}! follow the Namba Parks signs to the far end 👉' },
     city1: { cafe: 'that\'s CITY 1F, by {lm}! you\'re on the right floor, the café\'s by the big escalators ☕', dk: 'that\'s CITY 1F, by {lm}! go up to 2F 👆 (escalator {esc}) and head south to Parks' },
     cityB1: { cafe: 'lol that\'s CITY B1, by {lm} 😂 one floor too low, the café\'s on 1F 👆 escalator {esc}', dk: 'that\'s CITY B1, by {lm} 😂 way too low, go up to 2F 👆 and head south to Parks' },
@@ -158,6 +163,7 @@ export const AYA = {
     otherCafe: 'hmm is that by {lm}? 😅 head for Namba CITY 1F, the café\'s by the big escalators ☕',   // v22: the latte leg points at the café, not Parks
     ramp: 'lol that\'s an escalator 😂 send me another one when you get off',
   },
+  spotShop: 'oh, {shop}! ',      // v36: in front of the canyon / street answers, which name no shop themselves
   // v11 (lead): she reads what is IN the photo — a wall, the floor or a plain corridor tells her nothing
   photoBlur: { id: 'photo_again', text: 'hmm that could be anywhere 😅 send one with a sign or a shop in it?',
     replies: [{ id: 'photo', text: '📸 Send another', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
@@ -182,8 +188,10 @@ export const AYA = {
   // 3.5 lines of ~22 characters above the pinned place card, so a bubble over ~70 characters is clipped at the top
   steps: {
     dk: {
-      nankai: { at: 'around Nankai station', go: 'out the Central Gate, escalator down to 2F, then Namba CITY signs' },
+      nankai: { at: 'around Nankai station', go: 'out the Central Gate, down to 2F, then the Namba Parks signs' },
+      nankaiOut: { at: 'around Nankai station', go: 'down to 2F, then follow the Namba Parks signs' },      // v36: past the Central Gate
       city: { at: 'around Namba CITY', go: 'get to 2F, follow the Namba Parks signs. Parks is past CITY' },
+      city2: { at: 'in Namba CITY, 2F', go: 'right floor! follow the Namba Parks signs to the far end' },      // v36: on 2F already
       walk: { at: 'down in NAMBAWALK', go: 'too low 😂 up into Namba CITY, to 2F, follow the Parks signs' },
       street: { at: 'out on the street', go: 'go inside via Nankai station into CITY, then up to 2F' },
       parks: { at: 'at Namba Parks', go: 'so close!! escalators to 6F, the noren with 天 on it' },
@@ -225,6 +233,14 @@ export const AYA = {
       street: { at: 'out on the street', go: ['the red M sign, stairs down to B1, Midosuji line 🚇', 'find the stairs down, the red M station sign 🚇'] },
       other: { at: 'somewhere in the complex', go: ['down to B1, follow the red M signs, Midosuji line 🚇', 'B1! the red M signs, the Midosuji line 🚇'] },
     },
+    // v26: tapped in, not aboard yet. midPaid = the concourse inside the gates · plat2 / plat1 = the island platform, on the Track 2 / the Track 1 side
+    plat: {
+      midPaid: { at: 'inside the gates', go: ['escalator down to B2, then Track 2 🚇', 'down one more floor, B2, Track 2, for Shin-Osaka 🚇'] },
+      plat2: { at: 'on Track 2', go: ['right spot!! doors open, you step in, that\'s it 🚇', 'wait at a door and just walk in when it opens 🚇'] },
+      plat1: { at: 'on the Track 1 side', go: ['turn around, the other side of the platform is Track 2 🚇', 'Track 1 is Tennoji. Track 2 is behind you 🚇'] },
+      mid: { at: 'outside the gates again', go: ['tap back in at the red gates, then down to Track 2 🚇', 'red gates, in, escalator down, Track 2 🚇'] },
+      other: { at: 'out of the station', go: ['back to the red M gates on B1, then down to Track 2 🚇', 'B1, the red M gates, then B2, Track 2 🚇'] },
+    },
   },
   // v25: a zone key with no steps / spot entry of its own reads as its parent (the dk table and the old arc only know the v22 keys)
   gateLm: { midosuji: 'the Midosuji gates' },      // v25: a gate in a photo: how she names it ({lm}); any other gate is 'the <name>'
@@ -249,6 +265,7 @@ export const AYA = {
   where: { id: 'where', text: 'Where are you?? The line is moving. It\'s 6F, Parks, the one with the big green terraces',
     replies: [{ id: 'lost', text: 'I\'m lost 😭', lost: true }, { id: 'omw', text: 'On my way!' }] },
   whereAck: { omw: 'ok!! 🙏 pic if you get stuck 📸', almost: 'yesss 🙏 pic if it gets confusing 📸' },
+  whereAckEarly: { omw: 'ok!! 🙏 shout if you get stuck', almost: 'yesss 🙏 shout if it gets confusing' },      // v36: the same before she has introduced the 📸 (leg 1, before Namba CITY)
   // v4: the coffee errand ({cafe} = the café's name, read at runtime). Sent right after "meet"; the café is
   // suggested ("Aya's pick") in both apps' destination lists.
   coffee: { id: 'coffee', text: 'oh!! can you bring me an iced latte from {cafe}? Namba CITY 1F, it\'s on your way 🙏 the queue here is forever' },
@@ -276,12 +293,16 @@ export const AYA = {
       replies: [{ id: 'yes', text: 'On it ☕' }, { id: 'no', text: 'Straight to the train 🚇' }] },
     coffeeYes: 'yesss. don\'t get lost 😌',
     coffeeNo: 'smart. see you at the red line',
-    gates: 'meet me at the Midosuji gates, B1. tap in and we\'re golden 🚇',
+    gates: 'Midosuji line, Track 2. red gates on B1, tap in, then down to B2 🚇',
+    through: 'you\'re through!! down to B2, Track 2, for Shin-Osaka. GO 🚇',      // v26: the first tap at a Midosuji gate
+    track1: 'other side!! Track 2 😭',      // v26: she says it once, whatever you try at Track 1
+    missed: ['ahh that was ours 😭 next one\'s coming, stay on Track 2', 'another one gone 😬 the next one, just walk in', 'ok THIS one. doors open, you walk in 🚇'],      // v26: a Track 2 train left while you stood on the platform
+    aboard: 'We made it! Shin-Osaka, then the Shinkansen.',      // v26: said in the car, as it pulls out
     mine: 'got the coffees ☕ heading to the red line',
     gotCoffee: 'you legend ☕☕ now MOVE',
-    trainWarn: '2 min left. the red line, RUN 🏃',
-    made: 'MADE IT 😭🎉 the train\'s pulling in, get down here',
-    madeCoffee: 'MADE IT 😭🎉 and you brought coffee!! best friend ever. get down here',
+    trainWarn: '2 min left. red line, Track 2, RUN 🏃',
+    made: 'WE MADE IT 😭🎉 Shinkansen, here we come',
+    madeCoffee: 'WE MADE IT 😭🎉 and you brought coffee!! best friend ever',
     trainLost: 'the Shinkansen left 😑 …I waited. you owe me SO much tempura',
     // v25: a Nankai gate tap in leg 2 does not end the run; she says this once
     wrongLine: 'wrong line 😂 we want the red one, Midosuji, down on B1',
@@ -319,6 +340,13 @@ export const AYA = {
     parks: 'that\'s Namba Parks, by {lm}! wrong way, down to 2F, over the bridge, then B1 🚇',
     other: 'hmm is that by {lm}? 😅 head for Namba CITY, down to B1, follow the red M signs',
   },
+  // v26: tapped in: the photo answers point at Track 2
+  spotPlat: {
+    midPaid: 'you\'re inside the gates!! escalator down to B2, then Track 2 🚇',
+    plat2: 'that\'s Track 2, that\'s the one!! walk in when the doors open 🚇',
+    plat1: 'that\'s the Track 1 side! turn around, Track 2 is across the platform 🚇',
+    other: 'hmm you left the station? 😅 back to the red M gates, B1, then down to Track 2',
+  },
   // v22: Aya's offer to look at a photo (replaces the Lodestone offer); chips = the existing photo chip + "I'm good"
   help: {
     lost: 'you\'re lost aren\'t you 😂 send me a pic of a sign or a shop 📸',      // v23: was "...I\'ll tell you where you are" (4 lines: clipped in the thread)
@@ -328,7 +356,7 @@ export const AYA = {
   },
   snap: '📸 Send Aya a pic',
   // v15: the first text after a crash resume (the phone "restarted": its message history is gone, so she re-sends the place)
-  resume: { leg2: 'ugh my messages glitched 😅 meet me at the Midosuji gates, B1!!', leg2cafe: 'ugh my messages glitched 😅 iced coffees from {cafe} if you can make it, then the Midosuji gates, B1', dk: 'ugh my messages glitched 😅 anyway, still here: Daikichi, Parks 6F 🍤', cafe: 'ugh my messages glitched 😅 still want that latte from {cafe} pls 🥺' },
+  resume: { plat: 'ugh my messages glitched 😅 you\'re through the gates: B2, Track 2!!', leg2: 'ugh my messages glitched 😅 Midosuji line: red gates on B1, then Track 2!!', leg2cafe: 'ugh my messages glitched 😅 iced coffees from {cafe} if you can make it, then the Midosuji line, Track 2', dk: 'ugh my messages glitched 😅 anyway, still here: Daikichi, Parks 6F 🍤', cafe: 'ugh my messages glitched 😅 still want that latte from {cafe} pls 🥺' },
 };
 // v4: what the player asks for at the errand café (overrides the café's own drink)
 export const ERRAND_DRINK = { say: 'iced latte', label: 'iced latte', ja: 'アイスラテ', price: 520, icon: '🥤', who: 'Barista', line: 'One iced latte, please. To go!' };
@@ -356,30 +384,32 @@ export const UPGRADE = {
 
 // v3: the in-game tutorial hints (one small line at a time, never a modal). {k:X} renders a key cap.
 export const TUTORIAL = {
-  look: 'Move the mouse to look around · {k:Esc} frees it',
-  move: '{k:W}{k:A}{k:S}{k:D} to walk · hold {k:Shift} to hurry',
-  raise: 'Your phone buzzed — {k:Q} to raise it',
-  raiseHold: 'Your phone buzzed — {k:Q} or hold right-click',
-  reply: 'Answer Aya — press {k:1} {k:2} or click a reply',
-  replyDown: 'Aya asked you something — {k:Q} to answer',
-  maps: 'Open <b>Maps</b> — {k:Tab} switches apps (or click the dock)',
+  // (desktop: look, move and raise are drawn on the coach card, js/ui/deskcoach.js; these lines are its fallback)
+  look: 'Move the mouse to look around',
+  move: '{k:W}{k:A}{k:S}{k:D} to walk · tap {k:Shift} to run',
+  raise: '{k:Q} Raise your phone: it buzzed',
+  raiseHold: '{k:Q} or hold right-click: your phone buzzed',
+  reply: '{k:1} {k:2} Answer Aya, or click a reply',
+  replyDown: '{k:Q} Answer Aya: she asked you something',
+  maps: '{k:Tab} Open <b>Maps</b>, or click it in the dock',
   mapsDown: '{k:Q} then open <b>Maps</b>',
   // v4: choose where to go (validated by 'nav:destination'; any pick counts)
-  pick: 'Pick where to go — {k:1} for <b>Aya\'s pick</b>, or click any place',
-  pickDown: '{k:Q}, open <b>Maps</b> and pick where to go',
+  pick: '{k:1} Go to <b>Aya\'s pick</b>, or click any place',
+  pickGo: '{k:Enter} Get directions, or click another place',      // Maps shows a place: its button is Enter
+  pickDown: '{k:Q} Open <b>Maps</b> and pick where to go',
   pick2: 'Next stop: pick <b>Tempura Daikichi</b> — Aya\'s pick, top of the list',
   pick2Down: '{k:Q} — pick your next stop',
-  pick2Route: 'Next stop: <b>Tempura Daikichi</b> — {k:1} takes Aya\'s pick (or {k:X} ends this route)',
-  pick2RouteLs: 'Next stop: <b>Tempura Daikichi</b> — {k:1} takes Aya\'s pick (or {k:X} ends this route)',
+  pick2Route: '{k:1} Next stop: <b>Tempura Daikichi</b> ({k:X} ends this route)',
+  pick2RouteLs: '{k:1} Next stop: <b>Tempura Daikichi</b> ({k:X} ends this route)',
   // v5: on Messages, Aya's place link opens the map on that place
-  pickMsg: 'Open Aya\'s link — {k:Enter} or click the card (or {k:Tab} to Maps)',
-  order: 'Walk up to the counter — {k:E} to order',
+  pickMsg: '{k:Enter} Open Aya\'s link, or click the card',
+  order: '{k:E} Order at the counter: walk up to it',
   interact: '{k:E} interacts — machines, doors, café counters',
   interactHere: '{k:E} — try it',
   // v6 (item 2): the Nankai gate teaches E — tap your IC card; walk in without tapping and the flaps stop you
-  gate: 'Tap your IC card at the gate — walk up to a lane, then {k:E}',
+  gate: '{k:E} Tap your IC card: walk up to a gate lane',
   gateHere: '{k:E} uses what is in front of you — gates, counters, machines',   // v23 final: no longer repeats the gate prompt above it
-  gateBlocked: 'Tap your IC card first — {k:E}',
+  gateBlocked: '{k:E} Tap your IC card first',
   install: 'Aya sent a link — {k:Q}, then {k:Enter} or click <b>Lodestone</b>',
   installUp: '{k:Enter} or click <b>Lodestone</b> in Aya\'s message',
 };
@@ -408,7 +438,7 @@ export const ARRIVAL = {
 
 export const ENDCARD = {
   kicker: 'Tempura Daikichi · Namba Parks 6F · 天ぷら 大吉',
-  kickerMission: 'Tempura Daikichi → Midosuji Line · 天ぷら 大吉 → 御堂筋線',      // v25: the race card (the run now ends at the Midosuji gates)
+  kickerMission: 'Tempura Daikichi → Midosuji Line · 天ぷら 大吉 → 御堂筋線',      // v25: the race card (v26: the run ends aboard a Midosuji train)
   line: 'Indoor spaces shouldn\'t run on guesswork.',
   note: 'Built by Zack Niv — a love letter to Namba and to getting lost in Japan.',
   contact: '',                       // none yet: the end card hides the line when this is empty

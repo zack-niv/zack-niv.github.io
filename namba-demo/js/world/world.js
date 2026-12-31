@@ -7,7 +7,7 @@
 // the same `edges` / `cells` data, so what you see is exactly what you collide
 // with.
 // =============================================================================
-import { LAYOUT, LEVELS, LEVEL_ORDER, rampProfile, rampLocal, rampLength } from './layout.js?v=4e660df';
+import { LAYOUT, LEVELS, LEVEL_ORDER, rampProfile, rampLocal, rampLength } from './layout.js?v=1cbbb27';
 
 export const CELL = { SOLID: 0, WALK: 1, VOID: 2, TRACK: 3, RAMP: 4 };
 // edge kinds
@@ -369,6 +369,7 @@ export class World {
   // Returns true if the body changed level/ramp state.
   move(body, dx, dz, r = 0.3) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.8)));
+    if (!(steps <= 400)) return false;      // v26: a non-finite or absurd displacement would loop for ever
     let changed = false;
     const px0 = body.x, pz0 = body.z;
     for (let k = 0; k < steps; k++) {

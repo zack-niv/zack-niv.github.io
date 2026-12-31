@@ -17,14 +17,16 @@
 //   ctx.phone.stats()            (guarded; own fallbacks computed here)
 // Emits 'demo:arrive' and 'demo:end'.
 // =============================================================================
-import { businessBySlot } from '../world/directory.js?v=4e660df';
-import { params, look as lookOn } from '../core/params.js?v=4e660df';
-import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT } from './script.js?v=4e660df';
-import { Story } from './story.js?v=4e660df';
-import { makeLook, BIT } from '../npc/looks.js?v=4e660df';
-import { showEndCard } from './endcard.js?v=4e660df';
-import { newMission } from './mission.js?v=4e660df';
-import { playLunch } from './lunch.js?v=4e660df';
+import { businessBySlot } from '../world/directory.js?v=1cbbb27';
+import { params, look as lookOn } from '../core/params.js?v=1cbbb27';
+import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT, QUESTS } from './script.js?v=1cbbb27';
+import { Story } from './story.js?v=1cbbb27';
+import { makeLook, BIT } from '../npc/looks.js?v=1cbbb27';
+import { showEndCard } from './endcard.js?v=1cbbb27';
+import { newMission } from './mission.js?v=1cbbb27';
+import { playLunch } from './lunch.js?v=1cbbb27';
+import { Ride } from './ride.js?v=1cbbb27';
+import { Watcher } from './watcher.js?v=1cbbb27';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
@@ -66,6 +68,8 @@ export class Demo {
     this._offerAt = params.has('offerat') ? +params.get('offerat') : DEMO.offerAt;
     this._offerMin = params.has('offerat') ? Math.min(DEMO.offerMin, this._offerAt) : DEMO.offerMin;
     this.story = new Story(ctx, game, this);
+    this.ride = new Ride(ctx, game, this);      // v26: the Track 2 train that ends leg 2
+    this.watcher = new Watcher(ctx, game, this);      // the man in the suit, a few times a run (?nowatcher: never)
   }
 
   // v22: "the run is over / a cut-scene owns the screen" — the lunch beat or the end of leg 2 (the old arc: arrival). What used to read `arrived`
@@ -108,6 +112,7 @@ export class Demo {
       game.after(0.3, () => { try { const D = ctx.crowd && ctx.crowd.behave && ctx.crowd.behave.director; if (D && D.onTrainArrive) D.onTrainArrive({ track: 'nk_track_4', line: 'nankai', platform: 'nk_plat_2', dwell: 40, force: true }, false); } catch (e) { /* the crowd is optional */ } });
       tt = DEMO.introHold;
     }
+    if (cinematic) this.watcher.start();
     // the terminal PA ("Namba, Namba. This is the last stop."): transit speaks it and the HUD captions it;
     // if nothing arrived by 1.8 s (no transit announcement, no audio), caption it ourselves
     let heard = false;
@@ -128,6 +133,7 @@ export class Demo {
     this.t += dt;
     const b = ctx.player.body;
     this.story.update(dt);
+    if (!this.story.classic) { this.ride.update(dt); this.watcher.update(dt); }
     // positioning samples: the phone's belief vs the truth (own fallback for phone.stats()). Never right after a
     // teleport (the phone needs a moment), and only in the phase the phone's own mode says we are in.
     this._sampleT -= dt; this._tpGuard -= dt;
@@ -415,16 +421,24 @@ export class Demo {
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }
     st.leg2Begin();
   }
-  // v22: leg 2 is over — 'gate' (tapped in at a Midosuji gate; v22-v24: a Nankai gate) or 'timeout' (the train clock reached zero). Aya answers, the end card follows
+  // v22: leg 2 is over — 'board' (v26: stepping aboard a Track 2 train; the result is latched here, before the doors close) or 'timeout' (the train clock
+  // reached zero). Aya answers; the end card follows: after the timeout on a timer, aboard when the ride calls _end()
   finish(how) {
     if (this.finished) return;
-    this.finished = true;
+    this.finished = true; this.how = how;
     const { ctx, game } = this, st = this.story, M = st.leg2Done(how);
     game.busy = true; game._syncFrozen(); game.hud?.prompt(null);
     try { if (ctx.phone && ctx.phone.isOpen) ctx.phone.close(true); } catch (e) { /* optional */ }
-    ctx.audio?.play?.(how === 'gate' ? 'notify' : 'train_depart');
-    setTimeout(() => { if (!this.ended) { try { this._end(); } catch (e) { console.error('[finish]', e); } } }, how === 'gate' ? 2600 : 3000);
+    ctx.audio?.play?.(how === 'board' ? 'notify' : 'train_depart');
+    if (how !== 'board') setTimeout(() => { if (!this.ended) { try { this._end(); } catch (e) { console.error('[finish]', e); } } }, 3000);
     return M;
+  }
+  // v26: a page killed after boarding comes back on the platform with the latched result: the end card, no second run at the scoring
+  resumeWon() {
+    this.finished = true; this.how = 'board';
+    this.game.busy = true; this.game._syncFrozen();
+    this.game.setQuest('train', 'done', QUESTS.train.made, true);
+    this.game.after(1.2, () => this._end());
   }
   _pickAya() {
     const { ctx } = this, b = this.biz;
@@ -471,7 +485,7 @@ export class Demo {
       const dx = aya.x - b.x, dz = aya.z - b.z, L = Math.hypot(dx, dz); if (L < 0.8) return;
       const ux = dx / L, uz = dz / L, hits = [];
       sim.near(aya.level, b.x + dx * 0.5, b.z + dz * 0.5, L * 0.5 + 1, (a) => {
-        if (!a || a === aya || !a.alive || a.ramp >= 0) return;
+        if (!a || a === aya || !a.alive || a.ramp >= 0 || a.still === a.serial) return;      // (still: the watcher)
         const t = (a.x - b.x) * ux + (a.z - b.z) * uz;
         if (t < 0.3 || t > L - 0.25) return;                         // behind the player, or behind/beside her
         if (Math.abs((a.x - b.x) * uz - (a.z - b.z) * ux) < 0.5) hits.push(a);
@@ -595,7 +609,7 @@ export class Demo {
     const E = this.story.errand;
     const errand = E.state === 'none' || E.state === 'dropped' ? null : { delivered: !!E.got, item: E.got ? E.got.item : null, cafe: E.got ? E.got.name : E.name, mine: !!(E.got && E.got.slotId === E.slot) };
     return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: Math.max(0, dEnd - this._walk0), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
-      mission: this.story.classic ? null : this.mission };      // v22: the other end card reads this (mission.js)
+      mission: this.story.classic ? null : this.mission, watcher: this.watcher.count, watcherOf: this.watcher.total };      // v22: the other end card reads this (mission.js)
   }
   async _end() {
     if (this.ended) return;
@@ -613,8 +627,12 @@ export class Demo {
     });
   }
   _roam() {
-    const { ctx, game } = this;
     this.card && this.card.close();
+    if (this.ride.on) { this.ride.leave(() => this._roam2()); return; }      // v26: off the train first (under black, back on the platform)
+    this._roam2();
+  }
+  _roam2() {
+    const { ctx, game } = this;
     game._endCard = false; game._allowUnlock = false;
     game.busy = false; game.clearLook(); game._syncFrozen();
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }

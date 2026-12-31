@@ -5,11 +5,11 @@
 // and crowd nav match. Keeps >= 6 m clear walking width.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=4e660df';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=4e660df';
-import { PALETTE } from './canyon.js?v=4e660df';
-import { canyonLook } from './stone.js?v=4e660df';
-import { canyonFoot } from './canyonfoot.js?v=4e660df';
+import { rng } from '../../core/rng.js?v=1cbbb27';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
+import { PALETTE } from './canyon.js?v=1cbbb27';
+import { canyonLook } from './stone.js?v=1cbbb27';
+import { canyonFoot } from './canyonfoot.js?v=1cbbb27';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const M4 = () => new THREE.Matrix4();
@@ -29,6 +29,7 @@ export function canyonFloor(ctx, parks, veg) {
     // need a clear run of wall (no door / ramp / shop recess) around the planter
     let ok = true;
     for (let j = i - 10; j <= i + 10; j++) if (C.gOpen[j] || F[j].side !== f.side) { ok = false; break; }
+    if (!canyonLook(ctx)) for (let j = i - 7; ok && j <= i + 7; j++) if (C.shopAt[j] >= 0) ok = false;   // ?look=off: no planter across the shops' doors and windows. The new look keeps its planters where its baked light has them
     if (!ok) continue;
     // clearance in front of the wall: planter depth 1.7 m, bench 0.7 m
     const a = F[i - 5], b = F[i + 5];

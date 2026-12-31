@@ -178,20 +178,25 @@ export function wearCanvas() {
   const blob = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   // transparent base
   g.clearRect(0, 0, C * 4, C * 4);
-  // 0 scuff: a few elongated soft streaks
-  cell(WEAR.SCUFF, () => { for (let i = 0; i < 6; i++) { g.save(); g.translate(20 + R() * 88, 20 + R() * 88); g.rotate(R() * 3); g.scale(2.6, 0.5); blob(0, 0, 14 + R() * 10, 0.25 + R() * 0.2); g.restore(); } });
-  // 1 gum spots (small, dark, sharp)
-  cell(WEAR.GUM, () => { for (let i = 0; i < 14; i++) { const x = 10 + R() * 108, y = 10 + R() * 108, r = 2 + R() * 3; g.fillStyle = `rgba(30,28,26,${0.35 + R() * 0.3})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,0.12)'; g.beginPath(); g.arc(x, y, r + 2.5, 0, 7); g.fill(); } });
-  // 2 heel marks: short dark arcs
-  cell(WEAR.HEEL, () => { g.strokeStyle = 'rgba(10,10,10,0.5)'; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { g.lineWidth = 2 + R() * 2.5; g.beginPath(); const x = 16 + R() * 96, y = 16 + R() * 96, a = R() * 6; g.arc(x, y, 8 + R() * 14, a, a + 0.8 + R() * 0.8); g.stroke(); } });
+  // v26: cells 0, 1, 2, 5 and 6 redrawn. A cell covers 0.9-2.2 m of floor (details.js), so the old soft ellipses came out as 1 m
+  // black X / propeller shadows, the gum as 5 cm blots, and anything touching the cell border was cut off along a straight edge.
+  // Marks are now centimetres wide, run one way, stay faint, and every cell fades out before its border (soften).
+  const stroke = (x, y, a, len, w, al) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(len / 2, w); blob(0, 0, 1, al); g.restore(); };
+  const soften = () => { g.globalCompositeOperation = 'destination-in'; const gr = g.createRadialGradient(C / 2, C / 2, C * 0.26, C / 2, C / 2, C * 0.49); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, C, C); g.globalCompositeOperation = 'source-over'; };
+  // 0 scuff: short hairline scrapes, roughly parallel
+  cell(WEAR.SCUFF, () => { for (let i = 0; i < 9; i++) stroke(24 + R() * 80, 24 + R() * 80, 0.5 + (R() - 0.5) * 0.7, 10 + R() * 16, 1.1 + R() * 0.8, 0.16 + R() * 0.12); soften(); });
+  // 1 gum: a few old flattened spots, 2-3 cm
+  cell(WEAR.GUM, () => { for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(0,0,0,${0.12 + R() * 0.12})`; g.beginPath(); g.ellipse(24 + R() * 80, 24 + R() * 80, 1.1 + R() * 0.7, 0.9 + R() * 0.6, R() * 3, 0, 7); g.fill(); } soften(); });
+  // 2 heel marks: thin short curved rubs
+  cell(WEAR.HEEL, () => { g.lineCap = 'round'; for (let i = 0; i < 5; i++) { g.strokeStyle = `rgba(0,0,0,${0.1 + R() * 0.1})`; g.lineWidth = 0.9 + R() * 0.7; g.beginPath(); const a = R() * 6; g.arc(26 + R() * 76, 26 + R() * 76, 9 + R() * 10, a, a + 0.35 + R() * 0.4); g.stroke(); } soften(); });
   // 3 grime: broad soft darkening
   cell(WEAR.GRIME, () => { for (let i = 0; i < 9; i++) blob(10 + R() * 108, 10 + R() * 108, 26 + R() * 30, 0.12 + R() * 0.1); });
   // 4 streak: vertical drips / wheel tracks
   cell(WEAR.STREAK, () => { for (let i = 0; i < 4; i++) { const x = 18 + R() * 92; const gr = g.createLinearGradient(0, 0, 0, C); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(0,0,0,${0.22 + R() * 0.15})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, 0, 3 + R() * 4, C); } });
-  // 5 splat: wet-ish stains
-  cell(WEAR.SPLAT, () => { for (let i = 0; i < 4; i++) { const x = 20 + R() * 88, y = 20 + R() * 88; blob(x, y, 14 + R() * 12, 0.28); for (let k = 0; k < 6; k++) blob(x + (R() - 0.5) * 50, y + (R() - 0.5) * 50, 2 + R() * 3, 0.4); } });
+  // 5 splat: a dried drink stain, pale, with a couple of drops
+  cell(WEAR.SPLAT, () => { for (let i = 0; i < 3; i++) blob(50 + R() * 28, 50 + R() * 28, 14 + R() * 12, 0.07); for (let i = 0; i < 4; i++) blob(36 + R() * 56, 36 + R() * 56, 1.5 + R() * 1.5, 0.14); soften(); });
   // 6 wipe: mop sweeps (broad arcs)
-  cell(WEAR.WIPE, () => { g.strokeStyle = 'rgba(0,0,0,0.10)'; for (let i = 0; i < 6; i++) { g.lineWidth = 8 + R() * 8; g.beginPath(); g.arc(64, 160, 100 + i * 10, -2.3, -0.8); g.stroke(); } });
+  cell(WEAR.WIPE, () => { g.strokeStyle = 'rgba(0,0,0,0.03)'; for (let i = 0; i < 6; i++) { g.lineWidth = 8 + R() * 8; g.beginPath(); g.arc(64, 160, 70 + i * 12, -2.3, -0.8); g.stroke(); } soften(); });
   // 7 corner dirt (dark in the top-left corner fading out)
   cell(WEAR.CORNER, () => { blob(0, 0, 120, 0.4); });
   return cv;

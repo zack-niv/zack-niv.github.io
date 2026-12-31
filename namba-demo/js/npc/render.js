@@ -18,13 +18,13 @@
 // (measured from the planted foot), so feet do not slide.
 // =============================================================================
 import * as THREE from 'three';
-import { buildBlob } from './humanGeo.js?v=4e660df';
-import { look } from '../core/params.js?v=4e660df';
-import { makeBlobMaterial } from './humanMat.js?v=4e660df';
-import { POSE } from './sim.js?v=4e660df';
-import { BIT } from './looks.js?v=4e660df';
-import { setFade, FADE_ON, markFade } from '../render/fade.js?v=4e660df';
-import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=4e660df';
+import { buildBlob } from './humanGeo.js?v=1cbbb27';
+import { look } from '../core/params.js?v=1cbbb27';
+import { makeBlobMaterial } from './humanMat.js?v=1cbbb27';
+import { POSE } from './sim.js?v=1cbbb27';
+import { BIT } from './looks.js?v=1cbbb27';
+import { setFade, FADE_ON, markFade } from '../render/fade.js?v=1cbbb27';
+import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=1cbbb27';
 
 const FAR_CAP = 320, FADE_CAP = 64;
 const CROWD_FADE_FROM = 0.72;   // v24: far people start to dissolve at this fraction of the crowd draw distance (70 m on a phone: 50 to 70 m)
@@ -181,7 +181,7 @@ export class CrowdRenderer {
       const a = list[k];
       this._look(a);
       this._anim(a, dt);
-      const want = nNear < T.near && (a._d2 < (a._slot ? ndOut : nd2));
+      const want = a.still === a.serial ? a._d2 < 2025 : nNear < T.near && (a._d2 < (a._slot ? ndOut : nd2));      // (still: the watcher, one person: near out to 45 m, because only the near model can turn its head)
       if (want) {
         nNear++;
         if (!a._slot) { const s = this._takeSlot(a._v); s.agent = a; a._slot = s; s.alpha = this._frame < 3 ? 1 : 0; }
@@ -322,7 +322,7 @@ export class CrowdRenderer {
       case POSE.SERVE: return 'interact';
       case POSE.BROWSE: return moving ? loco() : 'browse';
       case POSE.TALK: return moving ? loco() : 'idle2';
-      default: return moving ? loco() : ((flags & (1 << BIT.SUITCASE)) ? 'idlecase' : ((a.serial % 5) === 0 ? 'idle2' : 'idle'));
+      default: return moving ? loco() : ((flags & (1 << BIT.SUITCASE)) ? 'idlecase' : ((a.serial % 5) === 0 && a.still !== a.serial ? 'idle2' : 'idle'));
     }
   }
   // v4: accessory / variant flags actually drawn. The phone prop follows the CLIP, not the behaviour flags (which several code paths
@@ -340,7 +340,7 @@ export class CrowdRenderer {
       const nat = (id === 'run' ? info.speed : a._rig.info.walk.speed) * a._sc;
       return Math.max(0.4, Math.min(1.9, a._spd / Math.max(0.3, nat)));
     }
-    return 0.92 + ((a.serial * 37) % 17) / 100;
+    return a.still === a.serial ? 0.15 : 0.92 + ((a.serial * 37) % 17) / 100;
   }
   _anim(a, dt) {
     const id = this._clipFor(a);
@@ -371,6 +371,7 @@ export class CrowdRenderer {
     tp = tp > HEAD_PITCH_MAX ? HEAD_PITCH_MAX : tp < -HEAD_PITCH_MAX ? -HEAD_PITCH_MAX : tp;
     a.pHY = this._ease(isFinite(a.pHY) ? a.pHY : 0, ty, dh);
     a.pHP = this._ease(isFinite(a.pHP) ? a.pHP : 0, tp, dh);
+    if (a.still === a.serial) { a.pHY = ty; a.pHP = tp; }      // (the watcher's eyes never lag behind you)
     // a seat seated before its shop's furniture existed (initial fill): measure it the first time somebody can see it
     if (a.seatH && a.spot && a.spot.real && a.spot.scan !== 2 && a._d2 < 900 && a.biz) {
       const r = this.sim.places._scanSeat(a.biz, a.spot);
@@ -419,7 +420,8 @@ export class CrowdRenderer {
     U.crColA.value.set(a._colA[0], a._colA[1], a._colA[2], a._colA[3]);
     U.crColB.value.set(a._colB[0], a._colB[1], a._colB[2], a._colB[3]);
     const alpha = Math.min(a.fade, s.alpha);
-    U.crMisc.value.set(alpha, this._flags(a), 1, 0);
+    // v26: a.smile / a.hi hold the serial they were set for (agents are reused): a face, and a wave as a layer like the IC tap (_hi)
+    U.crMisc.value.set(alpha, this._flags(a), 1, a.smile === a.serial ? 1 : 0);
     s.mesh.material = alpha < 0.999 ? s.matF : s.matO;
     s.mesh.renderOrder = alpha < 0.999 ? 3 : 0;
     // actions: current (+ previous while blending)
@@ -446,6 +448,7 @@ export class CrowdRenderer {
     s.mixer.update(0);
     s.tapBones = null;
     if (a.tapAt > -5) this._tap(s, a);
+    if (a.hiOf === a.serial) this._hi(s, a, dt);
     if (head) { if (!s.hClean) { s.hClean = new THREE.Quaternion(); s.nClean = new THREE.Quaternion(); } s.hClean.copy(head.quaternion); if (neck) s.nClean.copy(neck.quaternion); }
     const yawH = a.pHY || 0, pitchH = a.pHP || 0;
     if (Math.abs(yawH) > 0.005 || Math.abs(pitchH) > 0.005) {
@@ -479,6 +482,20 @@ export class CrowdRenderer {
       s.tapClean[i] = (s.tapClean[i] || new THREE.Quaternion()).copy(b.quaternion);
       q.copy(tp.up[i]); if (w > 0.001) q.slerp(tp.press[i], w);
       b.quaternion.slerp(q, k);
+    }
+  }
+  // v26: the small wave (humans.js hiPose) while a.hi is true, eased in and out
+  _hi(s, a, dt) {
+    const hp = a._rig.hiPose; if (!hp || s.tapBones) return;
+    a._hiK = Math.max(0, Math.min(1, (a._hiK || 0) + (a.hi ? dt / 0.4 : -dt / 0.45)));
+    if (a._hiK <= 0) { a._hiT = 0; return; }
+    a._hiT = (a._hiT || 0) + dt;
+    const k = a._hiK * a._hiK * (3 - 2 * a._hiK), w = 0.5 - 0.5 * Math.cos(a._hiT * 9.5), q = this._q2;
+    const bones = s.tapBones = hp.names.map(n => s.by[n]);
+    s.tapClean = s.tapClean || [];
+    for (let i = 0; i < bones.length; i++) {
+      s.tapClean[i] = (s.tapClean[i] || new THREE.Quaternion()).copy(bones[i].quaternion);
+      bones[i].quaternion.slerp(q.copy(hp.a[i]).slerp(hp.b[i], w), k);
     }
   }
   // Rotate bone `b` about the person's up axis (yaw, + = towards their left) and right axis (pitch, + = up), given in the

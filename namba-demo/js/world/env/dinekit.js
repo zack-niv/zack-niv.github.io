@@ -11,11 +11,11 @@
 // names = assets/props/tools/signs_dine.js, surfaces = render/dinemat.js.
 // =============================================================================
 import * as THREE from 'three';
-import { NullPainter, Painter, STUB_REGION, WHITE } from './kit.js?v=4e660df';
-import { props, dineShop } from '../../render/props.js?v=4e660df';
-import { rng, hash } from '../../core/rng.js?v=4e660df';
-import { HINOKI, CEDAR, WALNUT, OAK, PLASTER, GRANITE, LINEN, TATAMI, TILE, STONE, WASHI, BOARDS, SIZE, GRAIN } from '../../render/dinemat.js?v=4e660df';
-import { daikichi } from './daikichi.js?v=4e660df';
+import { NullPainter, Painter, STUB_REGION, WHITE } from './kit.js?v=1cbbb27';
+import { props, dineShop } from '../../render/props.js?v=1cbbb27';
+import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { HINOKI, CEDAR, WALNUT, OAK, PLASTER, GRANITE, LINEN, TATAMI, TILE, STONE, WASHI, BOARDS, SIZE, GRAIN } from '../../render/dinemat.js?v=1cbbb27';
+import { daikichi } from './daikichi.js?v=1cbbb27';
 
 export const inDine = (id) => props.dine && dineShop(id);
 const LUNCH = ['w06', 'e01', 'e06'], DEPTH = 10, STUB = new Proxy({}, { get: () => () => STUB_REGION });
@@ -128,6 +128,12 @@ function facade(S, P, hero) {
   if (hero || k.lit === 0) { const bw = Math.min(wide, hero ? 3.7 : 3.3) / 2, ac = W / 2; sb(P, hero ? HINOKI : OAK, hero ? [0.98, 0.76, 0.49] : [0.44, 0.27, 0.15], ac - bw, ac + bw, hy - 0.235, hy + 0.225, -0.2, -0.06, 'newtb', 0); letters(S, P, nm, 'a', ac, hy + 0.045, -0.2, hh * 0.86, bw * 1.7, { dep: 0.02 }); letters(S, P, nm, 'b', ac, hy - hh * 0.6, -0.2, 0.055, bw * 1.4, { dep: 0 }); }
   else { letters(S, P, nm, 'a', W / 2, hy + 0.05, -0.07, hh, wide, { lit: 1 }); letters(S, P, nm, 'b', W / 2, hy - hh * 0.7, -0.066, 0.055, wide * 0.6, { lit: 1, dep: 0.01 }); }
   glow(P, Math.max(0.3, W / 2 - wide / 2), Math.min(W - 0.3, W / 2 + wide / 2), -0.34, -0.315, top - 0.012, hero ? [3.4, 2.3, 1.25] : [2.8, 2.1, 1.3]);      // every name is lit, open or closed
+  // Daikichi, the goal of the quest: its name also across the walk, one cypress board at each end of the front, to be read from along the hall
+  if (hero) for (const a of [0.42, W - 0.42]) {
+    const y1 = Math.min(top - 0.12, dt + 0.95), y0 = Math.max(2.12, y1 - 0.68), d0 = -1.86, d1 = -0.4, dm = (d0 + d1) / 2, ym = (y0 + y1) / 2;
+    sb(P, HINOKI, [0.98, 0.76, 0.49], a - 0.04, a + 0.04, y0, y1, d0, d1, 'nsewtb', 0); P.box('env_metal', a - 0.012, a + 0.012, y1 - 0.09, y1 - 0.065, d1, -0.05, [0.05, 0.045, 0.04]);
+    for (const f of [-1, 1]) { letters(S, P, nm, 'a', dm, ym + 0.085, a + f * 0.046, 0.29, 1.3, { side: f, dep: 0 }); letters(S, P, nm, 'b', dm, ym - 0.2, a + f * 0.046, 0.12, 1.3, { side: f, dep: 0 }); }
+  }
   // glass, sill, lattice in front of it, door frame; the leaves stand open behind the panes
   const gd = 0.5, sill = 0.42;
   for (const [a0, a1] of [[A0, D0], [D1, A1]]) {

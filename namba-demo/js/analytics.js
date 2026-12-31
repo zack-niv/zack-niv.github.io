@@ -16,6 +16,7 @@
 //   namba_recovered {last_stage, reason, ago_s, safe, since_stage_s, tex_mb, canvas_mb, heap_mb, gl_contexts, ld_mode}
 //   namba_run_hidden {last_stage, ago_s, …same memory props} (v12.1: last tab hidden and never back)
 //   v22: namba_score {ok, score, tier, rank, total, error, reason} (a finish-screen scoreboard post succeeded or failed; no initials)
+//   namba_name_prompt {via: card|leave, action: post|skip|close, to: replay|roam|linkedin|mate|null} (the finish screen asking for a name)
 //   namba_contact {kind: agent|call, where: endcard|pause} · namba_pause · namba_restart · namba_perf {fps, p95Ms, …}
 //   namba_reply {msg, reply, lost} (v9: every reply chip the player picks)
 //   v24: namba_lunch {skipped, seconds, t} · namba_bars {up, h, max, paused, t} (at most 12 per page)
@@ -53,9 +54,9 @@
 const KEY = 'phc_yJA7mFjotHz8F3fe8xfArsxYokMgEkQxqc373mRE9ZoQ';    // project API key (Zack's experiments org, EU): public by design (client-side)
 const HOST = 'https://eu.i.posthog.com';
 
-const STAGES = ['start', 'tutorial', 'destination', 'gate', 'lost', 'offer', 'lodestone', 'arrived', 'endcard', 'contact'];
+const STAGES = ['start', 'tutorial', 'destination', 'gate', 'lost', 'offer', 'lodestone', 'arrived', 'metro_gate', 'boarded', 'endcard', 'contact'];      // v26: metro_gate, boarded
 
-import { liveStats } from './core/resilience.js?v=4e660df';
+import { liveStats } from './core/resilience.js?v=1cbbb27';
 
 // v12.1: the resilience marker's stage age + memory picture (core/resilience.js), flattened for PostHog
 const memProps = (r) => { const m = (r && r.mem) || {}; return { since_stage_s: r && r.sinceStage != null ? r.sinceStage : null, tex_mb: m.tex != null ? m.tex : null, canvas_mb: m.cv != null ? m.cv : null, geo_mb: m.geo != null ? m.geo : null, heap_mb: m.heap != null ? m.heap : null, gl_contexts: m.gl != null ? m.gl : null, ld_mode: m.ld || null,
@@ -139,10 +140,17 @@ export function setupAnalytics(ctx) {
   const bootMissing = () => { try { return ctx.boot && ctx.boot.missing.length ? ctx.boot.missing.join(',') : null; } catch (e) { return null; } };
   const bootProps = () => { try { const b = ctx.boot || {}; return { boot_errors: ctx.errors && ctx.errors.length ? ctx.errors.join(' | ').slice(0, 300) : null, boot_missing: bootMissing(), boot_retry: b.retry ? 1 : 0, boot_import_retries: b.importRetries || 0 }; } catch (e) { return {}; } };
   const E = ctx.events, t = () => Math.round((ctx.game && ctx.game.demo && ctx.game.demo.t) || 0);
-  const started = () => { reach('start'); send('namba_start', { quality: quality(), ...bootProps() }); perfAt(45, 'play'); paWatch(); };
+  // v26: Duo, the foldable phone: on or off and why (a super property, so every later event carries it), and how much it was used
+  const duoInfo = () => { try { const d = ctx.phone && ctx.phone.duoInfo && ctx.phone.duoInfo(); return d || null; } catch (e) { return null; } };
+  const duoProps = () => { const d = duoInfo(); return d ? { duo: !!d.on, duo_why: d.why || null } : { duo: null, duo_why: null }; };
+  const duoUse = () => { const d = duoInfo(); return d ? { duo_opens: d.opens || 0, duo_open_s: Math.round(d.openSeconds || 0), duo_auto_folds: d.autoFolds || 0, duo_fallback: d.fallback || null } : {}; };
+  const duoReg = () => { try { window.posthog && window.posthog.register && window.posthog.register(duoProps()); } catch (e) { /* optional */ } };
+  const started = () => { duoReg(); reach('start'); send('namba_start', { quality: quality(), ...duoProps(), ...bootProps() }); perfAt(45, 'play'); paWatch(); };
+  E.on('mission:start', duoReg);      // (Duo loads after the first frame: by now `duo` is what the player really has; `duo_why` is right from the start)
+  E.on('settings:change', (e) => { if (e && e.key === 'duo') { setTimeout(() => { duoReg(); send('namba_duo_setting', { value: e.value != null ? String(e.value) : null, ...duoProps(), t: t() }); }, 0); } });
   if (ctx.started) started(); else E.on('game:start', started);
   // v11.1: the previous run died on screen (iOS memory kill / context loss) and this boot is the recovery
-  try { const r = ctx.recovered; if (r && r.reason !== 'param' && !r.reported) { r.reported = true; (window.posthog || {}).register && window.posthog.register({ safe: r.safe || 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe || 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
+  try { const r = ctx.recovered; if (r && r.reason !== 'param' && !r.reported) { r.reported = true; (window.posthog || {}).register && window.posthog.register({ safe: r.safe != null ? r.safe : 1 }); send('namba_recovered', { last_stage: r.lastStage || null, reason: r.reason || null, ago_s: r.ago != null ? r.ago : null, safe: r.safe != null ? r.safe : 1, ...memProps(r) }, true); } } catch (e) { /* optional */ }     // (a test run can start before this module loads)
   // v12.1: the last run's tab went hidden and never came back (a background discard, or a kill announced as hidden)
   try { const h = ctx.lastRunHidden; if (h && !h.reported) { h.reported = true; send('namba_run_hidden', { last_stage: h.lastStage || null, ago_s: h.ago != null ? h.ago : null, ...memProps(h) }, true); } } catch (e) { /* optional */ }
   // v14: JS errors (core/resilience.js), the ones before this module loaded first; at most 15 per page
@@ -193,15 +201,26 @@ export function setupAnalytics(ctx) {
   // v22: the end of leg 2 (train made or missed): the score
   const n0 = (x) => (typeof x === 'number' && isFinite(x) ? Math.round(x * 10) / 10 : null);
   E.on('mission:done', (m) => { if (!m) return; send('namba_finished', { score: m.score, tier: m.tier, seats_made: !!m.seats.made, coffee: !!m.coffee, train_left: n0(m.train.left), t1: m.t1, t2: m.t2, hints: m.hints, total_s: n0(m.seconds), t: t() }); });
-  E.on('demo:end', () => { reach('endcard'); send('namba_endcard', { t: t() }); });
+  // v26: leg 2 now ends aboard the Track 2 train: the tap at the Metro gates, the boarding, a try at the wrong train; and the opening ride
+  E.on('story:gate', (e) => { reach('metro_gate'); send('namba_metro_gate', { leg_s: e && e.t != null ? e.t : null, t: t() }); });
+  E.on('story:boarded', (e) => { reach('boarded'); send('namba_boarded', { after_gate_s: e && e.after_gate_s != null ? e.after_gate_s : null, wait_s: e && e.wait_s != null ? e.wait_s : null, track: (e && e.track) || null, t: t() }); });
+  let refused = 0;
+  E.on('story:board_refused', (e) => { if (refused++ < 5) send('namba_board_refused', { track: (e && e.track) || null, t: t() }); });
+  E.on('intro:start', () => send('namba_intro', { state: 'start' }));
+  E.on('intro:skip', (e) => send('namba_intro', { state: 'skip', at_s: e && e.at_s != null ? e.at_s : null }));
+  E.on('intro:end', (e) => send('namba_intro', { state: 'end', looked: !!(e && e.looked) }));
+  E.on('story:watcher', (e) => { if (e) send('namba_watcher', { n: e.n, at: e.at, t: t() }); });      // the man in the suit was noticed (js/game/watcher.js): at: start, lunch, coffee, train; each at most once a run
+  E.on('demo:end', (e) => { reach('endcard'); send('namba_endcard', { t: t(), watcher_seen: (e && e.summary && e.summary.watcher) || 0, ...duoUse() }); });
   E.on('demo:choice', (e) => send('namba_choice', { choice: e && e.choice }));
   E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null, reason: e.reason || null }); });
+  // the end card asking for a name (js/game/endcard.js): via card | leave, action post | skip | close, to = the way out that was tapped
+  E.on('score:prompt', (e) => { if (e) send('namba_name_prompt', { via: e.via, action: e.action, to: e.to || null }, true); });
   E.on('game:pause', () => send('namba_pause', { t: t(), stage: STAGES[stage] || null }));
   E.on('game:restart', () => send('namba_restart', { t: t(), stage: STAGES[stage] || null }));
   // the contact cards (end card and pause menu): one delegated listener, capture phase (the cards stop propagation)
   addEventListener('click', (ev) => {
     const a = ev.target && ev.target.closest && ev.target.closest('a.e-link');
-    if (!a) return;
+    if (!a || (a.closest('.g-end[data-ask]') && !(ev.metaKey || ev.ctrlKey || ev.shiftKey))) return;      // held for "Post your score first?": counted when it opens
     reach('contact');
     send('namba_contact', { kind: a.classList.contains('call') ? 'call' : 'agent', where: a.closest('.g-pause') ? 'pause' : 'endcard', t: t() });
   }, true);
