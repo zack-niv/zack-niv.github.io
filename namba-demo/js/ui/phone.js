@@ -290,12 +290,12 @@ export class Phone {
     if (ctx.errorLog && ctx.errorLog.length < 30) ctx.errorLog.push(er);        // (analytics may load later: it reads this list first)
     ctx.events.emit('app:error', er);
   }
-  // the horizontal iPhone: phones only (a tablet has room for the tall one), not while the player has asked for Duo, and not in
+  // the horizontal iPhone: phones only (a tablet has room for the tall one), not with ?duo or ?tallphone, and not in
   // the retired ?lodestone arc (Lodestone has no layout for it)
   _hzWant() {
     const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
     if (has('tallphone') || has('lodestone') || Math.min(innerWidth, innerHeight) > 500) return false;
-    return !(has('duo') || (!has('noduo') && (ctx.settings || loadSettings()).duo === 'on'));
+    return !has('duo');      // (Duo has no setting any more: only ?duo asks for it)
   }
   // the right margin of the unfolded phone: the bezel may sit in the notch-side inset, the screen may not
   _duoMargin() { return Math.max(12, safeRight() - FLAT_BEZ); }
