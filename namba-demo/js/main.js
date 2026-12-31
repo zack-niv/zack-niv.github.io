@@ -27,6 +27,7 @@ import { bootTouch, TouchUI } from './ui/touch.js?v=1cbbb27';
 import { setCanvasRes } from './render/canvasres.js?v=1cbbb27';
 import { flushAtlases } from './world/env/atlas.js?v=1cbbb27';
 import { readRecovery, armRecovery } from './core/resilience.js?v=1cbbb27';
+import { showReport } from './core/report.js?v=1cbbb27';
 import { setGeoCompact } from './render/geobatch.js?v=1cbbb27';
 
 // v24 (the empty station, owner's iPhone 30 Nov 2026): one module request of the first uncached load failed, import('./npc/crowd.js')
@@ -64,7 +65,8 @@ const SYSTEMS = [
 
 // Fetch every system's module graph in parallel right away (no evaluation): the sequential
 // `await import()` below would otherwise pay one network round trip per dependency level per system.
-try {
+const reporting = params.has('report');      // v38: ?report shows the last runs' records (core/report.js) and starts no game
+if (!reporting) try {
   for (const [, path] of SYSTEMS) {
     const l = document.createElement('link');
     l.rel = 'modulepreload'; l.href = new URL(path, import.meta.url).href;
@@ -85,7 +87,7 @@ const fpsCap = params.has('fps') ? Math.max(0, +params.get('fps') || 0) : (touch
 bootTouch();
 const touchAck = Promise.resolve();
 // v11.1 (iOS crash): did the last run die on screen (jetsam / lost GPU)? Then this boot starts a safe tier.
-const recovery = readRecovery();
+const recovery = reporting ? null : readRecovery();
 // v14 (the crash loop, PostHog 31 Oct): the pause menu let an iPhone reload into ?quality=ultra (662 MB of textures,
 // killed while loading), and the recovery boot kept that forced tier, so every "safe" reload died the same way.
 //   * after a crash, a forced tier is dropped (auto-detect: low on a phone) and ?quality leaves the URL, so the next
@@ -412,4 +414,5 @@ function setupDebug(ctx) {
   }, 250);
 }
 
-boot().catch(e => { console.error(e); const m = document.querySelector('#loading .ld-msg'); if (m) m.textContent = 'Failed to start: ' + e.message; });
+if (reporting) showReport(true);
+else boot().catch(e => { console.error(e); const m = document.querySelector('#loading .ld-msg'); if (m) m.textContent = 'Failed to start: ' + e.message; });

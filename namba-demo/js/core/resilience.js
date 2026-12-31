@@ -55,6 +55,8 @@
 // job, lms: its ms, cur: the job rendering now, st: AudioContext state, v20: c / cmb: decoded recorded clips and their megabytes }; present only while audio is on. Crumbs `mus+<name>` / `mus-<name>`
 // when a mus:* recipe is posted to / returns from the synthesis worker (ctx.events 'audio:job' from audio/bank.js).
 // =============================================================================
+import { keepRun, runs, showReport } from './report.js?v=1cbbb27';
+
 const KEY = 'namba_run';
 const MAX_CRUMBS = 30;
 const CARRY_KEY = 'namba_bootcarry';    // v24: see ctx.bootReload
@@ -81,6 +83,8 @@ const store = {
     if (!m) try { const l = JSON.parse(localStorage.getItem(KEY) || 'null'); if (l && Date.now() - (l.at || 0) < FRESH_MS) m = l; } catch (e) { /* ignore */ }
     return m;
   },
+  // whatever is there, fresh or not (the record of the last run: core/report.js)
+  any() { const m = this.get(); if (m) return m; try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } },
   set(m) {
     const s = JSON.stringify(m);
     try { sessionStorage.setItem(KEY, s); } catch (e) { /* ignore */ }
@@ -110,6 +114,7 @@ export function readRecovery() {
   } catch (e) { /* ignore */ }
   const forced = q.has('safe') ? Math.max(1, Math.min(2, +q.get('safe') || 1)) : 0;
   const m = store.get();
+  keepRun(store.any());      // v38: consumed here, but kept for reading on this phone
   store.clear();
   // a run whose tab was hidden and never came back is not (provably) a crash: no safe tier, but report it
   if (m && m.hidden && !m.reason) {
@@ -268,6 +273,7 @@ export function armRecovery(ctx, rec) {
   E.on('demo:arrive', () => mark('arrived'));
   E.on('demo:end', () => mark('endcard'));
   // v18: the small things between stages
+  E.on('player:level', (e) => { if (e && e.to && running) { crumb('lv_' + e.to); sampleMem(); } });      // v38: the way down, with the memory there
   E.on('phone:close', () => crumb('phone_down'));
   E.on('phone:app', (e) => { if (e && e.app) crumb('app_' + e.app); });
   E.on('phone:reply', (e) => { if (e && e.photo) crumb('photo'); });
@@ -343,7 +349,9 @@ export function armRecovery(ctx, rec) {
       recover(snapshot(justBack() ? 'ctxlost_bg' : 'ctxlost'));
     }, false);
   }
-  if (rec && rec.reason !== 'param') E.on('game:ready', () => toast(!!ctx.resumeFrom, rec.safe));
+  // v38: on a ?notrack link nothing was reported, so the line offers the record itself, also after a run that ended in the background
+  const own = new URLSearchParams(location.search).has('notrack') && runs().length > 0, crashed = rec && rec.reason !== 'param';
+  if (crashed || (own && hiddenRun)) E.on('game:ready', () => toast(!!ctx.resumeFrom, crashed ? rec.safe : 0, own ? ctx : null));
 }
 
 // v26: `retry` = the reload cap is reached: no automatic reload, one button instead (wording: owner to sign off)
@@ -364,15 +372,22 @@ function showCard(already, retry, reason) {
   }
 }
 
-function toast(resume, safe) {
+function toast(resume, safe, own) {
   const d = document.createElement('div');
   d.className = 'recover-toast';
   d.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9000;max-width:min(92vw,520px);padding:9px 14px;border-radius:12px;background:rgba(10,12,16,.82);color:#eef1f5;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center;pointer-events:none;transition:opacity .8s';
   d.textContent = !safe ? (resume ? 'Namba reloaded. You’ll pick up where you left off.' : 'Namba reloaded.')      // v26: tier unchanged
     : resume ? 'Restarted in a lighter mode. You’ll pick up where you left off.' : 'Restarted in a lighter mode, so Namba fits your phone’s memory.';
+  if (own) {      // v38: opens core/report.js
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Report';
+    b.style.cssText = 'pointer-events:auto;margin-left:10px;min-width:72px;min-height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:inherit;font:inherit;touch-action:manipulation';
+    b.addEventListener('click', (e) => { e.stopPropagation(); showReport(false); });
+    d.appendChild(b);
+  }
   document.body.appendChild(d);
-  setTimeout(() => { d.style.opacity = '0'; }, 7000);
-  setTimeout(() => d.remove(), 8200);
+  const fade = () => { setTimeout(() => { d.style.opacity = '0'; }, 7000); setTimeout(() => d.remove(), 8200); };
+  if (own && !own.started) own.events.on('game:start', fade); else fade();      // with the button it waits on the title
 }
 
 // Rough texture + canvas memory: every texture reachable from the scene (and the phone's 3D stack), sized from its
