@@ -19,7 +19,7 @@
 //   ctx.tickError(where, msg)           v26: a contained frame error (main.js): into the marker and 'app:error'
 //   ctx.sysRecover()                    v26: a system keeps failing: snapshot `syserr`, card, reload (same cap)
 //   ctx.recovered                       = rec (null when this is a normal boot)
-//   ctx.memEstimate()                   → { texMB, canvasMB, tex } rough GPU texture + 2D canvas estimate
+//   ctx.memEstimate()                   → { texMB, canvasMB, geoMB, audioMB, tex } rough GPU texture, 2D canvas, geometry and sound estimate
 //   ctx.lastRunHidden                   = { lastStage, t, ago, sinceStage, mem } when the last run's tab was hidden
 //                                         and never came back (killed in the background, or a kill that iOS announced
 //                                         as "hidden" first): reported, but never a reason for the safe tier
@@ -254,7 +254,7 @@ export function armRecovery(ctx, rec) {
     try {
       const e = memEstimate(ctx), pm = performance.memory;
       const st = ctx.phone && ctx.phone.lodestone && ctx.phone.lodestone.stack;
-      mem = { tex: e.texMB, cv: e.canvasMB, geo: e.geoMB, gl: glContexts, heap: pm ? Math.round(pm.usedJSHeapSize / 1048576) : undefined, ld: st ? (st.shared ? 'shared' : 'ctx') : undefined };
+      mem = { tex: e.texMB, cv: e.canvasMB, geo: e.geoMB, au: e.audioMB, gl: glContexts, heap: pm ? Math.round(pm.usedJSHeapSize / 1048576) : undefined, ld: st ? (st.shared ? 'shared' : 'ctx') : undefined };
     } catch (e) { /* ignore */ }
   };
   const mark = (s) => {
@@ -417,6 +417,8 @@ export function memEstimate(ctx) {
   };
   try { ctx.scene.traverse(visit); } catch (e) { /* ignore */ }
   try { const st = ctx.phone && ctx.phone.lodestone && ctx.phone.lodestone.stack; if (st && st.scene) st.scene.traverse(visit); } catch (e) { /* ignore */ }
+  let au = 0, clips = 0;      // v38: the sound held as samples: synthesized buffers and decoded recordings
+  try { const A = ctx.audio; for (const b of A.bank.cache.values()) au += b.length * b.numberOfChannels * 4; clips = (A.clips && A.clips.stats().mb) || 0; } catch (e) { /* audio off */ }
   const MB = (b) => Math.round(b / 1048576);
-  return { texMB: MB(tex), canvasMB: MB(cv), geoMB: MB(geo), tex: seen.size };
+  return { texMB: MB(tex), canvasMB: MB(cv), geoMB: MB(geo), audioMB: Math.round(au / 1048576 + clips), tex: seen.size };
 }
