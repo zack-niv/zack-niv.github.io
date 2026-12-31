@@ -271,7 +271,7 @@ export class Ride {
       q.dz = dz; q.dx = P.up != null ? P.s * I.inward : P.s * I.inward * (I.half - 0.34);
       a.pose = P.up != null ? (P.ph ? PHONE : STAND) : SIT; a.seatH = P.up != null ? 1e-4 : SEAT_H; a.seatK = 1; a.spot = null;      // (a seatH of any size keeps sim.js from steering them)
       a.faceYaw = a.yaw = P.up != null ? yawOf(I.inward * 0.6, f * (i % 2 ? 0.8 : -0.8)) : yawOf(-P.s * I.inward, 0); a.faceSet = true;
-      if (P.ph) a.dyn |= 1 << BIT.PHONE;
+      if (P.ph) { a.dyn |= 1 << BIT.PHONE; a.flags &= ~(1 << BIT.BRIEFCASE | 1 << BIT.SHOPBAG2); }      // (v40: one right hand: a briefcase in it stuck out flat like a tray under the phone)
     });
   }
   _put(a, at) {

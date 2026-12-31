@@ -24,7 +24,7 @@ import { makeBlobMaterial } from './humanMat.js?v=115e509';
 import { POSE } from './sim.js?v=115e509';
 import { BIT } from './looks.js?v=115e509';
 import { setFade, FADE_ON, markFade } from '../render/fade.js?v=115e509';
-import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS } from './humans.js?v=115e509';
+import { variantFor, outfit, makeNearMaterial, twinNearMaterial, makeFarMaterial, CLIP_IDS, LOCO, SEAT_BODY, SEAT_CLIPS, STARE } from './humans.js?v=115e509';
 
 const FAR_CAP = 320, FADE_CAP = 64;
 const CROWD_FADE_FROM = 0.72;   // v24: far people start to dissolve at this fraction of the crowd draw distance (70 m on a phone: 50 to 70 m)
@@ -37,6 +37,12 @@ const TIERS = {
 const PHONE_CLIPS = new Set(['phone', 'phonewalk', 'photo', 'sitphone', 'sitphone2']);   // clips with a hand up at a phone ('browse' reaches for a shelf: no phone)
 const XFADE = 0.3;   // near <-> far hand-over (s)
 const TAP_UP = 0.3, TAP_DOWN = 0.65, TAP_END = 0.95;   // v7: IC-card tap timings (s)
+// v40: the watcher's moves: [second, pose] (-1 = arm down), and what his head does with them: [second, share of the gaze that leaves you for his wrist, chin up (rad)]
+export const MOVES = {
+  tie: { dur: 3.3, keys: [[0, -1], [0.75, 0], [1.0, 1], [1.3, 2], [1.6, 3], [1.85, 1], [2.05, 1], [2.45, 4], [3.3, -1]], head: [[0, 0, 0], [0.8, 0, 0.03], [1.15, 0, 0.2], [1.9, 0, 0.16], [2.4, 0, 0], [3.3, 0, 0]] },
+  watch: { dur: 3.2, keys: [[0, -1], [0.75, 0], [1.0, 1], [1.2, 0], [2.35, 0], [3.2, -1]], head: [[0, 0, 0], [0.35, 0, 0], [0.8, 1, 0], [1.85, 1, 0], [2.1, 0, 0], [3.2, 0, 0]] },      // (his eyes are back on you before the arm goes down)
+};
+export const smooth01 = (x) => (x = x < 0 ? 0 : x > 1 ? 1 : x, x * x * (3 - 2 * x));
 const BLEND = 0.28;  // clip cross-fade (s)
 const HEAD_YAW_MAX = 70 * Math.PI / 180, HEAD_PITCH_MAX = 25 * Math.PI / 180, HEAD_RATE = Math.PI;   // head look limits: +-70 / +-25 deg, 180 deg/s
 const wrapA = (a) => { a = a % (2 * Math.PI); return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a; };
@@ -421,7 +427,7 @@ export class CrowdRenderer {
     U.crColB.value.set(a._colB[0], a._colB[1], a._colB[2], a._colB[3]);
     const alpha = Math.min(a.fade, s.alpha);
     // v26: a.smile / a.hi hold the serial they were set for (agents are reused): a face, and a wave as a layer like the IC tap (_hi)
-    U.crMisc.value.set(alpha, this._flags(a), 1, a.smile === a.serial ? 1 : 0);
+    U.crMisc.value.set(alpha, this._flags(a), a.still === a.serial ? 1 : 0, a.smile === a.serial ? 1 : 0);
     s.mesh.material = alpha < 0.999 ? s.matF : s.matO;
     s.mesh.renderOrder = alpha < 0.999 ? 3 : 0;
     // actions: current (+ previous while blending)
@@ -449,6 +455,7 @@ export class CrowdRenderer {
     s.tapBones = null;
     if (a.tapAt > -5) this._tap(s, a);
     if (a.hiOf === a.serial) this._hi(s, a, dt);
+    if (a.act && a.act.of === a.serial) this._act(s, a);
     if (head) { if (!s.hClean) { s.hClean = new THREE.Quaternion(); s.nClean = new THREE.Quaternion(); } s.hClean.copy(head.quaternion); if (neck) s.nClean.copy(neck.quaternion); }
     const yawH = a.pHY || 0, pitchH = a.pHP || 0;
     if (Math.abs(yawH) > 0.005 || Math.abs(pitchH) > 0.005) {
@@ -456,16 +463,19 @@ export class CrowdRenderer {
       this._look3(head, s.root, yawH * 0.6, pitchH * 0.6);
     }
     // kids: bigger heads
-    if (s.variant.eye) this._face(s, a, dt);
+    const own = s.variant.eye, stare = !own && a.still === a.serial && a._rig.textured;      // (the watcher: a body of the crowd, so the eyes are his only while he is in it)
+    if (!own) { if (stare) U.crEye.value.fromArray(STARE); else U.crEye.value.w = 0; }
+    if (own || stare) this._face(s, a, dt);
     const kid = (lk.flags >> BIT.KID) & 1;
     if (head) head.scale.setScalar(kid ? 1.16 : 1);
   }
   // v37: a living face (Aya: humans.js FACE). She smiles while a.smile holds her serial, blinks every few seconds, and her eyes find yours: what the head's
   // own turn leaves over, up to 26 degrees, with the small jumps eyes make
   _face(s, a, dt) {
-    const U = s.U, F = U.crFace.value, G = U.crGaze.value, e = s.variant.eye, head = s.by.Head, T = this.sim.time;
+    const U = s.U, F = U.crFace.value, G = U.crGaze.value, e = U.crEye.value, head = s.by.Head, T = this.sim.time, cold = !s.variant.eye;      // cold: he never blinks, and his eyes never leave you
     const f = a._fc && a._fc.serial === a.serial ? a._fc : (a._fc = { serial: a.serial, k: a.smile === a.serial ? 1 : 0, next: T + 1.2, at: -9, jump: 0, jx: 0, jy: 0 });
     f.k += ((a.smile === a.serial ? 1 : 0) - f.k) * Math.min(1, dt * 4);
+    if (cold) f.next = f.jump = T + 9;
     if (T >= f.next) { f.at = T; f.next = T + (Math.random() < 0.15 ? 0.32 : 2.2 + Math.random() * 3.2); }
     const q = (T - f.at) / 0.19;                              // 0.19 s: shut in the first third, open again over the rest
     F.x = f.k; F.y = q < 0 || q > 1 ? 0 : q < 0.35 ? q / 0.35 : 1 - (q - 0.35) / 0.65;
@@ -478,7 +488,7 @@ export class CrowdRenderer {
     G.copy(cam.position).applyMatrix4(this._m); G.y -= e.y; G.z -= e.z;
     const far = G.length(); G.divideScalar(far || 1);
     { const want = a.smile === a.serial && far < 4 && G.z > 0.3 ? Math.max(-0.15, Math.min(0.42, (f.up || 0) + Math.asin(Math.max(-1, Math.min(1, G.y))) * 0.9)) : 0; f.up = (f.up || 0) + (want - (f.up || 0)) * Math.min(1, dt * 5); if (Math.abs(f.up) < 1e-3) f.up = 0; }
-    const c = Math.max(-1, Math.min(1, G.z)), an = Math.acos(c), max = 0.45, w = far > 6 || an > 1.5 ? 0 : 1;                       // behind her or far off: straight ahead
+    const c = Math.max(-1, Math.min(1, G.z)), an = Math.acos(c), max = 0.45, w = far > (cold ? 60 : 6) || an > 1.5 ? 0 : 1;                       // behind her or far off: straight ahead
     const k = (Math.min(an, max) * w) / (an || 1), sn = Math.sin(an) || 1, l = Math.sin(an * k) / sn;
     f.gx = (f.gx || 0) + (G.x * l + f.jx - (f.gx || 0)) * Math.min(1, dt * 14); f.gy = (f.gy || 0) + (G.y * l + f.jy - (f.gy || 0)) * Math.min(1, dt * 14);
     G.set(f.gx, f.gy, Math.sqrt(Math.max(0.1, 1 - f.gx * f.gx - f.gy * f.gy))).normalize();
@@ -520,6 +530,18 @@ export class CrowdRenderer {
     for (let i = 0; i < bones.length; i++) {
       s.tapClean[i] = (s.tapClean[i] || new THREE.Quaternion()).copy(bones[i].quaternion);
       bones[i].quaternion.slerp(q.copy(hp.a[i]).slerp(hp.b[i], w), k);
+    }
+  }
+  // v40: the watcher's moves (humans.js rig.moves; the timing is MOVES below): the free arm eases through the key poses of a.act.id
+  _act(s, a) {
+    const R = a._rig.moves, K = MOVES[a.act.id], t = this.sim.time - a.act.at; if (!R || !K || s.tapBones || !(t > 0) || t >= K.dur) return;
+    const L = K.keys, P = R[a.act.id]; let i = 0; while (i + 1 < L.length && t >= L[i + 1][0]) i++;
+    const n = L[i + 1] || [K.dur, -1], k = smooth01((t - L[i][0]) / (n[0] - L[i][0])), p = P[L[i][1]], q = P[n[1]];      // (pose -1: the arm as the idle has it)
+    const bones = s.tapBones = R.names.map(b => s.by[b]), c = s.tapClean = s.tapClean || [];
+    for (let j = 0; j < bones.length; j++) {
+      const b = bones[j]; c[j] = (c[j] || new THREE.Quaternion()).copy(b.quaternion);
+      this._q2.copy(q ? q[j] : c[j]); if (p) b.quaternion.copy(p[j]);
+      b.quaternion.slerp(this._q2, k);
     }
   }
   // Rotate bone `b` about the person's up axis (yaw, + = towards their left) and right axis (pitch, + = up), given in the
