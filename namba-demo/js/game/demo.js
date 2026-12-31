@@ -52,6 +52,9 @@ export class Demo {
     // v22: `arrived` = reached Aya (the lunch beat); it stays true. `beat` = the lunch beat is playing; `finished` = leg 2 is over
     // (train made or missed) and the end card is coming: the places that used to read `arrived` as "game over" read `finished` now
     this.arrived = false; this.arriveT = null; this.arriveDist = 0;
+    // metres on foot over both legs (the race card and the posted `m`): counted while a leg can be walked, not in the lunch beat, not aboard.
+    // _footFrom null = not counting; _foot null = unknown (a save from before the metres were kept): no figure rather than a part of one
+    this._foot = 0; this._footFrom = null;
     this.beat = false; this.finished = false;
     this.mission = newMission(DEMO.seatsS, DEMO.trainS); game.mission = this.mission;      // one object, mutated in place (mission.js)
     this.ended = false;
@@ -96,6 +99,7 @@ export class Demo {
     }
     this._startLeg('dk', this._lost.init || 500, this.biz && this.biz.level);
     this._walk0 = game.journal.distance;
+    this._footStart();
 
     let tt = 0;
     if (cinematic) {
@@ -123,6 +127,18 @@ export class Demo {
     this.story.begin(tt);
     // v15: picking up after a crash (story.js resume): the beats reached, the errand, the destination, Lodestone
     if (resume) { try { this.story.resume(resume); } catch (e) { console.error('[demo] resume', e); ctx.errors.push(`resume: ${e.message}`); } }
+  }
+
+  _footStart() { this._footFrom = this.game.journal.distance; }
+  _footStop() { this._foot = this.footMetres(); this._footFrom = null; }
+  footMetres() {
+    if (this._foot == null) return null;
+    return this._foot + (this._footFrom == null ? 0 : Math.max(0, this.game.journal.distance - this._footFrom));
+  }
+  // v15 resume (story.js): the journal starts again at 0, so the saved metres are carried; `walking` false = killed aboard
+  footResume(saved, walking) {
+    this._foot = Number.isFinite(saved) && saved >= 0 ? saved : null;
+    this._footFrom = walking ? this.game.journal.distance : null;
   }
 
   // ---------------------------------------------------------------------------
@@ -341,7 +357,7 @@ export class Demo {
     const { ctx, game } = this;
     const hud = game.hud, b = this.biz, body = ctx.player.body;
     const classic = this.story.classic;
-    if (!classic) { this.beat = true; this.story.lunchDone(); }      // v22: leg 1 ends (the seats clock stops), the lunch beat plays
+    if (!classic) { this._footStop(); this.beat = true; this.story.lunchDone(); }      // v22: leg 1 ends (the seats clock stops), the lunch beat plays
     const seatsMade = classic || this.mission.seats.made;
     game.busy = true; game._syncFrozen();
     hud?.prompt(null);
@@ -404,6 +420,7 @@ export class Demo {
       this._wave = 0; this._aya = null; this._showMarker(false); this._releaseQueue();
       this.beat = false; game.busy = false; game.clearLook(); game._syncFrozen();
       try { ctx.input.requestLock(); } catch (e) { /* optional */ }
+      this._footStart();
       st.leg2Begin();
       return;
     }
@@ -426,6 +443,7 @@ export class Demo {
   // reached zero). Aya answers; the end card follows: after the timeout on a timer, aboard when the ride calls _end()
   finish(how) {
     if (this.finished) return;
+    this._footStop();      // boarded (or the train gone): the ride and free roam are not on the card
     this.finished = true; this.how = how;
     const { ctx, game } = this, st = this.story, M = st.leg2Done(how);
     game.busy = true; game._syncFrozen(); game.hud?.prompt(null);
@@ -609,7 +627,7 @@ export class Demo {
     }
     const E = this.story.errand;
     const errand = E.state === 'none' || E.state === 'dropped' ? null : { delivered: !!E.got, item: E.got ? E.got.item : null, cafe: E.got ? E.got.name : E.name, mine: !!(E.got && E.got.slotId === E.slot) };
-    return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: Math.max(0, dEnd - this._walk0), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
+    return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: this.story.classic ? Math.max(0, dEnd - this._walk0) : this.footMetres(), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
       mission: this.story.classic ? null : this.mission, watcher: this.watcher.count, watcherOf: this.watcher.total };      // v22: the other end card reads this (mission.js)
   }
   async _end() {

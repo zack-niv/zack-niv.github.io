@@ -1102,6 +1102,7 @@ export class Story {
     return Object.assign({}, pos, { t: Math.round(d.t), st: Math.round(this.t), meet: !!this._meetQueued, err: this.errand.state,
       got: this.errand.got ? this.errand.got.name || null : null, dest: this._destSlot(), lode: ph.upgradeStage || 'none',
       tut: !!this.tut.finished, gate: !!this.f.gateTapped, leg2: !!this._leg2,
+      w: this.classic ? undefined : d.footMetres() == null ? null : +d.footMetres().toFixed(1),      // metres on foot so far (null = unknown)
       ms: this.mission.leg ? { leg: this.mission.leg, e1: +this.mission.seats.seconds.toFixed(1), sm: this.mission.seats.made ? 1 : 0, e2: +this.mission.train.seconds.toFixed(1), h: this.mission.hints, c: this.mission.coffee ? 1 : 0, f: this._saidFlags(), g: this.gate ? +d.ride.since(this.gate.clock).toFixed(1) : undefined, gt: this.gate ? Math.round(this.gate.t) : undefined } : undefined });      // v22: the leg and both clocks survive a crash
   }
   // v36: a place moment is saved as said only once its text is on the phone: killed in between, she says it after the resume
@@ -1124,6 +1125,7 @@ export class Story {
     aya.sent.push('hello');
     // v22: the leg and both clocks carry on from the elapsed seconds the checkpoint holds (never restarted, never refunded)
     const ms = cp.ms && !this.classic ? cp.ms : null;
+    if (!this.classic) demo.footResume(cp.w, !(ms && ms.leg === 3));
     if (ms) {
       const m = this.mission, S = m.seats, T = m.train;
       m.leg = ms.leg || 1; S.seconds = ms.e1 || 0; S.made = !!ms.sm; S.left = Math.max(0, S.limit - S.seconds); T.seconds = ms.e2 || 0; T.left = Math.max(0, T.limit - T.seconds);
