@@ -1,12 +1,14 @@
 // =============================================================================
 // The watcher: a tall man in a blue suit with a briefcase who stands alone, almost still, and never takes his eyes off you. An original character of
 // ours, one person of the crowd's own pool (same models, same materials). At most once at each of four moments of a run:
-//   start    3F, inside the Central Gate line, at the far end of the well you ride down through: across the drop, straight ahead of
-//            you on the way down, until the floor hides him (SPOTS; demo.js begin; START = false: never)
+//   start    on the Nankai platform, once the title and the look / walk lessons have left the screen: ahead of you beside your
+//            way to the gates (demo.js begin; START = false: never). With ?watcherspots=gate (or all): 3F, inside the Central Gate
+//            line, at the far end of the well you ride down through, across the drop, until the floor hides him (SPOTS)
 //   lunch    6F corridor, ahead of you as you step back out of Tempura Daikichi (lunch.js cleanup, still under black)
 //   coffee   behind you while you order at a cafe counter in leg 2, on the way you will walk next (an order starts: game._orderT)
 //   train    on the Midosuji platform, close, opposite the train door you stand at, as the doors close and the train leaves (ride.js board)
-// SPOTS: places with something real between you and him; he comes and goes only while you cannot see him. Elsewhere, and with ?watcherspots=off, the place
+// SPOTS: places with something real between you and him; he comes and goes only while you cannot see him. They are tried only on request
+// (?watcherspots=gate | bridge | all: on a phone he is too small there to be noticed). Otherwise the place
 // is worked out from where you are and face at that moment (_find): there is always one, and he fades when you come close.
 // Once you have seen him (for HOLD_S at least) he is gone when you look away; never seen, he leaves after a while.
 // Emits 'story:watcher' { n, at }: n = how many sightings this run has had so far. The end card reads `count` and `total` (demo.summary).
@@ -35,13 +37,14 @@ const CHIN = 0.17, WRIST = [0.12, -0.42];      // the glare: his chin this much 
 // at: level, x, z. when(b, slot): you are on the stretch it is meant for (b: your body, slot: the counter). edge: [z, y] of the floor edge between you and
 // him: he shows while the sight line passes above it. round(b): you are walking round to him: he goes the moment you look elsewhere.
 // stay(b): you are still about to ride down: a glance elsewhere does not send him away
-const SPOTS = params.get('watcherspots') === 'off' ? {} : {
-  start: [
+const WS = params.get('watcherspots');
+const SPOTS = {
+  ...(WS !== 'gate' && WS !== 'all' ? {} : { start: [
     { at: ['3F', 9.3, -64.8], edge: [-67, 12], when: (b) => b.ramp < 0 && b.z < -78 && b.x > -14 && b.x < 16, round: (b) => b.ramp < 0 && b.z > -76.5, stay: (b) => b.ramp < 0 && b.level === '3F' },
     { at: ['3F', -46, -63.6], edge: [-67, 12], when: (b) => b.ramp < 0 && b.z < -78 && b.x < -30, round: (b) => b.ramp < 0 && b.z > -76.5, stay: (b) => b.ramp < 0 && b.level === '3F' },
-  ],
+  ] }),
   // ?watcherspots=bridge: after the canyon stand he is up on the 3F bridge, at the rail. Nobody can reach him there, but on a phone he is too small to notice
-  coffee: params.get('watcherspots') === 'bridge' ? [{ at: ['3F', 32, 241.7], edge: [242, 12.1], when: (b, slot) => slot === 'parks_cyn01' }] : [],
+  coffee: WS === 'bridge' || WS === 'all' ? [{ at: ['3F', 32, 241.7], edge: [242, 12.1], when: (b, slot) => slot === 'parks_cyn01' }] : [],
 };
 const ROOM = 1.5;                                   // in SPOTS: people keep this clear of him
 const CAFES = ['cafe', 'kissaten', 'coffeestand', 'bakery'];
