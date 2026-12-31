@@ -17,6 +17,7 @@ class Glb:
         open(p, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(s.bin)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(s.bin), 0x004E4942) + bytes(s.bin))
 i16 = lambda x: np.clip(np.round(np.asarray(x) * 32767), -32767, 32767).astype('<i2')
 TN = ['keep', 'skin', 'hair', 'top', 'bottom', 'shoes', 'inner']; ROUGH = [.45, .56, .5, .88, .9, .5, .85]
+SHAPE_MAX = .02   # m: the face shapes are stored as int8 of this
 MID = .92   # positions are stored as int16 around (0, MID, 0)
 def top4(W):
     i = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, i, 1); w = np.where(w < .02, 0, w); w /= w.sum(1, keepdims=True); q = np.floor(w * 255).astype(int); q[:, 0] += 255 - q.sum(1); return np.where(q > 0, i, 0).astype(np.uint8), q.astype(np.uint8)
@@ -35,8 +36,10 @@ def write_rig(g, rig, people):
             F = L['F']; used, inv = np.unique(F.ravel(), return_inverse=True); F = inv.reshape(-1, 3)   # vertices in first-use order would be nicer for the cache; the meshes are small
             ji, jw = top4(L['W'][used]); at = {'POSITION': B.acc(i16(L['V'][used] - [0, MID, 0]), 5122, 'VEC3', True, 34962, True), 'NORMAL': B.acc(np.round(L['N'][used] * 127).astype(np.int8), 5120, 'VEC3', True, 34962),
                 'TEXCOORD_0': B.acc(np.clip(np.round(L['AT'][used] * 65535), 0, 65535).astype('<u2'), 5123, 'VEC2', True, 34962), 'JOINTS_0': B.acc(ji, 5121, 'VEC4', False, 34962), 'WEIGHTS_0': B.acc(jw, 5121, 'VEC4', True, 34962), '_MAT': B.acc(np.stack([L['CL'][used], L['PT'][used]], 1).astype(np.uint8), 5121, 'VEC2', False, 34962)}
+            if 'D' in L:
+                for i, n in enumerate(('_SMILE', '_LID')): at[n] = B.acc(np.round(np.clip(L['D'][used][:, i] / SHAPE_MAX, -1, 1) * 127).astype(np.int8), 5120, 'VEC3', True, 34962)
             assert len(used) < 65536; j['meshes'].append(dict(name=m['name'] + suf, primitives=[dict(attributes=at, indices=B.acc(F.ravel().astype('<u2'), 5123, 'SCALAR', target=34963))]))
-            j['nodes'].append(dict(name=m['name'] + suf, mesh=len(j['meshes']) - 1, skin=0, extras=dict(mats=mats, mid=MID, atlas=m['name'].lower()))); roots.append(len(j['nodes']) - 1)
+            j['nodes'].append(dict(name=m['name'] + suf, mesh=len(j['meshes']) - 1, skin=0, extras=dict(mats=mats, mid=MID, atlas=m['name'].lower(), **(dict(eye=[round(float(x), 5) for x in m['eye']], shape=SHAPE_MAX) if 'D' in L else {})))); roots.append(len(j['nodes']) - 1)
     for c, (ts, q, p) in clips.items():
         ch, sm = [], []; ta = B.acc(ts.astype('<f4'), 5126, 'SCALAR', mm=True); t1 = B.acc(ts[:1].astype('<f4'), 5126, 'SCALAR', mm=True)
         def tr(n, path, v, *a):

@@ -382,6 +382,7 @@ export class Demo {
       const c = safe(() => ctx.shops && ctx.shops.counter && ctx.shops.counter(b.slot));
       if (c) game.lookDir(c.x - body.x, c.z - body.z, -0.06, 1.8);
     }
+    if (aya && aya.look && aya.look.own) aya.smile = aya.serial;      // v37: she sees you (npc/render.js _face)
     if (aya) hud?.caption({ ja: ARRIVAL.aya.ja, en: ARRIVAL.aya.en, speaker: 'Aya', duration: 3.4 });
     ctx.audio?.play?.('notify');
     // v4: her iced latte — handed over (the cup leaves your HUD), or a tease if you came empty-handed

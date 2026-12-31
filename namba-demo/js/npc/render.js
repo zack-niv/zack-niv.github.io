@@ -456,8 +456,30 @@ export class CrowdRenderer {
       this._look3(head, s.root, yawH * 0.6, pitchH * 0.6);
     }
     // kids: bigger heads
+    if (s.variant.eye) this._face(s, a, dt);
     const kid = (lk.flags >> BIT.KID) & 1;
     if (head) head.scale.setScalar(kid ? 1.16 : 1);
+  }
+  // v37: a living face (Aya: humans.js FACE). She smiles while a.smile holds her serial, blinks every few seconds, and her eyes find yours: what the head's
+  // own turn leaves over, up to 26 degrees, with the small jumps eyes make
+  _face(s, a, dt) {
+    const U = s.U, F = U.crFace.value, G = U.crGaze.value, e = s.variant.eye, head = s.by.Head, T = this.sim.time;
+    const f = a._fc && a._fc.serial === a.serial ? a._fc : (a._fc = { serial: a.serial, k: a.smile === a.serial ? 1 : 0, next: T + 1.2, at: -9, jump: 0, jx: 0, jy: 0 });
+    f.k += ((a.smile === a.serial ? 1 : 0) - f.k) * Math.min(1, dt * 4);
+    if (T >= f.next) { f.at = T; f.next = T + (Math.random() < 0.15 ? 0.32 : 2.2 + Math.random() * 3.2); }
+    const q = (T - f.at) / 0.19;                              // 0.19 s: shut in the first third, open again over the rest
+    F.x = f.k; F.y = q < 0 || q > 1 ? 0 : q < 0.35 ? q / 0.35 : 1 - (q - 0.35) / 0.65;
+    if (T >= f.jump) { f.jump = T + 0.7 + Math.random() * 1.3; f.jx = (Math.random() - 0.5) * 0.05; f.jy = (Math.random() - 0.5) * 0.03; }
+    const cam = this.ctx.engine && this.ctx.engine.camera, i = a._rig.boneIdx.Head;
+    if (!cam || !head || i === undefined) { G.set(0, 0, 1); return; }
+    s.root.updateMatrixWorld(true);
+    this._m.multiplyMatrices(head.matrixWorld, a._rig.boneInverses[i]).invert();
+    G.copy(cam.position).applyMatrix4(this._m); G.y -= e.y; G.z -= e.z;
+    const far = G.length(); G.divideScalar(far || 1);
+    const c = Math.max(-1, Math.min(1, G.z)), an = Math.acos(c), max = 0.45, w = far > 6 || an > 1.5 ? 0 : 1;                       // behind her or far off: straight ahead
+    const k = (Math.min(an, max) * w) / (an || 1), sn = Math.sin(an) || 1, l = Math.sin(an * k) / sn;
+    f.gx = (f.gx || 0) + (G.x * l + f.jx - (f.gx || 0)) * Math.min(1, dt * 14); f.gy = (f.gy || 0) + (G.y * l + f.jy - (f.gy || 0)) * Math.min(1, dt * 14);
+    G.set(f.gx, f.gy, Math.sqrt(Math.max(0.1, 1 - f.gx * f.gx - f.gy * f.gy))).normalize();
   }
   // v7: the quick IC-card tap at a ticket gate: hand up to the reader (0..TAP_UP s), press (contact ~0.32-0.65 s, the gate's reader
   // flash fires at 0.4 s, see sim.js _gateStep), hand back down (to TAP_END s). Near LOD only, the walk keeps going underneath.
