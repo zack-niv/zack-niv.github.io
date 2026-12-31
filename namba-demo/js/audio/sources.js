@@ -141,7 +141,8 @@ export class Sources {
     const keep = new Set([...want.values()].map(s => s.recipe).filter(Boolean));
     const old = [];
     for (const k of this.bank.cache.keys()) if (k.startsWith('mus:') && !keep.has(k)) old.push(k);
-    for (let i = 0; i < old.length - 3; i++) this.bank.drop(old[i]);
+    const idle = this.sys.profile === 'phone' ? 1 : 3;      // v38: a track is 7-14 MB; one that was dropped is rendered again by the worker when it is wanted
+    for (let i = 0; i < old.length - idle; i++) this.bank.drop(old[i]);
   }
 
   _occlude(v, L, instant = false) {
