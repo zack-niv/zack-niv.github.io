@@ -169,8 +169,8 @@ const TRACK_BOARDS = [
   // r2: over the first steps, not at their edge: from 12 m the gate board 6.6 m in front covered half of it
   { line: 'midosuji', mode: 'mouth', level: 'B1', x: -117, z: -94, nx: 0, nz: 1, h: 1.1 },
   // at the foot of each bank, read all the way down the escalator: half a metre in front of the escalator sign, whose plain back hid the next board from the stairs
-  { line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z: -104.9, nx: 0, nz: 1, h: 1.1, single: true },
-  { line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z: -155.1, nx: 0, nz: -1, h: 1.1, single: true },
+  { line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z: -104.9, nx: 0, nz: 1, h: 1.1, ride: 'esc_m_s', back: ['nankai', 'city'] },      // v39: ride: the back, read from the platform, says where this bank goes up to
+  { line: 'midosuji', mode: 'across', level: 'B2', x: -115.5, z: -155.1, nx: 0, nz: -1, h: 1.1, ride: 'esc_m_n', back: ['nankai', 'city'] },
   // r2: the platform columns stand at x -118.5 every 8 m. 1.7 m east of the middle and at least 2.9 m from a column (and 4.6 m from a departure board),
   // no letter or arrow is behind one for a reader on the centre line 8-16 m away (-147: no column within 23 m)
   ...[[-114.2, -79.5], [-114.1, -111.6], [-114.2, -129], [-115.5, -147], [-114.2, -183.3]].map(([x, z]) => ({ line: 'midosuji', mode: 'across', level: 'B2', x, z, nx: 0, nz: 1, h: 1.1 })),
@@ -1155,6 +1155,7 @@ export class Signage {
         if (s.kind === 'esc') f.blocks = this._escBlocks(s, f, meas, st, H);
         else if (s.kind === 'exitHang') f.blocks = this._exitHangBlocks(s, f, meas, st, H, maxPx);
         else if (f.tracks) f.blocks = [];
+        else if (s.ride) f.blocks = this._footBlocks(s, f, meas, st, H, this._trackLay(meas, s, H).W);      // the track side sets the width
         else if (s.kind === 'way' || s.kind === 'dirs') f.blocks = this._wayBlocks(s, f, meas, st, H, maxPx);
         else if (s.kind === 'gate') f.blocks = [];
         else f.blocks = this._blocks(s, f, maxPx, meas);
@@ -1172,7 +1173,7 @@ export class Signage {
         if ((s.kind === 'hang' || s.kind === 'way') && s.faces.every(f => !f.blocks.length)) { s.dead = true; continue; }
         if (!s.w) {
           let need = 0;
-          for (const f of s.faces) need = Math.max(need, f.blocks.reduce((a, b) => a + b.w, 0) + (st.accentPos === 'left' ? H * 1.25 : 0));
+          if (!s.ride) for (const f of s.faces) need = Math.max(need, f.blocks.reduce((a, b) => a + b.w, 0) + (st.accentPos === 'left' ? H * 1.25 : 0));
           if (s.kind === 'gate') need = Math.max(need, this._gateNeed(meas, s));
           if (s.kind === 'dirs') need = Math.max(need, this._trackLay(meas, s, H).W);
           s.w = Math.max(s.kind === 'esc' ? 2.2 : 1.6, Math.min(s.maxW || 6, need / P + 0.1));
@@ -1471,9 +1472,7 @@ export class Signage {
   //   side 1   read by whoever comes to the escalator (and by whoever steps off the next one opposite)
   //   side -1  read by whoever steps off: the next escalator, when it starts right ahead and has no board of its own (the Parks landings), else the way on
   _escBlocks(s, f, g, st, H) {
-    const here = { type: 'here', label: LEVELS[s.level].label, ang: null, score: -1, k: 1 };
-    g.font = JA(H * 0.19, 900); let hw = measW(g, '現在地') + H * 0.2; g.font = EN(H * 0.18, 800); hw += measW(g, 'HERE'); g.font = EN(H * ESC_HERE, 800);
-    here.w = here.w0 = Math.max(hw, measW(g, here.label) + H * 0.16) + H * 0.18;
+    const here = this._hereBlock(s, g, H);
     const room = (s.maxW || 4) * this.PPM - here.w, next = f.side === 1 ? null : this._rideAhead(s);
     const blocks = f.side === 1 ? this._rideBlocks(s, f, g, st, H, room, s.rampIds, s.end) : next ? this._rideBlocks(s, f, g, st, H, room, next.ids, next.end) : this._blocks(s, f, room, g);
     f.esc = true;
@@ -1488,6 +1487,19 @@ export class Signage {
     }
     blocks.push(here);
     return blocks;
+  }
+  // v39: the back of the track board at a Midosuji escalator foot: [up, B1F | what is there] [HERE B2F]
+  _footBlocks(s, f, g, st, H, maxPx) {
+    const rs = this.banks.get(s.ride); if (!rs) return [];
+    const here = this._hereBlock(s, g, H), blocks = this._rideBlocks(s, f, g, st, H, maxPx - here.w, rs.map(q => LAYOUT.ramps.indexOf(q)), 'low');
+    blocks.push(here);
+    return blocks;
+  }
+  _hereBlock(s, g, H) {
+    const here = { type: 'here', label: LEVELS[s.level].label, ang: null, score: -1, k: 1 };
+    g.font = JA(H * 0.19, 900); let hw = measW(g, '現在地') + H * 0.2; g.font = EN(H * 0.18, 800); hw += measW(g, 'HERE'); g.font = EN(H * ESC_HERE, 800);
+    here.w = here.w0 = Math.max(hw, measW(g, here.label) + H * 0.16) + H * 0.18;
+    return here;
   }
   // the escalator or stair that starts within 8 m straight ahead of people stepping off at board `s`, when no board hangs over it
   _rideAhead(s) {
@@ -1642,7 +1654,9 @@ export class Signage {
   }
   _drawTracks(g, s, f, W, H, st) {
     this._bg(g, W, H, st, s);
-    const T = this._trackLay(g, s, H), k = Math.min(1, W / T.W), Lc = LINES[s.line];
+    // v39: the Midosuji platform boards carry the floor between the two directions (same board, same width: the halves close up by a tenth)
+    const T = this._trackLay(g, s, H), hH = H * 0.8, here = s.line === 'midosuji' && s.mode === 'across' ? this._hereBlock(s, g, hH) : null;
+    const k = here ? Math.min(1, (W - here.w - H * 0.06) / (T.W - T.pad)) : Math.min(1, W / T.W), Lc = LINES[s.line];
     if (!T.nk) { g.fillStyle = Lc.color; g.fillRect(0, H - Math.max(3, H * 0.05), W, Math.max(3, H * 0.05)); }      // the line colour under the text, as on the real boards
     f.em = (T.nk ? T.num * 0.88 : T.en) / T.P;      // main English line, metres (read by the sign tests)
     for (const { t, side } of this._trackHalves(s, f)) {
@@ -1667,12 +1681,15 @@ export class Signage {
     if (T.one) return;
     g.fillStyle = st.div;
     if (T.nk) return;      // r2: the middle stays empty, a column stands in front of it
+    if (here) { g.save(); g.translate((W - here.w) / 2, H * 0.17); this._drawHere(g, here, hH, st); g.restore(); return; }      // low on the board: its upper part is out of the picture at the last step
     if (!T.mid) { g.fillRect(W / 2 - 1, H * 0.1, 2, H * 0.78); return; }
     const m = T.mid * k, cx = W / 2;
     g.fillRect(cx - m / 2 - 1, H * 0.1, 2, H * 0.78); g.fillRect(cx + m / 2 - 1, H * 0.1, 2, H * 0.78);
-    if (s.mode === 'gate') { lineBadge(g, s.line, cx, H * 0.47, m * 0.4); return; }
-    picto(g, 'escalator', cx, H * 0.3, H * 0.44, st.bg, st.fg);
-    g.fillStyle = st.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; fitFont(g, '▼B2F', p => EN(p, 800), H * 0.36, m * 0.92); g.fillText('▼B2F', cx, H * 0.73);
+    // v39: the floor the escalators go down to, as large as the middle allows (it was 0.4 m on the mouth board and missing before the gates): the mark and the arrow above it
+    const gate = s.mode === 'gate', y = H * 0.24;
+    if (gate) lineBadge(g, s.line, cx - H * 0.2, y, H * 0.17); else picto(g, 'escalator', cx - H * 0.2, y, H * 0.36, st.bg, st.fg);
+    drawArrow(g, cx + H * 0.2, y, H * 0.32, 180, st.arrow);
+    g.fillStyle = st.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; fitFont(g, 'B2F', p => EN(p, 800), H * 0.56, m * 0.94); g.fillText('B2F', cx, H * 0.68);
   }
 
   // Floor guide map: "現在地 You are here"
