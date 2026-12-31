@@ -190,8 +190,12 @@ export function buildGardens(ctx, parks) {
       }
     }
     }
-    // the kerbs themselves are solid (the boxes below start up to a metre behind them: one walked over the kerb, into the shrubs)
-    world.addSegs(lv, rim);
+    // the kerbs themselves are solid (the boxes below start up to a metre behind them: one walked over the kerb, into the shrubs).
+    // Not one that runs within 0.6 m of a wall or the terrace's edge: a body (0.28 m) does not fit between the two, a running step
+    // squeezed it through the edge and out of the map. The edge already stops the player there.
+    const clear = ([ax, az, bx, bz]) => world.edges[lv].every(e => Math.min(segDist(ax, az, e.ax, e.az, e.bx, e.bz), segDist(bx, bz, e.ax, e.az, e.bx, e.bz),
+      segDist(e.ax, e.az, ax, az, bx, bz), segDist(e.bx, e.bz, ax, az, bx, bz)) >= 0.6);
+    world.addSegs(lv, rim.filter(clear));
     // collision: cells well inside beds
     for (let cz = z0; cz < z1; cz++) {
       let run = -1;
