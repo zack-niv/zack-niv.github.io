@@ -63,12 +63,13 @@ export const FACILITY_INFO = {
 // Sign destinations. goals: [level, x, z] (any of them). `inside`: zones in
 // which the destination is suppressed (you are already there). tier 1 =
 // always considered, 2 = within ~350 m, 3 = within ~180 m or major signs.
-// `ops`: operators whose signs favour it.
+// `ops`: operators whose signs favour it. `lvlTarget`: the floor a sign names, when it is not `level`: for the two
+// Metro lines the floor of the ticket gates (B1; the trains are one floor below, and the track boards say that inside).
 export const DESTINATIONS = [
   { id: 'midosuji', kind: 'line', line: 'midosuji', ja: '御堂筋線', en: 'Midosuji Line', tier: 1, ops: ['metro'],
-    goals: [['B2', -116, -170], ['B2', -116, -130], ['B2', -116, -90]], inside: ['midosuji'], level: 'B2' },
+    goals: [['B2', -116, -170], ['B2', -116, -130], ['B2', -116, -90]], inside: ['midosuji'], level: 'B2', lvlTarget: 'B1' },
   { id: 'sennichimae', kind: 'line', line: 'sennichimae', ja: '千日前線', en: 'Sennichimae Line', tier: 1, ops: ['metro'],
-    goals: [['B2', 50, -194], ['B2', 90, -194], ['B2', 120, -194]], inside: ['sennichimae'], level: 'B2' },
+    goals: [['B2', 50, -194], ['B2', 90, -194], ['B2', 120, -194]], inside: ['sennichimae'], level: 'B2', lvlTarget: 'B1' },
   { id: 'yotsubashi', kind: 'line', line: 'yotsubashi', lines: ['yotsubashi', 'jr'], ja: '四つ橋線・JR難波', en: 'Yotsubashi Line / JR Namba', tier: 2, ops: ['metro'],
     goals: [['B1', -139, -214]], offmap: true, level: 'B1' },
   { id: 'nankai', kind: 'line', line: 'nankai', ja: '南海線', en: 'Nankai Line', tier: 1, ops: ['nankai'],

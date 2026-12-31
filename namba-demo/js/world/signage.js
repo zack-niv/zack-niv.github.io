@@ -136,11 +136,11 @@ const WAY_SIGNS = [
   { level: '3F', x: 5, z: -84, nx: -1, nz: 0, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
   // Nankai 2F hall: towards the corridor
   { level: '2F', x: 1.5, z: -62, nx: 0, nz: -1, h: 1.1, maxW: 8.4, dests: ['parks', 'city'], back: [_NKG], lm: 'the big overhead sign' },
-  // Parks 2F: the hall, the corner of the canyon passage, the passage, and the mouth of the hall on the canyon side. v27: the two boards on poles that stood on the
+  // Parks 2F: the hall, the corner of the canyon passage, the mouth of the passage (r3: it hung 3.5 m inside, where the corner of the canyon wall cut it off for everyone who did not stand straight in front), and the mouth of the hall on the canyon side. v27: the two boards on poles that stood on the
   // canyon paving are gone: an operator hangs the board under the soffit of the way in, and the passage board already says what the second one said
   { level: '2F', x: 5, z: 207, nx: -1, nz: 0, h: 1.1, maxW: 6.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the hall sign' },
   { level: '2F', x: 1.5, z: 240.5, nx: 0, nz: -1, h: 1.1, maxW: 6, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the corner sign' },
-  { level: '2F', x: 20.5, z: 239, nx: -1, nz: 0, h: 1.1, maxW: 5.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the passage sign' },
+  { level: '2F', x: 23.4, z: 239, nx: -1, nz: 0, h: 1.1, maxW: 5.4, dests: ['canyon', 'garden'], back: ['midosuji', _NKG], lm: 'the passage sign' },
   { level: '2F', x: 30, z: 212.4, nx: 0, nz: 1, h: 1.1, maxW: 8.4, dests: ['midosuji', _NKG], back: ['garden'], lm: 'the canyon sign' },
   // Parks 6F, 10 m past the escalator: the restaurants ahead / the station behind (east of the middle: the shops' own blades on the west side stay in view)
   { level: '6F', x: 1.2, z: 304, nx: 0, nz: -1, h: 1.1, maxW: 5.8, dests: [['dining', { ja: 'レストラン', en: 'Restaurants', key: 'din6' }]], back: ['nkstn'], lm: 'the restaurants sign' },
@@ -189,6 +189,7 @@ const TRACK_BOARDS = [
 // v26: the Midosuji gate-name boards hang one bay beside the track board, on the side the walkers come from
 const GATE_SHIFT = { g_m_south: [8.6, 2.5], g_m_north: [-7.4, 0] };
 const ESC_SHIFT = { '6F|-2|316.6': 1.4 };      // r2: seen from the escalator foot this board hid the name blade of the restaurant beside it
+const WALL_GAP = 0.3;      // metres of air between the end of a hung board and the wall
 const TRACK_BANKS = new Set(['esc_m_n', 'esc_m_s', 'esc_s']);
 const NK_GAP = 1.84;
 const HUNG = new Set(['hang', 'way', 'gate', 'exitHang', 'esc', 'dirs']);      // the overhead boards
@@ -394,6 +395,21 @@ export class Signage {
     for (let d = 0.25; d <= max; d += 0.25) { if (!isOpenCell(w, level, x + tx * d, z + tz * d)) break; b = d; }
     return [a, b];
   }
+  // the drawn room around an overhead board, along (tx,tz): a wall, or the edge of the hall the board hangs in. The walk grid is open through a doorway, a side
+  // passage or a stairwell, but a lintel or a shaft wall stands there at the height of the board
+  _room(level, x, z, tx, tz, max = 10) {
+    const w = this.ctx.world, g = w.grids[level], own = g.space[g.cellOf(x, z)], out = [0, 0];
+    const free = (px, pz) => { const i = g.cellOf(px, pz); return i >= 0 && isOpenCell(w, level, px, pz) && (g.type[i] !== CELL.WALK || g.space[i] === own); };
+    for (const k of [0, 1]) for (let d = 0.05; d <= max; d += 0.05) { if (!free(x + (k ? tx : -tx) * d, z + (k ? tz : -tz) * d)) break; out[k] = d; }
+    return out;
+  }
+  // once its real width is known: a board that would run into the wall on one side slides along its own line until both ends stand WALL_GAP clear
+  _settle(s) {
+    const tx = s.nz, tz = -s.nx, need = s.w / 2 + 0.06 + WALL_GAP, [a, b] = this._room(s.level, s.x, s.z, tx, tz);
+    const d = a + b < 2 * need ? (b - a) / 2 : a < need ? need - a : b < need ? b - need : 0;
+    if (a + b < 2 * need) s.w = Math.max(1.6, a + b - 0.12 - 2 * WALL_GAP);
+    s.x += tx * d; s.z += tz * d;
+  }
   _ceilAt(level, x, z) {
     const sp = walkCell(this.ctx.world, level, x, z);
     if (!sp) return 3.4;
@@ -567,7 +583,8 @@ export class Signage {
       let span = a + b;
       if (span < 1.6) continue;
       // recentre in corridors
-      if (span < 16 && c.kind === 'hang') { const m = (b - a) / 2; c.x += tx * m; c.z += tz * m; }
+      if (span < 16 && c.kind === 'hang') { const [p, q] = this._room(c.level, c.x, c.z, tx, tz), m = (q - p) / 2; span = p + q; c.x += tx * m; c.z += tz * m;
+        if (!walkCell(world, c.level, c.x, c.z)) { const at = [2, 4, -2, -4].map(d => walkCell(world, c.level, c.x + tx * d, c.z + tz * d)).find(Boolean); if (at) c.zone = at.zone; } }      // over a stairwell: the colours of the hall around it
       c.maxW = Math.min(c.maxW || 7, span - 0.8, c.kind === 'hang' ? (c.major ? 8 : 7) : 9);
       if (c.maxW < 1.4) continue;
       const ceil = this._ceilAt(c.level, c.x, c.z);
@@ -621,7 +638,7 @@ export class Signage {
       const above = LEVEL_ORDER[LEVEL_ORDER.indexOf(w.level) + 1], ga = above && world.grids[above];
       if (ga) { const t = ga.typeAt(w.x, w.z); if (t === CELL.VOID || t === CELL.RAMP) top = Math.min(4.6, LEVELS[above].y - LEVELS[w.level].y - 0.3); }
       const [a, b] = this._span(w.level, w.x, w.z, w.nz, -w.nx, 10);
-      const maxW = Math.min(w.maxW || 6.5, a + b - 0.8);
+      const [ra, rb] = this._room(w.level, w.x, w.z, w.nz, -w.nx), maxW = Math.min(w.maxW || 6.5, a + b - 0.8, ra + rb - 0.2 - 2 * WALL_GAP);
       if (maxW < 1.6) { console.warn('[signage] way sign too narrow', w.level, w.x, w.z); continue; }
       const ws = this._add(Object.assign({ kind: 'way', cat: 'way', major: true }, w, { h, yc, ceil: top, maxW }));
       placed.push(ws);
@@ -912,7 +929,11 @@ export class Signage {
       let ang = 0;
       if (Math.hypot(dx, dz) >= 1.2) { const f = [face.fx, face.fz], rt = [-face.fz, face.fx]; ang = Math.round(Math.atan2(dx * rt[0] + dz * rt[1], dx * f[0] + dz * f[1]) * 180 / Math.PI / 15) * 15; }
       const row = { id, ja: label[id][0], en: label[id][1], color: col[id], ang, dist: r.dist };
-      if (r.ramp >= 0 && r.rampAt < 70) { row.lvl = LEVEL_ORDER[r.toLevel]; row.dir = r.dir; }
+      if (r.ramp >= 0 && r.rampAt < 70) {
+        row.lvl = LEVEL_ORDER[r.toLevel]; row.dir = r.dir;
+        const D = this._allDests[di], to = D.kind === 'line' && (D.lvlTarget || D.level);      // a line: the floor of its gates, as on the hung boards, not the next floor on the way
+        if (to && to !== s.level) { row.lvl = to; row.dir = LEVEL_ORDER.indexOf(to) > LEVEL_ORDER.indexOf(s.level) ? 1 : -1; }
+      }
       s.areaRows.push(row);
     }
   }
@@ -1152,6 +1173,7 @@ export class Signage {
           if (s.kind === 'gate') need = Math.max(need, this._gateNeed(meas, s));
           if (s.kind === 'dirs') need = Math.max(need, this._trackLay(meas, s, H).W);
           s.w = Math.max(s.kind === 'esc' ? 2.2 : 1.6, Math.min(s.maxW || 6, need / P + 0.1));
+          if (s.kind !== 'gate' && s.kind !== 'dirs') this._settle(s);
         }
       }
       // draw each face
@@ -1220,8 +1242,8 @@ export class Signage {
       const o = can(b) && b.say.every(q => a.say.includes(q)) ? b : can(a) && a.say.every(q => b.say.includes(q)) ? a : null;
       if (o) { o.out = true; this.thinned.push([o.s.id, o.s.level, o.s.x, o.s.z, o.f.side, (o === a ? b : a).s.id, +d.toFixed(1)]); }
     }
-    // a hand-placed board goes whole or stays whole: one blank side in the middle of a corridor is worse than a second reading
-    for (const o of all) if (o.out && o.s.kind === 'way' && all.some(q => q.s === o.s && !q.out)) { o.out = false; this.thinned = this.thinned.filter(q => q[0] !== o.s.id); }
+    // a board goes whole or stays whole (r3: the automatic ones too): one blank side in the middle of a corridor is worse than a second reading
+    for (const o of all) if (o.out && can(o) && all.some(q => q.s === o.s && !q.out)) { o.out = false; this.thinned = this.thinned.filter(q => q[0] !== o.s.id); }
     for (const o of all) if (o.out) o.f.blocks = [];
     for (const s of this.signs) if (HUNG.has(s.kind) && s.kind !== 'gate' && s.faces.every(f => !f.tracks && !(f.blocks || []).length)) s.dead = true;
   }
