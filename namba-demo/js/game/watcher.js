@@ -4,7 +4,8 @@
 //   start    on the Nankai platform, once the title and the look / walk lessons have left the screen: ahead of you beside your
 //            way to the gates (demo.js begin; START = false: never). With ?watcherspots=gate (or all): 3F, inside the Central Gate
 //            line, at the far end of the well you ride down through, across the drop, until the floor hides him (SPOTS)
-//   lunch    6F corridor, ahead of you as you step back out of Tempura Daikichi (lunch.js cleanup, still under black)
+//   lunch    seen from your stool: in the open door of Tempura Daikichi for the whole seated shot (seat / unseat, lunch.js). Not possible, or you skip
+//            before you have seen him, or ?watcherlunch=off: 6F corridor, ahead of you as you step back out (lunch.js cleanup, still under black)
 //   coffee   behind you while you order at a cafe counter in leg 2, on the way you will walk next (an order starts: game._orderT)
 //   train    on the Midosuji platform, close, opposite the train door you stand at, as the doors close and the train leaves (ride.js board)
 // SPOTS: places with something real between you and him; he comes and goes only while you cannot see him. They are tried only on request
@@ -46,6 +47,8 @@ const SPOTS = {
   // ?watcherspots=bridge: after the canyon stand he is up on the 3F bridge, at the rail. Nobody can reach him there, but on a phone he is too small to notice
   coffee: WS === 'bridge' || WS === 'all' ? [{ at: ['3F', 32, 241.7], edge: [242, 12.1], when: (b, slot) => slot === 'parks_cyn01' }] : [],
 };
+export const SEAT = { at: ['6F', -5.2, 308.6], on: params.get('watcherlunch') !== 'off' };      // the lunch shot: outside the open door of Daikichi
+const SEAT_R = 16;                                  // in the lunch shot: nobody this near him fades in or out in the picture
 const ROOM = 1.5;                                   // in SPOTS: people keep this clear of him
 const CAFES = ['cafe', 'kissaten', 'coffeestand', 'bakery'];
 const TURN_ON = 0.45, TURN_OFF = 0.1, TURN_V = 0.7;  // his shoulders follow (rad, rad/s) once his head is turned further than TURN_ON from his chest, until TURN_OFF
@@ -76,6 +79,7 @@ export class Watcher {
     this.done = {};                    // the moments that were used up
     this._ord = undefined;             // the last coffee order looked at (game._orderT)
     this._v = new THREE.Vector3(); this._in = false; this._mid = false; this._dt = 0;
+    this._held = []; this._keep = (o) => this._solid(o);      // the lunch shot: people whose fade waits for the black
     this._push = (o) => this._makeRoom(o); this._cross = (o) => this._between(o); this._hid = false; this._wipe = false;
     this._hush = 1;                    // the crowd's sound now (1 = untouched)
   }
@@ -83,7 +87,35 @@ export class Watcher {
   // ---- the ways in (all guarded) ---------------------------------------------------------------------------------
   update(dt) {
     if (this.off || (!this.s && this._hush === 1 && this.game._orderT === this._ord)) return;
-    try { this._update(dt); } catch (e) { this._fail(e); }
+    try { this._update(dt); } catch (e) { if (this.s && this.s.seat) { console.warn('[watcher]', e); this.unseat(); } else this._fail(e); }      // (the lunch shot: the corridor sighting is still to come)
+  }
+  // the lunch shot, under black: he stands in the door, facing the camera's stool (x, z). open(): the picture is clear. False: not possible now
+  canSeat() { return SEAT.on && !this.off && !this.done.lunch && !this.demo.ended && !this.demo.story.classic && !!this._sim(); }
+  seat(x, z, open) {
+    try {
+      const q = SEAT.at; if (!this.canSeat() || !this.ctx.world.isWalkable(...q) || !this._stands(q[0], q[1], q[2], this._walls(q[0], q[1], q[2], 3), 0.3) || !this._sees(x, z)) return false;
+      this._end();
+      this.s = { at: 'lunch', a: null, serial: 0, spot: [...q, x, z], seat: open, from: q[0], seenT: 0, awayT: 0, seen: false, on: 0, hold: 0, left: WAIT_S, hush: false };
+      this._place();
+      this._sim().near(q[0], q[1], q[2], SEAT_R, (o) => { if (o === this.s.a || !o.alive) return; if (o.fadeDir < 0) this._vanish(o); else if (o.fadeDir > 0) o.fade = 1; });
+      return true;
+    } catch (e) { console.warn('[watcher]', e); this.unseat(); return false; }
+  }
+  // the shot is over (under black again): gone at once, and whoever waited fades now
+  unseat() {
+    try {
+      const s = this.s; if (s && s.seat) { const a = this._him(); this.s = null; if (a) this._vanish(a); }
+      for (const [o, serial, dir] of this._held.splice(0)) if (o.alive && o.serial === serial) o.fadeDir = dir;
+    } catch (e) { console.warn('[watcher]', e); }
+  }
+  // nothing solid between the stool and his place
+  _sees(x, z) { const q = SEAT.at; return !this._walls(q[0], (x + q[1]) / 2, (z + q[2]) / 2, 6).some(s => crosses(x, z, q[1], q[2], s)); }
+  // in the lunch shot nobody is half there: who would fade out stays, who would fade in comes later
+  _solid(o) {
+    if (o === this.s.a || !o.alive || (o.fadeDir === 0 && o.fade >= 1) || (o.fadeDir > 0 && o.fade >= 1)) return;
+    const h = this._held.find(h => h[0] === o && h[1] === o.serial), dir = h ? h[2] : o.fadeDir; if (!dir) return;      // (hidden until placed: not ours)
+    if (!h) this._held.push([o, o.serial, dir]);
+    o.fadeDir = 0; o.fade = dir < 0 ? 1 : 0;
   }
   start() { if (START) this._start('start', 0, Infinity); }      // (he comes later: _begin)
   lunch() { this._start('lunch', 0.9, WAIT_S); }           // (the first 0.9 s are the fade back in)
@@ -223,7 +255,7 @@ export class Watcher {
     a.faceYaw = a.yaw = q.length > 3 ? yawOf(q[3] - q[1], q[4] - q[2]) : yawOf(b.x - q[1], b.z - q[2]); a.faceSet = true; s.turn = false; s.w = 0;
     a.fade = 1; a.fadeDir = 0;
     a.still = a.serial;                // npc/render.js: slow idle, never the fidget, a head that follows without lag, and always the near model (the far one cannot turn its head)
-    s.clear = !s.fix; sim.near(q[0], q[1], q[2], s.fix ? ROOM : ALONE, this._push); s.clear = false;
+    s.clear = !s.fix; sim.near(q[0], q[1], q[2], s.fix || s.seat ? ROOM : ALONE, this._push); s.clear = false;
     if (b.level === q[0] && !s.fix) this._line(q.length > 3 ? q[3] : b.x, q.length > 3 ? q[4] : b.z, true);
   }
   // he takes his place while you may be looking: fades in if you are
@@ -302,19 +334,20 @@ export class Watcher {
     const a = this._him(); if (!a) { this.s = null; return; }      // faded out, or the crowd took him
     if (a.fadeDir < 0) return;
     const cam = this.ctx.engine.camera.position, dx = cam.x - a.x, dz = cam.z - a.z, d = Math.hypot(dx, dz);
-    this._habit(a, dt);
+    if (!s.seat || s.seat()) this._habit(a, dt);      // (the lunch shot: not under black)
     this._gaze(a, yawOf(dx, dz), Math.atan2(cam.y - a.y - 1.72, d) - 0.045, dt);      // (0.045: the idle pose holds the chin that much too high)
-    this._sim().near(q[0], q[1], q[2], s.fix ? ROOM : ALONE, this._push);
-    if (s.at !== 'train' && d < NEAR_M && (!s.fix || b.level === q[0])) { this._end(); return; }
+    this._sim().near(q[0], q[1], q[2], s.fix || s.seat ? ROOM : ALONE, this._push);
+    if (s.seat) this._sim().near(q[0], q[1], q[2], SEAT_R, this._keep);
+    if (s.at !== 'train' && !s.seat && d < NEAR_M && (!s.fix || b.level === q[0])) { this._end(); return; }
     if (s.fix && s.fix.round && s.fix.round(b) && !shown) { this._vanish(a); if (s.seen) this.s = null; else { s.a = s.spot = s.fix = null; } return; }      // (not seen yet: he waits for you to come back)
-    if (s.at === 'lunch' && !s.seen && !this._in && s.hold <= 0 && this._follow(a, dt)) return;
+    if (s.at === 'lunch' && !s.seat && !s.seen && !this._in && s.hold <= 0 && this._follow(a, dt)) return;
     if (!s.seen) {
-      const see = this._mid && shown && s.hold <= 0 && !this.game.intro && d < SEEN_M && !(R && R.phase === 'dip') && this._clear(b, a) && !this._line(b.x, b.z, false);
+      const see = this._mid && shown && (!s.seat || s.seat()) && s.hold <= 0 && !this.game.intro && d < SEEN_M && !(R && R.phase === 'dip') && this._clear(b, a) && !this._line(b.x, b.z, false);
       s.seenT = see ? s.seenT + dt : 0; if (see) s.hush = true;
       if (s.seenT >= SEEN_S) { s.seen = this.done[s.at] = true; this.count++; this.ctx.events.emit('story:watcher', { n: this.count, at: s.at }); }
     } else {
       s.on += dt; s.awayT = shown ? 0 : s.awayT + dt;
-      if (s.on >= HOLD_S && s.awayT >= AWAY_S && !(s.fix && s.fix.stay && s.fix.stay(b) && s.left > 0)) this._end();
+      if (!s.seat && s.on >= HOLD_S && s.awayT >= AWAY_S && !(s.fix && s.fix.stay && s.fix.stay(b) && s.left > 0)) this._end();
     }
   }
   // you came out of lunch and turned away from him before you could see him: while he is out of the picture he is moved to the way you will walk
@@ -352,6 +385,7 @@ export class Watcher {
   // nothing solid between you; aboard: he shows through the door you stand behind
   _clear(b, a) {
     if (this.s.fix) return this._over(this.s.fix);
+    if (this.s.seat) return this._sees(b.x, b.z);
     if (this.s.at === 'train') {
       const x = this.ctx.transit.cfg[DEMO.track].edge;
       return Math.abs((a.z - b.z) * (x - b.x) / (a.x - b.x)) < 0.62;
@@ -382,8 +416,8 @@ export class Watcher {
     const s = this.s, a = s.a; if (o === a || !o.alive || o.ramp >= 0 || o.fadeDir < 0 || this._aboard(o)) return;
     const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz) || 0.01;
     if (s.clear) { this._send(o); return; }
-    if (s.fix) { if (d < 0.35 || d > ROOM) return; } else if (o.seatH || o.spd < 0.1 || d < 1.6) { if (d < 3) o.fadeDir = -1; return; }
-    const side = o.vx * dz - o.vz * dx > 0 ? 1 : -1, k = ((s.fix ? ROOM : ALONE) - d) * 2 * this._dt, nx = o.x + (dx / d + side * dz / d) * k, nz = o.z + (dz / d - side * dx / d) * k;
+    if (s.fix || s.seat) { if (d < (s.seat ? 0.01 : 0.35) || d > ROOM) return; } else if (o.seatH || o.spd < 0.1 || d < 1.6) { if (d < 3) o.fadeDir = -1; return; }
+    const side = o.vx * dz - o.vz * dx > 0 ? 1 : -1, k = ((s.fix || s.seat ? ROOM : ALONE) - d) * 2 * this._dt, nx = o.x + (dx / d + side * dz / d) * k, nz = o.z + (dz / d - side * dx / d) * k;
     if (this.ctx.world.isWalkable(o.level, nx, nz)) { o.x = nx; o.z = nz; }
   }
 }
