@@ -240,7 +240,7 @@ export class MapApp {
     const ph = this.sheet === 'place' ? Math.min(this.panel.offsetHeight || 0, this.H * 0.6) : 0;
     this._ins = { t: bh, b: sh + ph + (this.ayaEl.hidden ? 0 : 60), l: 0, r: 0 };
     // v41: the horizontal iPhone: everything floats; a panel takes the left side, the round buttons and the floors the right edge
-    if (this.phone._hz) this._ins = { t: 48, b: this.ayaEl.hidden ? 0 : 56, l: this.panel.hidden ? 0 : this.panel.offsetLeft + this.panel.offsetWidth, r: 100 };
+    if (this.phone._hz) this._ins = { t: 54, b: this.ayaEl.hidden ? 0 : 56, l: this.panel.hidden ? 0 : this.panel.offsetLeft + this.panel.offsetWidth, r: 112 };
     this.root.style.setProperty('--mq-bar', (bh + 8) + 'px');
     this.root.style.setProperty('--mq-insb', this._ins.b + 'px');
     this._measured = true;

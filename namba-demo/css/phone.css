@@ -1397,7 +1397,6 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root#phone-root.ph-hz.ph-land .ms-field { height: 34px; border-radius: 17px; background: #1a1a1c; border: 0; box-shadow: inset 0 0 0 1px #37373a; color: #7c7c80; }
 #phone-root.ph-hz.ph-land .ms-field > i { display: none; }
 #phone-root.ph-hz.ph-land .ms-wave { display: block; margin-left: auto; width: 16px; height: 15px; fill: none; stroke: #98989d; stroke-width: 1.8; stroke-linecap: round; }
-#phone-root.ph-hz.ph-land .ms-plus { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #1c1c1e; box-shadow: inset 0 0 0 1px #37373a; color: #fff; font: 300 25px/1 Inter, sans-serif; padding-bottom: 3px; box-sizing: border-box; }
 
 /* ---- Maps, as Google Maps looks at night: the plan fills the glass, everything floats on it ---- */
 #phone-root.ph-hz.ph-land .mq { background: #1c2742; }
@@ -1445,3 +1444,30 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz.ph-land .mq-rt-t { min-width: 0; }
 #phone-root.ph-hz.ph-land .mq:has(.mq-panel:not([hidden]):not(.mq-p-place)) .mq-bar { display: none; }
 #phone-root#phone-root.ph-hz.ph-land .ms-b.me small { display: block; text-align: right; }
+
+/* the message bar and its camera are always there: under the reply pills too, and dimmed while the camera has nothing to do */
+.ms-cam-off { display: none; }
+#phone-root#phone-root.ph-hz.ph-land .ms-has-replies .ms-in, #phone-root#phone-root.ph-hz.ph-land .ms.ms-has-replies .ms-in { display: flex; }
+#phone-root#phone-root.ph-hz.ph-land .ms-replies { padding: 4px 40px 6px; }
+#phone-root#phone-root.ph-hz.ph-land .ms-replies .ms-chip { position: relative; }
+#phone-root.ph-hz.ph-land .ms-chip::after { content: ''; position: absolute; inset: -4px -3px; }
+#phone-root.ph-hz.ph-land .ms-cam { display: grid; }
+#phone-root.ph-hz.ph-land .ms-cam::after { inset: -8px; }
+#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"]) { opacity: 1; color: #77777c; background: #37373a; }
+#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"])::before { inset: 1px; background: #1c1c1e; }
+#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"]) svg circle:first-of-type { fill: #1c1c1e; }
+/* the phone is drawn at 0.8 (phone.js HZ_SCALE): the smallest words and the buttons grow back a little */
+#phone-root.ph-hz.ph-land .ph-dock { top: auto; bottom: calc(100% + 18px); transform: scale(1.25); transform-origin: 100% 100%; }
+#phone-root#phone-root.ph-hz.ph-land .ms-h { flex-basis: 48px; height: 48px; }
+#phone-root.ph-hz.ph-land .ms-h b { font-size: 15.5px; } #phone-root.ph-hz.ph-land .ms-h small { font-size: 13px; }
+#phone-root.ph-hz.ph-land .ms-back, #phone-root.ph-hz.ph-land .ms-vid { top: 6px; height: 36px; border-radius: 18px; } #phone-root.ph-hz.ph-land .ms-vid { width: 36px; } #phone-root.ph-hz.ph-land .ms-back { width: 50px; }
+#phone-root.ph-hz.ph-land .ms-day, #phone-root#phone-root.ph-hz.ph-land .ms-b > small { font-size: 12.5px; }
+#phone-root.ph-hz.ph-land .mq-bar { width: 290px; height: 44px; border-radius: 22px; } #phone-root.ph-hz.ph-land .mq-search { height: 44px; }
+#phone-root.ph-hz.ph-land .mq-route .mq-bar, #phone-root.ph-hz.ph-land .mq.mq-route .mq-bar { width: 350px; }
+#phone-root.ph-hz.ph-land .mq-ask, #phone-root.ph-hz.ph-land .mq-rt-go { height: 36px; border-radius: 18px; font-size: 14px; }
+#phone-root.ph-hz.ph-land .mq-chips { top: 59px; }
+#phone-root#phone-root.ph-hz.ph-land .mq-ctl { right: 64px; } #phone-root.ph-hz.ph-land .mq-ctl button { width: 46px; height: 46px; }
+#phone-root.ph-hz.ph-land .mq-strip { width: 46px; } #phone-root.ph-hz.ph-land .mq-strip button { flex-basis: 40px; width: 46px; height: 40px; font-size: 15px; } #phone-root.ph-hz.ph-land .mq-strip .dot { top: 16px; }
+#phone-root.ph-hz.ph-land .mq-panel { width: 300px; } #phone-root.ph-hz.ph-land .mq-aya { width: 300px; }
+#phone-root#phone-root.ph-hz.ph-land .hs-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 4px; }
+#phone-root#phone-root.ph-hz.ph-land .hs-grid .hs-ic { width: 50px; height: 50px; }
