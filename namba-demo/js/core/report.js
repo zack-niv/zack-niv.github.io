@@ -16,15 +16,16 @@ export function keepRun(m) {
   if (!m) return;
   try { localStorage.setItem(LAST, JSON.stringify([strip(m), ...kept().filter((r) => r.at !== m.at)].slice(0, MAX))); } catch (e) { /* nowhere to keep it */ }
 }
-export function runs() {
-  const m = read('sessionStorage', RUN) || read('localStorage', RUN), L = kept();
+// unread: also a marker no start has read yet (?report); in the game that marker is the run being played now
+export function runs(unread) {
+  const m = !unread ? null : read('sessionStorage', RUN) || read('localStorage', RUN), L = kept();
   return m && !L.some((r) => r.at === m.at) ? [strip(m), ...L] : L;
 }
 
 const HOW = { ctxlost: 'graphics lost on screen', ctxlost_bg: 'graphics lost in the background', syserr: 'game error' };
 const NAMES = { stage: 'last stage', ss: 'seconds since that stage', t: 'play seconds', pl: 'place', up: 'page seconds', safe: 'lighter mode', q: 'quality', mem: 'memory MB', ri: 'renderer', fr: 'last 5 s', lg: 'longest frames', dom: 'page elements', ph: 'phone', dd: 'draw distance', ds: 'distance scale', au: 'audio', sa: 'home screen', err: 'errors', cr: 'path' };
-export function reportText() {
-  return runs().map((r, i) => {
+export function reportText(unread) {
+  return runs(unread).map((r, i) => {
     const o = [`Run ${i + 1}: ${HOW[r.reason] || r.reason || (r.hidden ? 'closed in the background' : 'closed while on screen')}`, `when: ${new Date(r.at).toISOString()}`];
     for (const k in NAMES) if (r[k] != null) o.push(`${NAMES[k]}: ${typeof r[k] === 'object' ? JSON.stringify(r[k]) : r[k]}`);
     return o.join('\n');
@@ -34,7 +35,7 @@ export function reportText() {
 // the card. page = ?report (opaque, leads to the game); else over the game, and closes
 export function showReport(page) {
   if (document.getElementById('runreport')) return;
-  const text = reportText(), d = document.createElement('div'), F = 'Inter,system-ui,sans-serif';
+  const text = reportText(page), d = document.createElement('div'), F = 'Inter,system-ui,sans-serif';
   const btn = (t, main) => `<button type="button" style="min-width:120px;min-height:44px;padding:8px 20px;border:0;border-radius:12px;background:${main ? '#eef1f5' : 'rgba(255,255,255,.14)'};color:${main ? '#0a0c10' : '#eef1f5'};font:600 15px ${F};cursor:pointer;touch-action:manipulation">${t}</button>`;
   d.id = 'runreport'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Last run');
   d.style.cssText = `position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:${page ? '#080a0e' : 'rgba(8,10,14,.96)'};color:#eef1f5;font:500 14px/1.4 ${F}`;
