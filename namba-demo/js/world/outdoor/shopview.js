@@ -4,7 +4,7 @@
 // uv = metres along the window, metres above the floor; colour = (room width / 20, kind / 4, seed)
 // =============================================================================
 import * as THREE from 'three';
-import { STU } from './stone.js?v=1cbbb27';
+import { STU } from './stone.js?v=8433fa9';
 
 export function shopViewMaterial() {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.name = 'parks_shopview';

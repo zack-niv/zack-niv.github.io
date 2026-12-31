@@ -5,10 +5,10 @@
 // All in their summer green. vegetation.js places, sorts by distance and moves them as before; only shapes and materials come from here.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=1cbbb27';
-import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=1cbbb27';
-import { MeshAcc } from './meshacc.js?v=1cbbb27';
-import { STU, barkPatch } from './stone.js?v=1cbbb27';
+import { rng } from '../../core/rng.js?v=8433fa9';
+import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=8433fa9';
+import { MeshAcc } from './meshacc.js?v=8433fa9';
+import { STU, barkPatch } from './stone.js?v=8433fa9';
 
 const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2', VER_J = '3';
 let data = null, job = null, low = false;

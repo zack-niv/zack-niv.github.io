@@ -14,8 +14,8 @@
 // self-illumination so printed matter stays readable in dim corners).
 // =============================================================================
 import * as THREE from 'three';
-import { lcanvas } from '../../render/canvasres.js?v=1cbbb27';
-import { settle } from '../../render/materials.js?v=1cbbb27';
+import { lcanvas } from '../../render/canvasres.js?v=8433fa9';
+import { settle } from '../../render/materials.js?v=8433fa9';
 
 const PAD = 4;      // default gutter between regions (px); posters use 8
 

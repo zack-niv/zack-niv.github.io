@@ -2,9 +2,9 @@
 // Canvas painters for the environment atlases. Pure 2D drawing: every
 // function takes (g, w, h, ...) and paints into the region.
 // =============================================================================
-import { FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=1cbbb27';
-import { rng, hash } from '../../core/rng.js?v=1cbbb27';
-import { drawPoster, POSTER_KINDS } from './posters.js?v=1cbbb27';
+import { FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=8433fa9';
+import { rng, hash } from '../../core/rng.js?v=8433fa9';
+import { drawPoster, POSTER_KINDS } from './posters.js?v=8433fa9';
 
 // ---- text helpers -------------------------------------------------------------
 export function font(size, weight = 700, fam = FONT_JA) { return `${weight} ${Math.round(size)}px ${fam}`; }

@@ -1,6 +1,6 @@
 // Player settings: persisted in localStorage (guarded), applied to systems.
-import { params } from '../core/params.js?v=1cbbb27';
-import { buildDeskControls } from '../ui/deskcoach.js?v=1cbbb27';
+import { params } from '../core/params.js?v=8433fa9';
+import { buildDeskControls } from '../ui/deskcoach.js?v=8433fa9';
 
 const KEY = 'namba.settings';
 const DEFAULTS = { quality: 'high', sensitivity: 1, headBob: 1, volume: 0.8, subtitles: true, duo: 'auto' };

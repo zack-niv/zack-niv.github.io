@@ -9,12 +9,12 @@
 // row per instance. Head/tail lamps switch per instance.
 // =============================================================================
 import * as THREE from 'three';
-import { MB, roundRectPath, ellipsePath } from './mesh.js?v=1cbbb27';
-import { look } from '../../core/params.js?v=1cbbb27';
+import { MB, roundRectPath, ellipsePath } from './mesh.js?v=8433fa9';
+import { look } from '../../core/params.js?v=8433fa9';
 
 const NEXT = look('bake');
-import { LIV, liv, swUV, iswUV, adRect, stripRect, eswUV, LED_BASE, ICON } from './textures.js?v=1cbbb27';
-import { fineCabin, markBays } from './cabin.js?v=1cbbb27';
+import { LIV, liv, swUV, iswUV, adRect, stripRect, eswUV, LED_BASE, ICON } from './textures.js?v=8433fa9';
+import { fineCabin, markBays } from './cabin.js?v=8433fa9';
 
 export const M = { BODY: 0, GLASS: 1, INT: 2, EMIT: 3 };
 const RAIL_TOP = -0.925;

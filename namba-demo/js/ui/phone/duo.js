@@ -16,7 +16,7 @@
 // Rules (update): raise standing = Open, raise moving = Cover; 0.25 s of walking (or any jog) folds; 0.8 s standing after an
 // automatic fold unfolds; the fold button (or F) is the player's own choice and is remembered.
 // =============================================================================
-import { saveSettings } from '../../game/settings.js?v=1cbbb27';
+import { saveSettings } from '../../game/settings.js?v=8433fa9';
 
 // the player-facing words (working copy)
 export const DUO_COPY = { fold: 'Fold Duo', unfold: 'Unfold Duo', key: 'F' };

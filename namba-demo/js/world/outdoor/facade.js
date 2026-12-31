@@ -15,7 +15,7 @@ export function dayFill(ex) { return ex.sun.baseIntensity * Math.min(1, Math.max
 
 export const FKIND = { office: 0, grid: 1, curtain: 2, apartment: 3, stone: 4, shop: 5 };
 // A MeshAcc whose faces use facade kind `kind` (aKind vertex attribute: ONE shader program for every kind)
-import { MeshAcc } from './meshacc.js?v=1cbbb27';
+import { MeshAcc } from './meshacc.js?v=8433fa9';
 export function facadeAcc(kind) { const a = new MeshAcc(); a.kv = FKIND[kind] || 0; a.k = []; return a; }
 
 export function facadeMat(ctx /*, kind (ignored: kind is per-vertex) */) {

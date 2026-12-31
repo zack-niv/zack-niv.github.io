@@ -48,16 +48,16 @@
 //   the player picks from the "Where to?" list (both apps; 1–9 / ↑↓ Enter / click; / focuses the search box).
 //   listens 'phone:message' {id?,from,text,time,link?,replies?}, 'phone:typing' {from,on}, 'quest:update', 'demo:arrive'
 // =============================================================================
-import { Positioning } from './phone/positioning.js?v=1cbbb27';
-import { MapApp } from './phone/mapapp.js?v=1cbbb27';
-import { HomeApp, NotesApp, MessagesApp, TransitApp } from './phone/apps.js?v=1cbbb27';
-import { LodestoneApp } from './phone/lodestone.js?v=1cbbb27';
-import { PhoneStats } from './phone/stats.js?v=1cbbb27';
-import { Glance } from './phone/glance.js?v=1cbbb27';
-import { buzzSound } from './phone/track.js?v=1cbbb27';
-import { Destinations, DEST_KEYS } from './phone/destinations.js?v=1cbbb27';
-import { CameraMode } from './phone/camera.js?v=1cbbb27';
-import { loadSettings } from '../game/settings.js?v=1cbbb27';
+import { Positioning } from './phone/positioning.js?v=8433fa9';
+import { MapApp } from './phone/mapapp.js?v=8433fa9';
+import { HomeApp, NotesApp, MessagesApp, TransitApp } from './phone/apps.js?v=8433fa9';
+import { LodestoneApp } from './phone/lodestone.js?v=8433fa9';
+import { PhoneStats } from './phone/stats.js?v=8433fa9';
+import { Glance } from './phone/glance.js?v=8433fa9';
+import { buzzSound } from './phone/track.js?v=8433fa9';
+import { Destinations, DEST_KEYS } from './phone/destinations.js?v=8433fa9';
+import { CameraMode } from './phone/camera.js?v=8433fa9';
+import { loadSettings } from '../game/settings.js?v=8433fa9';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -230,7 +230,7 @@ export class Phone {
     const { ctx } = this;
     // stylesheet
     if (!document.querySelector('link[data-namba="phone-css"]')) {
-      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/phone.css?v=1cbbb27'; l.dataset.namba = 'phone-css';
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/phone.css?v=8433fa9'; l.dataset.namba = 'phone-css';
       document.head.appendChild(l);
     }
     this.lowQ = ctx.engine && ctx.engine.qualityName === 'low';
@@ -319,11 +319,11 @@ export class Phone {
     const css = new Promise((ok, no) => {
       let l = document.querySelector('link[data-namba="duo-css"]');
       if (l) return ok();
-      l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/duo.css?v=1cbbb27'; l.dataset.namba = 'duo-css';
+      l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/duo.css?v=8433fa9'; l.dataset.namba = 'duo-css';
       l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error('css/duo.css did not load')); };
       document.head.appendChild(l);
     });
-    Promise.all([import('./phone/duo.js?v=1cbbb27'), css]).then(([m]) => {
+    Promise.all([import('./phone/duo.js?v=8433fa9'), css]).then(([m]) => {
       this._duoBusy = false;
       if (this._duoDead || this.duo || !this._duoWant().on) return;               // (switched off meanwhile)
       this.duo = new m.Duo(this);

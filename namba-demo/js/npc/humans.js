@@ -26,10 +26,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { BIT } from './looks.js?v=1cbbb27';
-import { ESC_STAND_SIDE } from './sim.js?v=1cbbb27';
-import { look as lookOn } from '../core/params.js?v=1cbbb27';
-import { gpuKind, loadGpuTexture } from '../render/textures/gpu.js?v=1cbbb27';
+import { BIT } from './looks.js?v=8433fa9';
+import { ESC_STAND_SIDE } from './sim.js?v=8433fa9';
+import { look as lookOn } from '../core/params.js?v=8433fa9';
+import { gpuKind, loadGpuTexture } from '../render/textures/gpu.js?v=8433fa9';
 
 export const TINT = { KEEP: 0, SKIN: 1, HAIR: 2, TOP: 3, BOTTOM: 4, SHOES: 5, INNER: 6, ACC: 7, ACC2: 8, PACK: 9, CASE: 10, CORD: 11, SCREEN: 12, CAP: 13 };
 const MAX_MATS = 28;   // polish: + phone screen (was 23 / 24 used)
@@ -1081,7 +1081,7 @@ const FACE_EYE = /* glsl */`
     float ea = degrees(acos(clamp(dot(ed, eg), -1.0, 1.0))), ew = fwidth(ea) * 0.7 + 0.4;
     vec3 white = vec3(0.58, 0.545, 0.52) * (1.0 - 0.8 * smoothstep(0.02, 0.36, ed.y)) * (1.0 - 0.3 * smoothstep(0.35, 0.75, abs(ed.x)));      // the lid's shadow, and rounder towards the corners
     float er = atan(ed.y - eg.y, ed.x - eg.x);
-    vec3 iris = mix(vec3(0.052, 0.025, 0.014), vec3(0.012, 0.006, 0.004), smoothstep(21.0, 33.0, ea)) * (0.85 + 0.15 * sin(er * 23.0) * sin(er * 9.0 + 1.0));
+    vec3 iris = mix(vec3(0.075, 0.030, 0.012), vec3(0.012, 0.006, 0.004), smoothstep(21.0, 33.0, ea)) * (0.85 + 0.15 * sin(er * 23.0) * sin(er * 9.0 + 1.0));
     iris *= 0.7 + 0.9 * smoothstep(0.05, -0.35, ed.y - eg.y);      // light gathers at the bottom of an iris
     iris = mix(vec3(0.004), iris, smoothstep(14.0 - ew, 14.0 + ew, ea));
     diffuseColor.rgb = mix(iris, white, smoothstep(35.5 - ew - 1.0, 35.5 + ew + 1.0, ea));
@@ -1095,6 +1095,7 @@ const FACE_LIGHT = /* glsl */`
     float fl = dot(fe, vec3(0.3333));
     vec3 fv = normalize(vViewPosition), fu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), fn = normalize(vNormal) * (dot(vNormal, vViewPosition) < 0.0 ? -1.0 : 1.0);
     if (vSmile.w > 0.5) {
+      outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + 0.12 * (reflectedLight.directSpecular + reflectedLight.indirectSpecular);      // no sheen of the room over the iris (brown eyes went blue-grey in the train): the catch lights below are the reflection
       vec3 h1 = normalize(fv + 0.30 * fu - 0.20 * normalize(cross(fu, fv))), h2 = normalize(fv - 0.26 * fu + 0.22 * normalize(cross(fu, fv)));
       float c1 = degrees(acos(clamp(dot(fn, h1), -1.0, 1.0))), c2 = degrees(acos(clamp(dot(fn, h2), -1.0, 1.0)));
       outgoingLight += max(fl, 0.25) * (1.5 * (1.0 - smoothstep(5.0, 7.5, c1)) + 0.12 * (1.0 - smoothstep(3.0, 9.0, c2)));
