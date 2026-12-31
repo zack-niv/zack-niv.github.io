@@ -36,6 +36,8 @@
 //   namba_beat {t, stage, fps, gap_max_ms, tick_max_ms, tick_sys, calls, tris, geometries, textures, programs, crowd, phone, draw_dist,
 //   dist_scale, drs, diet_mb, diet_canvases, dom_nodes, page_up_s, n} every 30 s while playing and visible (send_instantly, at most 60 per page)
 //   v21: namba_beat and namba_perf also carry pr (effective pixel ratio, basePR x drs) and late (late-frame fraction 0..1 of the capped DRS governor, null when it is not active).
+//   v38: namba_audio {s, state, by, hidden, ms, t, stage} (at most 40 per page): s = off (the context left 'running') | on (back; by =
+//   auto | gesture; ms = how long it was off) | nudge (suspend+resume; state before) | stall ('running' with a frozen clock) | fail (a tap did not bring it back)
 //   namba_longtask {ms, sys, t, at_stage} when one frame gap lasted 1 s or more while visible (at most 10 per page)
 //   v19 (is it the audio? ?nomusic / ?nopa / ?noaudio bisect): super property `flags` = the debug switches active on this page, comma-joined
 //   (noaudio, nomusic, nopa, nocrowd, nohaze, noshell, fps=<n>), null when none. namba_beat / namba_recovered / namba_run_hidden also carry the
@@ -215,6 +217,8 @@ export function setupAnalytics(ctx) {
   E.on('score:post', (e) => { e = e || {}; send('namba_score', { ok: !!e.ok, score: e.score != null ? e.score : null, tier: e.tier || null, rank: e.rank != null ? e.rank : null, total: e.total != null ? e.total : null, error: e.error || null, reason: e.reason || null }); });
   // the end card asking for a name (js/game/endcard.js): via card | leave, action post | skip | close, to = the way out that was tapped
   E.on('score:prompt', (e) => { if (e) send('namba_name_prompt', { via: e.via, action: e.action, to: e.to || null }, true); });
+  let auSent = 0;      // v38: does the sound come back on a real phone
+  E.on('audio:state', (e) => { if (e && auSent++ < 40) send('namba_audio', { s: e.s, state: e.state || null, by: e.by || null, hidden: !!e.hidden, ms: e.ms != null ? e.ms : null, t: t(), stage: STAGES[stage] || null }, true); });
   E.on('game:pause', () => send('namba_pause', { t: t(), stage: STAGES[stage] || null }));
   E.on('game:restart', () => send('namba_restart', { t: t(), stage: STAGES[stage] || null }));
   // the contact cards (end card and pause menu): one delegated listener, capture phase (the cards stop propagation)

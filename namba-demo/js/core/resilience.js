@@ -282,6 +282,12 @@ export function armRecovery(ctx, rec) {
   E.on('vignette:close', () => crumb('vig_end'));
   E.on('pa:speech', (e) => { if (e) crumb(e.s === 'end' ? 'pa_end' : e.s === 'error' ? 'pa_err' : 'pa'); });
   E.on('audio:job', (e) => { try { if (e && typeof e.name === 'string' && e.name.startsWith('mus:')) crumb((e.s === 'end' ? 'mus-' : 'mus+') + e.name.slice(4)); } catch (err) { /* optional */ } });
+  // v38: the sound left 'running' / came back (audio.js): au_off:<state>[_hid], au_on:auto|gesture, au_nudge:<by>:<state>, au_stall, au_fail
+  E.on('audio:state', (e) => {
+    if (!e) return;
+    crumb('au_' + e.s + (e.s === 'on' ? ':' + e.by : e.s === 'nudge' ? ':' + e.by + ':' + e.state : e.state ? ':' + e.state : '') + (e.hidden ? '_hid' : ''));
+    if (running && !document.hidden) write();
+  });
   E.on('game:pause', () => crumb('pause'));
   E.on('game:resume', () => crumb('unpause'));
   E.on('render:quality', (e) => crumb('q_' + ((e && e.name) || '')));

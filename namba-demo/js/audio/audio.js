@@ -16,9 +16,13 @@
 //   setMuted(bool), stats(), debugText()
 //   useSpeech (bool)              play the recorded lines (default true; false = chime + caption only)
 //   dispose()                     page is being left: stop everything, close the AudioContext; every later call is a no-op
+// Leaving and coming back (iPhone): hidden suspends the context; return (visibilitychange / pageshow / focus / statechange)
+// resumes it, and the first gesture after a return or an interruption does suspend() + resume() even if the state says
+// "running" (WebKit can report running and stay silent: bugs.webkit.org 263627, 276016, 276687).
 // Events consumed: player:step/land/bump, phone:open/close, phone:message,
 //   ic:tap, discover, game:pause/resume, settings:change, train:*, announce.
 // Events emitted: 'caption' { text, en, ja, kind, speaker, duration, distant, channel: 'ambient'|'speech' }
+//                 'audio:state' { s: 'off'|'on'|'nudge'|'stall'|'fail', state, by, hidden, ms } (flight recorder, analytics)
 // =============================================================================
 import { params } from '../core/params.js?v=1cbbb27';
 import { LAYOUT, LEVELS, rampLocal, rampEnds } from '../world/layout.js?v=1cbbb27';
@@ -45,6 +49,7 @@ export const SOUNDS = {
   pa_chime: ['chime:pa', 0.5, 'voice'],
 };
 const STEP_N = 8; // footstep variants per surface
+const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 const SURF = { tile: 'tile', stone: 'stone', wood: 'wood', metal: 'metal', paving: 'paving', grass: 'grass', carpet: 'soft', gravel: 'gravel', soft: 'soft' };
 
 export class Audio {
@@ -101,10 +106,13 @@ export class Audio {
       else if (['music', 'sfx', 'voice', 'ambience', 'master'].includes(e.key)) this.setVolume(e.key, e.value);
       else if (e.key === 'speech') { this.useSpeech = !!e.value; if (!e.value && this.announcer) this.announcer.cancelSpeech(); }
     });
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
-      if (!this.ac || this.ac.state === 'closed') return;
-      if (document.hidden) { this.announcer && this.announcer.cancelSpeech(); this.ac.suspend().catch(() => {}); } else if (this._wantRunning) this.ac.resume().catch(() => {});
-    });
+    if (typeof document !== 'undefined') {
+      this._onVis = () => (document.hidden ? this._away() : this._return());
+      this._onBack = () => this._return();
+      document.addEventListener('visibilitychange', this._onVis);
+      addEventListener('pageshow', this._onBack);
+      addEventListener('focus', this._onBack);
+    }
     // the settings volume, if the game exposes one
     const s = this.ctx.settings;
     if (s && typeof s.volume === 'number') this._vols.master = s.volume;
@@ -119,8 +127,78 @@ export class Audio {
   // click / keys / a mouse button are, so those are what really starts it; resume() is cheap and idempotent)
   _gesture(e) {
     if (e && e.isTrusted === false) return;
-    if (this.ac && this.ac.state === 'running') return;
+    const acts = !e || e.type !== 'pointerdown' || e.pointerType === 'mouse';
+    const ac = this.ac;
+    // the first real gesture after a return / an interruption: nudge, whatever the state claims
+    if (acts && this._nudgeDue && ac && ac.state !== 'closed' && this._wantRunning && !hidden()) {
+      this._nudgeDue = false;
+      this._cycle('gesture');
+      return;
+    }
+    if (ac && ac.state === 'running') return;
+    if (acts) this._by = 'gesture';
     this.resume();
+  }
+  // the page went away: the line in flight is dropped and the context suspended (no sound from a hidden page)
+  _away() {
+    if (!this.ac || this.ac.state === 'closed') return;
+    this._left = true; this._nudgeDue = false; this._chk = null; this._tapT = 0;
+    if (this.announcer) this.announcer.cancelSpeech();
+    this.ac.suspend().catch(() => {});
+  }
+  // the page is here again (visibilitychange / pageshow / focus, any order, any number of times): resume now, without a gesture,
+  // and leave a nudge for the next gesture in case the platform refused or only pretends to run
+  _return() {
+    const ac = this.ac;
+    if (!ac || ac.state === 'closed' || !this._wantRunning || hidden()) return;
+    if (!this._left) { if (ac.state !== 'running') this._try('auto'); return; }
+    this._left = false; this._nudgeDue = true; this._stalls = 0;
+    if (ac.state === 'running') this._cycle('auto'); else this._try('auto');
+  }
+  _try(by) { this._by = by; this.ac.resume().catch(() => {}); }
+  // suspend() then resume(), both in this task (so a gesture covers the resume). A context that never ran gets resume() only.
+  _cycle(by) {
+    const ac = this.ac;
+    this._say('nudge', { by, state: ac.state });
+    this._cycleUntil = performance.now() + 800;      // the 'suspended' this causes is ours, not news
+    if (this._ran) ac.suspend().catch(() => {});
+    this._try(by);
+    if (by === 'gesture') this._tapT = performance.now();
+    this._chk = null;
+  }
+  _say(s, o) { try { this.ctx.events.emit('audio:state', { s, ...o }); } catch (e) { /* recorder only */ } }
+  // the context's state, seen (statechange, and every frame in case the event is late): tells the recorder when it leaves 'running'
+  // and when it is back, and asks again the moment something else took it away
+  _watch() {
+    const ac = this.ac;
+    if (!ac || ac.state === 'closed') return;
+    if (ac.state === 'running') {
+      if (hidden()) { ac.suspend().catch(() => {}); return; }
+      this._ran = true;
+      if (this._off) { this._say('on', { by: this._by || 'auto', state: this._off.state, ms: Math.round(performance.now() - this._off.at) }); this._off = null; }
+      return;
+    }
+    if (!this._ran || this._off || (ac.state === 'suspended' && performance.now() < this._cycleUntil)) return;
+    this._off = { state: ac.state, at: performance.now() };
+    this._by = 'auto';
+    this._say('off', { state: ac.state, hidden: hidden() });
+    if (!hidden() && this._wantRunning) { this._nudgeDue = true; this._try('auto'); }
+  }
+  // 'running' with a clock that does not move is silence (WebKit): nudge, at most 3 times per return
+  _checkClock(dt) {
+    const ac = this.ac, now = performance.now();
+    if (this._tapT && now - this._tapT > 2500) { this._tapT = 0; if (ac.state !== 'running') this._say('fail', { state: ac.state }); }
+    if (ac.state !== 'running' || !this._wantRunning || hidden()) { this._chk = null; return; }
+    const c = this._chk;
+    if (!c) { this._chk = { ct: ac.currentTime, at: now, sim: 0 }; return; }
+    c.sim += dt || 0;
+    if (c.sim < 1 || now - c.at < 1000) return;
+    this._chk = null;
+    if (ac.currentTime - c.ct >= 0.05 || (this._stalls || 0) >= 3) return;
+    this._stalls = (this._stalls || 0) + 1;
+    this._say('stall', { state: ac.state });
+    this._nudgeDue = true;
+    this._cycle('auto');
   }
   resume() {
     if (!this.enabled) return Promise.resolve(false);
@@ -134,6 +212,7 @@ export class Audio {
   // build the graph on an (Offline)AudioContext — also used by tests
   _build(ac, { worker = true } = {}) {
     this.ac = ac;
+    if (ac.addEventListener) ac.addEventListener('statechange', () => { if (this.ac === ac) this._watch(); });
     this.bank = new Bank(ac, { useWorker: worker, events: this.ctx.events });
     this.mixer = new Mixer(ac, this.bank);
     // v13: phones & tablets get the small-speaker profile (mixer.js setProfile); ?audioprofile=desktop|phone forces one
@@ -168,12 +247,14 @@ export class Audio {
   // ---- per-frame --------------------------------------------------------------------
   update(dt) {
     if (!this.mixer || !this.ctx.player) return;
+    this._watch();
+    this._checkClock(dt);
     // v13: iOS puts a running context into 'interrupted' (or 'suspended') when something else takes the audio session — a
     // call, Siri, the speech voice's own session — and does not always bring it back: the whole soundscape then stays
     // silent while the PA voice still speaks. Ask again every 1.5 s while it should be running (a tap also resumes it).
     if (this._wantRunning && this.ac.state !== 'running' && this.ac.state !== 'closed' && !(typeof document !== 'undefined' && document.hidden)) {
       this._wdT = (this._wdT || 0) + (dt || 0);
-      if (this._wdT > 1.5) { this._wdT = 0; this.resumes = (this.resumes || 0) + 1; this.ac.resume().catch(() => {}); }
+      if (this._wdT > 1.5) { this._wdT = 0; this.resumes = (this.resumes || 0) + 1; this._try('auto'); }
     } else this._wdT = 0;
     const L = this._listenerState();
     this.L = L;
@@ -419,6 +500,7 @@ export class Audio {
     this._disposed = true;
     const t = (f) => { try { f(); } catch (e) { /* disposing must never throw */ } };
     t(() => { for (const g of this._gestures || []) removeEventListener(g, this._kick, { capture: true }); });
+    t(() => { document.removeEventListener('visibilitychange', this._onVis); removeEventListener('pageshow', this._onBack); removeEventListener('focus', this._onBack); });
     t(() => this.announcer && this.announcer._interrupt());
     t(() => this.ambience && this.ambience.dispose());
     t(() => this.trains && this.trains.dispose());
