@@ -170,7 +170,8 @@ async function boot() {
     try { engine.renderer.forceContextLoss(); } catch (e) { /* ignore */ }
   };
   addEventListener('pagehide', () => ctx.teardown());
-  addEventListener('pageshow', (e) => { if (e.persisted && ctx.dead) { try { location.reload(); } catch (err) { /* ignore */ } } });
+  // v38: whatever `persisted` says: a torn-down page that is shown again has no picture and no loop
+  addEventListener('pageshow', () => { if (ctx.dead) { try { location.reload(); } catch (err) { /* ignore */ } } });
   progress('survey', 0.1);
   await frame();
   ctx.world = new World();
