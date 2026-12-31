@@ -1248,6 +1248,16 @@ html.is-touch #phone-root .ld-x3d { position: absolute; }
 #phone-root#phone-root .gl-note .gl-t b small { font-size: calc(11px / var(--ph-gs, .6)); }
 /* the title wraps to two lines, never one line with an ellipsis */
 #phone-root .gl-t b { -webkit-line-clamp: 2; line-height: 1.12; }
+/* A text on a landscape touch screen: the card is small on screen, and a pill beside the words left them a sliver. So the
+   pill sits in the name's row and the message takes the full width beside the avatar. The whole card is the tap target.
+   :has() only adds a little height for the two rows. */
+#phone-root.ph-flat .ph-wrap[data-pose="glance"] .ph-isl:has(> .gl-note), #phone-root.ph-flat .ph-wrap[data-pose="down"] .ph-isl:has(> .gl-note) { height: 94px; border-radius: 30px; }
+#phone-root#phone-root.ph-flat .ph-isl .gl-note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'av name read' 'av msg msg'; align-content: center; align-items: center; gap: 2px 6px; padding: 0 10px; }
+#phone-root.ph-flat .ph-isl .gl-note .gl-t { display: contents; }
+#phone-root.ph-flat .ph-isl .gl-note .gl-av { grid-area: av; width: 38px; height: 38px; }
+#phone-root.ph-flat .ph-isl .gl-note .gl-t b { grid-area: name; display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+#phone-root.ph-flat .ph-isl .gl-note .gl-t p { grid-area: msg; min-width: 0; }
+#phone-root#phone-root.ph-flat .ph-isl .gl-note .gl-read { grid-area: read; font-size: calc(11.5px / var(--ph-gs, .6)); padding: .35em .5em; border-radius: 1em; }
 /* the thread fades out at its top edge instead of being cut through a bubble */
 #phone-root .ms-list { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px); mask-image: linear-gradient(180deg, transparent 0, #000 16px); }
 
