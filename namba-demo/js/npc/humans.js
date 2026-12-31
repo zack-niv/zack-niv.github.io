@@ -1079,12 +1079,12 @@ const FACE_EYE = /* glsl */`
     vec3 ec = crEye.xyz; ec.x *= sign(vSmile.x);
     vec3 ed = normalize(vSmile.xyz - ec), eg = crGaze;
     float ea = degrees(acos(clamp(dot(ed, eg), -1.0, 1.0))), ew = fwidth(ea) * 0.7 + 0.4;
-    vec3 white = vec3(0.58, 0.545, 0.52) * (1.0 - 0.45 * smoothstep(0.02, 0.42, ed.y)) * (1.0 - 0.3 * smoothstep(0.35, 0.75, abs(ed.x)));      // the lid's shadow, and rounder towards the corners
+    vec3 white = vec3(0.58, 0.545, 0.52) * (1.0 - 0.8 * smoothstep(0.02, 0.36, ed.y)) * (1.0 - 0.3 * smoothstep(0.35, 0.75, abs(ed.x)));      // the lid's shadow, and rounder towards the corners
     float er = atan(ed.y - eg.y, ed.x - eg.x);
-    vec3 iris = mix(vec3(0.075, 0.036, 0.020), vec3(0.018, 0.009, 0.006), smoothstep(20.0, 29.0, ea)) * (0.85 + 0.15 * sin(er * 23.0) * sin(er * 9.0 + 1.0));
+    vec3 iris = mix(vec3(0.052, 0.025, 0.014), vec3(0.012, 0.006, 0.004), smoothstep(21.0, 33.0, ea)) * (0.85 + 0.15 * sin(er * 23.0) * sin(er * 9.0 + 1.0));
     iris *= 0.7 + 0.9 * smoothstep(0.05, -0.35, ed.y - eg.y);      // light gathers at the bottom of an iris
-    iris = mix(vec3(0.004), iris, smoothstep(11.0 - ew, 11.0 + ew, ea));
-    diffuseColor.rgb = mix(iris, white, smoothstep(30.0 - ew - 1.0, 30.0 + ew + 1.0, ea));
+    iris = mix(vec3(0.004), iris, smoothstep(14.0 - ew, 14.0 + ew, ea));
+    diffuseColor.rgb = mix(iris, white, smoothstep(35.5 - ew - 1.0, 35.5 + ew + 1.0, ea));
   }
   #endif
 `;
