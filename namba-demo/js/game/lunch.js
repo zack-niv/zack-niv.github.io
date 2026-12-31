@@ -152,7 +152,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), gl = Math.hypot(her.x - me.x, her.z - me.z) || 1, ax = (her.x - me.x) / gl, az = (her.z - me.z) / gl;
     return [me.x - fx * 0.3 - ax * 0.14, me.z - fz * 0.3 - az * 0.14];
   };
-  // -- the seats with the watcher in the door, if all of it is possible now (he is placed here, under black); else null: today's shot, today's corridor
+  // -- the seats with the watcher in the door, if all of it is possible now (he is placed here, under black); else null: the other shot, without him
   const farSeats = () => {
     try {
       if (!demo.watcher.canSeat() || ctx.engine.camera.aspect < FAR_ASPECT) return null;
@@ -226,7 +226,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     try { if (p.eye !== saved.eye) p.eye = saved.eye; } catch (e) { /* ok */ }
     if (S.seated) { try { outside(); } catch (e) { log(e, 'outside'); } }
     demo.watcher.unseat();      // (the door is empty before the picture comes back; seen from the stool: no second sighting)
-    demo.watcher.lunch();      // (still under black: he is standing ahead of you when the picture comes back)
+    demo.watcher.lunch();      // (only with ?watcherfree=on: he is standing ahead of you when the picture comes back)
     try { if (seats) seats.me.s.used = 0; } catch (e) { /* ok */ }
     try { if (seats && seats.P) delete seats.P.takeSpot; } catch (e) { /* ok */ }
     try { set && set.dispose(); } catch (e) { /* ok */ }
