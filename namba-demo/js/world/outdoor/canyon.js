@@ -445,6 +445,7 @@ function floorApron(ctx, parks, g, regionSet) {
   for (const m of gb.build(ctx.materials, { name: 'parks:apron' })) parks.root.add(m);
 }
 
+const LID = -0.135;      // front edge of the lid = the bronze portal's plane, behind the sign band (-0.12) and the name board (PLAQUE.o)
 // The fronts of the new look (?look=off: canyonshops.js). Glazed shopfronts recessed into the strata at canyon level.
 function buildShopfronts(ctx, parks, F, shops) {
   const M = ctx.materials;
@@ -464,7 +465,9 @@ function buildShopfronts(ctx, parks, F, shops) {
       }
       glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
       frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
-      frame.quadAuto(V(a, 0, 9.7), V(b, 0, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
+      // the lid over the window: it ends behind the band. (It used to run out to the wall face, 10 cm in front of the name board that
+      // hangs across this height: a dark line through the letters.)
+      frame.quadAuto(V(a, LID, 9.7), V(b, LID, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
       // transom / sign band
       frame.quadAuto(V(b, -0.12, 9.2), V(a, -0.12, 9.2), V(a, -0.12, 9.7), V(b, -0.12, 9.7), null, lin(0x34302b));
       if ((i - sh.i0) % 3 === 0) {
