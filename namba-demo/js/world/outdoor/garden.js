@@ -7,15 +7,15 @@
 // registered with world.addBox so collision and crowd nav match the visuals.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=8433fa9';
-import { LEVELS } from '../layout.js?v=8433fa9';
-import { rng } from '../../core/rng.js?v=8433fa9';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=8433fa9';
-import { Vegetation } from './vegetation.js?v=8433fa9';
-import { PALETTE } from './canyon.js?v=8433fa9';
-import { canyonFloor } from './canyonfloor.js?v=8433fa9';
-import { canyonLook } from './stone.js?v=8433fa9';
-import { buildGardenStairs, isGardenStairs } from './gardenstairs.js?v=8433fa9';
+import { CELL } from '../world.js?v=2489d19';
+import { LEVELS } from '../layout.js?v=2489d19';
+import { rng } from '../../core/rng.js?v=2489d19';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=2489d19';
+import { Vegetation } from './vegetation.js?v=2489d19';
+import { PALETTE } from './canyon.js?v=2489d19';
+import { canyonFloor } from './canyonfloor.js?v=2489d19';
+import { canyonLook } from './stone.js?v=2489d19';
+import { buildGardenStairs, isGardenStairs } from './gardenstairs.js?v=2489d19';
 
 // Paths per terrace: polylines [x,z] + width. 'deck' areas are timber.
 export const GARDENS = {
@@ -295,6 +295,8 @@ export function buildGardens(ctx, parks) {
   }
   // ---- planter strips from the canyon & facades ------------------------------------
   const R = rng(777);
+  // nothing grows through a bridge's rail onto its deck
+  const decks = canyonLook() ? L.spaces.filter(s => s.style === 'canyon_bridge') : [], onDeck = (x, yy, z, m) => decks.some(({ rect: q, level }) => Math.abs(LEVELS[level].y - yy) < 1 && x > q[0] && x < q[2] + 0.2 && z > q[1] - m && z < q[3] + m);
   for (const p of parks.planters) {
     const [ax, ay, az] = p.a, [bx, , bz] = p.b, [cx, , cz] = p.a2, [dx, , dz] = p.b2;
     const ysl = ay + (p.kind === 'rim' ? 0.02 : 0.25);
@@ -307,7 +309,7 @@ export function buildGardens(ctx, parks) {
     const depth = Math.hypot(cx - ax, cz - az);
     const rot = Math.atan2(p.n[0], p.n[1]);
     // hanging greenery over the front edge
-    if (R.chance(p.outer ? 0.5 : 0.75)) veg.add('hang', ax + p.n[0] * 0.1, ay + 0.05, az + p.n[1] * 0.1, R.range(0.8, 1.4), rot, [R.range(0.85, 1.0), R.range(0.95, 1.1), 0.85]);
+    if (R.chance(p.outer ? 0.5 : 0.75)) { const a = [R.range(0.8, 1.4), rot, [R.range(0.85, 1.0), R.range(0.95, 1.1), 0.85]]; if (!onDeck(ax, ay, az, 1.3)) veg.add('hang', ax + p.n[0] * 0.1, ay + 0.05, az + p.n[1] * 0.1, ...a); }
     if (p.outer) continue;
     // shrubs / grasses in the strip
     if (depth > 0.8 && R.chance(Math.min(1, len * 0.9))) {
@@ -315,7 +317,7 @@ export function buildGardens(ctx, parks) {
       const k = R.range(0.25, 0.75);
       const x = ax + (cx - ax) * k + (bx - ax) * t, z = az + (cz - az) * k + (bz - az) * t;
       const kind = R.chance(0.6) ? 'shrub' : R.chance(0.6) ? 'grass' : 'azalea';
-      veg.add(kind, x, ysl, z, R.range(0.8, 1.3), R.range(0, 6));
+      const a = [R.range(0.8, 1.3), R.range(0, 6)]; if (!onDeck(x, ysl, z, 0.7)) veg.add(kind, x, ysl, z, ...a);
       if (depth > 4 && R.chance(0.08)) veg.add(R.pick(['olive', 'momiji', 'pine']), x, ysl, z, R.range(0.7, 1.0), R.range(0, 6));
     }
   }

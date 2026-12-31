@@ -13,11 +13,11 @@
 //     with light lines (sign mounting), glazed side walls, trussed concourse
 //     roof with a clerestory monitor
 // =============================================================================
-import { CELL, EDGE } from '../world.js?v=8433fa9';
-import { styleOf, LINE_BAND } from './styles.js?v=8433fa9';
-import { face, strip } from './surfaces.js?v=8433fa9';
-import { KELVIN } from './kit.js?v=8433fa9';
-import { NEXT, defineStationMaterials, shed, concourseWalls, lineHeader, edge2F } from './terminal.js?v=8433fa9';
+import { CELL, EDGE } from '../world.js?v=2489d19';
+import { styleOf, LINE_BAND } from './styles.js?v=2489d19';
+import { face, strip } from './surfaces.js?v=2489d19';
+import { KELVIN } from './kit.js?v=2489d19';
+import { NEXT, defineStationMaterials, shed, concourseWalls, lineHeader, edge2F } from './terminal.js?v=2489d19';
 
 const UP = [0, 1, 0], DOWN = [0, -1, 0];
 function Q(b, mat, a, bb, c, d, n, uv) {

@@ -7,21 +7,21 @@
 // and merchandise inside goes to a per-shop batch (S.inner) that the Shops
 // system hides beyond ~45 m.
 // =============================================================================
-import { look } from '../../core/params.js?v=8433fa9';
-import { rgb, mix, WHITE, protoUV, FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=8433fa9';
-import * as D from './draw.js?v=8433fa9';
-import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=8433fa9';
-import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=8433fa9';
-import { rng, hash } from '../../core/rng.js?v=8433fa9';
-import { cafeInterior } from './cafe.js?v=8433fa9';
-import { bakeryInterior, canDress } from './bakery.js?v=8433fa9';
-import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=8433fa9';
-import { inKit, kitStyle, kitFinish, kitFront, kitClosed, kitMark, kitShade, KIT } from './citykit.js?v=8433fa9';
-import { inDine, dineBuild } from './dinekit.js?v=8433fa9';
-import { inDine as inCityDine, dineStyle, dineFinish, dineFront, bottles } from './dinefront.js?v=8433fa9';
-import { diningInterior } from './dining.js?v=8433fa9';
-import { Cells, scatter } from './seating.js?v=8433fa9';
-import { leafy } from './furnish.js?v=8433fa9';
+import { look } from '../../core/params.js?v=2489d19';
+import { rgb, mix, WHITE, protoUV, FONT_JA, FONT_EN, FONT_SERIF } from './kit.js?v=2489d19';
+import * as D from './draw.js?v=2489d19';
+import { drawPoster, POSTER_PORT, POSTER_LAND } from './posters.js?v=2489d19';
+import { CAT, MENU, SAMPLES, LIGHT } from './catalog.js?v=2489d19';
+import { rng, hash } from '../../core/rng.js?v=2489d19';
+import { cafeInterior } from './cafe.js?v=2489d19';
+import { bakeryInterior, canDress } from './bakery.js?v=2489d19';
+import { canDress as canDressShoes, shoeInterior } from './shoeshop.js?v=2489d19';
+import { inKit, kitStyle, kitFinish, kitFront, kitClosed, kitMark, kitShade, KIT } from './citykit.js?v=2489d19';
+import { inDine, dineBuild } from './dinekit.js?v=2489d19';
+import { inDine as inCityDine, dineStyle, dineFinish, dineFront, bottles } from './dinefront.js?v=2489d19';
+import { diningInterior } from './dining.js?v=2489d19';
+import { Cells, scatter } from './seating.js?v=2489d19';
+import { leafy } from './furnish.js?v=2489d19';
 
 const K = (hex, k = 1) => rgb(hex, k);
 const GLOW = 2.0;   // lit atlas multiplier (keep band colours in step)

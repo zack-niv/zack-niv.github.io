@@ -6,7 +6,7 @@
 // the mesh gives metres (u along the flight, v across), so no texture and nothing to tile.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=8433fa9';
+import { look } from '../core/params.js?v=2489d19';
 
 // ?look=depth, Namba Parks 2F-5F: a flight's side gets darker towards the floor and its underside where it comes down to it
 const SHADE = !look('depth') ? '' : /* glsl */`

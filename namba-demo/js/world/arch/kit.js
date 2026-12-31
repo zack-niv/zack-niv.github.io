@@ -9,10 +9,10 @@
 //   K.reserve(level, x, z, r)   -> keep a disc clear of structure (columns)
 //   K.clear(level, x, z, r)     -> true if no reservation / obstacle overlaps
 // =============================================================================
-import { GeoBatch } from '../../render/geobatch.js?v=8433fa9';
-import { look } from '../../core/params.js?v=8433fa9';
-import { CELL } from '../world.js?v=8433fa9';
-import { LEVELS, LEVEL_ORDER } from '../layout.js?v=8433fa9';
+import { GeoBatch } from '../../render/geobatch.js?v=2489d19';
+import { look } from '../../core/params.js?v=2489d19';
+import { CELL } from '../world.js?v=2489d19';
+import { LEVELS, LEVEL_ORDER } from '../layout.js?v=2489d19';
 
 // phones, Namba CITY B1 with the new look: near twins share a mesh (materials nothing else on B1 uses)
 const THIN_B1 = { wall_brick: 'inlay_brick', timber_dark: 'steel_dark' };

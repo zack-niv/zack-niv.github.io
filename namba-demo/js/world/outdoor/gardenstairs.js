@@ -7,13 +7,13 @@
 // One mesh per material for all flights: treads, copings and piers | strata walls | steel.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=8433fa9';
-import { LEVELS, rampLength, rampEnds, rampFlat } from '../layout.js?v=8433fa9';
-import { MeshAcc, mulc } from './meshacc.js?v=8433fa9';
-import { canyonLook } from './stone.js?v=8433fa9';
+import { CELL } from '../world.js?v=2489d19';
+import { LEVELS, rampLength, rampEnds, rampFlat } from '../layout.js?v=2489d19';
+import { MeshAcc, mulc } from './meshacc.js?v=2489d19';
+import { canyonLook } from './stone.js?v=2489d19';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1), TUBE = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), KNOB = new THREE.SphereGeometry(1, 8, 6), UP = new THREE.Vector3(0, 1, 0);
-const TREAD = [0.56, 0.48, 0.375], RISER = [0.44, 0.365, 0.28], NOSE = [0.13, 0.115, 0.1], COPE = [0.66, 0.59, 0.48], WALL = [0.95, 0.95, 0.95];
+const TREAD = [0.56, 0.48, 0.375], RISER = [0.56, 0.475, 0.375], NOSE = [0.13, 0.115, 0.1], COPE = [0.66, 0.59, 0.48], WALL = [0.95, 0.95, 0.95];
 const IN = 1.88 - 2, OUT = 0.24;            // the walls' faces, from the edge of the footprint
 export const isGardenStairs = (r) => !!r && r.kind === 'stairs' && r.zone === 'parksGarden' && canyonLook();
 

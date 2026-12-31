@@ -26,14 +26,14 @@
 //  ?novis disables chunk culling (for comparisons); ?visdbg logs culling stats.
 // =============================================================================
 import * as THREE from 'three';
-import { SIGHT, parkSight, hideOpenAir } from './parksight.js?v=8433fa9';
-import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=8433fa9';
-import { CELL } from '../world/world.js?v=8433fa9';
-import { params, look } from '../core/params.js?v=8433fa9';
-import { QUALITY_ORDER } from '../core/engine.js?v=8433fa9';
-import * as visFan from './visfan.js?v=8433fa9';
-import { clipIntrusions } from './intrusions.js?v=8433fa9';
-import { FADE_ON, markFade, setFade } from './fade.js?v=8433fa9';
+import { SIGHT, parkSight, hideOpenAir } from './parksight.js?v=2489d19';
+import { LEVELS, LEVEL_ORDER } from '../world/layout.js?v=2489d19';
+import { CELL } from '../world/world.js?v=2489d19';
+import { params, look } from '../core/params.js?v=2489d19';
+import { QUALITY_ORDER } from '../core/engine.js?v=2489d19';
+import * as visFan from './visfan.js?v=2489d19';
+import { clipIntrusions } from './intrusions.js?v=2489d19';
+import { FADE_ON, markFade, setFade } from './fade.js?v=2489d19';
 
 // v21: DRS governor under a frame cap (see drsGovern). Each number says why.
 const GOV_LATE = 1.2;        // a frame is late when its interval exceeds this x the cap's period (a healthy 30 fps frame is 1.0, a missed refresh 1.5)

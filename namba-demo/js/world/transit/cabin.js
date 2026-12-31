@@ -12,7 +12,7 @@
 // The far version of the cars (buildCar lo) keeps the plain shading.
 // =============================================================================
 import * as THREE from 'three';
-import { iswUV, eswUV, adRect, bigRect, wideRect, ICON } from './textures.js?v=8433fa9';
+import { iswUV, eswUV, adRect, bigRect, wideRect, ICON } from './textures.js?v=2489d19';
 
 const INT = 2, EMIT = 3;
 

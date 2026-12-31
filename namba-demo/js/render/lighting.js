@@ -25,16 +25,16 @@
 //      map only updated near outdoors; sky irradiance follows ctx.exterior.sun.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=8433fa9';
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=8433fa9';
-import { inKit } from '../world/env/citykit.js?v=8433fa9';
-import { inDine } from '../world/env/dinekit.js?v=8433fa9';
-import { CELL } from '../world/world.js?v=8433fa9';
-import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=8433fa9';
-import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=8433fa9';
-import { Slices, BAKE, REFL } from './lighting/slice.js?v=8433fa9';
-import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=8433fa9';
-import { EnvMaps } from './lighting/envmaps.js?v=8433fa9';
+import { look } from '../core/params.js?v=2489d19';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=2489d19';
+import { inKit } from '../world/env/citykit.js?v=2489d19';
+import { inDine } from '../world/env/dinekit.js?v=2489d19';
+import { CELL } from '../world/world.js?v=2489d19';
+import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=2489d19';
+import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=2489d19';
+import { Slices, BAKE, REFL } from './lighting/slice.js?v=2489d19';
+import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=2489d19';
+import { EnvMaps } from './lighting/envmaps.js?v=2489d19';
 
 // install as early as possible: before any lit material compiles
 installMaterialHook();
@@ -168,7 +168,7 @@ export class Lighting {
     }
     const out = [];
     return Promise.all(buckets.filter(b => b.jobs.length).map(b => new Promise((resolve, reject) => {
-      const w = new Worker(new URL('./lighting/bakeworker.js?v=8433fa9', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./lighting/bakeworker.js?v=2489d19', import.meta.url), { type: 'module' });
       const timer = setTimeout(() => { w.terminate(); reject(new Error('bake worker timeout')); }, 60000);
       w.onmessage = (ev) => {
         const d = ev.data;

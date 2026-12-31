@@ -12,13 +12,13 @@
 //   room       plain (shops dress their own interiors)
 // Every fixture is emissive geometry + a ctx.lighting.addLight() declaration.
 // =============================================================================
-import { CELL } from '../world.js?v=8433fa9';
-import { styleOf } from './styles.js?v=8433fa9';
-import { KELVIN } from './kit.js?v=8433fa9';
-import { face } from './surfaces.js?v=8433fa9';
-import { CITY_CEIL } from './cityfloors.js?v=8433fa9';
-import { serviceKit } from './details.js?v=8433fa9';
-import { dineCeiling } from './dinehall.js?v=8433fa9';
+import { CELL } from '../world.js?v=2489d19';
+import { styleOf } from './styles.js?v=2489d19';
+import { KELVIN } from './kit.js?v=2489d19';
+import { face } from './surfaces.js?v=2489d19';
+import { CITY_CEIL } from './cityfloors.js?v=2489d19';
+import { serviceKit } from './details.js?v=2489d19';
+import { dineCeiling } from './dinehall.js?v=2489d19';
 
 // ceiling rect facing down; rot=true rotates the texture 90° (strips along z)
 function ceilRect(b, mat, x0, z0, x1, z1, y, rot) {
