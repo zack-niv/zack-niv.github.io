@@ -47,7 +47,7 @@ const SPOTS = {
   // ?watcherspots=bridge: after the canyon stand he is up on the 3F bridge, at the rail. Nobody can reach him there, but on a phone he is too small to notice
   coffee: WS === 'bridge' || WS === 'all' ? [{ at: ['3F', 32, 241.7], edge: [242, 12.1], when: (b, slot) => slot === 'parks_cyn01' }] : [],
 };
-export const SEAT = { at: ['6F', -5.2, 308.6], on: params.get('watcherlunch') !== 'off' };      // the lunch shot: outside the open door of Daikichi
+export const SEAT = { at: ['6F', -5.7, 308.7], on: params.get('watcherlunch') !== 'off' };      // the lunch shot: outside the open door of Daikichi
 const SEAT_R = 16;                                  // in the lunch shot: nobody this near him fades in or out in the picture
 const ROOM = 1.5;                                   // in SPOTS: people keep this clear of him
 const CAFES = ['cafe', 'kissaten', 'coffeestand', 'bakery'];
