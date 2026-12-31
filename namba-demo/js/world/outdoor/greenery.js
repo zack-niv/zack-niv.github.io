@@ -10,7 +10,7 @@ import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=1cbbb27'
 import { MeshAcc } from './meshacc.js?v=1cbbb27';
 import { STU, barkPatch } from './stone.js?v=1cbbb27';
 
-const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2';
+const BASE = new URL('../../../assets/canyon/', import.meta.url).href, VER = '2', VER_J = '3';
 let data = null, job = null, low = false;
 const blank = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
 const U = { nbGrN: { value: blank(128, 128, 255, 255) } };
@@ -22,7 +22,7 @@ export function loadGreenery(engine) {
   const pic = loadGpuTexture(BASE + 'green_c', kind, { ...o, colour: [90, 104, 60, 0] }), nor = low ? null : loadGpuTexture(BASE + 'green_n', kind, { ...o, srgb: false, colour: [128, 128, 255, 255] });
   pic.then(t => { leafMaterial().map = t; leafMat.needsUpdate = true; }).catch(e => console.warn('[canyon] plants:', e.message));
   if (nor) nor.then(t => { U.nbGrN.value = t; }).catch(() => {});
-  return job = fetch(`${BASE}green.json?v=${VER}`).then(r => r.json()).then(j => { data = j; }).catch(e => console.warn('[canyon] plants:', e.message));
+  return job = fetch(`${BASE}green.json?v=${VER_J}`).then(r => r.json()).then(j => { data = j; }).catch(e => console.warn('[canyon] plants:', e.message));
 }
 export const greenReady = () => !!data;
 
@@ -44,12 +44,15 @@ export function leafMaterial(patch) {
         { vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ); vec2 s0 = dFdx( vMapUv ), s1 = dFdy( vMapUv ); float dt = s0.x * s1.y - s0.y * s1.x;
           vec3 gT = normalize( ( q0 * s1.y - q1 * s0.y ) * sign( dt ) ), gB = normalize( ( q1 * s0.x - q0 * s1.x ) * sign( dt ) );
           normal = normalize( normal + ( gT * ( gN.x * 2.0 - 1.0 ) - gB * ( gN.y * 2.0 - 1.0 ) ) * 0.9 ); }`)
+      // The normals belong to the crown, not to the flat picture: many point away from the eye. To the mirror term that is a grazing view, where everything turns
+      // into a mirror, and whole clumps went pale grey against the sun. Leaves shine the same from every side.
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.06;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
         { float gL = dot( normal, directLight.direction ), gV = pow( saturate( dot( - geometryViewDir, directLight.direction ) ), 4.0 );
           // thin outer leaves only (light vertex colour = outside of the crown), and never brighter than a leaf lit from the front
           float gT2 = smoothstep( 0.72, 1.0, vColor.g )${low ? '' : ' * gN.b * gN.b'}; reflectedLight.directDiffuse *= vec3( 0.80, 0.78, 0.74 ); reflectedLight.directSpecular *= 0.35;
-          reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor * vec3( 1.0, 1.12, 0.5 ) ) * ( 0.20 * saturate( 0.4 - gL ) + 0.30 * gV ) * gT2; }
+          reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor * vec3( 1.0, 1.12, 0.5 ) ) * ( 0.20 * saturate( 0.4 - gL ) + 0.42 * gV ) * gT2; }
         #endif`);
   };
   return m;
