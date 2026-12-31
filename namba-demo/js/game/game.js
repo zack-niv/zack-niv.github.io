@@ -378,6 +378,7 @@ export class Game {
     try { this._pauseShow(desk && !desk.touch && desk.firstRun && !this._pausedOnce ? 'controls' : 'about'); }
     catch (e) { console.warn('[pause] view', e); }           // the menu still opens: Resume is in the rail, not in the view
     this._pausedOnce = true;
+    this.pauseEl.classList.remove('p-out');
     this.pauseEl.hidden = false;
     safe(() => this._phoneOpen());
     requestAnimationFrame(() => this.pauseEl.classList.add('on'));
@@ -390,6 +391,7 @@ export class Game {
     this.paused = false; this.ctx.paused = false;
     if (!this.titleUp) this.ctx.clock.paused = false;
     this.pauseEl.classList.remove('on');
+    this.pauseEl.classList.add('p-out');      // fading out: the first touch after Resume belongs to the game, not to the page (css/game.css)
     setTimeout(() => { if (!this.paused) this.pauseEl.hidden = true; }, 300);
     if (!fromLock) this.ctx.input.requestLock();
     this._syncFrozen();

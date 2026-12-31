@@ -342,6 +342,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 .g-pause { position: absolute; inset: 0; z-index: 45; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; background: rgba(6, 6, 8, .55); backdrop-filter: blur(14px) saturate(.8); -webkit-backdrop-filter: blur(14px) saturate(.8); opacity: 0; transition: opacity .3s ease; color: var(--g-ink); font-family: var(--g-sans); }
 .g-pause.on { opacity: 1; }
 .g-pause[hidden] { display: none; }
+#overlay .g-pause.p-out, #overlay .g-pause.p-out * { pointer-events: none !important; }   /* resumed, fading out for 0.3 s: touches and clicks go to the game */
 .p-side { padding: 9vh 0 6vh 6vw; display: flex; flex-direction: column; }
 .p-kana { font: 900 46px/1 var(--g-ja); letter-spacing: .04em; }
 .p-en { font: 600 11px/1 var(--g-sans); letter-spacing: .5em; text-transform: uppercase; color: var(--g-dim); margin-top: 12px; }
