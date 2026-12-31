@@ -285,7 +285,7 @@ export const AYA = {
     seats: 'they\'re holding our two counter seats for {seats} min ⏱️ after that they give them away',
     shinkansen: 'and we have Shinkansen seats from Shin-Osaka 🚅 so no sightseeing',
     teach: 'if you get lost send me a pic of whatever\'s near you 📸 I know this place',
-    seatsWarn: '2 minutes on those seats 😬 where are you??',
+    seatsWarn: '2 minutes on those seats 😬 hurry!!',
     seatsLost: '…they gave our seats away 😭 ok. standing bar. just GET here',
     // leg 2 (after the lunch beat)
     cantMove: 'ok I can\'t move 😵 but our Shinkansen leaves in {train} min ⏱️',
