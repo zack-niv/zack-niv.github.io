@@ -129,11 +129,11 @@ export const AYA = {
     replies: [{ id: 'photo', text: '📸 Send photo', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
   photoFine: 'ok ok 😌 shout if you need me',
   // v36: the conversation follows the walk. Each moment is said once, when you get to a place where it helps (story.js _moments); time is only the safety net.
-  // Aya cannot see you, so she asks or guesses ("yet?"), never states where you are. Bubbles stay under 70 characters. The lowered phone's card shows two lines (about 30 characters
+  // Aya cannot see you, so she never states where you are; she asks a question only where reply chips come with it (pic, way). Bubbles stay under 70 characters. The lowered phone's card shows two lines (about 30 characters
   // on a phone), so the first 30 carry the instruction. She names what the boards really say: "Namba Parks" from the gate to the bridge, ▼2F at the escalators, red M in leg 2
   moments: {
-    gate: { id: 'm_gate', text: 'down to 2F 👇 then the Namba Parks signs. through the gates yet?' },
-    picLead: 'CITY\'s a maze 🛍️ in there yet?',
+    gate: { id: 'm_gate', text: 'down to 2F 👇 then the Namba Parks signs' },
+    picLead: 'CITY\'s a maze 🛍️',
     pic: { id: 'photo', text: 'send me a pic of a sign or a shop 📸 I\'ll tell you the way',
       replies: [{ id: 'photo', text: '📸 Send a pic', photo: true }, { id: 'fine', text: 'I\'m good 👍' }] },
     picFine: 'ok! Namba Parks signs, all the way. lost? send a pic 📸',
