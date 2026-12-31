@@ -309,8 +309,14 @@ export class Phone {
       this.float = new m.FloatMessages(this); this.float.mount(); this._wideCls();
     }).catch((e) => { this._floatBusy = false; console.warn('[phone] floating messages', e); });      // (the phone's own Messages carries on)
   }
-  // html.ph-wide: the HUD makes room for the raised phone. Floating messages take no room on the right
-  _wideCls() { document.documentElement.classList.toggle('ph-wide', !!((this.land || this._flat) && this.isOpen && !this.floating)); }
+  // html.ph-wide: the HUD makes room for the raised phone, or for the floating messages in its place
+  get _msgUp() { return !!this.float && (this.floating || this.float.mode === 'float'); }
+  get hudGap() { return this._msgUp ? this.float.gap : this.upGap; }
+  _wideCls() {
+    const h = document.documentElement, on = !!((this.land || this._flat) && (this.isOpen || this._msgUp));
+    if (this.land || this._flat) h.style.setProperty('--ph-wide-gap', this.hudGap + 'px');
+    h.classList.toggle('ph-wide', on);
+  }
   // the horizontal iPhone: phones only (a tablet has room for the tall one), and not while the player has asked for Duo
   _hzWant() {
     const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
@@ -564,7 +570,7 @@ export class Phone {
     if (on === !!this.land) return;
     this.land = on;
     this.root.classList.toggle('ph-land', on);
-    document.documentElement.classList.toggle('ph-wide', on && this.isOpen && !this.floating);
+    document.documentElement.classList.toggle('ph-wide', on && this.isOpen || !!this._flat && this._msgUp);
     if (!on) { this.wrap.style.width = ''; this._curW = 340; }
     this._landDirty = true; this._poseDirty = true;
     try { this.lodestone && this.lodestone.onLayout && this.lodestone.onLayout(); if (this.maps) this.maps._dirty = true; } catch (e) { /* ignore */ }
@@ -887,7 +893,7 @@ export class Phone {
   // the hand: spring-driven transform (lift, tilt, settle) + walking bob
   _applyPose(dt, snap) {
     const S = this._sp, pose = this.pose;
-    const fl = this.floating, uT = pose === 'up' && !fl ? 1 : 0, dT = pose === 'down' || fl ? 1 : 0;
+    const fl = this._msgUp, uT = pose === 'up' && !fl ? 1 : 0, dT = pose === 'down' || fl ? 1 : 0;
     if (snap) { S.u.x = uT; S.tilt.x = uT; S.d.x = dT; S.u.v = S.tilt.v = S.d.v = 0; }
     else {
       spring(S.u, uT, dt, 13, 0.82);

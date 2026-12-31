@@ -354,7 +354,7 @@ export class MessagesApp {
     }
     if (show) {
       if (pin.dataset.id !== id || pin.hidden) { pin.innerHTML = this._pinStrip(id); pin.dataset.id = id; }
-      if (pin.hidden) { pin.hidden = false; list.scrollTop = list.scrollHeight; }
+      if (pin.hidden) { const F = this.phone.float, up = F && F.keep() != null; pin.hidden = false; if (!up) list.scrollTop = list.scrollHeight; }      // (not while they read further up)
     } else if (!pin.hidden) { pin.hidden = true; pin.dataset.id = ''; }
   }
   // the docked link: ONE slim line (pin glyph, the place, "Open in Maps ›"), 34 px with its margins; the full card stays in the thread
@@ -392,7 +392,7 @@ export class MessagesApp {
     this.root.classList.toggle('ms-has-replies', !!this.pending);
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
     if (F) F.painted();
-    if (keep != null) { this.root.querySelector('.ms-list').scrollTop = keep; if (this.msgs.length > had) F.arrivedBelow(); }
+    if (keep != null) { clearTimeout(this._pinT); clearTimeout(this._pinT2); this.root.querySelector('.ms-list').scrollTop = keep; if (this.msgs.length > had) F.arrivedBelow(); }
     else this._pin();
     const lst = this.root.querySelector('.ms-list'); if (lst) lst.addEventListener('scroll', () => this._syncPin(), { passive: true });
     // v23: the tapped pill flies into the thread and turns into the blue bubble (FLIP: from the pill's rect to the bubble's)

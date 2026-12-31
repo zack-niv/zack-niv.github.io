@@ -5,7 +5,9 @@
 // It adds no second thread. The Messages app's own view (apps.js MessagesApp) is moved out of the phone into .fl and restyled by
 // css/float.css, so reply pills, photos, place links, the typing bubble and the story's hooks are the ones the phone uses.
 //
-//   rest    nothing new: only the rail (Aya's button, the camera button when a picture can be sent)
+// It is the right half of the screen, where the phone is held; the lowered phone slides away while there is something to read.
+//
+//   rest    nothing new: only Aya's button (and the camera button when a picture can be sent), beside Run and Phone
 //   float   the newest texts and the reply pills over the street; the player can walk and look. Plain texts leave after a few
 //           seconds, a question stays until it is answered
 //   focus   the whole thread, scrollable, with the street dimmed behind it. For the rest of the game this IS "the phone is up on
@@ -19,7 +21,7 @@ import { LiquidGlass } from './liquid.js?v=4060743';
 
 const READ_MIN = 7, READ_PER_CHAR = 0.07, READ_PLACE = 14;     // seconds a text floats: long enough to read it while walking
 const SHOW_MAX = 3;                                             // texts on screen at once (fewer when they do not fit)
-const SWIPE = 46;                                               // px to the left: minimize
+const SWIPE = 46;                                               // px to the right, off the screen: minimize
 const TAP_MS = 260, TAP_PX = 8;                                 // a tap on the street leaves the thread (a drag still looks around)
 const I_DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
@@ -31,6 +33,9 @@ export class FloatMessages {
     this.count = 0;               // how many of the thread's entries have been seen here
   }
   get visible() { return this.mode === 'float' || this.mode === 'focus'; }
+  get gap() { return Math.round(innerWidth / 2); }               // what it takes from the right edge (css/float.css .fl): the HUD keeps left of it
+  // the opening look / walk lesson needs that side of the screen: a text waits behind the dot until it is done
+  get _lesson() { return document.documentElement.classList.contains('tu-coaching'); }
 
   mount() {
     const P = this.phone, M = P.messages, ab = this._ab = new AbortController();
@@ -45,11 +50,11 @@ export class FloatMessages {
     this.aya = el.querySelector('.fl-aya'); this.dot = el.querySelector('.fl-dot'); this.fresh = el.querySelector('.fl-new');
     on(this.aya, 'click', () => { if (this.mode === 'focus') P.close(true); else this.focus(); });
     on(el.querySelector('.fl-min'), 'click', () => this.minimize());
-    on(this.fresh, 'click', () => { const l = this.list; if (l) l.scrollTo({ top: l.scrollHeight, behavior: 'smooth' }); });
+    on(this.fresh, 'click', () => { this.fresh.hidden = true; M._pin(); });
     // a tap on a floating bubble opens the thread (links and pills keep their own job)
     on(M.root, 'click', (e) => { if (this.mode === 'float' && !this._swiped && e.target.closest('.ms-b') && !e.target.closest('button')) this.focus(); });
-    on(M.root, 'pointerdown', (e) => { this._swiped = false; this._sw = this.mode === 'float' ? { x: e.clientX, y: e.clientY } : null; });
-    on(M.root, 'pointermove', (e) => { const s = this._sw; if (s && s.x - e.clientX > SWIPE && Math.abs(e.clientY - s.y) < SWIPE) { this._sw = null; this._swiped = true; this.minimize(); } });
+    on(M.root, 'pointerdown', (e) => { clearTimeout(M._pinT); clearTimeout(M._pinT2); this._swiped = false; this._sw = this.mode === 'float' ? { x: e.clientX, y: e.clientY } : null; });
+    on(M.root, 'pointermove', (e) => { const s = this._sw; if (s && e.clientX - s.x > SWIPE && Math.abs(e.clientY - s.y) < SWIPE) { this._sw = null; this._swiped = true; this.minimize(); } });
     on(el, 'scroll', () => this._scrolled(), { capture: true, passive: true });
     for (const ev of ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart']) on(el, ev, (e) => e.stopPropagation(), { passive: true });
     for (const ev of ['pointerdown', 'pointermove']) on(el, ev, () => { if (P.isOpen) P._lastPointerT = P._now; }, { passive: true });
@@ -99,7 +104,11 @@ export class FloatMessages {
   }
   // the player is reading further up the thread: a redraw must not pull them down to the newest text
   keep() { const l = this.list; return this.mode === 'focus' && l && l.scrollHeight - l.scrollTop - l.clientHeight > 60 ? l.scrollTop : null; }
-  arrivedBelow() { this.fresh.hidden = false; }
+  arrivedBelow() {
+    this.fresh.hidden = false;
+    const at = () => { const l = this.list; if (l) this.fresh.style.bottom = Math.round(this.el.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom + 6) + 'px'; };      // over the end of the thread, never over a pill
+    at(); requestAnimationFrame(() => requestAnimationFrame(at));
+  }
   _scrolled() { if (!this.fresh.hidden && this.keep() == null) this.fresh.hidden = true; }
 
   _fit(newFrom) {
@@ -119,7 +128,7 @@ export class FloatMessages {
     tall(false); l.parentNode.classList.remove('fl-clip'); if (!float) { this.el.classList.remove('fl-still'); return; }
     while (shown.length > 1 && (shown.length > SHOW_MAX || l.scrollHeight > l.clientHeight + 1)) shown.shift().classList.add('fl-hide');
     const over = () => l.scrollHeight > l.clientHeight + 1;
-    if (over()) tall(true);                                                 // one long text with a link and its pills: more room, and a slim link
+    if (over()) tall(true);                                                 // one long text with a link and its pills: a slim link
     if (over()) l.parentNode.classList.add('fl-clip');                      // (still too much: two lines of it; a tap shows the rest)
     this.el.classList.remove('fl-still');
     l.scrollTop = l.scrollHeight;
@@ -148,7 +157,7 @@ export class FloatMessages {
   update(dt) {
     const P = this.phone, M = P.messages, cam = P.camera && P.camera.active;
     const off = P._wantDown() || cam || (P.isOpen && !P.floating);
-    const waiting = !this.away && (this.live.size > 0 || !!M.pending);
+    const has = this.live.size > 0 || !!M.pending, waiting = !this.away && !this._lesson && (this.live.size > 0 || !!M.pending);
     const mode = off ? 'off' : P.floating ? 'focus' : waiting ? 'float' : 'rest';
     if (mode === 'float') {
       let gone = false;      // a text fades for the last third of a second, then it is gone
@@ -160,7 +169,7 @@ export class FloatMessages {
       if (gone && (this.live.size || M.pending)) this._fit();
     }
     if (mode !== this.mode) this._set(mode);
-    const dot = !!M.pending && mode === 'rest', typing = !!M.typingFrom && mode === 'rest';
+    const dot = (!!M.pending || has && this._lesson) && mode === 'rest', typing = !!M.typingFrom && mode === 'rest';
     if (dot === this.dot.hidden) { this.dot.hidden = !dot; this.aya.setAttribute('aria-label', dot ? 'Aya is waiting for your reply' : 'Open messages from Aya'); }
     if (typing !== this._ty) { this._ty = typing; this.aya.classList.toggle('typing', typing); }
   }
@@ -168,6 +177,7 @@ export class FloatMessages {
     const was = this.mode, html = document.documentElement;
     this.mode = mode; this.el.dataset.mode = mode;
     html.classList.toggle('fl-float', mode === 'float'); html.classList.toggle('fl-focus', mode === 'focus');
+    this.phone._poseDirty = true; this.phone._wideCls();
     if (mode !== 'focus') this.fresh.hidden = true;
     if (mode === 'focus') { this.away = false; this.live.clear(); }
     this._fit();

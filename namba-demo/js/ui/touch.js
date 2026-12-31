@@ -446,15 +446,16 @@ export class TouchUI {
     if (ph && ph.wrap && ph.pose !== 'down') {
       const b = ph.device ? ph.device.getBoundingClientRect() : null;
       if (b && b.width > 0) {
-        const isUp = ph.isOpen && !ph.floating;
+        const isUp = ph.isOpen && !ph.floating, msg = ph._msgUp;      // (msg: floating messages have the right half, the phone is away)
         const dr = ph.isOpen && ph.duo ? ph._duo('hudRight') : null;      // v26: Duo's own number, one step per fold change
-        if (isUp) right = dr != null ? dr : Math.max(0, innerWidth - b.left + 10);
+        if (msg) right = ph.hudGap;
+        else if (isUp) right = dr != null ? dr : Math.max(0, innerWidth - b.left + 10);
         else if (ph._sp && ph._sp.a.x > 0.005 && this._b != null) bottom = Math.max(this._b, Math.round(innerHeight - b.top + 4));   // v13 critic: hold the cluster while an alert pops the card; v23: but only ever upwards, so it rises with the card instead of leaving the Run button on top of its 'tap reply' pill
         else bottom = Math.max(0, innerHeight - b.top + 4);
       }
     }
     // where the raised phone starts, measured from the right edge (tutorial hints step left of it: css/touch.css)
-    const gap = wide && ph && ph.upGap ? Math.round(ph.upGap + 4) : ph && ph._scale ? Math.round(340 * ph._scale + 14) : 300;
+    const gap = wide && ph && ph.upGap ? Math.round(ph.hudGap + 4) : ph && ph._scale ? Math.round(340 * ph._scale + 14) : 300;
     if (gap !== this._gap) { this._gap = gap; de.style.setProperty('--tu-phone-gap', gap + 'px'); }
     right = Math.round(right); bottom = Math.round(bottom);
     if (right !== this._r || bottom !== this._b) {
