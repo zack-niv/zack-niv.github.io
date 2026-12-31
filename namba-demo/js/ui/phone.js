@@ -110,6 +110,9 @@ const HZ_FRAC = 0.62;          // v41: the horizontal iPhone's height as a share
 const HZ_MIN_H = 236, HZ_MAX_H = 300;      // ... within these (CSS px)
 const HZ_SCALE = 0.8;            // ... drawn at this scale: the phone keeps its size on the glass, its screen holds 1.25x more each way
 const HZ_RATIO = 2.16;         // ... and its length (an iPhone's proportions)
+const HZ_LEFT = 232;           // ... what stays free left of it, beyond the safe area: the walk ring (to 160), 10, the 52 px buttons, 10
+const HZ_MIN_W = 400;          // ... shorter than this it is no use: the tall phone
+const HZ_ABOVE = 70;           // ... and what stays free above it: the app switcher, the action button
 const WALK_LOWER_S = 3.5;      // seconds of walking with the phone up before it lowers itself
 const WIDE_FRAC = 0.70;        // v12: the raised landscape phone's share of the screen width
 const WALK_LOWER_WIDE_S = 1.0; // v12: the wide phone covers the crosshair and the look area: walking lowers it to the
@@ -295,8 +298,13 @@ export class Phone {
   _hzWant() {
     const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
     if (has('tallphone') || has('lodestone') || Math.min(innerWidth, innerHeight) > 500) return false;
+    // no room for it beside the stick and the buttons, or for the app switcher and the action button above it (Safari's bars
+    // showing, the oldest iPhones): the tall phone
+    if (innerWidth - 12 - 2 * safeRight() - HZ_LEFT < HZ_MIN_W || innerHeight - this._hzUp() - HZ_MIN_H < HZ_ABOVE) return false;
     return !has('duo');      // (Duo has no setting any more: only ?duo asks for it)
   }
+  // the horizontal iPhone's bottom edge, above the viewport's
+  _hzUp() { return Math.max(6, safeBottom() - 8); }
   // the right margin of the unfolded phone: the bezel may sit in the notch-side inset, the screen may not
   _duoMargin() { return Math.max(12, safeRight() - FLAT_BEZ); }
   // two panes beside a world strip on a W px wide touch screen: the pane width (at most today's), or 0. The strip (>= 180 px) may
@@ -486,7 +494,7 @@ export class Phone {
       s = 1; PW = sw + 2 * bez; dh = Math.max(Math.round(PW * 2.1), H - FLAT_TOP + bez + 60);
       viewH = Math.max(120, H - FLAT_TOP - bez - st - dk);
       if (hz) {
-        const room = W - 12 - safeRight() - Math.max(222, Math.ceil(safeLeft()) + 170);      // what is left beside the walk stick and the buttons
+        const room = W - 12 - safeRight() - Math.ceil(safeLeft()) - HZ_LEFT;      // what is left beside the walk stick and the buttons: the phone gives way, not they
         s = HZ_SCALE;
         const ph = Math.max(HZ_MIN_H, Math.min(HZ_MAX_H, H * HZ_FRAC));      // on the glass
         dh = Math.round(ph / s);
@@ -511,6 +519,9 @@ export class Phone {
     rs.setProperty('--ph-view-w', vw2 + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
     this.viewBox = { w: vw2, h: vh2 };
     this.root.classList.toggle('ph-hz', hz);
+    // the touch controls and the station captions lay themselves out round it (css/touch.css, html.ph-hz)
+    document.documentElement.classList.toggle('ph-hz', hz);
+    document.documentElement.style.setProperty('--ph-hz-top', (hz ? Math.round(dh * s + this._hzUp()) : 0) + 'px');      // its top edge, from the viewport's bottom
     // v12 (item 2b): on a short landscape screen (a phone held sideways) the RAISED phone turns sideways too (opt-in now: ?widephone)
     const wide = hz || (legacyWide && dh < 640);
     this._wideOK = wide;
@@ -899,7 +910,7 @@ export class Phone {
     // left thumb's stick; portrait: centred.
     const uw = PW * s;
     let upCx = Math.max(uw / 2 + 8, Math.min(vw - uw / 2 - 16, vw / 2 + uw / 2 + 28)), upY = 35;
-    if (this._touch) { upY = this._hz ? -Math.max(6, safeBottom() - 8) : flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
+    if (this._touch) { upY = this._hz ? -this._hzUp() : flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
     if (this.duo) { const x = this._duo('upCx', uw, vw); if (x != null) upCx = x; }
     // glance: bottom-right corner, only the top GLANCE_H shows
     const gw = (flat ? PW : 340) * sg, gCx = Math.min(vw - gw / 2 - 8 - (this._touch ? safeRight() : 0), Math.max(vw * 0.62, vw - 36 - gw / 2)), gY = DH * sg - GH * sg;
