@@ -68,7 +68,9 @@ for kind, (name, leafk, twigk, woodk, r, tiles, height, card, near, far, tris) i
     for want in (tris, tris * 2 // 5):
         D = np.zeros_like(I); k = mo.simplify(D, I, u, target_index_count=want * 3, target_error=.5); J = D[:k]
         if k > want * 3.6: D = np.zeros_like(I); k = mo.simplify_sloppy(D, I, u, target_index_count=want * 3, target_error=1.); J = D[:k]
-        v, J = np.unique(J, return_inverse=True); p = u[v]; J = J.reshape(-1, 3); fn = np.cross(p[J[:, 1]] - p[J[:, 0]], p[J[:, 2]] - p[J[:, 0]]); nn = np.zeros_like(p); [np.add.at(nn, J[:, a], fn) for a in range(3)]; nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9
+        v, J = np.unique(J, return_inverse=True); p = u[v]; J = J.reshape(-1, 3); fn = np.cross(p[J[:, 1]] - p[J[:, 0]], p[J[:, 2]] - p[J[:, 0]]); nn = np.zeros_like(p); [np.add.at(nn, J[:, a], fn) for a in range(3)]; flat = np.linalg.norm(nn, axis=1); big = np.zeros(len(p)); [np.add.at(big, J[:, b], np.linalg.norm(fn, axis=1)) for b in range(3)]; nn /= flat[:, None] + 1e-9
+        for q in np.flatnonzero(flat <= .01 * big):      # a twig simplified to a flat sliver: its two sides cancel out, and a normal of length 0 is drawn as pure white. Take the side that looks up and out
+            o = p[q] * [1, 0, 1]; o = o / (np.linalg.norm(o) + 1e-9) + UP; side = max(fn[(J == q).any(1)], key=lambda x: float(x @ o)); ln = np.linalg.norm(side); nn[q] = side / ln if ln > 1e-9 else UP
         a = np.zeros(len(p))
         for _ in range(48): d = rs.normal(size=p.shape); d = d / np.linalg.norm(d, axis=1, keepdims=True) + nn + UP * .4; d /= np.linalg.norm(d, axis=1, keepdims=True); a += sc.run((p + nn * .05).astype(np.float32), d.astype(np.float32)) < 0
         lods.append(dict(p=np.round(p * 100).astype(int).reshape(-1).tolist(), n=np.round(nn * 100).astype(int).reshape(-1).tolist(), a=np.round(35 + 65 * a / 48).astype(int).tolist(), i=J.reshape(-1).tolist())); print(kind, 'trunk', len(J), 'of', len(I) // 3)

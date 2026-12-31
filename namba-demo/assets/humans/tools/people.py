@@ -23,11 +23,15 @@ PEOPLE = {
                      clothes=[('male_casualsuit05', [TOP, BOTTOM, INNER, TOP], .5)], shoes='shoes04',
                      face={'head/head-round': .4, 'cheek/*-cheek-volume-incr': .2, 'chin/chin-height-decr': .2}),
     # Aya, the friend who waits at Daikichi (js/game/demo.js dresses her: mustard jacket, navy trousers, red tote): nobody else wears this
-    'F_Aya': dict(g='f', age=.0, muscle=.34, weight=.33, skin='young_asian_female', brow='eyebrow001', hair='long01', blush=.9,
+    'F_Aya': dict(g='f', age=.0, muscle=.34, weight=.33, skin='young_asian_female', brow='eyebrow001', hair='long01', blush=.5, hd=6.5, lashes='eyelashes01', fringe=True,
                   clothes=[('male_casualsuit05', [TOP, BOTTOM, INNER, TOP], .12)], shoes='shoes05',
-                  face={'head/head-oval': .5, 'nose/nose-scale-vert-decr': .3, 'nose/nose-scale-horiz-decr': .15, 'mouth/mouth-angles-up': .3, 'mouth/mouth-scale-vert-decr': .15,
-                        'eyes/*-eye-scale-incr': .25, 'eyes/*-eye-corner2-up': .2, 'chin/chin-width-decr': .25, 'eyebrows/eyebrows-trans-up': .3}),
+                  face={'head/head-oval': .5, 'nose/nose-scale-vert-decr': .3, 'mouth/mouth-angles-up': -.15, 'mouth/mouth-scale-vert-decr': .15,
+                        'eyes/*-eye-scale-incr': .4, 'eyes/*-eye-corner2-up': .2, 'chin/chin-width-decr': .35, 'head/head-fat-decr': .45, 'nose/nose-scale-horiz-decr': .35, 'eyebrows/eyebrows-trans-up': .3,
+                        'expression/units/asian/mouth-corner-puller': .1}),
 }
+# someone seen from a metre away (hd): her face gets hd x the texels of the rest, more triangles, lashes, and two shapes the game drives: a smile and closed eyes
+SMILE = {'expression/units/asian/mouth-corner-puller': .3, 'expression/units/asian/eye-*-slit': .15, 'expression/units/asian/eyebrows-*-up': .25}
+CLOSED = {'expression/units/asian/eye-*-closure': 1.0}
 # everybody: a relaxed face instead of MakeHuman's neutral stare
 FACE = {'mouth/mouth-angles-up': .45, 'eyebrows/eyebrows-angle-up': .3, 'eyes/*-eye-height2-incr': .35}
 FACE_F = {'chin/chin-width-decr': .4, 'nose/nose-scale-horiz-decr': .3, 'nose/nose-volume-decr': .3, 'eyes/*-eye-scale-incr': .25, 'chin/chin-prominent-decr': .2, 'mouth/mouth-scale-horiz-decr': .15}

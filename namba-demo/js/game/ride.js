@@ -17,6 +17,7 @@ import { AYA, DEMO } from './script.js?v=1cbbb27';
 import { spaceById, LEVELS } from '../world/layout.js?v=1cbbb27';
 import { BIT } from '../npc/looks.js?v=1cbbb27';
 import { serviceTime, LINES } from '../world/transit/timetable.js?v=1cbbb27';
+import { cabinU, tunnelStreaks } from '../world/transit/cabin.js?v=1cbbb27';
 
 const GLIDE = 1.5;            // s: from the platform to your place in the car
 const CUT_ABOVE = 3.2, CUT_TO = 2.6, CUT_MS = 380;    // a dwell longer than CUT_ABOVE s is cut to CUT_TO s before the doors close
@@ -216,7 +217,7 @@ export class Ride {
   }
   _undo() {
     const R = this.on, p = this.ctx.player; if (!R) return;
-    this.on = null; p.carry = null;
+    this.on = null; p.carry = null; cabinU.uMan.value.y = -1000;
     this.ctx.transit.ride(null);
     if (this.ctx.phone && this.ctx.phone.pocket) this.ctx.phone.pocket(false);
     this._crewGone(); this._light(false);
@@ -282,7 +283,7 @@ export class Ride {
   _place(at) {
     const T = this.ctx.transit;
     if (this.crew) for (const g of this.crew.groups) { const c = g.car === this.on.car ? at : T.carAt(DEMO.track, this.crew.svc, g.car); for (const a of g.list) this._put(a, c); }
-    if (this.on.aya) this._put(this.on.aya, at);
+    const a = this.on.aya; if (a) { this._put(a, at); if (this._ours(a)) cabinU.uMan.value.set(a.x, a.y, a.z); }      // (the panes mirror her: cabin.js)
   }
   // you are in: your car's people sit round your door (all: under the cut, everyone in one car)
   _settle(all) {
@@ -339,6 +340,8 @@ export class Ride {
       for (let i = 0; i < n; i++) im.setMatrixAt(i, m.makeTranslation(x, cfg.y + y, z0 - off - i * step));
       im.frustumCulled = false; im.name = 'ride:' + mat; root.add(im); return im;
     };
+    const G = T.renderer && T.renderer.glow && T.renderer.glow.B2;
+    if (T.renderer.pane && G) { R.lamps = tunnelStreaks(root, { x, y: cfg.y, z0, end, inward: cfg.inward, cable: M.get('transit_cable'), glow: G.im.material }); return; }
     R.lamps = [make('transit_lamp', 10, 6, 0.05, 0.1, 0.9, 1.66), make('transit_cable', 5, 3.5, 0.06, 3.2, 0.22, 1.1)];
   }
   _sound() {

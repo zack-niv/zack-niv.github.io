@@ -14,6 +14,7 @@ import { look } from '../../core/params.js?v=1cbbb27';
 
 const NEXT = look('bake');
 import { LIV, liv, swUV, iswUV, adRect, stripRect, eswUV, LED_BASE, ICON } from './textures.js?v=1cbbb27';
+import { fineCabin, markBays } from './cabin.js?v=1cbbb27';
 
 export const M = { BODY: 0, GLASS: 1, INT: 2, EMIT: 3 };
 const RAIL_TOP = -0.925;
@@ -159,6 +160,7 @@ export function lampPoints(key) {
 // lo: the version for a car far away (?look=next): windows are panes in the colour of the lit interior, no interior, no wheels
 export function buildCar(key, lo = false) {
   const s = SPECS[key];
+  const fine = NEXT && !lo && key[0] === 'm';      // the car you ride at the end of the run (cabin.js)
   const mb = new MB(4), OV = lo ? 4 : NEXT ? 12 : 0;      // OV: smoother round windows (0 = as before)
   const pane = { uv: iswUV('ceiling'), colf: (p) => { const k = 0.1 + 0.3 * sstep(1.0, 1.95, p[1]); return [k, k * 0.98, k * 0.93]; } };
   const hw = s.W / 2, L2 = s.L / 2, inr = s.inner;
@@ -167,7 +169,7 @@ export function buildCar(key, lo = false) {
   const frontX = (z, y) => face ? L2 - face.depth(z, y, s) : L2 - 0.02;
   const ivu = (name) => ({ uv: iswUV(name) });
   const shade = (p) => { const k = 0.68 + 0.32 * sstep(0.0, s.ceil, p[1]); return [k, k, k * 0.99]; };
-  const I = (name, extra = {}) => Object.assign({ uv: iswUV(name), colf: shade }, extra);
+  const I = (name, extra = {}) => Object.assign({ uv: iswUV(name), colf: fine ? null : shade }, extra);
   const B = (name, extra = {}) => Object.assign({ uv: swUV(name) }, extra);
   const LV = (col, extra = {}) => Object.assign({ uvf: (p) => liv(LIV[col], p[1]) }, extra);
 
@@ -266,7 +268,7 @@ export function buildCar(key, lo = false) {
         for (const [r0, o0, r1, o1, t] of [[0, 0.004, 0.022, 0.014, -0.7], [0.022, 0.014, 0.046, 0, 0.9]]) { const q = [P(a0, r0, o0), P(a0, r1, o1), P(a1, r1, o1), P(a1, r0, o0)], ns = [Nn(a0, t), Nn(a0, t), Nn(a1, t), Nn(a1, t)]; if (side < 0) { q.reverse(); ns.reverse(); } mb.quad(M.BODY, ...q, LV(s.liv, { ns })); }
       }
       // above-window advert inside (passenger windows)
-      if (!w.cab && !w.oval) {
+      if (!w.cab && !w.oval && !fine) {
         const a = adRect(Math.abs(Math.round(w.x0 * 7 + side * 3 + s.L * 13)) % 24);
         const x0 = w.x0 + 0.05, x1 = Math.min(w.x1 - 0.05, x0 + 0.95);
         const zz = side * (hw - inr - 0.012);
@@ -285,7 +287,7 @@ export function buildCar(key, lo = false) {
         shp.holes = [hole];
         const dd = { door: [lf.slide, side] };
         mb.shape(M.BODY, shp, (x, y) => [x, y, zl], [0, 0, side], LV(s.doorLiv, dd), side < 0);
-        if (!lo) mb.shape(M.BODY, shp, (x, y) => [x, y, zl - side * 0.02], [0, 0, -side], B('stainless', dd), side > 0);
+        if (!lo) mb.shape(fine ? M.INT : M.BODY, shp, (x, y) => [x, y, zl - side * 0.02], [0, 0, -side], fine ? I('door_in', dd) : B('stainless', dd), side > 0);
         const gl = new THREE.Shape(); roundRectPath(gl, wx0, 0.98, wx1, s.dh - 0.2, 0.05);
         mb.shape(lo ? M.INT : M.GLASS, gl, (x, y) => [x, y, zl - side * 0.01], [0, 0, side], lo ? pane : Object.assign({ uv: [0.5, 0.5] }, dd), side < 0);
         if (lo) continue;
@@ -307,7 +309,8 @@ export function buildCar(key, lo = false) {
       mb.box(M.BODY, xd, 0.005, side * (hw - inr / 2), s.dw, 0.012, inr + 0.02, B('chrome', { faces: 't' }));
       // above-door LCD / route map (interior)
       const zz = side * (hw - inr - 0.012);
-      if (s.lcd === 'metro') {
+      if (fine) { /* fineCabin */ }
+      else if (s.lcd === 'metro') {
         const ic = ICON.lcd; const x0 = xd - 0.3, x1 = xd + 0.3;
         const uv = [[ic[0], ic[1]], [ic[2], ic[1]], [ic[2], ic[3]], [ic[0], ic[3]]];
         const zt = zz - side * 0.2;      // v26: leans in with the cove panel, which hid its upper half
@@ -382,7 +385,7 @@ export function buildCar(key, lo = false) {
     mb.quad(M.INT, [x0, 0, zi], [x1, 0, zi], [x1, 0, -zi], [x0, 0, -zi], I(s.floorSw));
     // ceiling + light strips
     mb.quad(M.INT, [x0, s.ceil, -zi], [x1, s.ceil, -zi], [x1, s.ceil, zi], [x0, s.ceil, zi], I('ceiling'));
-    for (const zz of [-0.62, 0.62]) {
+    for (const zz of fine ? [] : [-0.62, 0.62]) {
       mb.quad(M.EMIT, [x0 + 0.2, s.ceil - 0.012, zz - 0.09], [x1 - 0.2, s.ceil - 0.012, zz - 0.09], [x1 - 0.2, s.ceil - 0.012, zz + 0.09], [x0 + 0.2, s.ceil - 0.012, zz + 0.09], { uv: eswUV('cool'), col: [2.6, 2.6, 2.5] });
     }
     // cove panels between wall and ceiling
@@ -411,7 +414,8 @@ export function buildCar(key, lo = false) {
       const cl = Math.min(1.0, Math.max(0.2, L2 - face.depth(0, 1.0, s) - x1 - 0.2));
       mb.box(M.INT, x1 + cl / 2 + 0.02, 0.55, 0, cl, 1.1, s.W - 0.4, I('dark'));
     }
-    if (s.seats === 'long') longSeats(mb, s, doors, x0, x1, zi, I, blocks);
+    if (fine) fineCabin(mb, s, { zi, x0, x1, doors, I });
+    else if (s.seats === 'long') longSeats(mb, s, doors, x0, x1, zi, I, blocks);
     else transSeats(mb, s, doors, x0, x1, zi, I, blocks);
   }
 
@@ -444,6 +448,7 @@ export function buildCar(key, lo = false) {
       x += len + 0.4;
     });
   }
+  if (fine) markBays(mb, doors[0]);
   const geo = NEXT ? mb.pack(mb.build()) : mb.build();
   geo.userData = { key, doors, spec: s };
   return geo;
