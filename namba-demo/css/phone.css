@@ -1049,7 +1049,7 @@ html.is-touch #phone-root .ld-x3d { position: absolute; }
 .ms-b.ms-photo.ms-sent img { animation: msPhotoIn .42s cubic-bezier(.2,.9,.3,1.15) both; transform-origin: 100% 100%; }
 .ms-b.ms-photo.ms-sent.late img { animation-delay: .4s; }
 @keyframes msPhotoIn { from { transform: translateY(18px) scale(.72); opacity: 0; } }
-/* the input bar: [camera] [iMessage field ↑] */
+/* the input bar: [camera] [Message field ↑] */
 #phone-root .ms-in { position: static; flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: auto; padding: 4px 10px 6px; border: 0; border-top: 1px solid #ececef; border-radius: 0; background: #fff; }
 #phone-root .ms-replies + .ms-in, #phone-root .ms-cap + .ms-replies + .ms-in { border-top: 0; }
 .ms-field { flex: 1 1 auto; min-width: 0; height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 14px; border: 1px solid #d1d1d6; border-radius: 18px; color: #aeaeb2; font-size: 15px; background: #fff; }

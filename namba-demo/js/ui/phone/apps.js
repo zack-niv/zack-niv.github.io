@@ -386,7 +386,7 @@ export class MessagesApp {
       <div class="ms-list">${this.msgs.map(bubble).join('')}${this._typingHtml()}</div>
       <div class="ms-pinrow" hidden></div>
       ${this._chips()}
-      <div class="ms-in">${this._camHtml()}<div class="ms-field"><span>iMessage</span><i>↑</i></div></div>`;
+      <div class="ms-in">${this._camHtml()}<div class="ms-field"><span>Message</span><i>↑</i></div></div>`;
     this.root.classList.toggle('ms-has-replies', !!this.pending);
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
     this._pin();
