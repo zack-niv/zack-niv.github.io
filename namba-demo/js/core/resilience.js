@@ -117,17 +117,20 @@ export function readRecovery() {
   keepRun(store.any());      // v38: consumed here, but kept for reading on this phone
   store.clear();
   // a run whose tab was hidden and never came back is not (provably) a crash: no safe tier, but report it
-  if (m && m.hidden && !m.reason) {
+  // v41: nor does a crash from long ago (FRESH_MS) put today's run in the safe tier: the tab's own copy of the marker never expired
+  if (m && ((m.hidden && !m.reason) || !(Date.now() - (m.at || 0) < FRESH_MS))) {
     hiddenRun = { lastStage: m.stage || 'play', t: m.t || 0, ago: Math.round((Date.now() - (m.at || Date.now())) / 1000), sinceStage: m.ss, mem: m.mem || null, crumbs: m.cr || null, quality: m.q || null, errs: m.err || null, cp: m.cp || null, ...flight(m) };
     if (!forced) return null;
   }
   if (!m && !forced) return null;
-  const prevSafe = (m && m.safe) || 0;
+  const prevSafe = (m && m.safe) || 0, from = (m && prevSafe && m.sf) || Date.now();      // sf: when the crash behind that tier happened
+  const kept = m && (m.reason === 'ctxlost_bg' || m.reason === 'syserr'), safe = forced || (kept ? (Date.now() - from < FRESH_MS ? prevSafe : 0) : Math.min(2, prevSafe + 1));
   return {
     lastStage: m ? m.stage || 'play' : 'forced', t: m ? m.t || 0 : 0, reason: m ? m.reason || 'killed' : 'param',
     ago: m ? Math.round((Date.now() - (m.at || Date.now())) / 1000) : 0,
-    // a second crash in safe mode steps down once more; v26: a background context loss or a system error says nothing about the tier
-    safe: forced || (m && (m.reason === 'ctxlost_bg' || m.reason === 'syserr') ? prevSafe : Math.min(2, prevSafe + 1)),
+    // a second crash in safe mode steps down once more; v26: a background context loss or a system error says nothing about the tier;
+    // v41: it hands the tier on only while the crash behind it is recent, so a tab left open for hours comes back at full quality
+    safe, safeFrom: kept ? from : Date.now(),
     sinceStage: m ? m.ss : null, mem: m ? m.mem || null : null,
     crumbs: m ? m.cr || null : null, quality: m ? m.q || null : null, errs: m ? m.err || null : null, cp: m ? m.cp || null : null,
     ...(m ? flight(m) : {}),
@@ -186,7 +189,7 @@ export function armRecovery(ctx, rec) {
     ctx.resumeFrom = cp && !new URLSearchParams(location.search).has('fresh') && (src.ago == null || src.ago < FRESH_MS / 1000) ? cp : null;
   }
   ctx.memEstimate = () => memEstimate(ctx);
-  const safe = rec ? rec.safe : 0;
+  const safe = rec ? rec.safe : 0, safeFrom = safe ? rec.safeFrom : undefined;
   // armed from boot: a tab that dies while loading (or on the title) counts too; hiding the tab flags it (v12.1)
   let stage = 'loading', running = true, stageAt = performance.now(), mem = null;
   let reloading = false;      // our own reload after a lost context must keep its marker
@@ -209,7 +212,7 @@ export function armRecovery(ctx, rec) {
   const sa = standalone() ? 1 : undefined;
   if (ctx.frameLog) ctx.frameLog.stage = () => stage;
   const q = () => { const e = ctx.engine; return e ? e.qualityName + (e.qualityForced ? '!' : '') : undefined; };
-  const snapshot = (reason, hidden) => ({ stage, t: playT(), at: Date.now(), ss: Math.round((performance.now() - stageAt) / 1000), mem: mem || undefined, safe, reason: reason || undefined, hidden: hidden || undefined,
+  const snapshot = (reason, hidden) => ({ stage, t: playT(), at: Date.now(), ss: Math.round((performance.now() - stageAt) / 1000), mem: mem || undefined, safe, sf: safeFrom, reason: reason || undefined, hidden: hidden || undefined,
     q: q(), cr: crumbs.length ? crumbStr() : undefined, err: errs.length ? errs.slice() : undefined, cp: checkpoint(),
     ...live(), sa });
   // v18: the readings that go into every write (liveStats); `lg` = the worst frame gaps, compacted
