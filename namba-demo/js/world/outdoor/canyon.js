@@ -19,6 +19,7 @@ import { envFor } from '../shops.js?v=8433fa9';
 import { shopViewMaterial } from './shopview.js?v=8433fa9';
 import { canyonLook, setBands } from './stone.js?v=8433fa9';
 import { buildCanyonShops } from './canyonshops.js?v=8433fa9';
+import { isGardenStairs } from './gardenstairs.js?v=8433fa9';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
@@ -358,7 +359,8 @@ export function buildCanyon(ctx, parks) {
     }
     // the stairs start in front of the wall (x0) between one-sided side walls: from outside you looked through them, under
     // the treads, at the city ground. Close that up to the line of the treads only, so the stairs stay in view from the canyon.
-    if (dir > 0 && x0 < f.x) {
+    const old = !isGardenStairs(stairs);      // the new flight has solid walls of its own (gardenstairs.js)
+    if (old && dir > 0 && x0 < f.x) {
       const flat = rampFlat(stairs), len = stairs.rect[2] - stairs.rect[0], rise = 6 / (len - 2 * flat), top = (x) => GROUND + 0.25 + Math.max(0, x - x0 - flat) * rise;
       const xs = [x0, x0 + flat, f.x].filter((x, q) => q !== 1 || x < f.x);
       const col = mulc(WALL.brown, 0.85);
@@ -368,7 +370,7 @@ export function buildCanyon(ctx, parks) {
       }
     }
     // v26: the treads stop 0.12 m short of the side wall (seen edge-on you looked down that slit): a sloping strip under them
-    {
+    if (old) {
       const len = stairs.rect[2] - stairs.rect[0], fl = rampFlat(stairs), yL = (q) => GROUND - 0.06 + 6 * Math.min(1, Math.max(0, (q - fl) / (len - 2 * fl)));
       const zb = ze + (north ? 0.16 : -0.16), qs = [0, fl, len - fl, len];
       for (let q = 0; dir > 0 && q < 3; q++) face([[x0 + qs[q], yL(qs[q]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), zb], [x0 + qs[q], yL(qs[q]), zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(WALL.brown, 0.7));

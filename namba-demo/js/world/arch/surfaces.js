@@ -7,6 +7,7 @@
 import { CELL, EDGE } from '../world.js?v=8433fa9';
 import { styleOf, bandMat, doorHead } from './styles.js?v=8433fa9';
 import { look } from '../../core/params.js?v=8433fa9';
+import { isGardenStairs } from '../outdoor/gardenstairs.js?v=8433fa9';
 const RAIL = look('esc') ? 'esc_deck' : 'stainless';      // railings around the wells: satin like the escalators (render/panels.js)
 const STEP_FIX = look('bake') && look('scan');
 
@@ -161,6 +162,7 @@ export function buildSurfaces(K) {
         const c = K.cell(lv, mx - e.nx * 0.5, mz - e.nz * 0.5);
         if (c.t !== CELL.RAMP) continue;
         const r = L.ramps[c.ri];
+        if (isGardenStairs(r)) continue; // its walls rise to the parapet themselves
         if (r.upper !== lv) continue; // lower level: the escalator/stair builds its own sides
         if (walkSp && walkSp.outdoor) {
           // street-level stair well: stone parapet
@@ -285,7 +287,7 @@ function buildSlabEdges(K) {
     const bl = K.below(lv);
     for (let cz = 0; cz < g.h; cz++) for (let cx = 0; cx < g.w; cx++) {
       const X = g.x0 + cx + 0.5, Z = g.z0 + cz + 0.5;
-      if (!K.isHole(lv, X, Z)) continue;
+      if (!K.isHole(lv, X, Z) || (g.type[cz * g.w + cx] === CELL.RAMP && isGardenStairs(L.ramps[g.ramp[cz * g.w + cx]]))) continue;      // the garden stairs build the sides of their cut (these edges hung in the open air as white beams)
       for (const [dx, dz] of D4) {
         const nx0 = X + dx, nz0 = Z + dz;
         if (K.isHole(lv, nx0, nz0)) continue;

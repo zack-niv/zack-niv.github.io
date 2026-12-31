@@ -22,6 +22,7 @@ import { LEVELS, rampProfile, rampLength, rampEnds, rampFlat, ESC_TRANSITION } f
 import { styleOf } from './styles.js?v=8433fa9';
 import { KELVIN } from './kit.js?v=8433fa9';
 import { balustrade } from './surfaces.js?v=8433fa9';
+import { isGardenStairs } from '../outdoor/gardenstairs.js?v=8433fa9';
 import { look } from '../../core/params.js?v=8433fa9';
 
 const STEP = 0.4;   // chain pitch along the step path (m)
@@ -307,6 +308,7 @@ export class Ramps {
       const bb = K.B(lv, mid[0], mid[2]);
       Q(bb, tread, P(s0, -hw, yy + 0.003), P(s0, hw, yy + 0.003), P(s1, hw, yy + 0.003), P(s1, -hw, yy + 0.003), UP);
     }
+    if (isGardenStairs(r)) return;      // stone steps on solid walls: outdoor/gardenstairs.js
     // treads & risers
     for (let i = 1; i <= n; i++) {
       const sr = flat + (i - 0.5) * g;           // riser position
