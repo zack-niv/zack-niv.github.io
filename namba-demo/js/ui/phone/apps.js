@@ -107,7 +107,8 @@ export class MessagesApp {
       if (e.target.closest('.ms-link')) { this.phone.lodestoneAction(); return; }
       const pl = e.target.closest('.ms-place'); if (pl) { this._pinSeen = pl.dataset.id; this.phone.openPlace(pl.dataset.id); this._syncPin(); return; }
       const c = e.target.closest('.ms-chip'); if (c) { this.reply(+c.dataset.i); return; }
-      if (e.target.closest('.ms-cam')) this.snap();      // v23: the camera button
+      if (e.target.closest('.ms-cam')) { this.snap(); return; }      // v23: the camera button
+      if (this.phone._hz && e.target.closest('.ms-back')) this.phone.openApp('home');      // v41: the horizontal iPhone's back button
     });
     this.render();
   }
@@ -377,16 +378,18 @@ export class MessagesApp {
     let lastPlI = -1; for (let i = last; i >= 0; i--) if (this.msgs[i].place) { lastPlI = i; break; }
     const lastPl = lastPlI >= 0 ? this.msgs[lastPlI].place : null;
     const bubble = (m, i) => {
-      if (m.day) return `<div class="ms-day">${esc(m.day)}</div>`;
+      const nx = this.msgs[i + 1];
+      if (m.day) return `<div class="ms-day">${esc(m.day)}${nx && nx.time ? `<i class="ms-hz"> at ${esc(nx.time)}</i>` : ''}</div>`;
+      const tail = !nx || nx.day || !!nx.me !== !!m.me ? ' ms-tail' : '';      // v41: iMessage's tail, on the last bubble of a run
       const fresh = sentNow && i === last && m.me ? ' ms-sent' : '';
-      if (m.img) return `<div class="ms-b me ms-photo${fresh}${fresh && m.late ? ' late' : ''}"><img src="${m.img}" alt="Photo you sent"><small>${esc(m.time)}${i === last && m.sent ? ' · Delivered' : ''}</small></div>`;   // v11
-      return `<div class="ms-b ${m.me ? 'me' : ''}${fresh}${m.place ? ' ms-has-place' : ''}"><p>${esc(m.text)}</p>${m.link ? this._linkCard() : ''}${m.place ? this._placeCard(m.place, m.place === lastPl && i === lastPlI) : ''}<small>${esc(m.time)}${m.me && i === last && m.sent ? ' · Delivered' : ''}</small></div>`;
+      if (m.img) return `<div class="ms-b me ms-photo${fresh}${fresh && m.late ? ' late' : ''}"><img src="${m.img}" alt="Photo you sent"><small><i class="ms-t">${esc(m.time)}${i === last && m.sent ? ' · ' : ''}</i>${i === last && m.sent ? 'Delivered' : ''}</small></div>`;   // v11
+      return `<div class="ms-b ${m.me ? 'me' : ''}${fresh}${m.place ? ' ms-has-place' : ''}${tail}"><p>${esc(m.text)}</p>${m.link ? this._linkCard() : ''}${m.place ? this._placeCard(m.place, m.place === lastPl && i === lastPlI) : ''}<small><i class="ms-t">${esc(m.time)}${m.me && i === last && m.sent ? ' · ' : ''}</i>${m.me && i === last && m.sent ? 'Delivered' : ''}</small></div>`;
     };
-    this.root.innerHTML = `<div class="ms-h"><span class="ms-back">‹</span><div class="ms-av">A</div><div><b>Aya</b><small>${this.typingFrom ? 'typing…' : 'Osaka · usually replies fast'}</small></div></div>
+    this.root.innerHTML = `<div class="ms-h"><span class="ms-back">‹</span><div class="ms-av">A</div><div><b>Aya<i class="ms-hz ms-chev">›</i></b><small>${this.typingFrom ? 'typing…' : 'Osaka · usually replies fast'}</small></div><span class="ms-hz ms-vid" aria-hidden="true"><svg viewBox="0 0 30 20"><rect x="1.2" y="1.2" width="19" height="17.6" rx="4.6"/><path d="M20.2 8.2 28 3.4v13.2l-7.800-4.800z"/></svg></span></div>
       <div class="ms-list">${this.msgs.map(bubble).join('')}${this._typingHtml()}</div>
       <div class="ms-pinrow" hidden></div>
       ${this._chips()}
-      <div class="ms-in">${this._camHtml()}<div class="ms-field"><span>iMessage</span><i>↑</i></div></div>`;
+      <div class="ms-in">${this._camHtml() || '<span class="ms-hz ms-plus" aria-hidden="true">+</span>'}<div class="ms-field"><span>iMessage</span><i>↑</i><svg class="ms-hz ms-wave" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 7.500v3M6 4.500v9M10 1.500v15M14 4.500v9M18 7.500v3"/></svg></div></div>`;
     this.root.classList.toggle('ms-has-replies', !!this.pending);
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
     this._pin();

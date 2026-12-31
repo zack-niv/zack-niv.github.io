@@ -109,7 +109,7 @@ const FLAT_BEZ = 8;            // v23: the raised touch phone's bezel (device px
 const FLAT_TOP = 6;            // v23: the raised touch phone's top edge sits this far under the viewport's top edge
 const HZ_FRAC = 0.62;          // v41: the horizontal iPhone's height as a share of the viewport's
 const HZ_MIN_H = 236, HZ_MAX_H = 300;      // ... within these (CSS px)
-const HZ_RATIO = 2.1;          // ... and its length (an iPhone's proportions)
+const HZ_RATIO = 2.16;         // ... and its length (an iPhone's proportions)
 const WALK_LOWER_S = 3.5;      // seconds of walking with the phone up before it lowers itself
 const WIDE_FRAC = 0.70;        // v12: the raised landscape phone's share of the screen width
 const WALK_LOWER_WIDE_S = 1.0; // v12: the wide phone covers the crosshair and the look area: walking lowers it to the
@@ -291,10 +291,11 @@ export class Phone {
     if (ctx.errorLog && ctx.errorLog.length < 30) ctx.errorLog.push(er);        // (analytics may load later: it reads this list first)
     ctx.events.emit('app:error', er);
   }
-  // the horizontal iPhone: phones only (a tablet has room for the tall one), and not while the player has asked for Duo
+  // the horizontal iPhone: phones only (a tablet has room for the tall one), not while the player has asked for Duo, and not in
+  // the retired ?lodestone arc (Lodestone has no layout for it)
   _hzWant() {
     const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
-    if (has('tallphone') || Math.min(innerWidth, innerHeight) > 500) return false;
+    if (has('tallphone') || has('lodestone') || Math.min(innerWidth, innerHeight) > 500) return false;
     return !(has('duo') || (!has('noduo') && (ctx.settings || loadSettings()).duo === 'on'));
   }
   // the right margin of the unfolded phone: the bezel may sit in the notch-side inset, the screen may not
@@ -318,7 +319,7 @@ export class Phone {
     if (!(ctx.input && ctx.input.touchOnly)) return { on: false, why: 'auto: not touch-only' };
     if (Math.min(screen.width, screen.height) > 500) return { on: false, why: 'auto: tablet' };
     // v41: a phone now gets the plain horizontal iPhone; Duo stays a choice in the settings
-    if (!has('tallphone')) return { on: false, why: 'auto: horizontal phone' };
+    if (!has('tallphone') && !has('lodestone')) return { on: false, why: 'auto: horizontal phone' };
     const W = Math.max(innerWidth, innerHeight);
     return this._duoFit(W, Math.max(300, Math.min(400, Math.floor(W * 0.4)))) ? { on: true, why: 'auto: phone' } : { on: false, why: 'auto: too narrow' };
   }
