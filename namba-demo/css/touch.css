@@ -325,13 +325,14 @@ html.ph-hz.ph-wide #touch-ui .tu-cluster { right: calc(var(--ph-wide-gap) + 10px
 html.ph-hz.ph-wide #touch-ui.ph-up .tu-pause { right: calc(var(--ph-wide-gap) + 14px); }
 html.ph-hz.ph-wide #touch-ui .tu-use { position: fixed; left: calc(100vw - var(--ph-wide-gap) + 4px); bottom: calc(var(--ph-hz-top) + 8px); width: max-content; max-width: min(300px, calc(var(--ph-wide-gap) - var(--sr) - 196px)); box-sizing: border-box; }
 html.ph-hz.ph-wide #touch-ui .tu-use-t b { white-space: normal; text-wrap: balance; }
+html.ph-hz.ph-wide .vp-chip { visibility: hidden; }      /* Safari's "tap to pause" chip would lie on Pause and the action button; Pause itself is right there (as css/duo.css) */
 @media (pointer: coarse) and (max-height: 500px) {
   /* a caption is there whole (two lines at most) or not at all: the box is a two-line-high column that wraps, so a taller caption
      moves to a second column, outside the box, where it is clipped */
-  html.ph-hz.ph-wide #hud .h-amb { top: 10px; left: calc(100vw - var(--ph-wide-gap) + 4px); width: calc(var(--ph-wide-gap) - 16px - var(--tu-sr, 0px)); height: 46px; overflow: hidden; flex-flow: column wrap; align-content: flex-start; align-items: flex-start; }
+  html.ph-hz.ph-wide #hud .h-amb { top: 10px; left: calc(100vw - var(--ph-wide-gap) + 4px); width: calc(var(--ph-wide-gap) - 16px - var(--tu-sr, 0px)); height: 46px; overflow: hidden; flex-flow: column wrap; align-content: flex-start; align-items: flex-start; column-gap: 14px; }
   html.ph-hz.ph-wide #hud .h-amb::before { content: ''; flex: none; width: 100%; height: 1px; }
-  html.ph-hz.ph-wide #hud .h-amb-i { flex: none; box-sizing: border-box; max-width: 100%; margin-left: 0; }
-  html.ph-hz.ph-wide #hud .h-amb-ja, html.ph-hz.ph-wide #hud .h-amb-en:first-child { display: block; overflow: visible; }
+  html.ph-hz.ph-wide #hud .h-amb-i { flex: none; box-sizing: border-box; max-width: 100%; margin-left: 0; transform: none; }
+  html.ph-hz.ph-wide #hud .h-amb-ja, html.ph-hz.ph-wide #hud .h-amb-en:first-child { display: block; overflow: visible; letter-spacing: 0; }
 }
 /* no room for a caption over the action button and the app switcher (Safari's bars showing) */
 @media (pointer: coarse) and (max-height: 365px) { html.ph-hz.ph-wide #hud .h-amb { visibility: hidden; } }
