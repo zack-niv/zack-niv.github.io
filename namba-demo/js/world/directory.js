@@ -8,9 +8,9 @@
 // else is generated from zone-appropriate pools. All names are invented (no
 // real brands) but true to type.
 // =============================================================================
-import { LAYOUT } from './layout.js?v=2489d19';
-import { rng, hash } from '../core/rng.js?v=2489d19';
-import { look } from '../core/params.js?v=2489d19';
+import { LAYOUT } from './layout.js?v=115e509';
+import { rng, hash } from '../core/rng.js?v=115e509';
+import { look } from '../core/params.js?v=115e509';
 
 // category -> display info + crowd behaviour hints
 export const CATEGORIES = {

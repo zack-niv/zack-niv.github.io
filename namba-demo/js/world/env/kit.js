@@ -9,11 +9,11 @@
 // =============================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=2489d19';
-import { props } from '../../render/props.js?v=2489d19';
-import { defineGlass } from '../../render/glass.js?v=2489d19';
-import { GeoBatch } from '../../render/geobatch.js?v=2489d19';
-import { look } from '../../core/params.js?v=2489d19';
+import { gpuKind, loadGpuTexture } from '../../render/textures/gpu.js?v=115e509';
+import { props } from '../../render/props.js?v=115e509';
+import { defineGlass } from '../../render/glass.js?v=115e509';
+import { GeoBatch } from '../../render/geobatch.js?v=115e509';
+import { look } from '../../core/params.js?v=115e509';
 
 // ---- colours -----------------------------------------------------------------
 export function rgb(hex, k = 1) {

@@ -7,15 +7,15 @@
 // registered with world.addBox so collision and crowd nav match the visuals.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=2489d19';
-import { LEVELS } from '../layout.js?v=2489d19';
-import { rng } from '../../core/rng.js?v=2489d19';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=2489d19';
-import { Vegetation } from './vegetation.js?v=2489d19';
-import { PALETTE } from './canyon.js?v=2489d19';
-import { canyonFloor } from './canyonfloor.js?v=2489d19';
-import { canyonLook } from './stone.js?v=2489d19';
-import { buildGardenStairs, isGardenStairs } from './gardenstairs.js?v=2489d19';
+import { CELL } from '../world.js?v=115e509';
+import { LEVELS } from '../layout.js?v=115e509';
+import { rng } from '../../core/rng.js?v=115e509';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=115e509';
+import { Vegetation } from './vegetation.js?v=115e509';
+import { PALETTE } from './canyon.js?v=115e509';
+import { canyonFloor } from './canyonfloor.js?v=115e509';
+import { canyonLook } from './stone.js?v=115e509';
+import { buildGardenStairs, isGardenStairs } from './gardenstairs.js?v=115e509';
 
 // Paths per terrace: polylines [x,z] + width. 'deck' areas are timber.
 export const GARDENS = {

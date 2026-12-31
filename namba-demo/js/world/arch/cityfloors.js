@@ -8,8 +8,8 @@
 // Only what the architecture draws is here (floor lines, ceilings, columns); walls, windows and seats: world/env/cityhalls.js.
 // Everything hangs on the layout's space ids, so nothing changes elsewhere, and with the look off this file is asleep.
 // =============================================================================
-import { look } from '../../core/params.js?v=2489d19';
-import { CELL } from '../world.js?v=2489d19';
+import { look } from '../../core/params.js?v=115e509';
+import { CELL } from '../world.js?v=115e509';
 
 const ON = look('props');
 const L1 = { joint: 'inlay_brass_plain', floor: 'floor_marble_pale', mood: 'dressy', flags: false, border: ['inlay_stone_light', 0.4], skirt: ['steel', 0.1], light: 'light_panel' };

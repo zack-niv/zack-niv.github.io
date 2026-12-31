@@ -9,10 +9,10 @@
 // Without a 3D shot possible (no interior / no seat) it degrades to a card over black with the same clock and lines.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=2489d19';
-import { params } from '../core/params.js?v=2489d19';
-import { LEVELS } from '../world/layout.js?v=2489d19';
-import { canServe, serve } from './lunchset.js?v=2489d19';
+import { GeoBatch } from '../render/geobatch.js?v=115e509';
+import { params } from '../core/params.js?v=115e509';
+import { LEVELS } from '../world/layout.js?v=115e509';
+import { canServe, serve } from './lunchset.js?v=115e509';
 
 const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;

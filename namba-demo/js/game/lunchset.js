@@ -1,9 +1,9 @@
 // ?look=props: the lunch at Daikichi served with the real dishes (assets/props/dine) instead of coloured boxes. Same places on the counter,
 // same order and times of eating as buildSet in lunch.js, which calls this and falls back to its own set if the dishes did not load.
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=2489d19';
-import { LEVELS } from '../world/layout.js?v=2489d19';
-import { props } from '../render/props.js?v=2489d19';
+import { GeoBatch } from '../render/geobatch.js?v=115e509';
+import { LEVELS } from '../world/layout.js?v=115e509';
+import { props } from '../render/props.js?v=115e509';
 
 const PLATE = [[0, 0], [0.055, 0], [0.06, 0.008], [0.105, 0.02], [0.122, 0.028], [0.12, 0.031], [0.1, 0.0235], [0.06, 0.0125], [0, 0.0125]];
 export const canServe = () => !!props.dine && !!props.meta.t_ebi;

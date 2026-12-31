@@ -1,8 +1,8 @@
 // Material definitions for the outdoors (registered in the shared library,
 // names prefixed parks_ / out_).
 import * as THREE from 'three';
-import * as TX from './textures.js?v=2489d19';
-import { canyonLook } from './stone.js?v=2489d19';
+import * as TX from './textures.js?v=115e509';
+import { canyonLook } from './stone.js?v=115e509';
 
 let done = false;
 export function defineOutdoorMaterials(ctx) {

@@ -8,11 +8,11 @@
 //   F.emit(parent)  -> adds 6 meshes (facades, roofs, shopfronts, shop names, signs, solids)
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=2489d19';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=2489d19';
-import { FKIND, facadeMat } from './facade.js?v=2489d19';
-import { lcanvas } from '../../render/canvasres.js?v=2489d19';
-import { buildStreetShops, streetShopMaterials, updateStreetShops } from './streetshops.js?v=2489d19';
+import { rng } from '../../core/rng.js?v=115e509';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=115e509';
+import { FKIND, facadeMat } from './facade.js?v=115e509';
+import { lcanvas } from '../../render/canvasres.js?v=115e509';
+import { buildStreetShops, streetShopMaterials, updateStreetShops } from './streetshops.js?v=115e509';
 
 const FONT = '"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
 

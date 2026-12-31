@@ -21,22 +21,22 @@
 // Events: emits 'shop:shutter' { slot, closed } when a shutter opens/closes.
 // =============================================================================
 import * as THREE from 'three';
-import { BUSINESSES, isOpen, canyonText } from './directory.js?v=2489d19';
-import { LAYOUT, LEVELS } from './layout.js?v=2489d19';
-import { props } from '../render/props.js?v=2489d19';
-import { mergeGlaze } from '../render/glass.js?v=2489d19';
-import { shorten } from './env/citykit.js?v=2489d19';
-import { shortenDine, inDine, dineDoors } from './env/dinekit.js?v=2489d19';
-import { inDine as inCityDine, cityDoors } from './env/dinefront.js?v=2489d19';
-import { GeoBatch } from '../render/geobatch.js?v=2489d19';
-import { interiorVariant } from '../render/lighting/inject.js?v=2489d19';
-import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=2489d19';
-import { Atlas } from './env/atlas.js?v=2489d19';
-import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=2489d19';
-import { ShopCtx } from './env/shopctx.js?v=2489d19';
-import { POSTER_TEXT } from './env/posters.js?v=2489d19';
-import { buildShop, regions } from './env/shopbuild.js?v=2489d19';
-import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=2489d19';
+import { BUSINESSES, isOpen, canyonText } from './directory.js?v=115e509';
+import { LAYOUT, LEVELS } from './layout.js?v=115e509';
+import { props } from '../render/props.js?v=115e509';
+import { mergeGlaze } from '../render/glass.js?v=115e509';
+import { shorten } from './env/citykit.js?v=115e509';
+import { shortenDine, inDine, dineDoors } from './env/dinekit.js?v=115e509';
+import { inDine as inCityDine, cityDoors } from './env/dinefront.js?v=115e509';
+import { GeoBatch } from '../render/geobatch.js?v=115e509';
+import { interiorVariant } from '../render/lighting/inject.js?v=115e509';
+import { INT_ON, INT_SLOTS, FADE_ON, setSlot } from '../render/fade.js?v=115e509';
+import { Atlas } from './env/atlas.js?v=115e509';
+import { defineMaterials, ChunkBatches, loadFonts, STUB_REGION } from './env/kit.js?v=115e509';
+import { ShopCtx } from './env/shopctx.js?v=115e509';
+import { POSTER_TEXT } from './env/posters.js?v=115e509';
+import { buildShop, regions } from './env/shopbuild.js?v=115e509';
+import { FEATURED_BUILD, FEATURED_STYLE, buildDepachika, buildTaka1F, Hall } from './env/featured.js?v=115e509';
 
 // v2 counters contract: business category -> counter kind / staff role
 const COUNTER_KIND = {

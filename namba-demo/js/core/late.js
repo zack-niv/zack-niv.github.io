@@ -1,6 +1,6 @@
 // Pictures of places the player cannot see from the arrival platform are fetched after the game can be played, in the order of the walk.
 // Opened somewhere else (?pos=, unless ?late), everything is fetched at once.
-import { params } from './params.js?v=2489d19';
+import { params } from './params.js?v=115e509';
 
 const NOW = params.has('pos') && !params.has('late');
 export const LATE = { hall: 0, city: 1, canyon: 2, dine: 3, extra: 4 };

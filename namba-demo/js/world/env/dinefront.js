@@ -7,9 +7,9 @@
 // Frame as in every shop: a along the front, d into the room, d < 0 = the street.
 // =============================================================================
 import * as THREE from 'three';
-import { Painter } from './kit.js?v=2489d19';
-import { props } from '../../render/props.js?v=2489d19';
-import { letters } from './citykit.js?v=2489d19';
+import { Painter } from './kit.js?v=115e509';
+import { props } from '../../render/props.js?v=115e509';
+import { letters } from './citykit.js?v=115e509';
 
 const T = { dark: [0.42, 0.29, 0.21], oak: [0.95, 0.84, 0.7], char: [0.16, 0.13, 0.115], red: [0.5, 0.27, 0.19] };      // timber tints
 // id: [timber, base material, base colour, wall inside, floor inside, cloth of the noren, letters lit]
