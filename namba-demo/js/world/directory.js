@@ -130,7 +130,7 @@ export const CANYON = {
   shops: [
     { trade: 'florist', en: 'Komorebi Florist', ja: 'こもれび 花店', mark: '花', bg: '#243a22', fg: '#f4efe2' },
     { trade: 'ceramics', en: 'Tsuchi Ceramics', ja: '土ものや 陶器', mark: '器', bg: '#42241a', fg: '#f1e3cf' },
-    { trade: 'bakery', en: 'Kogane Bakery', ja: 'パン工房 こがね', mark: 'パン', bg: '#f0bb5a', fg: '#1c0e04', items: [['塩パン', 'Salted roll', 180], ['クロワッサン', 'Croissant', 260], ['食パン', 'White loaf', 420]] },
+    { trade: 'bakery', en: 'Komugi Bakery', ja: 'パン工房 こむぎ', mark: 'パン', bg: '#f0bb5a', fg: '#1c0e04', items: [['塩パン', 'Salted roll', 180], ['クロワッサン', 'Croissant', 260], ['食パン', 'White loaf', 420]] },
     { trade: 'gear', en: 'Peak Provisions', ja: 'ピーク アウトドア', mark: '山', bg: '#27384a', fg: '#f2f0e6' },
     { trade: 'books', en: 'Tobarido Books', ja: '本と文具 とばり堂', mark: '本', bg: '#1e3028', fg: '#f3e7c9', items: [['新刊', 'New titles', 1800], ['文庫', 'Paperbacks', 720], ['手帳', 'Diaries', 1500]] },
     { trade: 'tea', en: 'Aominen Tea', ja: '日本茶 あおみね園', mark: '茶', bg: '#2f3d18', fg: '#f5f0d8' },
