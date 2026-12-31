@@ -4,8 +4,7 @@
 //   start    3F, inside the Central Gate line, at the far end of the well you ride down through: across the drop, straight ahead of
 //            you on the way down, until the floor hides him (SPOTS; demo.js begin; START = false: never)
 //   lunch    6F corridor, ahead of you as you step back out of Tempura Daikichi (lunch.js cleanup, still under black)
-//   coffee   you order at a cafe counter in leg 2 (game._orderT): at the canyon stand he is up on the 3F bridge, at the rail, over the way
-//            you walk next (SPOTS); at any other counter behind you, on that way
+//   coffee   behind you while you order at a cafe counter in leg 2, on the way you will walk next (an order starts: game._orderT)
 //   train    on the Midosuji platform, close, opposite the train door you stand at, as the doors close and the train leaves (ride.js board)
 // SPOTS: places with something real between you and him; he comes and goes only while you cannot see him. Elsewhere, and with ?watcherspots=off, the place
 // is worked out from where you are and face at that moment (_find): there is always one, and he fades when you come close.
@@ -41,7 +40,8 @@ const SPOTS = params.get('watcherspots') === 'off' ? {} : {
     { at: ['3F', 9.3, -64.8], edge: [-67, 12], when: (b) => b.ramp < 0 && b.z < -78 && b.x > -14 && b.x < 16, round: (b) => b.ramp < 0 && b.z > -76.5, stay: (b) => b.ramp < 0 && b.level === '3F' },
     { at: ['3F', -46, -63.6], edge: [-67, 12], when: (b) => b.ramp < 0 && b.z < -78 && b.x < -30, round: (b) => b.ramp < 0 && b.z > -76.5, stay: (b) => b.ramp < 0 && b.level === '3F' },
   ],
-  coffee: [{ at: ['3F', 32, 241.7], edge: [242, 12.1], when: (b, slot) => slot === 'parks_cyn01' }],
+  // ?watcherspots=bridge: after the canyon stand he is up on the 3F bridge, at the rail. Nobody can reach him there, but on a phone he is too small to notice
+  coffee: params.get('watcherspots') === 'bridge' ? [{ at: ['3F', 32, 241.7], edge: [242, 12.1], when: (b, slot) => slot === 'parks_cyn01' }] : [],
 };
 const ROOM = 1.5;                                   // in SPOTS: people keep this clear of him
 const CAFES = ['cafe', 'kissaten', 'coffeestand', 'bakery'];
