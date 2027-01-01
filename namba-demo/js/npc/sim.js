@@ -104,6 +104,7 @@ export class CrowdSim {
     this.count--;
   }
   setPos(a, level, x, z) {
+    if (a.ramp >= 0) this._leaveRide(a);   // moved elsewhere while riding (a follower whose group is relocated): off the ramp's rider list too, or everybody behind stops at a person who is no longer there
     a.level = level; a.lv = this.lvIndex[level] ?? 0; a.x = x; a.z = z; a.ramp = -1; a.y = LEVELS[level] ? LEVELS[level].y : 0;
     a.node = this.nav.nodeAtPoint(level, x, z);
   }
