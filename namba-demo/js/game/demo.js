@@ -89,6 +89,9 @@ export class Demo {
     ev.on('phone:upgrade', (e) => this._onUpgrade(e));
     ev.on('player:teleport', () => { this._tpGuard = 1.6; });
     this._buildMarker();
+    // the man in the suit, in the door of the train you have just left: the run then opens beside that door (watcher.js glance; null: where it always did)
+    const glance = cinematic ? this.watcher.glance() : null;
+    if (glance) ctx.teleport({ ...glance, yaw: DEMO.introYaw, pitch: 0 });
     // the navigation field the "am I lost?" test and the queue banter read
     const b = this.biz;
     if (b && ctx.nav) {
@@ -109,11 +112,11 @@ export class Demo {
       p.yaw = DEMO.introYaw; p.pitch = 0.0;
       game.lookYaw(DEMO.introYaw, 0.02, 3);
       game.after(0.2, () => hud?.chapter({ ja: '南海なんば駅', en: 'Nankai Namba Station', sub: `Platform 4 · ${ctx.clock.hhmm} · off the rapi:t from Kansai Airport` }, 6.5));
-      game.after(2.6, () => game.lookYaw(0, 0.0, 0.55));
+      game.after(2.6, () => game.lookYaw(0, 0.0, glance ? DEMO.introTurn : 0.55));
       game.after(DEMO.introHold, () => { game.intro = false; game.clearLook(); game._syncFrozen(); });
       // you are not the only one off the rapi:t: fellow passengers (suitcases, commuters) step out of the
       // doors around you over the first ~15 s and head for the gates, so the platform is alive from frame one
-      game.after(0.3, () => { try { const D = ctx.crowd && ctx.crowd.behave && ctx.crowd.behave.director; if (D && D.onTrainArrive) D.onTrainArrive({ track: 'nk_track_4', line: 'nankai', platform: 'nk_plat_2', dwell: 40, force: true }, false); } catch (e) { /* the crowd is optional */ } });
+      game.after(0.3, () => { try { const D = ctx.crowd && ctx.crowd.behave && ctx.crowd.behave.director; if (D && D.onTrainArrive) D.onTrainArrive({ track: 'nk_track_4', line: 'nankai', platform: 'nk_plat_2', dwell: 40, force: true, doors: this.watcher.doors() }, false); } catch (e) { /* the crowd is optional */ } });
       tt = DEMO.introHold;
     }
     if (cinematic) this.watcher.start();

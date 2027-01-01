@@ -33,6 +33,7 @@ export const DEMO = {
   cityDwell: 40,                    // v10 critic: ...or this long in CITY since her tip (slower walkers meet Lodestone before the cap)
   parksNearM: 300,                  // v10: Daikichi leg — in CITY with Daikichi this close by foot = the Parks bridge is ahead                     // v10: latte leg — in Namba CITY, a floor away from the café and within this many metres
   introYaw: -1.35,                  // the opening glance (radians): across the platform at the rapi:t
+  introTurn: 0.8,                   // how fast the look then turns to the way out when it has been on the man in the train: he is out of the picture before you are let go (else 0.55)
   introHold: 4.6,                   // seconds the player is held for the opening look
   arriveRadius: 7.5,                // metres from the door point: the arrival moment begins
   // v9 (notes/v9-progression.md): patience — Aya waits for answers, nudges, then follows up naturally
