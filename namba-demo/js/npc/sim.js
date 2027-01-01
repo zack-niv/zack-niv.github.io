@@ -544,7 +544,7 @@ export class CrowdSim {
     // held up on the way to our place (somebody stands in it): after a moment we squeeze past (_steer), so a line can never lock
     if (l > 0.45 && a.spd < 0.15 && a.queueing) a.headT = (a.headT || 0) + dt; else a.headT = Math.max(0, (a.headT || 0) - dt * 2);
     if (rank === 0 && (l < 0.5 || (along < 1.0 && lat < 0.6) || (a.headT > 0.8 && l < 1.8))) {
-      if (this.time < L.next) { this._steer(a, 0, 0, dt); a.faceYaw = Math.atan2(end.dx, end.dz); a.faceSet = true; return; }
+      if (this.time < L.next || !this._stepFree(R, a)) { this._steer(a, 0, 0, dt); a.faceYaw = Math.atan2(end.dx, end.dz); a.faceSet = true; return; }
       // a line forming: people close up and step on faster (still one per step or two)
       const busy = q.length > 4 ? 0.8 : 1;
       L.next = this.time + (!R.esc ? 0.6 : L.walk ? 0.52 + this.rnd() * 0.15 : 0.7 + this.rnd() * 0.25) * busy;
@@ -557,6 +557,13 @@ export class CrowdSim {
     if (l < 1.2) sp *= Math.max(0.45, l / 1.2);
     if (rank > 0 && l < 0.25) { this._steer(a, 0, 0, dt); a.faceYaw = sl[2]; a.faceSet = true; return; }
     this._steer(a, dx / l * sp, dz / l * sp, dt, a.headT > 1.2 ? 0.25 : 0.7);
+  }
+  // room on the first step of a's lane? (a slow belt clears it later than the boarding interval: people were let on faster than the belt took
+  // them away and stood inside each other at the foot)
+  _stepFree(R, a) {
+    const dir = a.rampFromLow ? 1 : -1;
+    for (const b of R.riders) if (b.rdir === dir && Math.abs(b.ru - a.rampU) < 0.35 && (dir > 0 ? b.rs : 1 - b.rs) * R.len < 0.3) return false;
+    return true;
   }
   _startRide(a) {
     const R = this.places.ramps[a.rampNext];
