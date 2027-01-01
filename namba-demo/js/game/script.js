@@ -441,6 +441,10 @@ export const ENDCARD = {
   linkedin: { label: 'Connect on LinkedIn', url: 'https://www.linkedin.com/in/tsach-niv/' },
 };
 
+// The game's public address, with the closing slash: the share text (endcard.js) and the scoreboard's host test (scores.js) use it.
+// The same address is written out in index.html (canonical, og:url, og:image, twitter:image) and in tools/scores/api/_lib.js (ORIGINS).
+export const PUBLIC_URL = 'https://lost-in-namba.vercel.app/';
+
 // v22: the public score service (js/game/scores.js). Empty = no scoreboard: the finish card shows a friendly line and everything else works.
 export const SCORES = { url: 'https://namba-scores-zacks.vercel.app' };
 

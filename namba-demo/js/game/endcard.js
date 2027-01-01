@@ -10,7 +10,7 @@
 // v22: the game is a race to Aya; with summary.mission the card shows the player's score, its breakdown and the public board (showMission below).
 //   Without summary.mission (the old ?lodestone arc) the original card below is untouched.
 // =============================================================================
-import { ENDCARD } from './script.js?v=1cbbb27';
+import { ENDCARD, PUBLIC_URL } from './script.js?v=1cbbb27';
 import { fetchScores, postScore, hasScores } from './scores.js?v=1cbbb27';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -140,7 +140,7 @@ export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
 // v22: the race card. Left: how it ended, the score and its breakdown, the buttons, the contact cards. Right: "Top scores" (scores.js).
 // =============================================================================
 const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The train left <span>without you.</span>');
-const BRAG = 'https://zack-niv.github.io/namba-demo/?ref=brag';
+const BRAG = PUBLIC_URL + '?ref=brag';
 const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
 const initialsOf = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);      // v25: 3 to 5 characters (v7-v24: exactly 3); a stored 3-letter name still loads and is still valid

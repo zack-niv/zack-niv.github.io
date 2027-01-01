@@ -3,7 +3,7 @@
 import { put, list, del } from '@vercel/blob';
 import { createHash } from 'node:crypto';
 
-const ORIGINS = new Set(['https://zack-niv.github.io', 'http://localhost:8765']);
+const ORIGINS = new Set(['https://lost-in-namba.vercel.app', 'https://zack-niv.github.io', 'http://localhost:8765']);
 // v22 scoring, the same rule as the game's js/game/mission.js (keep the two in step): 10,000 at the start, minus 1 point
 // per tenth of a second over both legs, +1,000 for the counter seats (leg 1 within SEATS_T), +1,500 for the coffee, floor
 // 500. Only runs that made the train (leg 2 within TRAIN_T) are posted. The SERVER computes the score from the two leg

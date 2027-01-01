@@ -1,0 +1,8 @@
+# Vercel, with this folder as the project's Root Directory: what stays out of the public deployment.
+# The game fetches none of these. Licences and credits (LICENSE.md, CREDITS.md) stay in on purpose.
+# tools: the score service, the voice scripts and every assets/*/tools folder
+tools
+__pycache__
+*.py
+*.pyc
+*.mjs

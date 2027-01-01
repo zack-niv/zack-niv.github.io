@@ -235,7 +235,7 @@ export function armRecovery(ctx, rec) {
   const tickErrs = [];      // v26: one "<msg> @<where>" per failing (system, phase), for the `syserr` snapshot
   const onErr = (kind, msg, where) => {
     try {
-      const m = String(msg || 'unknown').slice(0, 160), w = where ? String(where).replace(/^.*\/namba-demo\//, '').replace(/\?v=[a-z0-9]+/, '').slice(0, 80) : '';
+      const m = String(msg || 'unknown').slice(0, 160), w = where ? String(where).replace(/^.*\/\/[^/]*\/(?:namba-demo\/)?/, '').replace(/\?v=[a-z0-9]+/, '').slice(0, 80) : '';
       if (kind === 'tick') tickErrs.push(`${m.slice(0, 60)} @${w}`);      // already once per (system, phase): main.js
       else if (errs.length && errs[errs.length - 1].startsWith(m.slice(0, 60))) return;      // the same error every frame: once
       errs.push(w ? `${m} @${w}` : m); if (errs.length > 4) errs.shift();

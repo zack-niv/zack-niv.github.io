@@ -5,7 +5,7 @@
 // Both promises NEVER reject: any failure (no url, network, CORS, 5 s timeout, bad status, bad JSON, wrong shape) resolves to
 // { ok:false, error }. No retries, no credentials, no cookies. The card shows a friendly line on any failure, so the game never depends on this.
 // =============================================================================
-import { SCORES } from './script.js?v=1cbbb27';
+import { SCORES, PUBLIC_URL } from './script.js?v=1cbbb27';
 
 // the deploy stamp, read from this module's own URL (?v=...)
 const STAMP = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch (e) { return ''; } })();
@@ -37,8 +37,8 @@ async function call(path, init) {
 }
 
 // A preview build cannot reach the score service (it answers the live site only), so the card would hide the board and the name field
-// with it. On a preview address, or with ?practiceboard, a practice board stands in: sample rows, nothing sent, nothing saved.
-const PRACTICE = (() => { try { return /\.vercel\.app$/.test(location.hostname) || /[?&]practiceboard\b/.test(location.search); } catch (e) { return false; } })();
+// with it. On a preview address (any *.vercel.app but the public one), or with ?practiceboard, a practice board stands in: sample rows, nothing sent, nothing saved.
+const PRACTICE = (() => { try { const h = location.hostname; return (/\.vercel\.app$/.test(h) && h !== new URL(PUBLIC_URL).hostname) || /[?&]practiceboard\b/.test(location.search); } catch (e) { return false; } })();
 const SAMPLE = [['AYA', 9100, 1, 1], ['ZAK', 8650, 1, 0], ['NIV', 8200, 1, 1], ['MIKA', 7750, 1, 0], ['KEN', 7300, 0, 1], ['YUKI', 6850, 1, 0], ['RIO', 6400, 0, 0], ['SORA', 5950, 0, 0], ['HANA', 5500, 0, 1], ['TARO', 5050, 0, 0]]
   .map(([name, score, seats, coffee]) => ({ name, score, seats: !!seats, coffee: !!coffee }));
 const SAMPLE_TOTAL = 50;
