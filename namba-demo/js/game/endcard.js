@@ -155,47 +155,18 @@ const runId = () => { try { return crypto.randomUUID(); } catch (e) { return Dat
 const NAP = 'Scoreboard is taking a nap. Your score still counts for bragging.';
 
 
-// v25: the finish card on a short landscape phone (852 x 283, 667 x 265, 852 x 393). The v23/v24 rules stacked score, chips, buttons and two link cards
-// in one column: 349 px tall on a 283 px screen (374 on 265), so "Chat with Mate" sat under the fold and nothing said it scrolled. Here the left column
-// is a two-column grid: headline, then score beside the breakdown chips, then the two buttons in one row, then the two links in one row.
-// Every tap target stays >= 44 px high (the old size) and no text is under 11 px. Lives here (not css/game.css) because endcard.js is the file this change may touch; move it into game.css when convenient.
-const COMPACT_CSS = (() => {
-  const P = ':is(#overlay, body) .g-end.e-race';
-  return `@media (max-height: 420px) and (min-width: 561px) {
-  ${P} .e-left { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; row-gap: 6px; align-content: start; }
-  ${P} .e-line { grid-column: 1 / -1; font-size: 20px; line-height: 1.1; }
-  ${P} .e-time { grid-column: 1; margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; align-self: center; }
-  ${P} .e-time b { font-size: 34px; line-height: 1; } ${P} .e-time small { font-size: 11px; letter-spacing: .18em; }
-  ${P} .e-chips { grid-column: 2; margin: 0; align-self: stretch; }
-  ${P} .e-name, ${P} .e-btns, ${P} .e-talk, ${P} .e-lines, ${P} .e-facts, ${P} .e-note { grid-column: 1 / -1; margin: 0; }
-  ${P} .e-btns { margin-top: 2px; }
-  ${P} .e-lines { columns: 2; column-gap: 14px; }
-  ${P} .e-lines li { break-inside: avoid; padding: 1px 0; } ${P} .e-lines .e-ll small { display: none; } ${P} .e-lines .e-ll b { font-size: 12px; line-height: 1.2; }      /* (may wrap: "Minimum for making the train" ran under its points) */
-  ${P}.e-open .e-facts, ${P}.e-open .e-note { display: none; }
-  ${P} .e-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  ${P} .e-link { min-height: 44px; padding: 4px 8px 4px 8px; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; }
-  ${P} .e-ic { width: 26px; height: 26px; } ${P} .e-ic svg { width: 14px; height: 14px; }
-  ${P} .e-tx b { font-size: 12px; line-height: 1.2; } ${P} .e-tx small, ${P} .e-link i { display: none; }
-  ${P} .e-facts { font-size: 11px; gap: 0 12px; } ${P} .e-note { font-size: 11px; line-height: 1.35; }
-}
-@media (max-height: 420px) and (min-width: 561px) and (max-width: 720px) { ${P} .e-ic { display: none; } ${P} .e-note { display: none; } ${P}.e-open .e-talk { display: none; } }`;
-})();
-const ensureCompactCss = () => {
-  try { if (document.getElementById('e-compact')) return; const st = document.createElement('style'); st.id = 'e-compact'; st.textContent = COMPACT_CSS; document.head.appendChild(st); } catch (e) { /* the old layout still works, it just scrolls */ }
-};
-
-// the name field, on the card and in the "post first?" panel
-const INPUT_ATTRS = 'maxlength="5" size="5" placeholder="NAMBA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your name, 3 to 5 letters or numbers"';
+// the name field. v37: there is one, in the player's own row of the board
+const INPUT_ATTRS = 'maxlength="5" size="5" placeholder="YOUR NAME" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" aria-label="Your name, 3 to 5 letters or numbers"';
 const BADNAME = 'Enter 3 to 5 letters or numbers.';
+const PROMPT = 'Put your name on the board';
 
 function showMission(ctx, s, { onRoam, onReplay } = {}) {
-  ensureCompactCss();
   const M = s.mission, tier = ['full', 'train'].includes(M.tier) ? M.tier : 'missed';
   const eligible = tier !== 'missed', seats = tier === 'full', coffee = !!M.coffee;
   const score = isFinite(M.score) ? Math.max(0, Math.round(M.score)) : 0, secs = isFinite(M.seconds) ? Math.max(0, M.seconds) : 0;
   const hints = Math.max(0, M.hints | 0), metersOn = s.totalMeters != null && isFinite(s.totalMeters) ? Math.round(s.totalMeters) : null;
   const num = (n) => Math.round(n).toLocaleString('en-US');
-  const facts = [`${mmss(secs)} total`, hints > 0 ? `\u{1F4F8} ${hints} photo${hints === 1 ? '' : 's'} sent` : null, metersOn != null ? `${metres(metersOn)} m on foot` : null, s.watcher > 0 ? `The man in the suit: ${s.watcher} of ${s.watcherOf}` : null].filter(Boolean);
+  const facts = [`${mmss(secs)} total`, s.watcher > 0 ? `The man in the suit: ${s.watcher} of ${s.watcherOf}` : null].filter(Boolean);
   const brag = eligible ? `I scored ${num(score)} in Lost in Namba \u{1F364}\u{1F683} Can you beat it? ${BRAG}` : `I missed the train in Lost in Namba \u{1F683} Can you make it? ${BRAG}`;
   // the ledger is computed by the story side and drawn exactly as given, in order: Start, Time (negative), seats, coffee, train, optional floor.
   // pts > 0 -> "+1,000"; pts < 0 -> true minus; pts 0 -> its note in place of the points, dimmed (the Train line, when made, shows a check instead).
@@ -214,39 +185,30 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (!start) chips.push(`<span class="e-chip${pts < 0 ? ' neg' : ''}${train ? ' ok' : ''}${cls === 'dim' ? ' dim' : ''}"><i aria-hidden="true">${esc(l.icon)}</i>${esc(pts > 0 ? '+' + num(pts) : pts < 0 ? '\u2212' + num(-pts) : train ? '\u2713' : '\u2013')}</span>`);
     return `<li class="${cls}${pts < 0 ? ' neg' : ''}${train ? ' ok' : ''}"><span class="e-li" aria-hidden="true">${esc(l.icon)}</span><span class="e-ll"><b>${esc(l.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="e-lp">${right}</span></li>`;
   }).join('');
-  const talk = hasContact();
+  const LI = ENDCARD.linkedin;
   const el = document.createElement('div');
   el.className = 'g-end e-race' + (eligible ? '' : ' miss');
+  // v37: left = the score, then one primary button, then one quiet line. Right = the board; the player's own row is the form.
   el.innerHTML = `
     <div class="e-wrap">
       <section class="e-left">
-        <div class="e-eyebrow"><span class="e-dot"></span>${eligible ? '着いた。<em>You made it.</em>' : '行っちゃった。<em>It left.</em>'}</div>
         <h1 class="e-line">${headline(tier, coffee)}</h1>
         <div class="e-time"><b aria-label="${num(score)}">${num(score)}</b><small>Your score</small></div>
-        ${lines.length ? `<button type="button" class="e-chips" aria-expanded="false" aria-label="Show how the score adds up">${chips.join('')}<u aria-hidden="true">\u25BE</u></button>` : ''}
-        <div class="e-name">
-          <label class="e-lab" for="e-ini" hidden>Put your name on the board</label>
-          <div class="e-post" hidden>
-            <input class="e-ini" id="e-ini" type="text" ${INPUT_ATTRS}>
-            <button type="button" class="e-mini e-go">Post my score</button>
-          </div>
-          <p class="e-msg" role="status" aria-live="polite"></p>
-        </div>
-        ${lines.length ? `<ul class="e-lines${eligible ? '' : ' void'}">${lineHtml}<li class="e-sum"><span class="e-li"></span><span class="e-ll"><b>Total</b></span><span class="e-lp">${num(score)}</span></li></ul>${eligible ? '' : '<p class="e-lcap">not counted: the train left</p>'}` : ''}
+        ${lines.length ? `<button type="button" class="e-chips" aria-expanded="false" aria-label="Show how the score adds up">${chips.join('')}<u aria-hidden="true">\u25BE</u></button>
+        <ul class="e-lines${eligible ? '' : ' void'}">${lineHtml}</ul>${eligible ? '' : '<p class="e-lcap">not counted: the train left</p>'}` : ''}
         <p class="e-facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</p>
-        <p class="e-where">${esc(ENDCARD.kickerMission || ENDCARD.kicker)}</p>
-        <p class="e-note">${esc(ENDCARD.note)}</p>
-        <div class="e-btns">
-          <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>
-          <button type="button" class="g-btn" data-a="roam">Keep exploring <small>まだ歩く</small></button>
+        <div class="e-acts">
+          <div class="e-btns">
+            <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>
+            <button type="button" class="g-btn" data-a="roam">Keep exploring <small>まだ歩く</small></button>
+          </div>
+          <p class="e-credit"><span>Built by Zack Niv</span>${LI && LI.url ? `<a class="e-link call" href="${esc(LI.url)}" target="_blank" rel="noopener noreferrer">${esc(LI.label)} <i aria-hidden="true">↗</i><em class="e-sr"> (opens in a new tab)</em></a>` : ''}</p>
         </div>
-        ${talk ? `<div class="e-talk">${ENDCARD.invite ? `<p class="e-invite">${esc(ENDCARD.invite)}</p>` : ''}<div class="e-links">${contactLinks()}</div></div>` : ''}
       </section>
       <section class="e-right e-board" aria-label="Top scores">
-        <div class="e-head"><span>Top scores</span></div>
-        <div class="e-list" aria-live="polite"></div>
+        <div class="e-head"><span>Top scores</span><button type="button" class="e-mini e-copy">Copy my score</button></div>
+        <div class="e-list"><ol class="e-ol"><li class="e-r me you"><b class="e-rk" aria-hidden="true">\u2192</b><span class="e-nm"><span class="e-you">YOU</span><input class="e-ini" id="e-ini" type="text" ${INPUT_ATTRS} hidden></span><span class="e-t">${num(score)}</span><span class="e-x"><button type="button" class="e-mini e-go" hidden>Post</button></span><p class="e-msg" role="status" aria-live="polite"></p></li></ol></div>
         <p class="e-legend">\u{1F364} got the seats &nbsp; \u2615 brought coffee</p>
-        <button type="button" class="e-mini e-copy">Copy my score</button>
       </section>
     </div>`;
   (ctx.ui.overlay || document.body).appendChild(el);
@@ -262,11 +224,12 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     requestAnimationFrame(tick);
     setTimeout(() => { big.textContent = num(score); }, D + 400);
   }
-  const list = $('.e-list'), msg = $('.e-msg'), post = $('.e-post'), ini = $('.e-ini'), go = $('.e-go'), legend = $('.e-legend'), lab = $('.e-lab');
+  const list = $('.e-list'), ol = $('.e-ol'), you = $('.e-r.you'), msg = $('.e-msg'), ini = $('.e-ini'), go = $('.e-go'), legend = $('.e-legend');
+  const say = (t, cls = '') => { msg.textContent = t; msg.className = 'e-msg' + (cls ? ' ' + cls : ''); };
   let closed = false, board = null, mine = null, posted = false, posting = false, refused = false, nap = !hasScores();
   const id = runId();
   ini.value = initialsOf(lsGet('namba.initials'));
-  // the name is asked twice at most: on the card (under the score), and once, in place, if the player taps a way out without having posted
+  // the name is asked twice at most: in the board row, and once more, pointing at that row, if the player taps a way out without having posted
   let ask = null, asked = false, settled = false, invited = false, touch = true;
   try { touch = !!(ctx.input && ctx.input.touch) || matchMedia('(pointer: coarse)').matches; } catch (e) { /* keep: never pop a keyboard by mistake */ }
   const mayAsk = () => !closed && eligible && !!board && !posted && !posting && !refused && !asked;
@@ -275,37 +238,46 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const prompted = (via, action, to) => { try { ctx.events.emit('score:prompt', { via, action, to }); } catch (e) { /* analytics only */ } };
   // once the card has settled and there is a field to fill: a soft ring (twice), and on desktop the cursor is already in it
   const invite = () => {
-    if (closed || invited || !settled || post.hidden || asked || el.classList.contains('e-open')) return;
+    if (closed || invited || !settled || ini.hidden || asked || el.classList.contains('e-open')) return;
     invited = true;
-    if (!reduced) post.classList.add('pulse');
+    if (!reduced) you.classList.add('pulse');
     const fx = document.activeElement;
     if (!touch && (!fx || !el.contains(fx))) try { ini.focus({ preventScroll: true }); ini.select(); } catch (e) { /* ignore */ }
   };
   const settleT = setTimeout(() => { settled = true; invite(); }, reduced ? 500 : 2400);
 
-  // v23: before posting, the player's own entry leads the list so it is plain that their score is not on the board yet
-  const youRow = `<li class="e-r me you"><b class="e-rk">\u2192</b><span class="e-nm">YOU</span><span class="e-t">${num(score)}</span><span class="e-x e-join">post to join</span></li>`;
+  // v37: the player's row is one element that is never rebuilt (a redraw must not take the focus, the text or the keyboard away); the others are drawn
+  // around it, and it sits where the score would land. Once posted it gives way to the real row from the service.
   const row = (r, rank, me) => `<li class="e-r${me ? ' me' : ''}"><b class="e-rk">${rank}</b><span class="e-nm">${esc(r.name)}</span><span class="e-t">${num(r.score)}</span><span class="e-x"><em title="got the seats">${r.seats ? '\u{1F364}' : ''}</em><em title="brought coffee">${r.coffee ? '\u2615' : ''}</em></span></li>`;
+  const GAP = '<li class="e-gap" aria-hidden="true"></li>';
+  const cue = () => { const over = list.scrollHeight - list.clientHeight; list.classList.toggle('up', over > 2 && list.scrollTop > 2); list.classList.toggle('dn', over > 2 && list.scrollTop < over - 2); };
+  const toMine = () => { const m = posted ? ol.querySelector('.e-r.me') : you; try { if (m) { let y = 0; for (const c of ol.children) { if (c === m) break; y += c.offsetHeight; } list.scrollTop = Math.max(0, y + m.offsetHeight / 2 - list.clientHeight / 2); } } catch (e) { /* old browsers */ } cue(); };      // only the list moves, never the card (summed heights: the row is sticky, its offsetTop is not its place)
   const draw = () => {
     if (closed) return;
     legend.hidden = !board || !board.top.length;
-    post.hidden = lab.hidden = !(eligible && board && !posted) || refused;
+    const form = eligible && !!board && !posted && !refused;
+    ini.hidden = go.hidden = !form; you.classList.toggle('form', form);
     mark(); invite();
-    if (nap) { list.innerHTML = `<p class="e-nap">${NAP}</p>`; return; }
-    if (!board) { list.innerHTML = '<ol class="e-ol skel" aria-hidden="true">' + '<li class="e-r"><b class="e-rk"></b><span class="e-nm"></span><span class="e-t"></span><span class="e-x"></span></li>'.repeat(10) + '</ol>'; return; }
-    if (!board.top.length && !mine) { list.innerHTML = '<p class="e-nap e-empty">No scores yet. Be the first.</p>'; return; }
-    const hi = mine && mine.rank <= board.top.length ? mine.rank : 0;
-    list.innerHTML = `<ol class="e-ol">${eligible && !posted ? youRow : ''}${board.top.map((r, i) => row(r, i + 1, hi === i + 1)).join('')}${mine && !hi ? `<li class="e-gap" aria-hidden="true"></li>${row(mine, mine.rank, true)}` : ''}</ol>`;
-    // v23: scroll only the list (never the card) to the player's row
-    if (mine) { const m = list.querySelector('.e-r.me'); try { if (m) list.scrollTop = Math.max(0, m.offsetTop - list.clientHeight / 2); } catch (e) { /* old browsers */ } }
+    [...ol.children].forEach(c => { if (c !== you) c.remove(); });
+    if (posted) {
+      const hi = mine.rank <= board.top.length ? mine.rank : 0;
+      ol.innerHTML = board.top.map((r, i) => row(r, i + 1, hi === i + 1)).join('') + (hi ? '' : GAP + row(mine, mine.rank, true));
+      ol.querySelector('.e-r.me').appendChild(msg);
+    } else if (board) {
+      const at = eligible ? board.top.filter(r => r.score >= score).length : board.top.length, h = board.top.map((r, i) => row(r, i + 1, false));
+      you.insertAdjacentHTML('beforebegin', h.slice(0, at).join(''));
+      you.insertAdjacentHTML('afterend', h.slice(at).join('') || (h.length ? '' : '<li class="e-nap">No scores yet. Be the first.</li>'));
+    } else if (!nap) you.insertAdjacentHTML('afterend', '<li class="e-r skel" aria-hidden="true"><b class="e-rk"></b><span class="e-nm"></span><span class="e-t"></span><span class="e-x"></span></li>'.repeat(10));
+    if (!posted && !refused && !msg.classList.contains('err')) say(!eligible ? 'Catch the train to get on the board.' : nap ? NAP : form ? PROMPT : '', form ? 'hint' : '');
+    toMine();
   };
-  msg.textContent = eligible ? '' : 'Catch the train to get on the board.';
+  list.addEventListener('scroll', cue, { passive: true });
   draw();
   // the board loads in the background; the buttons never wait for it
   if (!nap) fetchScores().then((r) => {
     if (closed) return;
     if (r && r.ok) board = r; else nap = true;
-    if (r && r.practice) try { $('.e-head span').textContent = 'Top scores \u00b7 practice board'; } catch (e) { /* label only */ }      // (preview builds: scores.js)
+    if (r && r.practice) try { $('.e-head > span').textContent = 'Top scores \u00b7 practice board'; } catch (e) { /* label only */ }      // (preview builds: scores.js)
     draw();
   }).catch(() => { nap = true; draw(); });
 
@@ -313,10 +285,9 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   const submit = async (via = 'card', to = null) => {
     if (!eligible || posted || posting || closed || refused) return false;
     const name = initialsOf(ini.value);
-    if (name.length < 3 || name.length > 5) { msg.textContent = BADNAME; msg.classList.add('err'); try { ini.focus(); } catch (e) { /* ignore */ } return false; }
+    if (name.length < 3 || name.length > 5) { say(BADNAME, 'err'); try { ini.focus(); } catch (e) { /* ignore */ } return false; }
     prompted(via, 'post', to);
-    msg.classList.remove('err');
-    posting = true; mark(); post.classList.remove('pulse'); ini.value = name; ini.disabled = true; go.disabled = true; go.classList.add('wait'); go.textContent = 'Posting\u2026'; msg.textContent = '';
+    posting = true; mark(); you.classList.remove('pulse'); ini.value = name; ini.disabled = true; go.disabled = true; go.classList.add('wait'); go.textContent = 'Posting\u2026'; say(PROMPT, 'hint');
     lsSet('namba.initials', name);
     const r = await postScore({ name, score, t1: M.t1, t2: M.t2, coffee, hints, m: metersOn || 0, id });
     posting = false;
@@ -325,28 +296,26 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (r.ok) {
       posted = true; board = { ok: true, top: r.top, total: r.total }; nap = false;
       mine = { ...(r.you || { name, score, seats, coffee }), rank: Math.max(1, r.rank | 0) };
-      msg.textContent = `You're #${mine.rank} of ${r.total}`;
-      msg.classList.remove('err'); msg.classList.add('got');
       draw();
+      say(`You're #${mine.rank} of ${r.total}`, 'got'); toMine();
     } else {
       // v23: a post the server refuses on its merits (bad-time, bad-score, ...) is final: say so kindly, no retry. Only a network-ish failure offers one more tap.
       const soft = /^(network|timeout|failed|bad_response|http_(5|429)\d*|no_url)/.test(String(r.error || ''));
-      msg.classList.add('err');
       if (soft) {
-        ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score';
-        msg.textContent = 'Could not reach the board. Tap Post to try again.';
+        ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post';
+        say('Could not reach the board. Tap Post to try again.', 'err');
       } else {
         // v25: the service's reason decides: a refused NAME (bad-name, name-taken) keeps the form so the player can try another; any other refusal is final
         if (/^(bad-name|name-taken)$/.test(String(r.reason || ''))) {
-          ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post my score'; msg.textContent = 'The board would not take that name. Try another one.';
+          ini.disabled = false; go.disabled = false; go.classList.remove('wait'); go.textContent = 'Post'; say('The board would not take that name. Try another one.', 'err');
           try { ini.focus(); ini.select(); } catch (e) { /* ignore */ }
-        } else { post.hidden = lab.hidden = true; refused = true; msg.textContent = 'The board could not check that run, so it is not listed. Your score still counts for bragging.'; }
+        } else { refused = true; say('The board could not check that run, so it is not listed. Your score still counts for bragging.', 'err'); draw(); }
       }
     }
     mark();
     return posted;
   };
-  go.addEventListener('click', (ev) => { ev.stopPropagation(); submit(); });
+  go.addEventListener('click', (ev) => { ev.stopPropagation(); if (ask) ask.e.accept(); else submit(); });
 
   const copy = $('.e-copy');
   let copyT = 0;
@@ -362,22 +331,23 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(brag).then(flash, fallbackCopy); else fallbackCopy(); } catch (e) { fallbackCopy(); }
   });
 
-  ini.addEventListener('input', () => { const v = initialsOf(ini.value); if (v !== ini.value) ini.value = v; if (msg.textContent === BADNAME) { msg.textContent = ''; msg.classList.remove('err'); } });
-  // a soft keyboard shrinks the viewport: bring the field into view inside the card rather than letting the page jump
-  // v23: with the keyboard up the card shrinks to the board's post row (field, Post, message) so the field can never sit under the keyboard.
+  ini.addEventListener('input', () => { const v = initialsOf(ini.value); if (v !== ini.value) ini.value = v; if (msg.textContent === BADNAME) say(PROMPT, 'hint'); });
+  // with the soft keyboard up the card is only the player's row (and the question, if it is open), centred in what is left above the keys.
   // The visual viewport tells us (iOS keeps the layout viewport full height, Android may shrink it: base = the tallest we have seen).
   const vv = window.visualViewport;
   let base = Math.max(innerHeight, vv ? vv.height : 0);
+  let wasKb = false, wasH = 0;
   const kbSync = () => {
     if (closed) return;
     const h = vv ? vv.height : innerHeight;
     base = Math.max(base, innerHeight, h);
-    const fx = document.activeElement, typing = !!fx && (fx === ini || (!!ask && fx === ask.querySelector('input')));
+    const fx = document.activeElement, typing = touch && fx === ini;
     const kb = typing && h < base - 90;
     el.classList.toggle('e-kb', kb);
     el.style.setProperty('--e-vh', h + 'px');
-    place();
-    if (kb) { try { (ask || post).scrollIntoView({ block: 'center' }); } catch (e) { /* old browsers */ } }
+    el.style.setProperty('--e-vt', (kb && vv ? vv.offsetTop : 0) + 'px');      // iOS slides the visible part down the page to reach a focused field: the card follows it
+    if (kb) el.scrollTop = 0; else el.classList.toggle('e-short', h < 340);      // a phone with the browser's bars up: the breakdown becomes one line of chips
+    if (kb !== wasKb || h !== wasH) { wasKb = kb; wasH = h; toMine(); }
   };
   if (vv) { vv.addEventListener('resize', kbSync); vv.addEventListener('scroll', kbSync); }
   // v24: size the card to the VISIBLE height from the first frame (it used to wait for the first keyboard event, so --e-vh fell back to 100vh,
@@ -390,60 +360,45 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   if (chipBtn) chipBtn.addEventListener('click', (ev) => { ev.stopPropagation(); const o = el.classList.toggle('e-open'); chipBtn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
 
   // ---- the question on the way out ------------------------------------------------------------------------------
-  // It sits over the buttons; near the bottom of the screen it moves up enough to stay whole. (With the keyboard up the CSS lays it out.)
-  function place() {      // (hoisted: kbSync() above runs it on the first frame)
-    if (!ask) return;
-    ask.style.top = '';
-    if (el.classList.contains('e-kb')) return;
-    try {
-      const top = $('.e-btns').offsetTop - 6; ask.style.top = top + 'px';
-      const over = ask.getBoundingClientRect().bottom - (el.getBoundingClientRect().bottom - 8);
-      if (over > 0) ask.style.top = Math.max(0, top - over) + 'px';
-    } catch (e) { /* it stays where the sheet puts it */ }
-  }
+  // v37: it takes the buttons' place and points at the board row, which is still the one and only name field.
   const closeAsk = () => {
     if (!ask) return;
     const a = ask; ask = null;
     el.classList.remove('e-asking');
-    try { if (a.contains(document.activeElement)) document.activeElement.blur(); } catch (e) { /* ignore */ }
-    a.remove(); mark(); kbSync();
+    try { if (a.contains(document.activeElement) || document.activeElement === ini) document.activeElement.blur(); } catch (e) { /* ignore */ }
+    a.remove(); you.classList.remove('pulse'); mark(); kbSync();
   };
-  // to: replay | roam | linkedin | mate; go() carries out what the player tapped, and must be called inside a click / key handler (a new tab)
+  // to: replay | roam | linkedin; go() carries out what the player tapped, and must be called inside a click / key handler (a new tab)
   const openAsk = (to, go) => {
-    asked = true; post.classList.remove('pulse');
+    asked = true;
     const a = document.createElement('div');
-    a.className = 'e-ask'; a.setAttribute('role', 'dialog'); a.setAttribute('aria-labelledby', 'e-ask-t');
+    a.className = 'e-ask'; a.setAttribute('role', 'group'); a.setAttribute('aria-labelledby', 'e-ask-t');
     a.innerHTML = `<p class="e-ask-t" id="e-ask-t">Post your score first?</p>
-      <div class="e-ask-row"><input class="e-ini" type="text" ${INPUT_ATTRS}><button type="button" class="e-mini e-go">Post and continue</button></div>
-      <p class="e-msg" role="status" aria-live="polite"></p>
-      <button type="button" class="e-mini e-skip">Skip</button>`;
-    const field = a.querySelector('input'), yes = a.querySelector('.e-go'), no = a.querySelector('.e-skip'), hint = a.querySelector('.e-msg');
-    field.value = initialsOf(ini.value);
+      <div class="e-ask-row"><button type="button" class="e-mini e-yes">Post and continue</button><button type="button" class="e-mini e-skip">Skip</button></div>`;
+    const yes = a.querySelector('.e-yes'), no = a.querySelector('.e-skip'), t0 = performance.now();
     let waiting = false;
     const done = () => { closeAsk(); try { go(); } catch (e) { console.error('[endcard] leave', e); } };
     const accept = () => {
       if (waiting) return;
-      const name = initialsOf(field.value);
-      if (name.length < 3) { hint.textContent = BADNAME; hint.classList.add('err'); try { field.focus(); } catch (e) { /* ignore */ } return; }
-      ini.value = name;
+      if (initialsOf(ini.value).length < 3) { submit('leave', to); return; }      // (says what is missing, in the row, and puts the cursor there)
       // a new tab has to open now, inside this tap (iPhone Safari blocks a tab opened after a request): the post runs behind it
-      if (to === 'linkedin' || to === 'mate') { done(); submit('leave', to); return; }
+      if (to === 'linkedin') { done(); submit('leave', to); return; }
       // replay / roam throw the card away, so they wait for the answer: a refused name or a lost connection is still fixable (Skip never waits)
-      waiting = true; field.disabled = true; yes.disabled = true; yes.classList.add('wait'); yes.textContent = 'Posting\u2026'; hint.textContent = '';
-      submit('leave', to).then((ok) => { if (ask !== a) return; if (ok) done(); else { closeAsk(); try { $('.e-name').scrollIntoView({ block: 'nearest' }); } catch (e) { /* old browsers */ } } });
+      waiting = true; yes.disabled = true; yes.classList.add('wait'); yes.textContent = 'Posting\u2026';
+      submit('leave', to).then((ok) => { if (ask !== a) return; if (ok) done(); else closeAsk(); });
     };
-    yes.addEventListener('click', (ev) => { ev.stopPropagation(); accept(); });
-    no.addEventListener('click', (ev) => { ev.stopPropagation(); prompted('leave', 'skip', to); done(); });
-    field.addEventListener('input', () => { const v = initialsOf(field.value); if (v !== field.value) field.value = v; hint.textContent = ''; hint.classList.remove('err'); });
-    field.addEventListener('focus', () => { setTimeout(kbSync, 120); setTimeout(kbSync, 450); });
-    field.addEventListener('blur', () => setTimeout(kbSync, 120));
+    const early = () => performance.now() - t0 < 350;      // the second half of a double tap on the button that was here
+    yes.addEventListener('click', (ev) => { ev.stopPropagation(); if (!early()) accept(); });
+    no.addEventListener('click', (ev) => { ev.stopPropagation(); if (early()) return; prompted('leave', 'skip', to); done(); });
     a.e = { to, accept };
-    ask = a; el.classList.add('e-asking'); $('.e-left').appendChild(a); place(); mark();
-    if (!touch) try { field.focus({ preventScroll: true }); field.select(); } catch (e) { /* ignore */ }
+    ask = a; el.classList.add('e-asking'); $('.e-acts').appendChild(a); mark();
+    you.classList.remove('pulse'); void you.offsetWidth; if (!reduced) you.classList.add('pulse');
+    toMine(); try { you.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); } catch (e) { /* old browsers */ }
+    if (!touch) try { ini.focus({ preventScroll: true }); ini.select(); } catch (e) { /* ignore */ }
   };
   const dismiss = () => { if (!ask) return; prompted('leave', 'close', ask.e.to); closeAsk(); };
   // a tap anywhere else closes the panel and does nothing more
-  el.addEventListener('click', (ev) => { if (!ask || ask.contains(ev.target)) return; ev.preventDefault(); ev.stopPropagation(); dismiss(); }, true);
+  el.addEventListener('click', (ev) => { if (!ask || ask.contains(ev.target) || you.contains(ev.target)) return; ev.preventDefault(); ev.stopPropagation(); dismiss(); }, true);
 
   const btns = [...el.querySelectorAll('.g-btn')];
   const leave = (v) => {
@@ -458,11 +413,19 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   // field (every key goes to the field, Enter posts) or is on one of the board's own buttons or a link (native behaviour).
   const key = (e) => {
     const fx = document.activeElement;
+    // Tab walks the card and stays in it, and from nowhere it starts at the name field
+    if (e.code === 'Tab') {
+      e.stopImmediatePropagation();
+      const all = [...el.querySelectorAll('button, input, a')].filter(x => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden'), i = all.indexOf(fx);
+      const to = i < 0 ? (all.includes(ini) ? ini : all[0]) : e.shiftKey ? (i === 0 ? all[all.length - 1] : null) : (i === all.length - 1 ? all[0] : null);
+      if (to) { e.preventDefault(); to.focus(); }
+      return;
+    }
     if (ask) {      // the panel has the keys: Esc closes it, Enter in its field posts, its two buttons are native
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); dismiss(); }
-      else if (fx === ask.querySelector('input')) { if (e.code === 'Enter' && !e.repeat && !e.isComposing) { e.preventDefault(); ask.e.accept(); } }
-      else if (!(fx && ask.contains(fx)) && e.code !== 'Tab') e.preventDefault();
+      else if (fx === ini) { if (e.code === 'Enter' && !e.repeat && !e.isComposing) { e.preventDefault(); ask.e.accept(); } }
+      else if (!(fx && (ask.contains(fx) || fx === go))) e.preventDefault();
       return;
     }
     if (fx === ini) {
@@ -475,7 +438,6 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (fx && el.contains(fx) && (fx.tagName === 'A' || fx.classList.contains('e-mini'))) { e.stopImmediatePropagation(); return; }
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); act(el.querySelector('.g-btn.sel').dataset.a); }
     if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); select(btns.find(x => !x.classList.contains('sel')) || btns[0], true); }
-    if (e.code === 'Tab') e.stopImmediatePropagation();
   };
   // keyup too: the game must not see the field's keys release
   const keyUp = (e) => { const fx = document.activeElement; if (fx && fx.classList.contains('e-ini')) e.stopImmediatePropagation(); };
@@ -489,7 +451,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     ev.stopPropagation();
     if (!mayAsk() || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;      // (a modified click keeps the card open anyway)
     ev.preventDefault();
-    openAsk(x.classList.contains('call') ? 'linkedin' : 'mate', () => x.click());
+    openAsk('linkedin', () => x.click());
   }));
   return {
     el,
