@@ -18,7 +18,7 @@ import { Demo } from './demo.js?v=1cbbb27';
 import * as V from './vignettes.js?v=1cbbb27';
 import { QUESTS, DEMO, ENDCARD } from './script.js?v=1cbbb27';
 import { orderItem, hasCounter } from './order.js?v=1cbbb27';
-import { contactLinks, hasContact } from './endcard.js?v=1cbbb27';
+import { linkedinButton, hasContact } from './endcard.js?v=1cbbb27';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -342,7 +342,7 @@ export class Game {
       <ul>${qs.map(q => `<li class="${q.state}"><span class="p-check"></span><div><b>${esc(q.text)}</b><small>${esc(q.textJa)}</small><p>${esc(q.detail || '')}</p></div></li>`).join('')}</ul>
       ${this.orders.length ? `<h3 class="p-sub">Ordered <small>注文</small></h3><div class="p-orders">${this.orders.map(o => `<div class="p-order"><span>${esc(o.icon || '☕')}</span><b>${esc(o.item)}</b><i>${esc(o.name)}</i><small>${esc(o.at)}</small></div>`).join('')}</div>` : ''}
       <p class="p-hint">All the keys are under <b>Controls</b>. While you play, <kbd class="g-key">H</kbd> shows them.</p>
-      ${hasContact() ? `<div class="p-talk"><h3 class="p-sub">Built by Zack Niv <small>${esc(ENDCARD.invite || '')}</small></h3><div class="e-links">${contactLinks()}</div></div>` : ''}
+      ${hasContact() ? `<div class="p-talk"><h3 class="p-sub">Built by Zack Niv <small>${esc(ENDCARD.invite || '')}</small></h3>${linkedinButton()}</div>` : ''}
       ${look('props') ? `<p class="p-credits" style="margin:14px 0 0;max-width:520px;font-size:11px;line-height:1.45;opacity:.6">Trainers in the shoe shop: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe" target="_blank" rel="noopener">Materials Variants Shoe</a> © 2021 Shopify, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Scans: Poly Haven and ambientCG. People: MakeHuman and Quaternius.</p>` : ''}`;
     d.querySelectorAll('.p-credits a').forEach(x => { x.style.color = 'inherit'; x.addEventListener('click', (ev) => ev.stopPropagation()); });
     d.querySelectorAll('.e-link').forEach(x => x.addEventListener('click', (ev) => ev.stopPropagation()));

@@ -408,28 +408,19 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 .e-note { margin: 34px 0 0; max-width: 31em; font: 400 clamp(14px, 1.15vw, 16.5px)/1.6 var(--g-sans); color: rgba(244, 241, 234, .86); }
 .e-note b { font-weight: 600; color: var(--g-ink); }
 .e-contact { margin: 10px 0 0; font: 500 13px/1.4 var(--g-sans); letter-spacing: .04em; color: var(--g-dim); font-variant-numeric: tabular-nums; }
-/* v7.2: two equal contact cards under the primary buttons: tinted icon circle, title, one-line subtitle, ↗.
-   Cool blue = the agent, warm amber = the call (the card's own palette); calm until hovered or focused. */
+/* the classic card's invitation, above the button */
 .e-talk { margin-top: 28px; }
 .e-invite { margin: 0 0 12px; font: 400 13px/1.5 var(--g-sans); color: var(--g-dim); }
-.e-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 38em; }
-.e-link { --c: 111, 182, 255; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; padding: 13px 26px 13px 13px; border-radius: 14px;
-  border: 1px solid rgba(var(--c), .26); background: linear-gradient(160deg, rgba(var(--c), .09), rgba(255, 255, 255, .025) 70%); color: rgba(244, 241, 234, .92); text-decoration: none;
-  box-shadow: 0 0 0 0 rgba(var(--c), 0), 0 6px 18px rgba(0, 0, 0, .18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  transition: transform .3s var(--g-ease), border-color .3s, box-shadow .3s, background .3s; }
-.e-link.call { --c: 240, 180, 90; }
-.e-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(var(--c), .15); box-shadow: inset 0 0 0 1px rgba(var(--c), .22); color: rgb(var(--c)); }
-.e-ic svg { width: 18px; height: 18px; }
-.e-tx { min-width: 0; display: block; }
-.e-tx b { display: block; font: 600 13.5px/1.25 var(--g-sans); color: var(--g-ink); letter-spacing: .002em; }
-.e-tx small { display: block; margin-top: 3px; font: 400 11.5px/1.35 var(--g-sans); color: var(--g-dim); }
-.e-link i { position: absolute; top: 11px; right: 13px; font-style: normal; font-size: 12px; line-height: 1; color: rgba(var(--c), .75); transition: transform .3s var(--g-ease), color .3s; }
-.e-link:hover, .e-link:focus-visible { transform: translateY(-2px); border-color: rgba(var(--c), .6); background: linear-gradient(160deg, rgba(var(--c), .16), rgba(255, 255, 255, .04) 75%);
-  box-shadow: 0 0 0 1px rgba(var(--c), .18), 0 10px 30px rgba(var(--c), .18), 0 6px 18px rgba(0, 0, 0, .28); }
-.e-link:hover i, .e-link:focus-visible i { color: rgb(var(--c)); transform: translate(2px, -2px); }
-.e-link:active { transform: translateY(0); }
-.e-link:focus-visible, .e-btns .g-btn:focus-visible { outline: 2px solid var(--e-after); outline-offset: 3px; }
-.e-link.call:focus-visible { outline-color: var(--e-before); }
+/* The one LinkedIn button (js/game/endcard.js linkedinButton), the same in the pause menu and on the end screens: a quiet outlined pill,
+   so it stays behind "Run it again" and Resume. :is(#overlay, body) so that no card or touch sheet restyles it in one place only. */
+:is(#overlay, body) a.e-link.li-btn { position: relative; display: inline-flex; align-items: center; gap: 9px; box-sizing: border-box; height: 44px; max-width: 100%; margin: 0; padding: 0 18px 0 14px;
+  border: 1px solid rgba(244, 241, 234, .24); border-radius: 999px; background: rgba(255, 255, 255, .04); color: var(--g-ink); font: 600 14px/1 var(--g-sans); letter-spacing: .002em; text-decoration: none; white-space: nowrap;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; transition: background .2s, border-color .2s, transform .2s var(--g-ease); }
+.li-btn svg { flex: none; width: 20px; height: 20px; }
+@media (hover: hover) { :is(#overlay, body) a.e-link.li-btn:hover { background: rgba(255, 255, 255, .1); border-color: rgba(244, 241, 234, .45); } }
+:is(#overlay, body) a.e-link.li-btn:focus-visible { outline: 2px solid #6fb6ff; outline-offset: 3px; border-color: rgba(244, 241, 234, .45); }
+:is(#overlay, body) a.e-link.li-btn:active { background: rgba(255, 255, 255, .17); transform: translateY(1px); }
+.e-btns .g-btn:focus-visible { outline: 2px solid var(--e-after); outline-offset: 3px; }
 .e-btns .g-btn:focus:not(:focus-visible), .e-btns .g-btn.sel:focus-visible { outline: none; }
 .e-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .e-btns { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
@@ -470,7 +461,6 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   .e-wrap { padding: 3vh 0; }
   .e-line { font-size: clamp(32px, 4.6vw, 58px); margin-top: 18px; }
   .e-where { margin-top: 14px; } .e-note { margin-top: 20px; } .e-btns { margin-top: 18px; } .e-talk { margin-top: 18px; } .e-invite { margin-bottom: 8px; }
-  .e-link { padding: 10px 24px 10px 11px; } .e-ic { width: 32px; height: 32px; } .e-ic svg { width: 16px; height: 16px; }
   .e-right { padding: 16px 22px 10px; }
   .e-cols { margin-top: 10px; padding-bottom: 8px; }
   .e-cols, .e-row { grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 clamp(10px, 1.4vw, 20px); }
@@ -485,7 +475,6 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   .p-body { padding: 0 6vw 6vh; }
   .e-wrap { grid-template-columns: 1fr; padding: 5vh 0; }
   .e-cols, .e-row { grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr) minmax(0, 1fr); }
-  .e-links { grid-template-columns: 1fr; max-width: none; }
   .g-panel.p-right { right: 5vw; }
 }
 /* v37: the race card (.e-race). Left: the score and its breakdown, one primary button and one secondary, one quiet line. Right: the board, where the
@@ -522,10 +511,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="replay"] { background: var(--g-ink); color: #101114; border-color: var(--g-ink); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="replay"] small { color: rgba(16, 17, 20, .62); }
 :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"] { background: none; color: var(--g-ink); border-color: rgba(244, 241, 234, .24); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"] small { color: var(--g-dim); }
 @media (pointer: fine) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn.sel { box-shadow: 0 0 0 4px rgba(244, 241, 234, .16); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"].sel { border-color: var(--g-ink); } }
-.e-credit { margin: 8px 0 0; display: flex; align-items: center; gap: 0 6px; font: 400 13px/1.3 var(--g-sans); color: var(--g-dim); white-space: nowrap; }
-.e-credit span::after { content: ' \00b7'; }
-:is(#overlay, body) .g-end.e-race .e-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px 0 0; border: 0; border-radius: 6px; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none; color: var(--g-ink); text-decoration: underline; text-decoration-color: rgba(244, 241, 234, .35); text-underline-offset: 3px; }
-:is(#overlay, body) .g-end.e-race .e-link i { position: static; transform: none; color: var(--g-dim); font-size: 12px; } :is(#overlay, body) .g-end.e-race .e-link:hover { text-decoration-color: currentColor; }
+.e-credit { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 400 13px/1.3 var(--g-sans); color: var(--g-dim); white-space: nowrap; }
 
 /* the board: title and Copy on top, then the list in its own box, which is the only thing that ever scrolls */
 :is(#overlay, body) .g-end.e-race .e-board { display: flex; flex-direction: column; max-height: 100%; box-sizing: border-box; padding: 12px 16px 14px; }
@@ -593,7 +579,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   .e-time { margin-top: 4px; gap: 10px; } .e-time b { font-size: 38px; }
   .e-lines { margin-top: 6px; max-width: none; } .e-lines li { padding: 2px 0; } .e-li { font-size: 13px; } .e-ll b { font-size: 12.5px; } .e-ll small { font-size: 11px; } .e-lp { font-size: 13px; } .e-lines li.ok .e-lp { font-size: 13px; }
   .e-lcap { margin-top: 3px; } .e-facts { margin-top: 6px; font-size: 12px; }
-  .e-acts { margin-top: 10px; max-width: none; } :is(#overlay, body) .g-end.e-race .e-btns { gap: 8px; } :is(#overlay, body) .g-end.e-race .e-btns .g-btn { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 14px; gap: 6px; } .e-credit { margin-top: 4px; font-size: 12.5px; }
+  .e-acts { margin-top: 10px; max-width: none; } :is(#overlay, body) .g-end.e-race .e-btns { gap: 8px; } :is(#overlay, body) .g-end.e-race .e-btns .g-btn { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 14px; gap: 6px; } .e-credit { margin-top: 8px; font-size: 12.5px; }
   .e-ask-t { margin-bottom: 6px; } .e-ask-row .e-mini { flex: 1 1 0; } .e-yes { flex-grow: 1.6 !important; }
   :is(#overlay, body) .g-end.e-race .e-right { margin: 0; height: 100%; padding: 4px 8px 8px; border-radius: 14px; }
   :is(#overlay, body) .g-end.e-race .e-head { min-height: 44px; padding-left: 8px; } .e-copy { padding: 0 8px; }
@@ -613,7 +599,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   .e-chips u { margin-left: auto; text-decoration: none; color: var(--g-dim); font-size: 12px; transition: transform .25s; } .e-open .e-chips u { transform: rotate(180deg); }
   :is(#overlay, body) .g-end.e-race.e-short:not(.e-open) .e-lines, :is(#overlay, body) .g-end.e-race.e-short.e-open .e-facts, :is(#overlay, body) .g-end.e-race.e-short .e-lcap { display: none; }
   :is(#overlay, body) .g-end.e-race.e-short .e-lines { columns: 2; column-gap: 14px; margin-top: 4px; } :is(#overlay, body) .g-end.e-race.e-short .e-lines li { break-inside: avoid; padding: 1px 0; gap: 0 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-ll small { display: none; } :is(#overlay, body) .g-end.e-race.e-short .e-ll b { font-size: 12px; line-height: 1.2; display: block; }
-  :is(#overlay, body) .g-end.e-race.e-short .e-facts { margin-top: 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-acts { margin-top: 8px; } :is(#overlay, body) .g-end.e-race.e-short .e-credit { margin-top: 2px; }
+  :is(#overlay, body) .g-end.e-race.e-short .e-facts { margin-top: 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-acts { margin-top: 8px; } :is(#overlay, body) .g-end.e-race.e-short .e-credit { margin-top: 6px; }
   :is(#overlay, body) .g-end.e-race.e-short .e-msg.hint { display: none; } :is(#overlay, body) .g-end.e-race.e-short .e-r { min-height: 24px; }
 }
 @media (max-width: 720px) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn small { display: none; } .e-r { column-gap: 6px; } }
@@ -634,7 +620,6 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 
 @media (prefers-reduced-motion: reduce) {
   :is(#overlay, body) .g-end.e-race .e-r.pulse .e-ini { animation: none; }
-  .e-link, .e-link i { transition: none; } .e-link:hover, .e-link:focus-visible { transform: none; }
   .t-kana, .t-latin, .t-tag, .t-tag-ja, .t-begin, .t-rule, .t-begin-line, .h-steam, .t-dot { animation: none !important; }
 }
 
@@ -762,7 +747,6 @@ body:has(.g-pause:not([hidden])) .h-amb, body:has(.g-end) .h-amb { opacity: 0; }
 @keyframes g-wheel { 0%, 100% { transform: translateY(0); opacity: 1; } 60% { transform: translateY(4px); opacity: .3; } }
 .p-esc { margin: 28px 2vw 0 0; max-width: 17em; font: 400 12.5px/1.55 var(--g-sans); color: var(--g-faint); }
 .p-esc b { color: var(--g-dim); font-weight: 600; }
-.p-talk .e-links { max-width: none; }
 .g-pause { --e-before: #f0b45a; --e-after: #6fb6ff; }
 
 /* v22 mission ----------------------------------------------------------------------------------------------------------

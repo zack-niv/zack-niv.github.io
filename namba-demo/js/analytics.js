@@ -16,8 +16,8 @@
 //   namba_recovered {last_stage, reason, ago_s, safe, since_stage_s, tex_mb, canvas_mb, heap_mb, gl_contexts, ld_mode}
 //   namba_run_hidden {last_stage, ago_s, …same memory props} (v12.1: last tab hidden and never back)
 //   v22: namba_score {ok, score, tier, rank, total, error, reason} (a finish-screen scoreboard post succeeded or failed; no initials)
-//   namba_name_prompt {via: card|leave, action: post|skip|close, to: replay|roam|linkedin|mate|null} (the finish screen asking for a name)
-//   namba_contact {kind: agent|call, where: endcard|pause} · namba_pause · namba_restart · namba_perf {fps, p95Ms, …}
+//   namba_name_prompt {via: card|leave, action: post|skip|close, to: replay|roam|linkedin|null} (the finish screen asking for a name)
+//   namba_contact {kind: call, where: endcard|pause} · namba_pause · namba_restart · namba_perf {fps, p95Ms, …}
 //   namba_reply {msg, reply, lost} (v9: every reply chip the player picks)
 //   v24: namba_lunch {skipped, seconds, t} · namba_bars {up, h, max, paused, t} (at most 12 per page)
 //   v23: namba_help {why, key, src, t} · namba_rescue {n, zone, target, rem, via, t} · namba_photo {ok, coarse, why, via, lm, zone, target, level, t}
@@ -221,12 +221,12 @@ export function setupAnalytics(ctx) {
   E.on('audio:state', (e) => { if (e && auSent++ < 40) send('namba_audio', { s: e.s, state: e.state || null, by: e.by || null, hidden: !!e.hidden, ms: e.ms != null ? e.ms : null, t: t(), stage: STAGES[stage] || null }, true); });
   E.on('game:pause', () => send('namba_pause', { t: t(), stage: STAGES[stage] || null }));
   E.on('game:restart', () => send('namba_restart', { t: t(), stage: STAGES[stage] || null }));
-  // the contact cards (end card and pause menu): one delegated listener, capture phase (the cards stop propagation)
+  // the LinkedIn button (end card and pause menu): one delegated listener, capture phase (the cards stop propagation)
   addEventListener('click', (ev) => {
     const a = ev.target && ev.target.closest && ev.target.closest('a.e-link');
     if (!a || (a.closest('.g-end[data-ask]') && !(ev.metaKey || ev.ctrlKey || ev.shiftKey))) return;      // held for "Post your score first?": counted when it opens
     reach('contact');
-    send('namba_contact', { kind: a.classList.contains('call') ? 'call' : 'agent', where: a.closest('.g-pause') ? 'pause' : 'endcard', t: t() });
+    send('namba_contact', { kind: 'call', where: a.closest('.g-pause') ? 'pause' : 'endcard', t: t() });
   }, true);
 
   // ---- v18: the heartbeat and the long frames ----------------------------------------------------------------------

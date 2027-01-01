@@ -164,8 +164,6 @@ html.is-touch .g-tip[data-at="prompt"] { top: auto; bottom: 40%; }
   html.is-touch .e-btns { margin-top: 14px; }
   html.is-touch .e-btns .g-btn { min-height: 44px; padding: 10px 18px; }
   html.is-touch .e-talk { margin-top: 14px; }
-  html.is-touch .e-links { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  html.is-touch .e-link { min-height: 48px; padding: 8px 24px 8px 10px; }
   html.is-touch .e-right { padding: 14px 16px 10px; }
   html.is-touch .e-v b { font-size: 24px; }
 }
@@ -287,13 +285,6 @@ html.ios-iphone .g-settings::after { content: 'Play full screen: Share \2192  Ad
   html.is-touch .p-goals p { font-size: 12px; line-height: 1.4; margin-top: 3px; }
   html.is-touch .p-order { font-size: 12.5px; }
   html.is-touch .p-places { max-height: none; }
-  html.is-touch .p-talk .e-links { gap: 8px; }
-  html.is-touch .p-talk .e-link { padding: 8px 22px 8px 9px; border-radius: 12px; gap: 0 9px; min-height: 48px; }
-  html.is-touch .p-talk .e-ic { width: 30px; height: 30px; }
-  html.is-touch .p-talk .e-ic svg { width: 15px; height: 15px; }
-  html.is-touch .p-talk .e-tx b { font-size: 12.5px; }
-  html.is-touch .p-talk .e-tx small { font-size: 10.5px; margin-top: 1px; }
-  html.is-touch .p-talk .e-link i { top: 8px; right: 10px; }
   html.is-touch .p-confirm-q { font-size: 24px; }
   html.is-touch .p-confirm-sub { font-size: 12.5px; margin-top: 8px; }
   html.is-touch .g-set-row { padding: 9px 0; }

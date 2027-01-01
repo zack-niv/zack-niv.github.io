@@ -4,7 +4,7 @@
 // own journey, measured live, before vs after the upgrade.
 //   showEndCard(ctx, summary, { onRoam, onReplay }) -> { close() }
 // summary = { upgraded, before:{err,p90,wrongPct,dotWithin5,headingSettle,...}, after:{...}|null, ... }
-// v7.2: a fixed set of four rows, each defined identically in both phases; primary buttons above two contact cards.
+// v7.2: a fixed set of four rows, each defined identically in both phases; primary buttons above the LinkedIn button.
 // v7.3: 'On track' (with time off route) replaces 'arrow catches up' as the headline row.
 // The only colours are ours (warm amber = guesswork, cool blue = Lodestone's own).
 // v22: the game is a race to Aya; with summary.mission the card shows the player's score, its breakdown and the public board (showMission below).
@@ -23,22 +23,15 @@ const bar = (v, max) => `${Math.max(3, Math.min(100, (v / Math.max(1e-6, max)) *
 const mpm = (v) => { const r = Math.round(v); return `${r < 0 ? '\u2212' : ''}${Math.abs(r)}<small>m/min</small>`; };
 
 const pct = (v) => `${v > 0 && v < 1 ? '<1' : Math.round(v)}<small>%</small>`;
-const ICON = {
-  chat: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.6 2.6V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.5 8.5h7M6.5 11h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
-  people: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 16.5c.5-3 2.6-4.6 5.2-4.6s4.7 1.6 5.2 4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M15.5 6v5M13 8.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
-  cal: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="12.6" r="1.3" fill="currentColor"/></svg>',
+// The one LinkedIn button, the same in the pause menu and on the end screens (css/game.css .li-btn). `e-link` is what analytics.js and the
+// cards' own click handlers look for. The mark is drawn here: a rounded square with "in".
+const LI_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="4.5" fill="#0a66c2"/><path fill="#fff" d="M5.4 9.6h3.2v9.2H5.4zM7 5.1a1.85 1.85 0 1 1 0 3.7 1.85 1.85 0 0 1 0-3.7zM10.6 9.6h3.05v1.3c.55-.9 1.6-1.52 2.95-1.52 2.3 0 3.1 1.5 3.1 3.9v5.52h-3.2v-4.9c0-1.15-.2-2.05-1.35-2.05-1.2 0-1.35.95-1.35 2.05v4.9h-3.2z"/></svg>';
+export const linkedinButton = () => {
+  const L = ENDCARD.linkedin;
+  return L && L.url ? `<a class="e-link li-btn" href="${esc(L.url)}" target="_blank" rel="noopener noreferrer">${LI_MARK}<span>${esc(L.label)}</span><em class="e-sr"> (opens in a new tab)</em></a>` : '';
 };
-// v7.2: two equal contact cards (icon in a tinted circle, title, one-line subtitle, ↗). Cool blue = the agent, warm amber = the other card
-// (v21: LinkedIn; it was a calendar. The amber style keeps its old class name, `call`).
-const SUB = { chat: 'Ask it anything about me and my work', cal: 'Pick a time that works for you', people: 'Say hello, or follow what I build next' };
-const link = (L, icon, tone) => (L && L.url
-  ? `<a class="e-link ${tone}" href="${esc(L.url)}" target="_blank" rel="noopener noreferrer"><span class="e-ic">${ICON[icon]}</span><span class="e-tx"><b>${esc(L.label)}</b><small>${esc(L.sub || SUB[icon])}</small></span><i aria-hidden="true">↗</i><em class="e-sr"> (opens in a new tab)</em></a>`
-  : '');
-
-// v7.3: the same two contact cards in the pause menu (players who leave mid-way never see the end card)
-export const contactLinks = () => `${link(ENDCARD.linkedin, 'people', 'call')}${link(ENDCARD.agent, 'chat', 'agent')}`;
-// true when at least one card has somewhere to go
-export const hasContact = () => !!((ENDCARD.linkedin && ENDCARD.linkedin.url) || (ENDCARD.agent && ENDCARD.agent.url));
+// true when there is somewhere to go
+export const hasContact = () => !!(ENDCARD.linkedin && ENDCARD.linkedin.url);
 
 export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
   if (s && s.mission) return showMission(ctx, s, { onRoam, onReplay });
@@ -97,7 +90,7 @@ export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
           <button type="button" class="g-btn sel" data-a="roam">Keep exploring <small>まだ歩く</small></button>
           <button type="button" class="g-btn" data-a="replay">Replay <small>もう一度</small></button>
         </div>
-        ${talk ? `<div class="e-talk">${ENDCARD.invite ? `<p class="e-invite">${esc(ENDCARD.invite)}</p>` : ''}<div class="e-links">${contactLinks()}</div></div>` : ''}
+        ${talk ? `<div class="e-talk">${ENDCARD.invite ? `<p class="e-invite">${esc(ENDCARD.invite)}</p>` : ''}${linkedinButton()}</div>` : ''}
       </section>
       <section class="e-right" aria-label="Your journey, before and after">
         <div class="e-head"><span>Your journey, measured live</span></div>
@@ -122,7 +115,7 @@ export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
   };
   const select = (x, focus) => { btns.forEach(y => y.classList.toggle('sel', y === x)); if (focus) try { x.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } };
   // Keys: E / Enter / Space confirm the highlighted button, ← → (A D) switch it. Tab is the browser's own (it walks
-  // buttons and the two links); on a focused link the keys are left alone, so Enter opens it in a new tab.
+  // buttons and the link); on a focused link the keys are left alone, so Enter opens it in a new tab.
   const key = (e) => {
     if (e.repeat) return;
     const fx = document.activeElement;
@@ -185,7 +178,6 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
     if (!start) chips.push(`<span class="e-chip${pts < 0 ? ' neg' : ''}${train ? ' ok' : ''}${cls === 'dim' ? ' dim' : ''}"><i aria-hidden="true">${esc(l.icon)}</i>${esc(pts > 0 ? '+' + num(pts) : pts < 0 ? '\u2212' + num(-pts) : train ? '\u2713' : '\u2013')}</span>`);
     return `<li class="${cls}${pts < 0 ? ' neg' : ''}${train ? ' ok' : ''}"><span class="e-li" aria-hidden="true">${esc(l.icon)}</span><span class="e-ll"><b>${esc(l.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="e-lp">${right}</span></li>`;
   }).join('');
-  const LI = ENDCARD.linkedin;
   const el = document.createElement('div');
   el.className = 'g-end e-race' + (eligible ? '' : ' miss');
   // v37: left = the score, then one primary button, then one quiet line. Right = the board; the player's own row is the form.
@@ -202,7 +194,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
             <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>
             <button type="button" class="g-btn" data-a="roam">Keep exploring <small>まだ歩く</small></button>
           </div>
-          <p class="e-credit"><span>Built by Zack Niv</span>${LI && LI.url ? `<a class="e-link call" href="${esc(LI.url)}" target="_blank" rel="noopener noreferrer">${esc(LI.label)} <i aria-hidden="true">↗</i><em class="e-sr"> (opens in a new tab)</em></a>` : ''}</p>
+          <div class="e-credit"><span>Built by Zack Niv</span>${linkedinButton()}</div>
         </div>
       </section>
       <section class="e-right e-board" aria-label="Top scores">
