@@ -55,7 +55,7 @@
 // job, lms: its ms, cur: the job rendering now, st: AudioContext state, v20: c / cmb: decoded recorded clips and their megabytes }; present only while audio is on. Crumbs `mus+<name>` / `mus-<name>`
 // when a mus:* recipe is posted to / returns from the synthesis worker (ctx.events 'audio:job' from audio/bank.js).
 // =============================================================================
-import { keepRun, runs, showReport } from './report.js?v=1cbbb27';
+import { keepRun, runs, showReport } from './report.js?v=8c0ceb6';
 
 const KEY = 'namba_run';
 const MAX_CRUMBS = 30;

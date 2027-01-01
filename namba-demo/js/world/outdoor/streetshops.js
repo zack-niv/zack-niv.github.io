@@ -10,11 +10,11 @@
 // Coordinates as in canyonshops.js: t from the visitor's left, y up, o towards the visitor.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=1cbbb27';
-import { lin, mulc } from './meshacc.js?v=1cbbb27';
-import { lcanvas } from '../../render/canvasres.js?v=1cbbb27';
-import { STREET_SHOPS } from '../directory.js?v=1cbbb27';
-import { Kit, brush, signGain } from './canyonshops.js?v=1cbbb27';
+import { rng } from '../../core/rng.js?v=8c0ceb6';
+import { lin, mulc } from './meshacc.js?v=8c0ceb6';
+import { lcanvas } from '../../render/canvasres.js?v=8c0ceb6';
+import { STREET_SHOPS } from '../directory.js?v=8c0ceb6';
+import { Kit, brush, signGain } from './canyonshops.js?v=8c0ceb6';
 
 const FONT = '"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
 const HEAD = 3.15, BAND = 4.4, DEEP = -1.2, FLAT = -0.3;     // top of the glazing, top of the sign band, back wall (FLAT: at a building corner, where two rooms would cut into each other)

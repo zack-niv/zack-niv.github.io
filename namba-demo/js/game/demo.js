@@ -17,16 +17,16 @@
 //   ctx.phone.stats()            (guarded; own fallbacks computed here)
 // Emits 'demo:arrive' and 'demo:end'.
 // =============================================================================
-import { businessBySlot } from '../world/directory.js?v=1cbbb27';
-import { params, look as lookOn } from '../core/params.js?v=1cbbb27';
-import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT, QUESTS } from './script.js?v=1cbbb27';
-import { Story } from './story.js?v=1cbbb27';
-import { makeLook, BIT } from '../npc/looks.js?v=1cbbb27';
-import { showEndCard } from './endcard.js?v=1cbbb27';
-import { newMission } from './mission.js?v=1cbbb27';
-import { playLunch } from './lunch.js?v=1cbbb27';
-import { Ride } from './ride.js?v=1cbbb27';
-import { Watcher } from './watcher.js?v=1cbbb27';
+import { businessBySlot } from '../world/directory.js?v=8c0ceb6';
+import { params, look as lookOn } from '../core/params.js?v=8c0ceb6';
+import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT, QUESTS } from './script.js?v=8c0ceb6';
+import { Story } from './story.js?v=8c0ceb6';
+import { makeLook, BIT } from '../npc/looks.js?v=8c0ceb6';
+import { showEndCard } from './endcard.js?v=8c0ceb6';
+import { newMission } from './mission.js?v=8c0ceb6';
+import { playLunch } from './lunch.js?v=8c0ceb6';
+import { Ride } from './ride.js?v=8c0ceb6';
+import { Watcher } from './watcher.js?v=8c0ceb6';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };

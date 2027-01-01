@@ -7,11 +7,11 @@
 // All faces sit just OUTSIDE the walkable spaces, facing out.
 // =============================================================================
 import * as THREE from 'three';
-import { rng } from '../../core/rng.js?v=1cbbb27';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
-import { facadeMat, facadeAcc, facadeQuad, facadeBox, FACADE_U, DAY_FILL, dayFill } from './facade.js?v=1cbbb27';
-import { PALETTE } from './canyon.js?v=1cbbb27';
-import { strataFace } from './terraces.js?v=1cbbb27';
+import { rng } from '../../core/rng.js?v=8c0ceb6';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=8c0ceb6';
+import { facadeMat, facadeAcc, facadeQuad, facadeBox, FACADE_U, DAY_FILL, dayFill } from './facade.js?v=8c0ceb6';
+import { PALETTE } from './canyon.js?v=8c0ceb6';
+import { strataFace } from './terraces.js?v=8c0ceb6';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 16);

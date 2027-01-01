@@ -7,10 +7,10 @@
 // Shoes = props (render/props.js; scanned trainers and rubber boots, the others made in assets/props/tools/shoes.py); signs = the lower half of the printed sheet.
 // Shops without props keep the old interior (shopbuild.js INTERIOR.shoes).
 // =============================================================================
-import { WHITE } from './kit.js?v=1cbbb27';
-import { props } from '../../render/props.js?v=1cbbb27';
-import { letters } from './citykit.js?v=1cbbb27';
-import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { WHITE } from './kit.js?v=8c0ceb6';
+import { props } from '../../render/props.js?v=8c0ceb6';
+import { letters } from './citykit.js?v=8c0ceb6';
+import { rng, hash } from '../../core/rng.js?v=8c0ceb6';
 
 // ---- printed sheet regions (px on the 1024 x 2048 sheet, y down; this shop's part starts at 1024) ----
 const R = (x, y, w, h) => { const u0 = (x + 1) / 1024, u1 = (x + w - 1) / 1024, v0 = (y + 1024 + h - 1) / 2048, v1 = (y + 1025) / 2048; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };

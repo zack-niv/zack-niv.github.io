@@ -5,9 +5,9 @@
 // All generated once at init (lazily cached through ctx.materials.texture).
 // =============================================================================
 import * as THREE from 'three';
-import { DESTS, TYPES, LINES } from './timetable.js?v=1cbbb27';
-import { lcanvas } from '../../render/canvasres.js?v=1cbbb27';
-import { look } from '../../core/params.js?v=1cbbb27';
+import { DESTS, TYPES, LINES } from './timetable.js?v=8c0ceb6';
+import { lcanvas } from '../../render/canvasres.js?v=8c0ceb6';
+import { look } from '../../core/params.js?v=8c0ceb6';
 
 const NEXT = look('bake');
 

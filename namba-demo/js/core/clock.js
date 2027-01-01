@@ -1,7 +1,7 @@
 // Game clock: time of day drives crowd density, light, shop hours, trains.
 // One real second = `scale` game seconds (demo: 1.2, close to real time so
 // walking never feels punished by the clock).
-import { params } from './params.js?v=1cbbb27';
+import { params } from './params.js?v=8c0ceb6';
 export class Clock {
   constructor(events) {
     this.events = events;

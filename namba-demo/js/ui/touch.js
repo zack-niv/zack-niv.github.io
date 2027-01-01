@@ -21,9 +21,9 @@
 // Layout: the right-hand cluster sits above the lowered phone, and steps left of the raised phone, so a raised phone
 // never covers a control and the controls never cover the phone.
 // =============================================================================
-import { applyTouchCopy, TOUCH_TEXT, COACH_TEXT } from './touchcopy.js?v=1cbbb27';
-import { mountBarSlide } from './barslide.js?v=1cbbb27';
-import { params } from '../core/params.js?v=1cbbb27';
+import { applyTouchCopy, TOUCH_TEXT, COACH_TEXT } from './touchcopy.js?v=8c0ceb6';
+import { mountBarSlide } from './barslide.js?v=8c0ceb6';
+import { params } from '../core/params.js?v=8c0ceb6';
 
 // v23: ?nofs turns every full-screen / browser-bar trick in this file off (Begin's requestFullscreen + orientation lock,
 // the iPhone swipe-up title page, both title lines, the visualViewport nudge)

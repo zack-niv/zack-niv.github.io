@@ -17,13 +17,13 @@
 // ?nowatcher switches it off. Nothing in here may ever stop a run: every way in is guarded, and the first error switches him off for good.
 // =============================================================================
 import * as THREE from 'three';
-import { DEMO } from './script.js?v=1cbbb27';
-import { params } from '../core/params.js?v=1cbbb27';
-import { LEVELS } from '../world/layout.js?v=1cbbb27';
-import { CELL } from '../world/world.js?v=1cbbb27';
-import { businessBySlot } from '../world/directory.js?v=1cbbb27';
-import { BIT, makeLook } from '../npc/looks.js?v=1cbbb27';
-import { MOVES, smooth01 } from '../npc/render.js?v=1cbbb27';
+import { DEMO } from './script.js?v=8c0ceb6';
+import { params } from '../core/params.js?v=8c0ceb6';
+import { LEVELS } from '../world/layout.js?v=8c0ceb6';
+import { CELL } from '../world/world.js?v=8c0ceb6';
+import { businessBySlot } from '../world/directory.js?v=8c0ceb6';
+import { BIT, makeLook } from '../npc/looks.js?v=8c0ceb6';
+import { MOVES, smooth01 } from '../npc/render.js?v=8c0ceb6';
 
 const MODE_STAND = 3, STAND = 1;
 export const FREE = params.get('watcherfree') === 'on';      // the sightings you can walk up to (start, coffee, the corridor after lunch): off

@@ -8,7 +8,7 @@
 //   onRelease({ folded, event })   called inside the touchend, so the caller can try to start sound there. `folded` is
 //   what is known at that moment; onSettled({ folded }) follows once the height has stopped moving.
 // =============================================================================
-import { iosSwipe } from './touch.js?v=1cbbb27';
+import { iosSwipe } from './touch.js?v=8c0ceb6';
 
 const SETTLE = 450;
 export const barsShowing = () => innerHeight < Math.min(screen.width, screen.height) - 40;

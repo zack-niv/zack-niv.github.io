@@ -15,7 +15,7 @@
 // combined). The physical clearance between a departing and the following
 // train is checked by tools-free script in notes (>= 25 m).
 // =============================================================================
-import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { rng, hash } from '../../core/rng.js?v=8c0ceb6';
 
 export function rushAt(h) {
   const g = (c, w) => Math.exp(-((h - c) * (h - c)) / (2 * w * w));

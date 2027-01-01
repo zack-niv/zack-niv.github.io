@@ -13,11 +13,11 @@
 // The car is never part of the walk grid. Everything here runs in game time (demo.update): paused with the game, and with the clock the trains run on.
 // =============================================================================
 import * as THREE from 'three';
-import { AYA, DEMO } from './script.js?v=1cbbb27';
-import { spaceById, LEVELS } from '../world/layout.js?v=1cbbb27';
-import { BIT } from '../npc/looks.js?v=1cbbb27';
-import { serviceTime, LINES } from '../world/transit/timetable.js?v=1cbbb27';
-import { cabinU, tunnelStreaks } from '../world/transit/cabin.js?v=1cbbb27';
+import { AYA, DEMO } from './script.js?v=8c0ceb6';
+import { spaceById, LEVELS } from '../world/layout.js?v=8c0ceb6';
+import { BIT } from '../npc/looks.js?v=8c0ceb6';
+import { serviceTime, LINES } from '../world/transit/timetable.js?v=8c0ceb6';
+import { cabinU, tunnelStreaks } from '../world/transit/cabin.js?v=8c0ceb6';
 
 const GLIDE = 1.5;            // s: from the platform to your place in the car
 const CUT_ABOVE = 3.2, CUT_TO = 2.6, CUT_MS = 380;    // a dwell longer than CUT_ABOVE s is cut to CUT_TO s before the doors close

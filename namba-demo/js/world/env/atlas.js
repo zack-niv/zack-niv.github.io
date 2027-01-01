@@ -14,8 +14,8 @@
 // self-illumination so printed matter stays readable in dim corners).
 // =============================================================================
 import * as THREE from 'three';
-import { lcanvas } from '../../render/canvasres.js?v=1cbbb27';
-import { settle } from '../../render/materials.js?v=1cbbb27';
+import { lcanvas } from '../../render/canvasres.js?v=8c0ceb6';
+import { settle } from '../../render/materials.js?v=8c0ceb6';
 
 // A new sign used to send its whole page to the GPU again (4 MB on a phone, 16 MB on desktop, plus the time to copy it): shops are built as you walk, so
 // 200 MB went over between CITY B1 and the Midosuji platform alone. Now only the new region goes; main.js calls this once per frame, before the picture.
