@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Lost in Namba: end card lab</title>
+<!-- The end card on its own, without playing the run: ?end=full | train | missed, &coffee=0.
+     The game's own code and styles, a made-up run, and always the practice board (never the public one). -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/game.css">
+<link rel="stylesheet" href="../css/touch.css">
+<style>body { background: #14181c; }</style>
+</head>
+<body>
+<div id="ui"><div id="overlay"></div></div>
+<script type="module">
+const q = new URLSearchParams(location.search), end = q.get('end') || 'full', touch = matchMedia('(pointer: coarse)').matches;
+if (!q.has('practiceboard')) { q.set('practiceboard', '1'); history.replaceState(null, '', '?' + q); }      // before scores.js loads and reads the address
+const { showEndCard } = await import('../js/game/endcard.js?v=1cbbb27');
+const { missionScore } = await import('../js/game/mission.js?v=1cbbb27');
+document.documentElement.classList.toggle('is-touch', touch);
+const m = { t1: 3080, t2: 2400, coffee: q.get('coffee') !== '0', hints: 0, seats: { made: end === 'full', left: 72 }, train: { made: end !== 'missed', left: 48, seconds: 330, limit: 300 } };
+const ctx = { ui: { overlay: document.getElementById('overlay') }, events: { emit() {} }, input: { touch } };
+const again = () => location.reload();
+showEndCard(ctx, { mission: { ...m, ...missionScore(m), seconds: 611 }, watcher: 2, watcherOf: 3, totalMeters: 940 }, { onRoam: again, onReplay: again });
+</script>
+</body>
+</html>

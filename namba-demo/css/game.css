@@ -511,7 +511,11 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="replay"] { background: var(--g-ink); color: #101114; border-color: var(--g-ink); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="replay"] small { color: rgba(16, 17, 20, .62); }
 :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"] { background: none; color: var(--g-ink); border-color: rgba(244, 241, 234, .24); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"] small { color: var(--g-dim); }
 @media (pointer: fine) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn.sel { box-shadow: 0 0 0 4px rgba(244, 241, 234, .16); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"].sel { border-color: var(--g-ink); } }
-.e-credit { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 400 13px/1.3 var(--g-sans); color: var(--g-dim); white-space: nowrap; }
+/* the signature under the title, and how the run ended above the score */
+.e-by { margin: 16px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font: 400 15px/1.3 var(--g-sans); color: var(--g-dim); white-space: nowrap; } .e-by b { font-weight: 600; color: var(--g-ink); }
+.e-won { margin: 28px 0 0; font: 600 18px/1.3 var(--g-sans); letter-spacing: -.01em; color: var(--g-ink); } .e-won span { color: var(--e-before); }
+.e-won + .e-time { margin-top: 8px; }
+.g-end.e-race.on .e-left > *:nth-child(n+8) { animation-delay: 1.65s; }
 
 /* the board: title and Copy on top, then the list in its own box, which is the only thing that ever scrolls */
 :is(#overlay, body) .g-end.e-race .e-board { display: flex; flex-direction: column; max-height: 100%; box-sizing: border-box; padding: 12px 16px 14px; }
@@ -562,7 +566,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 .e-ask-t { margin: 0 0 8px; font: 600 15px/1.25 var(--g-sans); color: var(--g-ink); }
 .e-ask-row { display: flex; gap: 8px; } .e-ask-row .e-mini { flex: 0 1 auto; } .e-yes { min-width: 148px; }
 :is(#overlay, body) .g-end.e-race.e-asking .e-acts > :not(.e-ask) { visibility: hidden; }
-.e-asking :is(.e-line, .e-time, .e-chips, .e-lines, .e-lcap, .e-facts) { opacity: .38; transition: opacity .3s; }
+.e-asking :is(.e-line, .e-by, .e-won, .e-time, .e-chips, .e-lines, .e-lcap, .e-facts) { opacity: .38; transition: opacity .3s; }
 .e-asking .e-r.you { border-color: var(--e-after); box-shadow: 0 0 0 2px rgba(111, 182, 255, .5); }
 
 @media (max-height: 820px) and (min-width: 561px) {      /* laptops, tablets on their side */
@@ -579,7 +583,9 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   .e-time { margin-top: 4px; gap: 10px; } .e-time b { font-size: 38px; }
   .e-lines { margin-top: 6px; max-width: none; } .e-lines li { padding: 2px 0; } .e-li { font-size: 13px; } .e-ll b { font-size: 12.5px; } .e-ll small { font-size: 11px; } .e-lp { font-size: 13px; } .e-lines li.ok .e-lp { font-size: 13px; }
   .e-lcap { margin-top: 3px; } .e-facts { margin-top: 6px; font-size: 12px; }
-  .e-acts { margin-top: 10px; max-width: none; } :is(#overlay, body) .g-end.e-race .e-btns { gap: 8px; } :is(#overlay, body) .g-end.e-race .e-btns .g-btn { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 14px; gap: 6px; } .e-credit { margin-top: 8px; font-size: 12.5px; }
+  .e-acts { margin-top: 10px; max-width: none; } :is(#overlay, body) .g-end.e-race .e-btns { gap: 8px; } :is(#overlay, body) .g-end.e-race .e-btns .g-btn { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 14px; gap: 6px; }
+  .e-by { margin-top: 2px; font-size: 13px; gap: 0 12px; } .e-won { margin-top: 4px; font-size: 14px; } .e-won + .e-time { margin-top: 2px; }
+  :is(#overlay, body) .g-end.e-race:not(.e-kb) .e-ask { inset: auto 0 0; } .e-asking .e-facts { visibility: hidden; }      /* taller than the buttons it replaces: it grows up over the quiet line, not off the screen */
   .e-ask-t { margin-bottom: 6px; } .e-ask-row .e-mini { flex: 1 1 0; } .e-yes { flex-grow: 1.6 !important; }
   :is(#overlay, body) .g-end.e-race .e-right { margin: 0; height: 100%; padding: 4px 8px 8px; border-radius: 14px; }
   :is(#overlay, body) .g-end.e-race .e-head { min-height: 44px; padding-left: 8px; } .e-copy { padding: 0 8px; }
@@ -599,11 +605,11 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   .e-chips u { margin-left: auto; text-decoration: none; color: var(--g-dim); font-size: 12px; transition: transform .25s; } .e-open .e-chips u { transform: rotate(180deg); }
   :is(#overlay, body) .g-end.e-race.e-short:not(.e-open) .e-lines, :is(#overlay, body) .g-end.e-race.e-short.e-open .e-facts, :is(#overlay, body) .g-end.e-race.e-short .e-lcap { display: none; }
   :is(#overlay, body) .g-end.e-race.e-short .e-lines { columns: 2; column-gap: 14px; margin-top: 4px; } :is(#overlay, body) .g-end.e-race.e-short .e-lines li { break-inside: avoid; padding: 1px 0; gap: 0 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-ll small { display: none; } :is(#overlay, body) .g-end.e-race.e-short .e-ll b { font-size: 12px; line-height: 1.2; display: block; }
-  :is(#overlay, body) .g-end.e-race.e-short .e-facts { margin-top: 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-acts { margin-top: 8px; } :is(#overlay, body) .g-end.e-race.e-short .e-credit { margin-top: 6px; }
+  :is(#overlay, body) .g-end.e-race.e-short .e-facts { margin-top: 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-acts { margin-top: 8px; }
   :is(#overlay, body) .g-end.e-race.e-short .e-msg.hint { display: none; } :is(#overlay, body) .g-end.e-race.e-short .e-r { min-height: 24px; }
 }
 @media (max-width: 720px) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn small { display: none; } .e-r { column-gap: 6px; } }
-@media (max-height: 500px) and (min-width: 561px) and (max-width: 720px) { .e-lines li { padding: 1px 0; } .e-acts { margin-top: 7px; } :is(#overlay, body) .g-end.e-race.e-short.e-open .e-credit { display: none; } }
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 720px) { .e-lines li { padding: 1px 0; } .e-acts { margin-top: 7px; } :is(#overlay, body) .g-end.e-race.e-short.e-open .e-by { display: none; } }
 /* a narrow, upright window: one column, the page itself scrolls */
 @media (max-width: 560px) {
   :is(#overlay, body) .g-end.e-race .e-wrap { width: calc(100% - 32px); height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 20px; padding: 24px 0; } :is(#overlay, body) .g-end.e-race .e-board { max-height: none; }

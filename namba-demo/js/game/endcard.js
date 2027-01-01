@@ -139,7 +139,9 @@ export function showEndCard(ctx, s, { onRoam, onReplay } = {}) {
 // =============================================================================
 // v22: the race card. Left: how it ended, the score and its breakdown, the buttons, the contact cards. Right: "Top scores" (scores.js).
 // =============================================================================
-const headline = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The train left <span>without you.</span>');
+// The card's title is the love letter, signed, with the LinkedIn button beside the name; how the run ended is the line above the score.
+const LOVE = 'A love letter to Namba and to <span>getting lost in Japan.</span>';
+const outcome = (tier, coffee) => (tier === 'full' ? `Counter seats. ${coffee ? 'Coffee' : 'Hot tempura'}. <span>Train made.</span>` : tier === 'train' ? 'No seats, but you <span>made the train.</span>' : 'The train left <span>without you.</span>');
 const BRAG = 'https://zack-niv.github.io/namba-demo/?ref=brag';
 const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
@@ -180,11 +182,13 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
   }).join('');
   const el = document.createElement('div');
   el.className = 'g-end e-race' + (eligible ? '' : ' miss');
-  // v37: left = the score, then one primary button, then one quiet line. Right = the board; the player's own row is the form.
+  // v37: left = the title and who made it, the score, then one primary button. Right = the board; the player's own row is the form.
   el.innerHTML = `
     <div class="e-wrap">
       <section class="e-left">
-        <h1 class="e-line">${headline(tier, coffee)}</h1>
+        <h1 class="e-line">${LOVE}</h1>
+        <div class="e-by"><span>Built by <b>Zack Niv</b></span>${linkedinButton()}</div>
+        <p class="e-won">${outcome(tier, coffee)}</p>
         <div class="e-time"><b aria-label="${num(score)}">${num(score)}</b><small>Your score</small></div>
         ${lines.length ? `<button type="button" class="e-chips" aria-expanded="false" aria-label="Show how the score adds up">${chips.join('')}<u aria-hidden="true">\u25BE</u></button>
         <ul class="e-lines${eligible ? '' : ' void'}">${lineHtml}</ul>${eligible ? '' : '<p class="e-lcap">not counted: the train left</p>'}` : ''}
@@ -194,7 +198,6 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
             <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>
             <button type="button" class="g-btn" data-a="roam">Keep exploring <small>まだ歩く</small></button>
           </div>
-          <div class="e-credit"><span>Built by Zack Niv</span>${linkedinButton()}</div>
         </div>
       </section>
       <section class="e-right e-board" aria-label="Top scores">
