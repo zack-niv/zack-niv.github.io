@@ -551,7 +551,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 @keyframes e-shim { to { background-position: -200% 0; } }
 .e-legend { flex: none; margin: 8px 0 0; padding-left: 10px; font: 400 11.5px/1.4 var(--g-sans); color: var(--g-dim); }
 /* the player's own row: always in sight (it sticks to the list's edge when the list scrolls), opaque so nothing shows through it */
-.e-r.me { position: sticky; top: 0; bottom: 0; z-index: 1; max-height: none; border: 1px solid rgba(111, 182, 255, .6); border-radius: 10px; background: #1b2a3c; }
+.e-r.me { flex-grow: 0; position: sticky; top: 0; bottom: 0; z-index: 1; max-height: none; border: 1px solid rgba(111, 182, 255, .6); border-radius: 10px; background: #1b2a3c; }
 .e-r.me .e-rk, .e-r.me .e-nm { color: #fff; }
 .e-r.me:has(.e-msg) { padding-top: 5px; padding-bottom: 5px; }
 .e-r.form { padding-top: 6px; padding-bottom: 6px; }
@@ -623,7 +623,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   :is(#overlay, body) .g-end.e-race .e-btns .g-btn { flex: 1 1 0; }
 }
 /* the soft keyboard is up: only the player's row (and the question, if it is open) stays, centred in what is left, so the field is never under the keys */
-:is(#overlay, body) .g-end.e-race.e-kb { top: var(--e-vt, 0px); bottom: auto; height: var(--e-vh, 100%); overflow: hidden; }
+:is(#overlay, body) .g-end.e-race.e-kb { top: var(--e-vt, 0px); bottom: auto; height: var(--e-vh, 100%); overflow: hidden; box-shadow: 0 0 0 100vmax rgba(6, 7, 10, .92); }
 :is(#overlay, body) .g-end.e-race.e-kb .e-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; padding: 4px 0; }
 :is(#overlay, body) .g-end.e-race.e-kb :is(.e-left, .e-right) { display: block; flex: none; margin: 0; width: min(100%, 440px); height: auto; }
 :is(#overlay, body) .g-end.e-race.e-kb:not(.e-asking) .e-left, :is(#overlay, body) .g-end.e-race.e-kb .e-left > :not(.e-acts), :is(#overlay, body) .g-end.e-race.e-kb .e-acts > :not(.e-ask), :is(#overlay, body) .g-end.e-race.e-kb .e-head, :is(#overlay, body) .g-end.e-race.e-kb .e-legend, :is(#overlay, body) .g-end.e-race.e-kb .e-ol > :not(.you), :is(#overlay, body) .g-end.e-race.e-kb .e-yes { display: none; }
