@@ -80,6 +80,7 @@ export class Input {
     this._keyRun = false;               // runLatch was set from the keyboard
     this.runHeld = false;               // the player is held (js/player/player.js): the sticky run waits, Shift and R do not flip it
     this._runWait = false;              // the phone is up: a sticky run is on but does not run (running would lower the phone)
+    this._phoneUp = false;
     this._runRest = false;              // interrupted: standing still does not count until the next step
     this._shiftTap = null;              // { code, t } while a Shift press can still turn out to be a tap
     this._keyTurn = { dir: 0, k: 0 };
@@ -120,7 +121,7 @@ export class Input {
       const tap = this._shiftTap;
       if (tap && tap.code === e.code) { this._shiftTap = null; if (e.timeStamp - tap.t <= TAP_MS && !typing(e)) this._flipRun(); }
       this.keys.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
-    addEventListener('blur', () => { this.keys.clear(); this._cDown = 0; this._drag = null; this.restRun(); });
+    addEventListener('blur', () => { this.keys.clear(); this._cDown = 0; this._drag = null; this._shiftTap = null; this.restRun(); });
     addEventListener('mousemove', e => {
       const D = this._drag;
       if (D) {
@@ -182,8 +183,8 @@ export class Input {
     if (this.runLatch && this._runWait) { this._runWait = false; this._runIdle = 0; return; }      // phone up, run waiting: the tap means "run now"
     this.runLatch = !this.runLatch; this._keyRun = this.runLatch; this._runIdle = 0; this._runRest = this._runWait = false;
   }
-  restRun() { this._shiftTap = null; if (this._keyRun) { this._runRest = true; this._runIdle = 0; } }
-  holdRun(on) { this.restRun(); this._runWait = !!on && this._keyRun; }
+  restRun() { if (this._keyRun) { this._runRest = true; this._runIdle = 0; } }
+  holdRun(on) { this._shiftTap = null; this._phoneUp = !!on; this.restRun(); this._runWait = this._phoneUp && this._keyRun; }
   dropRun() { this._shiftTap = null; if (this._keyRun) { this.runLatch = false; this._keyRun = false; } }
   setScript(s) { this._script = s ? { x: 0, y: 0, jog: false, slow: false, ...s } : null; }
 
@@ -222,7 +223,7 @@ export class Input {
     // (a keyboard's sticky run does not count the time the player could not run: phone up, held, interrupted)
     if (this.runLatch) {
       if (Math.hypot(x, y) > 0.2) { this._runIdle = 0; this._runRest = false; }
-      else if (!(this._keyRun && (this._runRest || this._runWait || this.runHeld))) this._runIdle += dt;
+      else if (!(this._keyRun && (this._runRest || this._phoneUp || this.runHeld))) this._runIdle += dt;
       if (this._runIdle > 1.5) this.runLatch = false;
     }
     if (!this.runLatch) this._keyRun = this._runRest = this._runWait = false;
