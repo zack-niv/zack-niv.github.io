@@ -320,10 +320,12 @@ html.ph-wide .g-tip.ph-up { opacity: 0 !important; visibility: hidden !important
 @media (pointer: coarse) and (max-height: 300px) { html.ph-wide #hud .h-amb { top: 62px; } }
 /* the horizontal iPhone (html.ph-hz, phone.js _layout): it is not full height, so there is a band above it. The button column keeps
    its place between the walk ring and the phone; the action button and the station captions go into that band, left of the app
-   switcher (144 px wide, 30 px in from the phone's right margin: css/phone.css .ph-band). --ph-hz-top = the phone's top edge from the viewport's bottom. */
+   switcher (144 px wide, 30 px in from the phone's right margin: css/phone.css .ph-band) and its "Lower" button (--hz-low wide, 8 px beside
+   it; a 48 px chevron when the phone is narrow and the action button shows). --ph-hz-top = the phone's top edge from the viewport's bottom. */
+html.ph-hz { --hz-low: 92px; } html.ph-hz-tight.tu-use-on { --hz-low: 48px; }
 html.ph-hz.ph-wide #touch-ui .tu-cluster { right: calc(var(--ph-wide-gap) + 10px); }
 html.ph-hz.ph-wide #touch-ui.ph-up .tu-pause { right: calc(var(--ph-wide-gap) + 14px); }
-html.ph-hz.ph-wide #touch-ui .tu-use { position: fixed; left: calc(100vw - var(--ph-wide-gap) + 4px); bottom: calc(var(--ph-hz-top) + 8px); width: max-content; max-width: min(300px, calc(var(--ph-wide-gap) - var(--sr) - 188px)); box-sizing: border-box; }
+html.ph-hz.ph-wide #touch-ui .tu-use { position: fixed; left: calc(100vw - var(--ph-wide-gap) + 4px); bottom: calc(var(--ph-hz-top) + 8px); width: max-content; max-width: min(300px, calc(var(--ph-wide-gap) - var(--sr) - 196px - var(--hz-low))); box-sizing: border-box; }
 html.ph-hz.ph-wide #touch-ui .tu-use-t b { white-space: normal; text-wrap: balance; }
 html.ph-hz.ph-wide .vp-chip { visibility: hidden; }      /* Safari's "tap to pause" chip would lie on Pause and the action button; Pause itself is right there (as css/duo.css) */
 @media (pointer: coarse) and (max-height: 500px) {

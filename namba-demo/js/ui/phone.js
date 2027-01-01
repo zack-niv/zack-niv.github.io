@@ -118,6 +118,10 @@ const WIDE_FRAC = 0.70;        // v12: the raised landscape phone's share of the
 const WALK_LOWER_WIDE_S = 1.0; // v12: the wide phone covers the crosshair and the look area: walking lowers it to the
                                // glance strip (which carries the next step) after ~1 s instead of 3.5 s
 
+const HINT_S = 4, HINT_N = 2;  // the horizontal iPhone: "Walk or tap ⌄ to lower" shows this long, on this many raises
+const HZ_TIGHT = 510;          // ... narrower than this (CSS px) its "Lower" button is only a chevron beside the action button
+const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 // critically-ish damped spring step (semi-implicit Euler, sub-stepped)
 function spring(s, target, dt, w, z) {
   let t = dt;
@@ -152,6 +156,7 @@ export class Phone {
     this._sp = { u: { x: 0, v: 0 }, tilt: { x: 0, v: 0 }, d: { x: 1, v: 0 }, a: { x: 0, v: 0 } };   // a: the alert pop (v13)
     this._alertT = 0; this._alertQ = null; this._alertMsg = null; this._cueN = 0;
     this._bob = { x: 0, y: 0 };
+    this._low = { n: 0, t: 0, tap: false, walk: false };      // the "how to lower it" hint: raises it showed on, seconds left, ways already used
     this._now = 0;
   }
 
@@ -432,7 +437,7 @@ export class Phone {
           <div class="ph-glare"></div>
         </div>
       </div>
-      <div class="ph-band"></div>
+      <div class="ph-band"><button type="button" class="ph-lower" aria-label="Lower phone">${CHEV}<span>Lower</span><i class="ph-hint" aria-hidden="true">Walk or tap ${CHEV} to lower</i></button></div>
       <div class="ph-peek" hidden></div>
       <button type="button" class="ph-cue" hidden><span class="ph-cue-t"></span><i aria-hidden="true"></i></button>`;
     this.wrap = r.querySelector('.ph-wrap');
@@ -443,9 +448,11 @@ export class Phone {
       time: r.querySelector('.ph-time'), sig: r.querySelectorAll('.ph-sig i'), net: r.querySelector('.ph-net'), bat: r.querySelector('.ph-bat'),
       batB: r.querySelector('.ph-bat b'), batI: r.querySelector('.ph-bat i'), notif: r.querySelector('.ph-notif'), toast: r.querySelector('.ph-toast'),
       peek: r.querySelector('.ph-peek'), isl: r.querySelector('.ph-isl'), sigBox: r.querySelector('.ph-sig'),
-      dock: r.querySelector('.ph-dock'), band: r.querySelector('.ph-band'), screen: r.querySelector('.ph-screen'), cue: r.querySelector('.ph-cue'),
+      dock: r.querySelector('.ph-dock'), band: r.querySelector('.ph-band'), lower: r.querySelector('.ph-lower'), hint: r.querySelector('.ph-hint'), screen: r.querySelector('.ph-screen'), cue: r.querySelector('.ph-cue'),
     };
     this.el.cue.addEventListener('click', (e) => { e.stopPropagation(); if (this._canUse()) this.open(this._alertMsg && this._alertMsg.app || 'messages'); });
+    // "Lower" is the touch controls' phone button a second time (an open search box lets go first)
+    this.el.lower.addEventListener('click', () => { const a = document.activeElement; if (a && this.root.contains(a)) a.blur(); this.ctx.input && this.ctx.input.tap && this.ctx.input.tap('phone'); });
     this.el.dock.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { this._lastPhoneInput = this._now; this._showApp(b.dataset.app); }));
     if (this.ctx.input && this.ctx.input.touch) this.el.dock.querySelector('.ph-d-k').remove();
     r.querySelector('.ph-homebar').addEventListener('click', () => this._showApp(this.app === 'home' ? (this.upgradeStage === 'ready' ? 'lodestone' : 'messages') : 'home'));
@@ -529,6 +536,7 @@ export class Phone {
     this.root.classList.toggle('ph-dark', this._hzDark);
     // the touch controls and the station captions lay themselves out round it (css/touch.css, html.ph-hz)
     document.documentElement.classList.toggle('ph-hz', hz);
+    document.documentElement.classList.toggle('ph-hz-tight', hz && this._landW * s < HZ_TIGHT);
     document.documentElement.style.setProperty('--ph-hz-top', (hz ? Math.round(dh * s + this._hzUp()) : 0) + 'px');      // its top edge, from the viewport's bottom
     // v12 (item 2b): on a short landscape screen (a phone held sideways) the RAISED phone turns sideways too (opt-in now: ?widephone)
     const wide = hz || (legacyWide && dh < 640);
@@ -571,6 +579,7 @@ export class Phone {
     this.isOpen = true;
     if (this.ctx.input && this.ctx.input.dropRun) this.ctx.input.dropRun();      // running lowers the phone: a sticky run must not
     this._upAt = this._now; this._walkUp = 0; this._raises = (this._raises || 0) + 1;
+    const H = this._low; H.t = this._hzWantHint() ? HINT_S : 0; H.counted = false;
     if (this._wideOK) this._setLand(true);
     document.documentElement.classList.toggle('ph-wide', !!(this.land || this._flat));
     this.wrap.classList.add('open');
@@ -586,6 +595,15 @@ export class Phone {
     this.ctx.events.emit('phone:open', { app: this.app });
     this._setPose('up');
     if (this.duo) this._duo('raised');
+  }
+  // the horizontal iPhone says how it is lowered: on its first two raises, until the player has done it both ways
+  _hzWantHint() { const H = this._low; return !!this._hz && H.n < HINT_N && !(H.tap && H.walk); }
+  _hzHint(dt) {
+    const H = this._low, S = this.ctx.game && this.ctx.game.story;
+    // it waits while the walkthrough points at something on the phone (answer Aya, pick a place): one instruction at a time
+    const on = this.isOpen && !!this._hz && H.t > 0 && this._now - this._upAt > 0.6 && !(S && S.tut && S.tut.pointing);
+    if (on) { H.t -= dt; if (!H.counted) { H.counted = true; H.n++; } }
+    if (on !== !!H.on) { H.on = on; this.el.hint.classList.toggle('on', on); }
   }
   _unlockForUse() { try { this.ctx.input.exitLock(); } catch (e) { /* ignore */ } }
   close(fromLock) {
@@ -798,7 +816,7 @@ export class Phone {
       const M = this.messages;
       if (this.isOpen && this._held) { this._held = false; this._unlockForUse(); }          // Q while holding: keep it up, free the cursor
       else if (!this.isOpen && (this.glance.note || (M.pending && M.unread > 0))) { this.open('messages'); this._openTo = null; }
-      else this.toggle();
+      else { if (this.isOpen) this._low.tap = true; this.toggle(); }
     }
     // V: expand / collapse Lodestone's 3D stack while the phone is up
     if (this.isOpen && !this.typing && inp && inp.pressed('KeyV') && this.app === 'lodestone') this.lodestone.toggleStack();
@@ -816,6 +834,7 @@ export class Phone {
     if (this._keepUpAfterHold && !this._busyUpgrade() && this._now - this._upAt > 1) { this._keepUpAfterHold = false; if (!this._held) this.close(true); }
     if (this.duo) this._duo('update', dt);          // v26: before the auto-lower rules (walking folds it first)
     this._autoPose(dt);
+    this._hzHint(dt);
     // battery: drains faster while the screen is on
     this.battery = Math.max(3, this.battery - dt * (this.isOpen ? 1 / 75 : 1 / 420));
     // status bar (cheap DOM writes only when values change)
@@ -864,10 +883,10 @@ export class Phone {
     const protectedUp = this._busyUpgrade() || (this.lodestone && this.lodestone.revealing) || this.typing || this._now - this._upAt < 1.2
       || this._now - (this._lastPointerT || -1e9) < 2.5;
     if (protectedUp) { this._walkUp = 0; return; }
-    if (running) { this.close(); return; }
+    if (running) { this._low.walk = true; this.close(); return; }
     if (this._held) { this._walkUp = 0; return; }                    // holding it up on purpose
     this._walkUp = moving ? this._walkUp + dt : Math.max(0, this._walkUp - dt * 2);
-    if (this._walkUp > (this.land && !this._hz ? WALK_LOWER_WIDE_S : WALK_LOWER_S)) this.close();
+    if (this._walkUp > (this.land && !this._hz ? WALK_LOWER_WIDE_S : WALK_LOWER_S)) { this._low.walk = true; this.close(); }
   }
 
   // the hand: spring-driven transform (lift, tilt, settle) + walking bob

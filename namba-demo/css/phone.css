@@ -1357,6 +1357,15 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz .ph-band .ph-dock button { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; min-width: 48px; max-width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: none; pointer-events: auto; touch-action: manipulation; -webkit-appearance: none; appearance: none; }
 #phone-root.ph-hz .ph-band .ph-dock button::before { content: ''; position: absolute; left: 4px; top: 4px; width: 40px; height: 40px; border-radius: 20px; }
 #phone-root.ph-hz .ph-band .ph-dock button.on::before { background: rgba(255,255,255,.2); }
+/* "Lower": the same pill, left of the switcher; only its chevron when the action button needs the room (--hz-low: css/touch.css). Under it,
+   in the slit between the band and the glass, the hint that says how the phone is lowered */
+#phone-root .ph-lower { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: var(--hz-low, 92px); height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: rgba(20,22,27,.84); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); color: #fff; font: 650 14px/1 Inter, sans-serif; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-appearance: none; appearance: none; }
+#phone-root .ph-lower:active { background: rgba(58,62,72,.92); }
+#phone-root .ph-lower > svg { flex: none; display: block; width: 22px; height: 22px; }
+html.ph-hz-tight.tu-use-on #phone-root .ph-lower > span { display: none; }
+#phone-root .ph-hint { position: absolute; left: 0; top: 51px; height: 18px; padding: 0 9px; border-radius: 9px; background: #ffcc33; color: #17130a; font: 700 11.5px/18px Inter, sans-serif; white-space: nowrap; box-shadow: 0 1px 5px rgba(0,0,0,.35); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+#phone-root .ph-hint.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+#phone-root .ph-hint svg { display: inline-block; vertical-align: -3px; width: 14px; height: 14px; }
 
 /* ---- Messages ---- */
 #phone-root#phone-root.ph-hz.ph-land .ms { padding: 0; }
