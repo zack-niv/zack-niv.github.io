@@ -90,7 +90,7 @@ export class Behave {
         else S.goTo(a, s.sx ?? s.x, s.sz ?? s.z, B.rect, s.real ? 0.12 : 0.3);
         // the group comes along
         if (a.followers) for (const f of a.followers) {
-          if (f.ramp >= 0 && !L.inside) continue;      // still on the escalator: rides on and catches up (taken off the ride half-way, the steps behind stood still for good)
+          if (f.ramp >= 0 && !L.inside) { f.late = L; continue; }      // still on the escalator: rides on, and sits down when it gets here (_followerTick). Taken off the ride half-way, the steps behind stood still for good
           const fs = P.takeSpot(B); if (!fs) continue;
           f.fstate = 'dine'; f.spot = fs; f.biz = B; f.mode = MODE.PATH;
           if (L.inside) { S.setPos(f, B.level, fs.sx ?? fs.x, fs.sz ?? fs.z); f.mode = MODE.STAND; f.faceYaw = fs.real ? fs.yaw : Math.atan2(B.door.nx, B.door.nz) + Math.PI + (this.r() - 0.5); f.faceSet = true; f.yaw = f.faceYaw; this._seatOn(f, fs, B, true); this._reveal(f); }
@@ -403,6 +403,14 @@ export class Behave {
 
   _followerTick(a, dt) {
     const L = a.leader;
+    if (a.late) {      // the group sat down while this one was on the escalator
+      const G = a.late, B = G.B;
+      if (!L.legs || L.legs[L.leg] !== G || L.st === 2) a.late = null;
+      else if (a.ramp < 0 && a.mode === MODE.FOLLOW && a.level === B.level && Math.hypot(a.x - B.door.ox, a.z - B.door.oz) < 2.5) {
+        a.late = null; const s = this.P.takeSpot(B);
+        if (s) { a.fstate = 'dine'; a.spot = s; a.biz = B; this.sim.goTo(a, s.sx ?? s.x, s.sz ?? s.z, B.rect, s.real ? 0.12 : 0.3); return; }
+      }
+    }
     if (a.fstate === 'dine') {
       if (a.mode === MODE.STAND) { { const Bz = a.biz || (a.leader && a.leader.biz); if (a.spot && Bz && !a.seatH && !a.seatDone) this._seatOn(a, a.spot, Bz); } if (!a.faceSet) { a.faceYaw = a.yaw; a.faceSet = true; } }
       return;

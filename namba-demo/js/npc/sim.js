@@ -86,7 +86,7 @@ export class CrowdSim {
     a.legs = null; a.leg = 0; a.st = 0; a.t = 0; a.t2 = 0; a.d = null; a.fade = 0; a.fadeDir = 1; a.vx = a.vz = 0; a.spd = 0;
     a.seatK = 1; a.seatTx = NaN; a.faceSet = false; a.pose = POSE.STAND; a.lookT = 0; a.lookYaw = 0; a.lookPitch = 0; a.lookAbs = undefined; a.lookRel = undefined; a.pHY = 0; a.pHP = 0; a.blockT = 0; a.queueing = false; a.waitField = false; a.ff = 0;
     a.spot = null; a.biz = null; a.mark = null; a.markK = -1; a.track = null; a.rampNext = -1; a.aimT = 0; a.node = -1; a.dyn = 0; a.hesT = 0; a.seatH = 0; a.seatPhone = false; a.seatDone = false; a.seatStool = false; a._dy = undefined;
-    a.lastUpd = this.time; a.tier = 2; a.handHold = false; a.rampQ = null; a.inLine = false; a.headT = 0; a.detours = 0; a._slot = null;
+    a.lastUpd = this.time; a.tier = 2; a.handHold = false; a.late = null; a.rampQ = null; a.inLine = false; a.headT = 0; a.detours = 0; a._slot = null;
     this.count++;
     return a;
   }
