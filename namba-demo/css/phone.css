@@ -1331,12 +1331,12 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 /* the goal card: a title of up to two lines over ONE line of detail (three lines fit the lowered card) */
 #phone-root#phone-root .gl-pick .gl-t span { -webkit-line-clamp: 1; }
 
-.ms-hz, .mq-ask { display: none; }
+.ms-hz, .mq-ask, .ph-band { display: none; }
 .ms-t { font-style: normal; }
 /* =============================================================================
    v41: the horizontal iPhone (phone.js _layout, .ph-hz): on a phone-sized touch screen the raised phone is a whole iPhone on its
    side at real size (scale 1), laid out like the real thing: light (dark with ?phonedark), nothing on the glass that a
-   real phone would not show. The app switcher sits outside the glass, above it. Builds on .ph-land; the lowered card keeps .ph-flat.
+   real phone would not show. The app switcher sits off the phone, above it (.ph-band). Builds on .ph-land; the lowered card keeps .ph-flat.
    ============================================================================= */
 #phone-root.ph-hz.ph-land .ph-screen { --rail: 40px; --isl: 40px; overflow: visible; background: #000; }
 #phone-root.ph-hz.ph-land .ph-device { border-radius: 40px; }
@@ -1346,9 +1346,17 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz.ph-land .ph-wrap[data-pose="up"] .ph-isl { left: 7px; right: auto; width: 19px; top: calc(50% - 34px); height: 68px; border-radius: 10px; }
 #phone-root.ph-hz.ph-land .ph-notif { top: 8px; left: 50%; right: auto; width: 300px; margin-left: -150px; box-sizing: border-box; }
 #phone-root.ph-hz.ph-land .ph-toast { top: auto; bottom: 12px; left: 50%; }
-/* the app switcher: a small pill on the street side of the top edge */
-#phone-root.ph-hz.ph-land .ph-dock { left: auto; right: 14px; top: -64px; bottom: auto; width: auto; height: 48px; box-sizing: border-box; flex-direction: row; align-items: stretch; gap: 2px; padding: 2px; border-radius: 24px; background: rgba(12,13,16,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
-#phone-root.ph-hz.ph-land .ph-dock button { flex: 0 0 48px; height: 44px; border-radius: 22px; }
+/* the app switcher: a pill above the phone, over its right end. It is NOT part of the phone's (moving, scaled) box: phone.js puts it in
+   .ph-band, which sits on the page at real size. Each button has its own fixed width and height and lies edge to edge in the pill, so the
+   pill is as wide as its buttons in every browser. (It used to be width: auto round `flex: 0 0 48px` buttons with no width of their own:
+   Safari can size such a pill from the 28 px icons and the buttons then hang out of it on both sides.) The highlight is a 40 px circle
+   in the 48 px pill. Nothing here may use transform, backdrop-filter or a flex-basis without a width. */
+#phone-root.ph-hz .ph-band { display: flex; position: absolute; right: calc(env(safe-area-inset-right, 0px) + 30px); bottom: calc(var(--ph-hz-top, 250px) + 8px); width: 320px; height: 48px; justify-content: flex-end; align-items: stretch; gap: 8px; pointer-events: none; visibility: hidden; opacity: 0; }
+#phone-root.ph-hz.ph-is-open .ph-band { visibility: visible; opacity: 1; transition: opacity .2s ease .12s; }
+#phone-root.ph-hz .ph-band .ph-dock { position: static; flex: none; display: inline-flex; flex-flow: row nowrap; justify-content: flex-start; align-items: stretch; gap: 0; box-sizing: border-box; width: auto; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: rgba(20,22,27,.84); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); opacity: 1; transform: none; transition: none; }
+#phone-root.ph-hz .ph-band .ph-dock button { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; min-width: 48px; max-width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: none; pointer-events: auto; touch-action: manipulation; -webkit-appearance: none; appearance: none; }
+#phone-root.ph-hz .ph-band .ph-dock button::before { content: ''; position: absolute; left: 4px; top: 4px; width: 40px; height: 40px; border-radius: 20px; }
+#phone-root.ph-hz .ph-band .ph-dock button.on::before { background: rgba(255,255,255,.2); }
 
 /* ---- Messages ---- */
 #phone-root#phone-root.ph-hz.ph-land .ms { padding: 0; }
@@ -1431,7 +1439,6 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"]) { opacity: 1; }
 #phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"])::before { inset: 1px; }
 /* the phone is drawn at 0.8 (phone.js HZ_SCALE): the smallest words and the buttons grow back a little */
-#phone-root.ph-hz.ph-land .ph-dock { top: auto; bottom: calc(100% + 18px); transform: scale(1.25); transform-origin: 100% 100%; }
 #phone-root#phone-root.ph-hz.ph-land .ms-h { flex-basis: 48px; height: 48px; }
 #phone-root.ph-hz.ph-land .ms-h b { font-size: 15.5px; } #phone-root.ph-hz.ph-land .ms-h small { font-size: 13px; }
 #phone-root.ph-hz.ph-land .ms-back, #phone-root.ph-hz.ph-land .ms-vid { top: 6px; height: 36px; border-radius: 18px; } #phone-root.ph-hz.ph-land .ms-vid { width: 36px; } #phone-root.ph-hz.ph-land .ms-back { width: 50px; }

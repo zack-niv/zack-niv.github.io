@@ -432,6 +432,7 @@ export class Phone {
           <div class="ph-glare"></div>
         </div>
       </div>
+      <div class="ph-band"></div>
       <div class="ph-peek" hidden></div>
       <button type="button" class="ph-cue" hidden><span class="ph-cue-t"></span><i aria-hidden="true"></i></button>`;
     this.wrap = r.querySelector('.ph-wrap');
@@ -442,7 +443,7 @@ export class Phone {
       time: r.querySelector('.ph-time'), sig: r.querySelectorAll('.ph-sig i'), net: r.querySelector('.ph-net'), bat: r.querySelector('.ph-bat'),
       batB: r.querySelector('.ph-bat b'), batI: r.querySelector('.ph-bat i'), notif: r.querySelector('.ph-notif'), toast: r.querySelector('.ph-toast'),
       peek: r.querySelector('.ph-peek'), isl: r.querySelector('.ph-isl'), sigBox: r.querySelector('.ph-sig'),
-      dock: r.querySelector('.ph-dock'), screen: r.querySelector('.ph-screen'), cue: r.querySelector('.ph-cue'),
+      dock: r.querySelector('.ph-dock'), band: r.querySelector('.ph-band'), screen: r.querySelector('.ph-screen'), cue: r.querySelector('.ph-cue'),
     };
     this.el.cue.addEventListener('click', (e) => { e.stopPropagation(); if (this._canUse()) this.open(this._alertMsg && this._alertMsg.app || 'messages'); });
     this.el.dock.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { this._lastPhoneInput = this._now; this._showApp(b.dataset.app); }));
@@ -452,9 +453,9 @@ export class Phone {
     // the glance card is a button when the cursor is free (paused-less touch / unlocked mouse)
     this.el.isl.addEventListener('click', () => { if (this.pose === 'glance' && this._canUse()) this.open(this.glance.note ? 'messages' : null); });
     // pointer inside the phone never reaches the game
-    for (const ev of ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart']) this.wrap.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    for (const ev of ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart']) for (const el of [this.wrap, this.el.band]) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     // recent pointer use on the screen keeps it up while you walk (you are reading / dragging the map)
-    for (const ev of ['pointerdown', 'pointermove', 'wheel']) this.wrap.addEventListener(ev, () => { if (this.isOpen) this._lastPointerT = this._now; }, { passive: true });
+    for (const ev of ['pointerdown', 'pointermove', 'wheel']) for (const el of [this.wrap, this.el.band]) el.addEventListener(ev, () => { if (this.isOpen) this._lastPointerT = this._now; }, { passive: true });
     this._layout();
     addEventListener('resize', () => this._layout());
   }
@@ -519,6 +520,10 @@ export class Phone {
     rs.setProperty('--ph-view-w', vw2 + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
     this.viewBox = { w: vw2, h: vh2 };
     this.root.classList.toggle('ph-hz', hz);
+    // the horizontal iPhone's app switcher stands on the page above the phone, not in the phone's moving, scaled box (css .ph-band)
+    const dock = this.el.dock;
+    if (hz) { if (dock.parentNode !== this.el.band) this.el.band.appendChild(dock); }
+    else if (dock.parentNode === this.el.band) this.el.screen.insertBefore(dock, this.el.notif);
     // light like the tall phone; ?phonedark: dark Messages and night Maps (css/phone.css .ph-dark, mapapp.js _theme)
     const q = this.ctx.params; this._hzDark = hz && !!(q && q.has && q.has('phonedark'));
     this.root.classList.toggle('ph-dark', this._hzDark);
