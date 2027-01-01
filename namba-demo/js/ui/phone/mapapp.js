@@ -276,9 +276,9 @@ export class MapApp {
     this.follow = false; this._dirty = true;
   }
 
-  // v41: the horizontal iPhone runs Maps at night
+  // day colours everywhere; ?phonedark: the horizontal iPhone runs Maps at night
   _theme() {
-    const T = this.phone._hz ? THEMES.night : THEMES.phone;
+    const T = this.phone._hzDark ? THEMES.night : THEMES.phone;
     if (T !== this._themeNow) { if (this._themeNow) { for (const o of this.base.values()) o.canvas.width = o.canvas.height = 0; this.base.clear(); } this._themeNow = T; }
     return T;
   }

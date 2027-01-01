@@ -1335,7 +1335,7 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 .ms-t { font-style: normal; }
 /* =============================================================================
    v41: the horizontal iPhone (phone.js _layout, .ph-hz): on a phone-sized touch screen the raised phone is a whole iPhone on its
-   side at real size (scale 1), laid out like the real thing: dark iMessage, Google Maps at night, nothing on the glass that a
+   side at real size (scale 1), laid out like the real thing: light (dark with ?phonedark), nothing on the glass that a
    real phone would not show. The app switcher sits outside the glass, above it. Builds on .ph-land; the lowered card keeps .ph-flat.
    ============================================================================= */
 #phone-root.ph-hz.ph-land .ph-screen { --rail: 40px; --isl: 40px; overflow: visible; background: #000; }
@@ -1344,102 +1344,76 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz.ph-land .ph-views { top: 0; bottom: 0; height: auto; overflow: hidden; }
 #phone-root.ph-hz.ph-land .ph-view { box-sizing: border-box; }
 #phone-root.ph-hz.ph-land .ph-wrap[data-pose="up"] .ph-isl { left: 7px; right: auto; width: 19px; top: calc(50% - 34px); height: 68px; border-radius: 10px; }
-#phone-root.ph-hz.ph-land .ph-notif { top: 8px; left: 50%; right: auto; width: 300px; margin-left: -150px; box-sizing: border-box; background: rgba(44,44,48,.97); color: #fff; }
-#phone-root.ph-hz.ph-land .ph-notif b { color: #fff; } #phone-root.ph-hz.ph-land .ph-notif p { color: rgba(235,235,245,.86); } #phone-root.ph-hz.ph-land .ph-notif span { color: rgba(235,235,245,.6); }      /* light words on the dark banner (the tall phone's banner is light) */
+#phone-root.ph-hz.ph-land .ph-notif { top: 8px; left: 50%; right: auto; width: 300px; margin-left: -150px; box-sizing: border-box; }
 #phone-root.ph-hz.ph-land .ph-toast { top: auto; bottom: 12px; left: 50%; }
 /* the app switcher: a small pill on the street side of the top edge */
 #phone-root.ph-hz.ph-land .ph-dock { left: auto; right: 14px; top: -64px; bottom: auto; width: auto; height: 48px; box-sizing: border-box; flex-direction: row; align-items: stretch; gap: 2px; padding: 2px; border-radius: 24px; background: rgba(12,13,16,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
 #phone-root.ph-hz.ph-land .ph-dock button { flex: 0 0 48px; height: 44px; border-radius: 22px; }
 
-/* ---- Messages, as iMessage looks in the dark ---- */
-#phone-root#phone-root.ph-hz.ph-land .ms { padding: 0; background: #000; color: #fff; }
+/* ---- Messages ---- */
+#phone-root#phone-root.ph-hz.ph-land .ms { padding: 0; }
 #phone-root.ph-hz.ph-land .ms-hz { display: inline; font-style: normal; }
-#phone-root#phone-root.ph-hz.ph-land .ms-h { position: relative; flex: 0 0 44px; height: 44px; min-height: 0; box-sizing: border-box; justify-content: center; gap: 8px; padding: 0 64px; background: #0a0a0b; border-bottom: 1px solid #1f1f21; }
+#phone-root#phone-root.ph-hz.ph-land .ms-h { position: relative; flex: 0 0 44px; height: 44px; min-height: 0; box-sizing: border-box; justify-content: center; gap: 8px; padding: 0 64px; }
 #phone-root.ph-hz.ph-land .ms-h .ms-av { flex: 0 0 28px; width: 28px; height: 28px; font-size: 14px; }
 #phone-root.ph-hz.ph-land .ms-h > div:not(.ms-av) { flex: 0 0 auto; }
-#phone-root.ph-hz.ph-land .ms-h b { color: #fff; font-size: 14px; line-height: 1.15; }
-#phone-root.ph-hz.ph-land .ms-h small { color: #8e8e93; font-size: 11px; line-height: 1.2; }
-#phone-root.ph-hz.ph-land .ms-chev { margin-left: 4px; color: #6c6c70; font-weight: 600; }
-#phone-root.ph-hz.ph-land .ms-back, #phone-root.ph-hz.ph-land .ms-vid { position: absolute; top: 6px; height: 32px; display: grid; place-items: center; border-radius: 16px; background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); color: #fff; }
+#phone-root.ph-hz.ph-land .ms-h b { font-size: 14px; line-height: 1.15; }
+#phone-root.ph-hz.ph-land .ms-h small { font-size: 11px; line-height: 1.2; }
+#phone-root.ph-hz.ph-land .ms-chev { margin-left: 4px; font-weight: 600; }
+#phone-root.ph-hz.ph-land .ms-back, #phone-root.ph-hz.ph-land .ms-vid { position: absolute; top: 6px; height: 32px; display: grid; place-items: center; border-radius: 16px; }
 #phone-root.ph-hz.ph-land .ms-back { left: 30px; width: 44px; padding: 0 0 4px; box-sizing: border-box; font-size: 28px; line-height: 1; font-weight: 400; cursor: pointer; }
 #phone-root.ph-hz.ph-land .ms-back::after { content: ''; position: absolute; inset: -6px; }
 #phone-root.ph-hz.ph-land .ms-vid { right: 26px; width: 32px; }
-#phone-root.ph-hz.ph-land .ms-vid svg { width: 19px; height: 13px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
-#phone-root.ph-hz.ph-land .ms-list { padding: 6px 46px 8px; background: #000; }
-#phone-root.ph-hz.ph-land .ms-day { color: #8e8e93; font-size: 11px; }
+#phone-root.ph-hz.ph-land .ms-vid svg { width: 19px; height: 13px; fill: none; stroke-width: 2; stroke-linejoin: round; }
+#phone-root.ph-hz.ph-land .ms-list { padding: 6px 46px 8px; }
+#phone-root.ph-hz.ph-land .ms-day { font-size: 11px; }
 #phone-root.ph-hz.ph-land .ms-day i { font-weight: 400; }
 #phone-root.ph-hz.ph-land .ms-b { max-width: 68%; }
-#phone-root.ph-hz.ph-land .ms-b p { position: relative; isolation: isolate; padding: 7px 13px; border-radius: 17px; background: #262628; color: #fff; font-size: 15px; line-height: 1.27; }
-#phone-root.ph-hz.ph-land .ms-b.me p { background: #4f95f7; }
+#phone-root.ph-hz.ph-land .ms-b p { position: relative; isolation: isolate; padding: 7px 13px; border-radius: 17px; font-size: 15px; line-height: 1.27; }
 #phone-root.ph-hz.ph-land .ms-b .ms-t { display: none; }
-#phone-root.ph-hz.ph-land .ms-b small { color: #8e8e93; }
 #phone-root.ph-hz.ph-land .ms-b > small:not(:has(.ms-t + *)) { font-size: 10.5px; }
 /* the tail */
 #phone-root.ph-hz.ph-land .ms-tail p::before, #phone-root.ph-hz.ph-land .ms-tail p::after { content: ''; position: absolute; z-index: -1; bottom: -1px; height: 15px; }
 #phone-root.ph-hz.ph-land .ms-tail p::before { left: -5px; width: 15px; background: inherit; border-bottom-right-radius: 13px 12px; }
-#phone-root.ph-hz.ph-land .ms-tail p::after { left: -15px; width: 15px; background: #000; border-bottom-right-radius: 9px; }
+#phone-root.ph-hz.ph-land .ms-tail p::after { left: -15px; width: 15px; border-bottom-right-radius: 9px; }
 #phone-root.ph-hz.ph-land .ms-tail.me p::before { left: auto; right: -5px; border-radius: 0 0 0 13px / 0 0 0 12px; }
 #phone-root.ph-hz.ph-land .ms-tail.me p::after { left: auto; right: -15px; border-radius: 0 0 0 9px; }
-#phone-root.ph-hz.ph-land .ms-typing p i { background: #8e8e93; }
 /* Aya's link, and its docked copy */
-#phone-root.ph-hz.ph-land .ms-list .ms-place { background: #262628; color: #fff; box-shadow: none; }
-#phone-root.ph-hz.ph-land .ms-list .ms-place b { color: #fff; }
-#phone-root.ph-hz.ph-land .ms-list .ms-place small { color: #a1a1a6; }
-#phone-root.ph-hz.ph-land .ms-list .ms-place em { color: #6fabff; }
-#phone-root.ph-hz.ph-land .ms-pinrow { padding: 2px 46px; background: #000; border-top: 0; }
-#phone-root.ph-hz.ph-land .ms-pinrow .ms-place.ms-pin { background: #14263f; }
-#phone-root.ph-hz.ph-land .ms-pin b { color: #fff; } #phone-root.ph-hz.ph-land .ms-pin em { color: #8fbdff; }
+#phone-root.ph-hz.ph-land .ms-pinrow { padding: 2px 46px; border-top: 0; }
 /* the reply pills, or the message bar */
 #phone-root.ph-hz.ph-land .ms-cap { display: none; }
-#phone-root#phone-root.ph-hz.ph-land .ms-replies { gap: 6px; padding: 5px 36px 8px; max-height: 101px; background: #000; border-top: 0; box-shadow: none; }
-#phone-root#phone-root.ph-hz.ph-land .ms-replies .ms-chip { padding: 0 13px; font-size: 14.5px; background: #0b1626; color: #7db4ff; border-color: #3f7fd6; box-shadow: none; }
-#phone-root#phone-root.ph-hz.ph-land .ms-in { display: flex; align-items: center; gap: 8px; padding: 2px 44px 9px; background: #000; border-top: 0; }
+#phone-root#phone-root.ph-hz.ph-land .ms-replies { gap: 6px; padding: 5px 36px 8px; max-height: 101px; border-top: 0; }
+#phone-root#phone-root.ph-hz.ph-land .ms-replies .ms-chip { padding: 0 13px; font-size: 14.5px; }
+#phone-root#phone-root.ph-hz.ph-land .ms-in { display: flex; align-items: center; gap: 8px; padding: 2px 44px 9px; border-top: 0; }
 #phone-root#phone-root.ph-hz.ph-land .ms-has-replies .ms-in, #phone-root#phone-root.ph-hz.ph-land .ms.ms-has-replies .ms-in { display: none; }
-#phone-root#phone-root.ph-hz.ph-land .ms-field { height: 34px; border-radius: 17px; background: #1a1a1c; border: 0; box-shadow: inset 0 0 0 1px #37373a; color: #7c7c80; }
+#phone-root#phone-root.ph-hz.ph-land .ms-field { height: 34px; border-radius: 17px; border: 0; }
 #phone-root.ph-hz.ph-land .ms-field > i { display: none; }
-#phone-root.ph-hz.ph-land .ms-wave { display: block; margin-left: auto; width: 16px; height: 15px; fill: none; stroke: #98989d; stroke-width: 1.8; stroke-linecap: round; }
+#phone-root.ph-hz.ph-land .ms-wave { display: block; margin-left: auto; width: 16px; height: 15px; fill: none; stroke-width: 1.8; stroke-linecap: round; }
 
-/* ---- Maps, as Google Maps looks at night: the plan fills the glass, everything floats on it ---- */
-#phone-root.ph-hz.ph-land .mq { background: #1c2742; }
-#phone-root.ph-hz.ph-land .mq-bar { left: 30px; right: auto; top: 9px; width: 252px; height: 40px; box-sizing: border-box; padding: 0 4px 0 0; border-radius: 20px; background: #303338; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+/* ---- Maps: the plan fills the glass, everything floats on it ---- */
+#phone-root.ph-hz.ph-land .mq-bar { left: 30px; right: auto; top: 9px; width: 252px; height: 40px; box-sizing: border-box; padding: 0 4px 0 0; border-radius: 20px; }
 #phone-root.ph-hz.ph-land .mq-route .mq-bar, #phone-root.ph-hz.ph-land .mq.mq-route .mq-bar { width: 290px; }
-#phone-root.ph-hz.ph-land .mq-search { background: none; color: #bdc1c6; height: 40px; }
-#phone-root.ph-hz.ph-land .mq-s-ico { color: #bdc1c6; }
-#phone-root.ph-hz.ph-land .mq-search input { color: #e8eaed; } #phone-root.ph-hz.ph-land .mq-search input::placeholder { color: #bdc1c6; }
-#phone-root.ph-hz.ph-land .mq-ask { display: block; position: relative; flex: 0 0 auto; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: #26304f; color: #e8eaed; font: 650 12.5px Inter, sans-serif; cursor: pointer; }
+#phone-root.ph-hz.ph-land .mq-search { background: none; height: 40px; }
+#phone-root.ph-hz.ph-land .mq-ask { display: block; position: relative; flex: 0 0 auto; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; font: 650 12.5px Inter, sans-serif; cursor: pointer; }
 #phone-root.ph-hz.ph-land .mq-ask::after { content: ''; position: absolute; inset: -6px -4px; }
 #phone-root.ph-hz.ph-land .mq-route .mq-ask { display: none; }
-#phone-root.ph-hz.ph-land .mq-rt { color: #e8eaed; padding-left: 6px; } #phone-root.ph-hz.ph-land .mq-rt-ic { flex-basis: 28px; width: 28px; height: 28px; }
-#phone-root#phone-root.ph-hz.ph-land .mq-rt-t small { color: #a8adb5; }
-#phone-root.ph-hz.ph-land .mq-rt-go { height: 32px; background: #74b7c8; color: #0c2229; }
-#phone-root.ph-hz.ph-land .mq-rt-x { color: #bdc1c6; }
+#phone-root.ph-hz.ph-land .mq-rt { padding-left: 6px; } #phone-root.ph-hz.ph-land .mq-rt-ic { flex-basis: 28px; width: 28px; height: 28px; }
+#phone-root.ph-hz.ph-land .mq-rt-go { height: 32px; }
 #phone-root.ph-hz.ph-land .mq-chips { left: 30px; top: 54px; right: 112px; }
 #phone-root.ph-hz.ph-land .mq-has-panel .mq-chips { display: none; }
-#phone-root#phone-root.ph-hz.ph-land .mq-fl, #phone-root#phone-root.ph-hz.ph-land .mq-me { background: rgba(32,34,39,.92); color: #e8eaed; }
-#phone-root.ph-hz.ph-land .mq-btn { background: #26282c; color: #e8eaed; } #phone-root.ph-hz.ph-land .mq-btn b { color: #e8eaed; }
-#phone-root.ph-hz.ph-land .mq-orient.on { box-shadow: 0 1px 6px rgba(0,0,0,.4); }
-#phone-root.ph-hz.ph-land .mq-locate, #phone-root.ph-hz.ph-land .mq-locate.off { color: #7fb0ff; }
 #phone-root#phone-root.ph-hz.ph-land .mq-ctl { top: 10px; bottom: 12px; right: 58px; justify-content: space-between; pointer-events: none; }
 #phone-root.ph-hz.ph-land .mq-ctl button { pointer-events: auto; width: 40px; height: 40px; }
 /* the floors: a column floating at the far right edge, 8F on top */
-#phone-root.ph-hz.ph-land .mq-strip { left: auto; right: 10px; top: 16px; bottom: 16px; width: 40px; height: auto; flex-direction: column-reverse; overflow: hidden auto; border-radius: 12px; background: #26282c; box-shadow: 0 2px 10px rgba(0,0,0,.45); touch-action: pan-y; overscroll-behavior: contain; }
-#phone-root.ph-hz.ph-land .mq-strip button { flex: 0 0 36px; width: 40px; min-width: 0; height: 36px; font-size: 13px; color: #dadce0; }
-#phone-root.ph-hz.ph-land .mq-strip button.on { background: #1f505a; color: #fff; }
-#phone-root.ph-hz.ph-land .mq-strip .dot { left: 3px; top: 13px; width: 7px; height: 7px; box-shadow: none; }
+#phone-root.ph-hz.ph-land .mq-strip { left: auto; right: 10px; top: 16px; bottom: 16px; width: 40px; height: auto; flex-direction: column-reverse; overflow: hidden auto; border-radius: 12px; touch-action: pan-y; overscroll-behavior: contain; }
+#phone-root.ph-hz.ph-land .mq-strip button { flex: 0 0 36px; width: 40px; min-width: 0; height: 36px; font-size: 13px; }
+#phone-root.ph-hz.ph-land .mq-strip .dot { left: 3px; top: 13px; width: 7px; height: 7px; }
 #phone-root.ph-hz.ph-land .mq-strip em { right: 0; top: 0; width: 13px; height: 15px; } #phone-root.ph-hz.ph-land .mq-strip em svg { width: 13px; height: 15px; }
-#phone-root.ph-hz.ph-land .mq-strip em { color: #ff7a6e; }
 #phone-root.ph-hz.ph-land .mq-gps { left: 30px; bottom: calc(var(--mq-insb, 0px) + 9px); transform: none; }
-#phone-root.ph-hz.ph-land .mq-gps.lab { background: rgba(32,34,39,.94); }
-#phone-root.ph-hz.ph-land .mq-gps .full b { color: #8ab4f8; } #phone-root.ph-hz.ph-land .mq-gps .full span { color: #dadce0; }
-#phone-root.ph-hz.ph-land .mq-gps:not(.lab) .cap { background: rgba(32,34,39,.92); color: #dadce0; }
 #phone-root.ph-hz.ph-land .mq-aya { left: 30px; right: auto; width: 250px; bottom: 10px; min-height: 44px; }
 #phone-root.ph-hz.ph-land .mq-toast { top: 56px; }
-/* a panel is a dark sheet on the left; the plan stays live beside it. The sheet's many parts are drawn for a white page: turned
-   dark as one (pictures turned back) */
-#phone-root.ph-hz.ph-land .mq-panel { left: 24px; right: auto; top: 10px; bottom: 0; width: 250px; border-radius: 20px 20px 0 0; overflow: hidden; filter: invert(.93) hue-rotate(180deg); box-shadow: none; }
+/* a panel is a sheet on the left; the plan stays live beside it (?phonedark: its many parts are drawn for a white page, so it is
+   turned dark as one, pictures turned back) */
+#phone-root.ph-hz.ph-land .mq-panel { left: 24px; right: auto; top: 10px; bottom: 0; width: 250px; border-radius: 20px 20px 0 0; overflow: hidden; }
 #phone-root.ph-hz.ph-land .mq-panel.mq-p-place { top: auto; max-height: 64%; }
-#phone-root.ph-hz.ph-land .mq-panel img, #phone-root.ph-hz.ph-land .mq-panel .mq-go { filter: invert(1) hue-rotate(180deg); }
-#phone-root.ph-hz.ph-land .mq-panel .mq-go { background: #74b7c8; color: #0c2229; }
 #phone-root.ph-hz.ph-land .mq-ph { height: 38px; }
 #phone-root#phone-root.ph-hz.ph-land .mq-rt-t, #phone-root#phone-root.ph-hz.ph-land .mq-rt-t * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #phone-root.ph-hz.ph-land .mq-rt-t { min-width: 0; }
@@ -1454,9 +1428,8 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz.ph-land .ms-chip::after { content: ''; position: absolute; inset: -4px -3px; }
 #phone-root.ph-hz.ph-land .ms-cam { display: grid; }
 #phone-root.ph-hz.ph-land .ms-cam::after { inset: -8px; }
-#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"]) { opacity: 1; color: #77777c; background: #37373a; }
-#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"])::before { inset: 1px; background: #1c1c1e; }
-#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"]) svg circle:first-of-type { fill: #1c1c1e; }
+#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"]) { opacity: 1; }
+#phone-root.ph-hz.ph-land .ms-cam:not([data-s="ready"])::before { inset: 1px; }
 /* the phone is drawn at 0.8 (phone.js HZ_SCALE): the smallest words and the buttons grow back a little */
 #phone-root.ph-hz.ph-land .ph-dock { top: auto; bottom: calc(100% + 18px); transform: scale(1.25); transform-origin: 100% 100%; }
 #phone-root#phone-root.ph-hz.ph-land .ms-h { flex-basis: 48px; height: 48px; }
@@ -1472,3 +1445,76 @@ html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-rig
 #phone-root.ph-hz.ph-land .mq-panel { width: 300px; } #phone-root.ph-hz.ph-land .mq-aya { width: 300px; }
 #phone-root#phone-root.ph-hz.ph-land .hs-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 4px; }
 #phone-root#phone-root.ph-hz.ph-land .hs-grid .hs-ic { width: 50px; height: 50px; }
+
+/* ---- the colours. Messages and Maps are light, as on the tall phone (its rules above); only what the horizontal phone adds (tails, round
+   header buttons, floating bars), and the small grey words (drawn at 0.8 here: a darker grey) get their own ---- */
+#phone-root.ph-hz.ph-land .ph-notif { background: rgba(250,250,252,.98); } #phone-root.ph-hz.ph-land .ph-notif span { color: #6c6c70; }
+#phone-root.ph-hz.ph-land .ms-h small, #phone-root.ph-hz.ph-land .ms-day, #phone-root.ph-hz.ph-land .ms-b small { color: #6c6c70; }
+#phone-root.ph-hz.ph-land .ms-chev { color: #8e8e93; }
+#phone-root.ph-hz.ph-land .ms-back, #phone-root.ph-hz.ph-land .ms-vid { background: #eef0f3; color: #0a6ad6; }
+#phone-root.ph-hz.ph-land .ms-vid svg { stroke: #0a6ad6; }
+#phone-root.ph-hz.ph-land .ms-tail p::after { background: #fff; }
+#phone-root#phone-root.ph-hz.ph-land .ms-field { background: #fff; box-shadow: inset 0 0 0 1px #c9c9cf; color: #75757a; }
+#phone-root.ph-hz.ph-land .ms-wave { stroke: #8e8e93; }
+#phone-root.ph-hz.ph-land .mq-bar { background: #fff; box-shadow: 0 1px 8px rgba(0,0,0,.24); }
+#phone-root.ph-hz.ph-land .mq-ask { background: #e8f0fe; color: #1558b8; }
+#phone-root.ph-hz.ph-land .mq-strip { box-shadow: 0 1px 8px rgba(0,0,0,.24); }
+#phone-root.ph-hz.ph-land .mq-panel { box-shadow: 0 2px 14px rgba(0,0,0,.26); }
+
+/* ---- ?phonedark (phone.js .ph-dark): dark iMessage and Google Maps at night, the horizontal phone's first look ---- */
+#phone-root.ph-hz.ph-dark.ph-land .ph-notif { background: rgba(44,44,48,.97); color: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .ph-notif b { color: #fff; } #phone-root.ph-hz.ph-dark.ph-land .ph-notif p { color: rgba(235,235,245,.86); } #phone-root.ph-hz.ph-dark.ph-land .ph-notif span { color: rgba(235,235,245,.6); }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .ms { background: #000; color: #fff; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .ms-h { background: #0a0a0b; border-bottom: 1px solid #1f1f21; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-h b { color: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-h small { color: #8e8e93; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-chev { color: #6c6c70; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-back, #phone-root.ph-hz.ph-dark.ph-land .ms-vid { background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); color: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-vid svg { stroke: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-list { background: #000; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-day { color: #8e8e93; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-b p { background: #262628; color: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-b.me p { background: #4f95f7; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-b small { color: #8e8e93; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-tail p::after { background: #000; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-typing p i { background: #8e8e93; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-list .ms-place { background: #262628; color: #fff; box-shadow: none; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-list .ms-place b { color: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-list .ms-place small { color: #a1a1a6; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-list .ms-place em { color: #6fabff; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-pinrow { background: #000; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-pinrow .ms-place.ms-pin { background: #14263f; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-pin b { color: #fff; } #phone-root.ph-hz.ph-dark.ph-land .ms-pin em { color: #8fbdff; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .ms-replies { background: #000; box-shadow: none; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .ms-replies .ms-chip { background: #0b1626; color: #7db4ff; border-color: #3f7fd6; box-shadow: none; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .ms-in { background: #000; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .ms-field { background: #1a1a1c; box-shadow: inset 0 0 0 1px #37373a; color: #7c7c80; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-wave { stroke: #98989d; }
+#phone-root.ph-hz.ph-dark.ph-land .mq { background: #1c2742; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-bar { background: #303338; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+#phone-root.ph-hz.ph-dark.ph-land .mq-search { color: #bdc1c6; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-s-ico { color: #bdc1c6; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-search input { color: #e8eaed; } #phone-root.ph-hz.ph-dark.ph-land .mq-search input::placeholder { color: #bdc1c6; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-ask { background: #26304f; color: #e8eaed; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-rt { color: #e8eaed; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .mq-rt-t small { color: #a8adb5; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-rt-go { background: #74b7c8; color: #0c2229; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-rt-x { color: #bdc1c6; }
+#phone-root#phone-root.ph-hz.ph-dark.ph-land .mq-fl, #phone-root#phone-root.ph-hz.ph-dark.ph-land .mq-me { background: rgba(32,34,39,.92); color: #e8eaed; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-btn { background: #26282c; color: #e8eaed; } #phone-root.ph-hz.ph-dark.ph-land .mq-btn b { color: #e8eaed; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-orient.on { box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+#phone-root.ph-hz.ph-dark.ph-land .mq-locate, #phone-root.ph-hz.ph-dark.ph-land .mq-locate.off { color: #7fb0ff; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-strip { background: #26282c; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+#phone-root.ph-hz.ph-dark.ph-land .mq-strip button { color: #dadce0; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-strip button.on { background: #1f505a; color: #fff; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-strip .dot { box-shadow: none; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-strip em { color: #ff7a6e; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-gps.lab { background: rgba(32,34,39,.94); }
+#phone-root.ph-hz.ph-dark.ph-land .mq-gps .full b { color: #8ab4f8; } #phone-root.ph-hz.ph-dark.ph-land .mq-gps .full span { color: #dadce0; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-gps:not(.lab) .cap { background: rgba(32,34,39,.92); color: #dadce0; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-panel { filter: invert(.93) hue-rotate(180deg); box-shadow: none; }
+#phone-root.ph-hz.ph-dark.ph-land .mq-panel img, #phone-root.ph-hz.ph-dark.ph-land .mq-panel .mq-go { filter: invert(1) hue-rotate(180deg); }
+#phone-root.ph-hz.ph-dark.ph-land .mq-panel .mq-go { background: #74b7c8; color: #0c2229; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-cam:not([data-s="ready"]) { color: #77777c; background: #37373a; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-cam:not([data-s="ready"])::before { background: #1c1c1e; }
+#phone-root.ph-hz.ph-dark.ph-land .ms-cam:not([data-s="ready"]) svg circle:first-of-type { fill: #1c1c1e; }

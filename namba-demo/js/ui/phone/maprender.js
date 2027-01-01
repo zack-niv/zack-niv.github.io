@@ -33,7 +33,7 @@ export const THEMES = {
     track: '#d3d0ca', rails: '#a9a49b', platformEdge: '#f2c300', rampFill: '#d9dde4', rampLine: '#9aa3b1', stairsFill: '#e2ddd5',
     gate: '#6b7380', wallW: 0.45, shopW: 0.18,
   },
-  // v41: Maps at night (the horizontal iPhone): navy ground, slate roads, the complex a shade lighter
+  // v41: Maps at night (the horizontal iPhone with ?phonedark): navy ground, slate roads, the complex a shade lighter
   night: {
     bg: '#1c2742', hall: '#43455f', outdoor: '#28324f', garden: '#22463f', canyon: '#373c58', deck: '#3d4058',
     zone: { midosuji: '#454560', sennichimae: '#464561', nankai: '#46475f', nambawalk: '#46475e', city: '#424763', parks: '#41465f',

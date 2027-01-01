@@ -519,6 +519,9 @@ export class Phone {
     rs.setProperty('--ph-view-w', vw2 + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
     this.viewBox = { w: vw2, h: vh2 };
     this.root.classList.toggle('ph-hz', hz);
+    // light like the tall phone; ?phonedark: dark Messages and night Maps (css/phone.css .ph-dark, mapapp.js _theme)
+    const q = this.ctx.params; this._hzDark = hz && !!(q && q.has && q.has('phonedark'));
+    this.root.classList.toggle('ph-dark', this._hzDark);
     // the touch controls and the station captions lay themselves out round it (css/touch.css, html.ph-hz)
     document.documentElement.classList.toggle('ph-hz', hz);
     document.documentElement.style.setProperty('--ph-hz-top', (hz ? Math.round(dh * s + this._hzUp()) : 0) + 'px');      // its top edge, from the viewport's bottom
