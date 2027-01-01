@@ -12,21 +12,24 @@
 //   materials, player, and every system by name (ctx.crowd, ctx.audio, ...)
 // =============================================================================
 import * as THREE from 'three';
-import { Engine } from './core/engine.js?v=1cbbb27';
-import { Events } from './core/events.js?v=1cbbb27';
-import { Clock } from './core/clock.js?v=1cbbb27';
-import { Input } from './core/input.js?v=1cbbb27';
-import { params } from './core/params.js?v=1cbbb27';
-import { startLate } from './core/late.js?v=1cbbb27';
-import { World } from './world/world.js?v=1cbbb27';
-import { Nav } from './world/nav.js?v=1cbbb27';
-import { LAYOUT } from './world/layout.js?v=1cbbb27';
-import { Loader } from './core/loader.js?v=1cbbb27';
-import { precompileVisible, precompileRest } from './render/precompile.js?v=1cbbb27';
-import { bootTouch, TouchUI } from './ui/touch.js?v=1cbbb27';
-import { setCanvasRes } from './render/canvasres.js?v=1cbbb27';
-import { readRecovery, armRecovery } from './core/resilience.js?v=1cbbb27';
-import { setGeoCompact } from './render/geobatch.js?v=1cbbb27';
+import { Engine } from './core/engine.js?v=8c0ceb6';
+import { Events } from './core/events.js?v=8c0ceb6';
+import { Clock } from './core/clock.js?v=8c0ceb6';
+import { Input } from './core/input.js?v=8c0ceb6';
+import { params } from './core/params.js?v=8c0ceb6';
+import { startLate } from './core/late.js?v=8c0ceb6';
+import { World } from './world/world.js?v=8c0ceb6';
+import { Nav } from './world/nav.js?v=8c0ceb6';
+import { LAYOUT } from './world/layout.js?v=8c0ceb6';
+import { Loader } from './core/loader.js?v=8c0ceb6';
+import { precompileVisible, precompileRest } from './render/precompile.js?v=8c0ceb6';
+import { bootTouch, TouchUI } from './ui/touch.js?v=8c0ceb6';
+import { mountBarSlide } from './ui/barslide.js?v=8c0ceb6';
+import { setCanvasRes } from './render/canvasres.js?v=8c0ceb6';
+import { flushAtlases } from './world/env/atlas.js?v=8c0ceb6';
+import { readRecovery, armRecovery } from './core/resilience.js?v=8c0ceb6';
+import { showReport } from './core/report.js?v=8c0ceb6';
+import { setGeoCompact } from './render/geobatch.js?v=8c0ceb6';
 
 // v24 (the empty station, owner's iPhone 30 Nov 2026): one module request of the first uncached load failed, import('./npc/crowd.js')
 // rejected, load() swallowed it and the game ran with no people and no counter staff (namba_beat crowd: null all session). A part
@@ -41,29 +44,30 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // phase 'build' systems run before the nav graph (they may register obstacles);
 // phase 'live' systems run after.
 const SYSTEMS = [
-  ['materials',    './render/materials.js?v=1cbbb27',   'Materials',    'build'],
-  ['lighting',     './render/lighting.js?v=1cbbb27',    'Lighting',     'build'],
-  ['architecture', './world/architecture.js?v=1cbbb27', 'Architecture', 'build'],
-  ['props',        './world/props.js?v=1cbbb27',        'Props',        'build'],
-  ['shops',        './world/shops.js?v=1cbbb27',        'Shops',        'build'],
-  ['exterior',     './world/exterior.js?v=1cbbb27',     'Exterior',     'build'],
-  ['parks',        './world/parks.js?v=1cbbb27',        'Parks',        'build'],
-  ['transit',      './world/transit.js?v=1cbbb27',      'Transit',      'build'],
-  ['signage',      './world/signage.js?v=1cbbb27',      'Signage',      'build'],
-  ['player',       './player/player.js?v=1cbbb27',      'Player',       'live'],
-  ['crowd',        './npc/crowd.js?v=1cbbb27',          'Crowd',        'live'],
-  ['audio',        './audio/audio.js?v=1cbbb27',        'Audio',        'live'],
-  ['phone',        './ui/phone.js?v=1cbbb27',           'Phone',        'live'],
-  ['hud',          './ui/hud.js?v=1cbbb27',             'Hud',          'live'],
-  ['game',         './game/game.js?v=1cbbb27',          'Game',         'live'],
-  ['visibility',   './render/visibility.js?v=1cbbb27',  'Visibility',   'live'],
-  ['post',         './render/post.js?v=1cbbb27',        'Post',         'live'],
-  ['memdiet',      './render/memdiet.js?v=1cbbb27',     'MemDiet',      'live'],   // v15: phones drop static geometry's CPU copy
+  ['materials',    './render/materials.js?v=8c0ceb6',   'Materials',    'build'],
+  ['lighting',     './render/lighting.js?v=8c0ceb6',    'Lighting',     'build'],
+  ['architecture', './world/architecture.js?v=8c0ceb6', 'Architecture', 'build'],
+  ['props',        './world/props.js?v=8c0ceb6',        'Props',        'build'],
+  ['shops',        './world/shops.js?v=8c0ceb6',        'Shops',        'build'],
+  ['exterior',     './world/exterior.js?v=8c0ceb6',     'Exterior',     'build'],
+  ['parks',        './world/parks.js?v=8c0ceb6',        'Parks',        'build'],
+  ['transit',      './world/transit.js?v=8c0ceb6',      'Transit',      'build'],
+  ['signage',      './world/signage.js?v=8c0ceb6',      'Signage',      'build'],
+  ['player',       './player/player.js?v=8c0ceb6',      'Player',       'live'],
+  ['crowd',        './npc/crowd.js?v=8c0ceb6',          'Crowd',        'live'],
+  ['audio',        './audio/audio.js?v=8c0ceb6',        'Audio',        'live'],
+  ['phone',        './ui/phone.js?v=8c0ceb6',           'Phone',        'live'],
+  ['hud',          './ui/hud.js?v=8c0ceb6',             'Hud',          'live'],
+  ['game',         './game/game.js?v=8c0ceb6',          'Game',         'live'],
+  ['visibility',   './render/visibility.js?v=8c0ceb6',  'Visibility',   'live'],
+  ['post',         './render/post.js?v=8c0ceb6',        'Post',         'live'],
+  ['memdiet',      './render/memdiet.js?v=8c0ceb6',     'MemDiet',      'live'],   // v15: phones drop static geometry's CPU copy
 ];
 
 // Fetch every system's module graph in parallel right away (no evaluation): the sequential
 // `await import()` below would otherwise pay one network round trip per dependency level per system.
-try {
+const reporting = params.has('report');      // v38: ?report shows the last runs' records (core/report.js) and starts no game
+if (!reporting) try {
   for (const [, path] of SYSTEMS) {
     const l = document.createElement('link');
     l.rel = 'modulepreload'; l.href = new URL(path, import.meta.url).href;
@@ -82,9 +86,10 @@ const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-p
 // v18: frame cap. Phones run at 30 fps (every second frame of a 60 Hz display is skipped: half the work and heat). 0 = uncapped; ?fps=60 or ?fps=0 lifts it.
 const fpsCap = params.has('fps') ? Math.max(0, +params.get('fps') || 0) : (touchOnly ? 30 : 0);
 bootTouch();
+mountBarSlide(document.getElementById('loading'));      // iPhone Safari, bars showing: slide up to fold them while it loads
 const touchAck = Promise.resolve();
 // v11.1 (iOS crash): did the last run die on screen (jetsam / lost GPU)? Then this boot starts a safe tier.
-const recovery = readRecovery();
+const recovery = reporting ? null : readRecovery();
 // v14 (the crash loop, PostHog 31 Oct): the pause menu let an iPhone reload into ?quality=ultra (662 MB of textures,
 // killed while loading), and the recovery boot kept that forced tier, so every "safe" reload died the same way.
 //   * after a crash, a forced tier is dropped (auto-detect: low on a phone) and ?quality leaves the URL, so the next
@@ -112,7 +117,9 @@ async function boot() {
     const phone = Math.min(innerWidth, innerHeight) < 600;
     // v21: ?pr=<0.5..3> overrides the touch pixel-ratio cap (A/B checks: ?pr=1.25 is the v20 cap)
     const touchPR = params.has('pr') && +params.get('pr') >= 0.5 && +params.get('pr') <= 3 ? +params.get('pr') : null;
-    Object.assign(engine.quality, { crowdMax: phone ? 480 : 600, drawDist: phone ? 70 : 80, callBudget: phone ? 460 : 520, maxPR: touchPR != null ? touchPR : 1.75, drsMin: 0.5, distFloor: phone ? 0.45 : 0.5 });   // v11 critic: 1.25 = desktop-low pixels on a phone; the call governor may pull in further; v17: crowd 320/420 → 480/600 (people are instances: no extra memory or draw calls), with a larger share kept near the player (npc/trips.js nearShare); v21: maxPR 1.25/1.35 → 1.75 for both and drsMin 0.5, so the effective ratio moves between ~0.875 and 1.75 (v20 sat at its floor 0.75 after the first dip: the DRS only ever stepped down); v18: call budget 320/380 → 460/520 with the 30 fps cap (half the frames, so more calls per frame still means less work and heat)
+    // v41: ?drsmin=<0.4..1> overrides the floor of the resolution governor (A/B checks on a real phone, with ?perf: the corner readout shows "@0.50" at the floor)
+    const drsFloor = params.has('drsmin') && +params.get('drsmin') >= 0.4 && +params.get('drsmin') <= 1 ? +params.get('drsmin') : 0.5;
+    Object.assign(engine.quality, { crowdMax: phone ? 480 : 600, drawDist: phone ? 70 : 80, callBudget: phone ? 460 : 520, maxPR: touchPR != null ? touchPR : 1.75, drsMin: drsFloor, distFloor: phone ? 0.45 : 0.5 });   // v11 critic: 1.25 = desktop-low pixels on a phone; the call governor may pull in further; v17: crowd 320/420 → 480/600 (people are instances: no extra memory or draw calls), with a larger share kept near the player (npc/trips.js nearShare); v21: maxPR 1.25/1.35 → 1.75 for both and drsMin 0.5, so the effective ratio moves between ~0.875 and 1.75 (v20 sat at its floor 0.75 after the first dip: the DRS only ever stepped down); v18: call budget 320/380 → 460/520 with the 30 fps cap (half the frames, so more calls per frame still means less work and heat)
     engine.basePR = Math.min(devicePixelRatio * engine.quality.pixelRatio, engine.quality.maxPR);
     engine.renderer.setPixelRatio(engine.basePR);
   }
@@ -122,7 +129,7 @@ async function boot() {
   // v17: compact world geometry (Int8 normals, Uint8 colours) on phones; ?compact forces it on desktop, ?nocompact turns it off.
   setGeoCompact(!params.has('nocompact') && (touchOnly || params.has('compact')));
   // after a crash (or ?safe): fewer people, fewer pixels, smaller textures. Applies on any device, quality forced or not.
-  if (recovery) {
+  if (recovery && recovery.safe) {      // v26: safe 0 = a background context loss or a system error: the tier stays as it was
     const S = recovery.safe >= 2;
     Object.assign(engine.quality, { crowdMax: S ? 140 : 220, drawDist: S ? 55 : 62, callBudget: S ? 240 : 280, maxPR: S ? 0.85 : 1.0, distFloor: 0.45, shadows: false, shadowMap: 0 });
     engine.renderer.shadowMap.enabled = false;
@@ -133,6 +140,7 @@ async function boot() {
     engine.safe = recovery.safe;
     console.warn(`[resilience] recovered from ${recovery.reason} at ${recovery.lastStage} (t ${recovery.t}s): safe tier ${recovery.safe}`);
   }
+  if (recovery && !recovery.safe) console.warn(`[resilience] recovered from ${recovery.reason} (tier unchanged)`);
   const events = new Events();
   // v18: flight-recorder timings (read by core/resilience.js and analytics.js); one object, reused every frame
   const frameLog = { gapMax5: 0, tickMax5: 0, tickSys5: '', long: [], n: 0, stage: null };
@@ -166,7 +174,8 @@ async function boot() {
     try { engine.renderer.forceContextLoss(); } catch (e) { /* ignore */ }
   };
   addEventListener('pagehide', () => ctx.teardown());
-  addEventListener('pageshow', (e) => { if (e.persisted && ctx.dead) { try { location.reload(); } catch (err) { /* ignore */ } } });
+  // v38: whatever `persisted` says: a torn-down page that is shown again has no picture and no loop
+  addEventListener('pageshow', () => { if (ctx.dead) { try { location.reload(); } catch (err) { /* ignore */ } } });
   progress('survey', 0.1);
   await frame();
   ctx.world = new World();
@@ -214,7 +223,7 @@ async function boot() {
   };
   // v24: analytics is imported once and shared: the end of boot as before, or earlier when a boot has to report that it is reloading
   let analyticsP = null;
-  const startAnalytics = () => analyticsP || (analyticsP = import('./analytics.js?v=1cbbb27').then((m) => m.setupAnalytics(ctx)));
+  const startAnalytics = () => analyticsP || (analyticsP = import('./analytics.js?v=8c0ceb6').then((m) => m.setupAnalytics(ctx)));
   // v24: a system is missing and this page has not reloaded for that yet: say so calmly, report it, reload once. Never resolves
   // when it reloads (the rest of boot must not run). Without a working sessionStorage there is no loop guard, so no reload.
   const healBoot = async () => {
@@ -259,8 +268,8 @@ async function boot() {
   catch (e) { console.error('[system touch] failed', e); ctx.errors.push(`touch: ${e.message}`); }
   if (params.debug) setupDebug(ctx);
   // v21: a phone starts at drs 0.8 (not 1) so the first seconds are gentle, and the late-fraction governor (render/visibility.js) climbs from there. Not after a crash (safe tier).
-  if (touchOnly && !engine.qualityForced && !recovery) engine.setDRS(0.8);
-  import('./ui/perf.js?v=1cbbb27').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
+  if (touchOnly && !engine.qualityForced && !(recovery && recovery.safe)) engine.setDRS(0.8);
+  import('./ui/perf.js?v=8c0ceb6').then((m) => { ctx.perf = new m.Perf(ctx); }).catch((e) => console.warn('[perf]', e.message));   // hidden Ctrl+Shift+F / F3 FPS overlay (not a loader stage)
   startAnalytics().catch((e) => console.warn('[analytics]', e.message));   // v7.4 journey funnel (PostHog; off locally / in tests)
 
   ctx.start = () => {
@@ -309,31 +318,51 @@ async function boot() {
   };
   // a backgrounded tab is not a stall: restart the gap clock whenever visibility changes
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  // v26: every call of a frame is contained. The first failure of a (name, phase) pair is logged and reported once; after 90
+  // failing frames in a row of player / game / visibility / render, core/resilience.js reloads (stored reason `syserr`).
+  // h[k] counts consecutive failures (only written when something throws, or to reset after it did).
+  const CRITICAL = ['player.update', 'game.update', 'visibility.update', 'render'];
+  const core = { input: 0, clock: 0, atlas: 0, render: 0, endFrame: 0 };
+  const fail = (h, k, where, e) => {
+    const n = h[k] = (h[k] || 0) + 1;
+    if (!h[k + 'Told']) {
+      h[k + 'Told'] = true;
+      console.error(`[${where}]`, e);
+      const msg = String((e && e.message) || e);
+      ctx.errors.push(`${where}: ${msg}`);
+      if (ctx.tickError) ctx.tickError(where, msg);
+    }
+    if (n >= 90 && CRITICAL.includes(where) && ctx.sysRecover) ctx.sysRecover();
+  };
   ctx.tick = (dt) => {
     if (ctx.dead) return;
     const T0 = performance.now();
-    ctx.input.update();
-    if (!params.freeze) ctx.clock.update(dt);
+    try { ctx.input.update(); if (core.input) core.input = 0; } catch (e) { fail(core, 'input', 'input', e); }
+    if (!params.freeze) try { ctx.clock.update(dt); if (core.clock) core.clock = 0; } catch (e) { fail(core, 'clock', 'clock', e); }
     let tp = performance.now(), slow = 0, slowName = '';
     for (const { name, sys } of ctx.systems) {
       if (!sys.update) continue;
-      try { sys.update(dt); } catch (e) { if (!sys.__err) { console.error(`[${name}.update]`, e); ctx.errors.push(`${name}.update: ${e.message}`); } sys.__err = true; }
+      try { sys.update(dt); if (sys.__fu) sys.__fu = 0; } catch (e) { fail(sys, '__fu', `${name}.update`, e); }
       const t1 = performance.now();
       if (t1 - tp > slow) { slow = t1 - tp; slowName = name; }
       tp = t1;
     }
-    for (const { sys } of ctx.systems) if (sys.lateUpdate) try { sys.lateUpdate(dt); } catch (e) { /* logged once above */ }
+    for (const { name, sys } of ctx.systems) if (sys.lateUpdate) try { sys.lateUpdate(dt); if (sys.__fl) sys.__fl = 0; } catch (e) { fail(sys, '__fl', `${name}.late`, e); }
     { const t1 = performance.now(); if (t1 - tp > slow) { slow = t1 - tp; slowName = 'late'; } tp = t1; }
-    engine.render(dt);
+    try { flushAtlases(engine.renderer); } catch (e) { fail(core, 'atlas', 'atlas', e); }
+    try { engine.render(dt); if (core.render) core.render = 0; } catch (e) { fail(core, 'render', 'render', e); }
     { const t1 = performance.now(); if (t1 - tp > slow) { slow = t1 - tp; slowName = 'render'; } lastTickMs = t1 - T0; }
     lastTickSys = slowName;
     engine.stats.frame++;
-    ctx.input.endFrame();
+    try { ctx.input.endFrame(); if (core.endFrame) core.endFrame = 0; } catch (e) { fail(core, 'endFrame', 'endFrame', e); }
   };
   const loop = (now) => {
     if (ctx.dead) return;
+    try { frameStep(now); } finally { rafId = requestAnimationFrame(loop); }      // v26: whatever a frame throws, the next one is scheduled
+  };
+  const frameStep = (now) => {
     // v18: phone frame cap; a skipped frame does not touch `last` or tick
-    if (fpsCap > 0 && now - last < 1000 / fpsCap - 3) { rafId = requestAnimationFrame(loop); return; }
+    if (fpsCap > 0 && now - last < 1000 / fpsCap - 3) return;
     const gapMs = now - last;
     // v25.1: the first frame's timestamp can be earlier than `last` (a frame queued before the loop started, or before
     // a visibility change). A negative step turned a standing player's velocity into NaN and froze the tab.
@@ -343,7 +372,6 @@ async function boot() {
     if (acc >= 0.5) { engine.stats.fps = frames / acc; engine.stats.ms = (acc / frames) * 1000; acc = 0; frames = 0; }
     ctx.tick(dt);
     if (!document.hidden) { try { recordFrame(now, gapMs); } catch (e) { /* recorder only */ } }
-    rafId = requestAnimationFrame(loop);
   };
 
   // ---- go ---------------------------------------------------------------------
@@ -391,4 +419,5 @@ function setupDebug(ctx) {
   }, 250);
 }
 
-boot().catch(e => { console.error(e); const m = document.querySelector('#loading .ld-msg'); if (m) m.textContent = 'Failed to start: ' + e.message; });
+if (reporting) showReport(true);
+else boot().catch(e => { console.error(e); const m = document.querySelector('#loading .ld-msg'); if (m) m.textContent = 'Failed to start: ' + e.message; });

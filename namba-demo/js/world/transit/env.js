@@ -5,9 +5,9 @@
 // Static geometry is batched per (level, 48 m chunk, material).
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../../render/geobatch.js?v=1cbbb27';
-import { MB } from './mesh.js?v=1cbbb27';
-import { NEXT } from '../arch/terminal.js?v=1cbbb27';
+import { GeoBatch } from '../../render/geobatch.js?v=8c0ceb6';
+import { MB } from './mesh.js?v=8c0ceb6';
+import { NEXT } from '../arch/terminal.js?v=8c0ceb6';
 
 
 export class ChunkBatches {
@@ -195,6 +195,9 @@ export function buildTrackEnv(ctx, cfgs) {
           if (k % 3 === 0) { const [lx, lz] = T.xz(s, cw); lights.addLight({ level: t.level, x: lx, y: y + 2.9, z: lz, color: 0xffe2b0, intensity: 0.25, range: 6, kind: 'lamp' }); }
           // green/red signal before the platform on the approach side
         }
+        // v26: the ending rides out through here (game/ride.js), and people take their light from the baked field, which reaches 6 m past the platform end:
+        // two small lights there, or everyone in the car drops to black for a moment
+        if (t.id === 'm_track2' && ti === 0) for (const d of [2, 6]) { const [lx, lz] = T.xz(start + dir * d, centre); lights.addLight({ level: t.level, x: lx, y: y + 2.3, z: lz, color: 0xf4f7ff, intensity: 0.14, range: 6, kind: 'panel' }); }
         // end cap
         const e = ti === 0 ? v0 : v1;
         const b = bAt(e);
@@ -324,8 +327,8 @@ export function buildPSD(ctx, cfg, doorsAlong, dw) {
     const m = (a + b) / 2, bb = bAt(m);
     T.box(bb, 'transit_psd_body', m, y + H / 2, cLine, b - a, H, TH);
     T.box(bb, 'transit_psd_cap', m, y + H + 0.03, cLine, b - a + 0.01, 0.06, TH + 0.04);
-    T.box(bb, red, m, y + H - 0.16, cLine, b - a + 0.004, 0.06, TH + 0.006, { faces: 'nsew' });
-    T.box(bb, 'steel_dark', m, y + 0.04, cLine, b - a, 0.08, TH + 0.01, { faces: 'nsew' });
+    T.box(bb, red, m, y + H - 0.16, cLine, b - a + 0.012, 0.06, TH + 0.012, { faces: 'nsew' });      // (stripe and kick plate stand 6 mm proud of the body on every side, the jambs too)
+    T.box(bb, 'steel_dark', m, y + 0.04, cLine, b - a + 0.012, 0.08, TH + 0.012, { faces: 'nsew' });
     boxes.push([m, (b - a) / 2]);
   };
   const glassPanel = (a, b) => {
@@ -355,7 +358,8 @@ export function buildPSD(ctx, cfg, doorsAlong, dw) {
   const P = (s, yy, c) => T.P(s, yy, c);
   openings.forEach(([a, b], k) => {
     if (a < p0 || b > p1) return;
-    for (const [la, lb, slide] of [[a, a + leafW, -leafW], [b - leafW, b, leafW]]) {
+    const run = leafW + 0.03;      // fully open, the leaf's rubber edge ends 3 cm inside the pocket, not flush with the jamb (two surfaces in one plane flicker)
+    for (const [la, lb, slide] of [[a, a + leafW, -run], [b - leafW, b, run]]) {
       const door = [slide, 0];
       const c = cLine;
       // leaf: lower panel (white), glass upper, black rubber edge, red band
@@ -367,10 +371,11 @@ export function buildPSD(ctx, cfg, doorsAlong, dw) {
           mb.quad(m, A, B2, C, D, o); mb.quad(m, A, D, C, B2, o);
         };
         quad(0, la, lb, y + 0.02, y + 0.55, { door, uv: [0.5, 0.5], col: [0.92, 0.93, 0.94] });
-        quad(0, la, lb, y + 1.12, y + H - 0.02, { door, col: [0.92, 0.93, 0.94] });
+        quad(0, la, lb, y + H - 0.13, y + H - 0.02, { door, col: [0.92, 0.93, 0.94] });
         quad(0, la, la + 0.06, y + 0.55, y + 1.12, { door, col: [0.92, 0.93, 0.94] });
         quad(0, lb - 0.06, lb, y + 0.55, y + 1.12, { door, col: [0.92, 0.93, 0.94] });
-        quad(2, la, lb, y + H - 0.2, y + H - 0.13, { door, col: line.id === 'midosuji' ? [0.9, 0.09, 0.12] : [0.89, 0.3, 0.58] });
+        // the red band is its own strip of the leaf, between glass and top rail: it used to lie on the white panel in the very same plane and flickered
+        quad(2, la, lb, y + 1.12, y + H - 0.13, { door, col: line.id === 'midosuji' ? [0.9, 0.09, 0.12] : [0.89, 0.3, 0.58] });
         quad(1, la + 0.06, lb - 0.06, y + 0.55, y + 1.12, { door });
       }
       const me = slide < 0 ? lb - 0.02 : la + 0.02;

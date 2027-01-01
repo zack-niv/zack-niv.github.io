@@ -3,8 +3,9 @@
 // Nankai platform while the type sits quietly in the corner.
 //   new Title(ctx, { onBegin }) · show() · hide() · update(dt)
 // =============================================================================
-import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=1cbbb27';
-import { LAYOUT } from '../world/layout.js?v=1cbbb27';
+import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=8c0ceb6';
+import { mountBarSlide } from './barslide.js?v=8c0ceb6';
+import { LAYOUT } from '../world/layout.js?v=8c0ceb6';
 
 export class Title {
   constructor(ctx, { onBegin } = {}) {
@@ -25,6 +26,7 @@ export class Title {
       <div class="t-top">
         <div class="t-place"><span class="t-dot"></span>南海なんば駅 · Nankai Namba · 11:20</div>
         <div class="t-menu">
+          ${touch ? '' : '<button type="button" class="t-link t-link-c" data-tab="controls">Controls</button>'}
           <button type="button" class="t-link" data-tab="settings">Settings</button>
         </div>
       </div>
@@ -36,7 +38,6 @@ export class Title {
         <div class="t-tag">Somewhere in this labyrinth, a tempura lunch is waiting.</div>
         <div class="t-tag-ja">この迷宮のどこかで、天ぷらが待っている。</div>
         <button type="button" class="t-begin"><span class="t-begin-line"></span><span>${ctx.resumeFrom ? (touch ? 'Tap to continue' : 'Click to continue') : touch ? 'Tap to begin' : 'Click to begin'}</span><small>${ctx.resumeFrom ? 'つづきから' : touch ? 'タップしてはじめる' : 'クリックしてはじめる'}</small></button>
-        <div class="t-swipe" aria-hidden="true">Swipe up for full screen ↑</div>
         <div class="t-a2hs">Best full screen: Share → Add to Home Screen</div>
         <div class="t-inapp">For full screen: ⋯ menu → Open in browser</div>
       </div>
@@ -46,7 +47,7 @@ export class Title {
       </div>
       <div class="t-foot">
         <div class="t-hint">${touch ? 'Left thumb walks · drag to look' : 'Best with keyboard &amp; mouse'}<span class="t-sep">·</span>headphones on <span class="t-hp" aria-hidden="true">🎧</span></div>
-        <div class="t-keys"><span>${k('W')}${k('A')}${k('S')}${k('D')} <i>walk</i></span><span>${k('Shift', 1)} <i>hurry</i></span><span>${k('Q')} <i>phone</i></span><span>${k('E')} <i>interact</i></span></div>
+        <div class="t-keys"><span><i class="t-mouse" aria-hidden="true"></i> <i>look</i></span><span>${k('W')}${k('A')}${k('S')}${k('D')} <i>walk</i></span><span>${k('Shift', 1)} <i>run</i></span><span>${k('Q')} <i>phone</i></span><span>${k('E')} <i>use</i></span></div>
       </div>`;
     const drawer = el.querySelector('.t-drawer');
     const body = el.querySelector('.t-drawer-body');
@@ -73,6 +74,19 @@ export class Title {
       if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.begin(); }
     };
     addEventListener('keydown', this._keys);
+    // iPhone Safari with its bars showing: one slide folds them and starts the game. Safari does not start sound on a
+    // slide (seen on the owner's iPhone, 1 Jan 2027; webkit.org/b/212117): then the title stays, bars folded, and "Tap to begin" lights up, so nobody plays in silence
+    mountBarSlide(el, { onSettled: ({ folded }) => {
+      if (!folded || !this.visible) return;
+      const t0 = performance.now(), au = this.ctx.audio;
+      const go = () => {
+        if (!this.visible) return;
+        if (!au || !au.enabled || (au.ac && au.ac.state === 'running')) return this.begin();
+        el.classList.add('t-now');
+        if (performance.now() - t0 < 700) setTimeout(go, 80);
+      };
+      go();
+    } });
     this.built = true;
   }
   show() {

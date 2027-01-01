@@ -1,0 +1,52 @@
+/* The slide-up control that folds iPhone Safari's bars (js/ui/barslide.js).
+   Visible only under html.ios-cue: iPhone Safari, landscape, bars showing (iosSwipe in js/ui/touch.js). */
+.bar-slide { display: none; }
+html.ios-cue .bar-slide:not(.bs-play), html.bars-pause .g-pause > .bar-slide, html.bars-play #ui > .bar-slide { display: flex; flex-direction: column; align-items: center; gap: 9px; position: absolute; z-index: 60;
+  right: max(18px, calc(env(safe-area-inset-right, 0px) + 4px)); bottom: max(34px, calc(env(safe-area-inset-bottom, 0px) + 18px));
+  width: 84px; padding: 0; border: 0; background: none; color: #f4f1ea; text-align: center; cursor: pointer; pointer-events: auto;
+  touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  animation: bs-in .5s ease both; }
+.bs-track { position: relative; width: 62px; height: 148px; border-radius: 31px; background: rgba(12, 13, 17, .72);
+  box-shadow: inset 0 0 0 1.5px rgba(244, 241, 234, .32), 0 8px 28px rgba(0, 0, 0, .4); }
+.bs-fill { position: absolute; left: 4px; right: 4px; bottom: 4px; height: calc(54px + var(--y, 0px)); border-radius: 27px; background: rgba(255, 204, 51, .26); }
+.bs-chev { position: absolute; left: 50%; top: 15px; width: 22px; margin-left: -11px; color: #ffcc33; }
+.bs-chev path { animation: bs-chev 1.5s ease-in-out infinite; }
+.bs-chev path:nth-child(2) { animation-delay: -.2s; } .bs-chev path:nth-child(3) { animation-delay: -.4s; }
+.bs-knob { position: absolute; left: 4px; bottom: 4px; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+  background: #ffcc33; color: #17130a; box-shadow: 0 3px 12px rgba(0, 0, 0, .45); transform: translateY(calc(var(--y, 0px) * -1)); }
+.bs-knob svg { width: 26px; height: 26px; }
+.bar-slide:not(.drag) .bs-knob { transition: transform .3s cubic-bezier(.2, .9, .3, 1.2); }
+.bar-slide:not(.drag) .bs-fill { transition: height .3s ease; }
+.bar-slide:not(.drag):not(.nudge) .bs-knob { animation: bs-bob 2.4s ease-in-out 1s infinite; }
+.bar-slide.nudge .bs-knob { animation: bs-nudge .9s ease both; }
+.bs-t { font: 700 13px/1.2 'Inter', system-ui, sans-serif; text-shadow: 0 1px 6px rgba(0, 0, 0, .9); }
+.bs-t small { display: block; margin-top: 2px; font: 500 12px/1.2 'Inter', system-ui, sans-serif; opacity: .82; }
+@keyframes bs-in { from { opacity: 0; } }
+@keyframes bs-bob { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(-13px); } }
+@keyframes bs-nudge { 0%, 100% { transform: none; } 45%, 60% { transform: translateY(var(--tr, -86px)); } }
+@keyframes bs-chev { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bar-slide .bs-knob, .bs-chev path { animation: none !important; } }
+
+/* loading: the progress line leaves the slide its own column */
+html.ios-cue .nbl-inner { width: min(560px, calc(100vw - 2 * (102px + max(18px, env(safe-area-inset-right, 0px) + 4px)))); }
+/* title: gone while the Settings drawer is open; "Tap to begin" lights up when the bars are folded but sound still needs a tap */
+#title .t-drawer:not([hidden]) ~ .bar-slide { display: none; }
+#title.t-now .t-begin { color: #ffcc33; }
+#title.t-now .t-begin-line { background: #ffcc33; }
+/* pause: the narrow column under the round Play button */
+html.bars-pause .g-pause > .bar-slide { z-index: 3; right: calc(8px + var(--tu-sr, 0px)); bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 4px)); width: 52px; gap: 5px; }
+.g-pause .bs-track { width: 52px; height: 134px; border-radius: 26px; }
+.g-pause .bs-knob { width: 44px; height: 44px; }
+.g-pause .bs-fill { height: calc(44px + var(--y, 0px)); }
+.g-pause .bs-t { font-size: 12px; } .g-pause .bs-t small { display: none; }
+@media (max-height: 278px) { html.ios-cue #title .bs-track { height: 130px; } }      /* the smallest iPhones: clear of Settings above it */
+/* in play, when the bars come back mid-run: a small one on the left edge, above the walk stick. Only it may scroll the page */
+#ui > .bar-slide { pointer-events: auto; }
+html.bars-play #ui > .bar-slide { z-index: 30; right: auto; left: calc(10px + var(--tu-sl, 0px)); bottom: auto; top: calc(max(6px, var(--tu-st, 0px)) + 50px); width: 46px; gap: 0; opacity: .9; }
+.bs-play .bs-track { width: 46px; height: 108px; border-radius: 23px; }
+.bs-play .bs-knob { width: 38px; height: 38px; } .bs-play .bs-knob svg { width: 20px; height: 20px; }
+.bs-play .bs-fill { height: calc(38px + var(--y, 0px)); }
+.bs-play .bs-chev { top: 10px; }
+.bs-play .bs-t { position: absolute; left: 54px; top: 50%; width: max-content; margin-top: -16px; text-align: left; pointer-events: none; animation: bs-hint 7s ease both; }
+@keyframes bs-hint { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+html.bars-play #view, html.bars-play #touch-ui { touch-action: none; }

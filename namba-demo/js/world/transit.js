@@ -25,15 +25,15 @@
 //         gate:pass, gate:tap, gate:blocked
 // =============================================================================
 import * as THREE from 'three';
-import { LEVELS, spaceById } from './layout.js?v=1cbbb27';
-import { Timetable, LINES, FORMATIONS, serviceTime, hhmm } from './transit/timetable.js?v=1cbbb27';
-import { loadFonts, DestSlots, buildDecalAtlas } from './transit/textures.js?v=1cbbb27';
-import { SPECS, doorXs } from './transit/cars.js?v=1cbbb27';
-import { TrainRenderer } from './transit/trains.js?v=1cbbb27';
-import { defineEnvMaterials, buildTrackEnv, buildPSD, ChunkBatches, TS } from './transit/env.js?v=1cbbb27';
-import { Gates } from './transit/gates.js?v=1cbbb27';
-import { Boards } from './transit/boards.js?v=1cbbb27';
-import { trainLine, ARRIVE_NK } from './transit/lines.js?v=1cbbb27';
+import { LEVELS, spaceById } from './layout.js?v=8c0ceb6';
+import { Timetable, LINES, FORMATIONS, serviceTime, hhmm } from './transit/timetable.js?v=8c0ceb6';
+import { loadFonts, DestSlots, buildDecalAtlas } from './transit/textures.js?v=8c0ceb6';
+import { SPECS, doorXs } from './transit/cars.js?v=8c0ceb6';
+import { TrainRenderer } from './transit/trains.js?v=8c0ceb6';
+import { defineEnvMaterials, buildTrackEnv, buildPSD, ChunkBatches, TS } from './transit/env.js?v=8c0ceb6';
+import { Gates } from './transit/gates.js?v=8c0ceb6';
+import { Boards } from './transit/boards.js?v=8c0ceb6';
+import { trainLine, ARRIVE_NK } from './transit/lines.js?v=8c0ceb6';
 export const NK_VIADUCT_END = 168;
 
 const GAP = 0.5;
@@ -258,7 +258,7 @@ export class Transit {
       const facing = (p.facing || 0) + Math.PI;
       if (p.id === 'nk_board3') this.boards.add({ id: p.id, kind: 'nankai_big', level: p.level, x: p.x, y: Math.min(ceil - 1.8, y0 + 5.2), z: p.z, facing, w: 7.2, h: 2.7, cw: 2048, ch: 768, tracks: nk, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
       else if (p.id === 'nk_board') this.boards.add({ id: p.id, kind: 'nankai_list', level: p.level, x: p.x, y: Math.min(ceil - 1.2, y0 + 3.6), z: p.z, facing, w: 4.8, h: 2.0, cw: 1536, ch: 640, tracks: nk, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
-      else this.boards.add({ id: p.id, kind: 'metro_gate', level: p.level, x: p.x, y: Math.min(ceil - 0.6, y0 + 2.55), z: p.z, facing, w: 3.4, h: 1.1, cw: 1536, ch: 512, tracks: mido, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      else this.boards.add({ id: p.id, kind: 'metro_gate', level: p.level, x: p.x, y: Math.min(ceil - 0.65, y0 + 2.75), z: p.z, facing, w: 5.0, h: 1.0, cw: 1536, ch: 320, tracks: mido, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
     // platform boards
     const hangOK = (lv, x, z) => { const g = ctx.world.grids[lv]; const above = ctx.world.grids[lv === 'B2' ? 'B1' : lv === '3F' ? '4F' : '3F']; void above; return ctx.world.isWalkable(lv, x, z) && !ctx.layout.ramps.some(r => (r.lower === lv || r.upper === lv) && x > r.rect[0] - 1.5 && x < r.rect[2] + 1.5 && z > r.rect[1] - 1.5 && z < r.rect[3] + 1.5) && g; };
@@ -266,13 +266,13 @@ export class Transit {
     if (m) {
       const plat = spaceById[m.t.platform], [x0, z0, x1, z1] = plat.rect, cx = (x0 + x1) / 2;
       const y0 = LEVELS[m.level].y, ceil = y0 + plat.ceil;
-      for (const z of [z0 + 12, -140, -118, z1 - 12]) if (hangOK(m.level, cx, z)) this.boards.add({ id: 'm_plat_' + z, kind: 'metro_platform', level: m.level, x: cx, y: Math.min(ceil - 0.6, y0 + 2.8), z, facing: 0, w: 2.6, h: 0.62, cw: 1024, ch: 256, tracks: [...mido].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      for (const z of [z0 + 12, -140, -118, z1 - 12]) if (hangOK(m.level, cx, z)) this.boards.add({ id: 'm_plat_' + z, kind: 'metro_platform', level: m.level, x: cx, y: ceil - 0.8, z, facing: 0, w: 5.0, h: 1.0, cw: 1024, ch: 208, tracks: [...mido].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
     const s = this.cfgs.find(c => c.line.id === 'sennichimae');
     if (s) {
       const plat = spaceById[s.t.platform], [x0, z0, x1, z1] = plat.rect, cz = (z0 + z1) / 2;
       const y0 = LEVELS[s.level].y, ceil = y0 + plat.ceil;
-      for (const x of [x0 + 16, (x0 + x1) / 2 - 18, x1 - 16]) if (hangOK(s.level, x, cz)) this.boards.add({ id: 's_plat_' + x, kind: 'metro_platform', level: s.level, x, y: Math.min(ceil - 0.6, y0 + 2.7), z: cz, facing: Math.PI / 2, w: 2.6, h: 0.62, cw: 1024, ch: 256, tracks: [...senn].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      for (const x of [x0 + 16, (x0 + x1) / 2 - 18, x1 - 16]) if (hangOK(s.level, x, cz)) this.boards.add({ id: 's_plat_' + x, kind: 'metro_platform', level: s.level, x, y: ceil - 0.7, z: cz, facing: Math.PI / 2, w: 5.0, h: 1.0, cw: 1024, ch: 208, tracks: [...senn].sort(), perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
     // Nankai: per island platform, at the head and mid-platform
     const plats = [...new Set(this.cfgs.filter(c => c.line.id === 'nankai').map(c => c.t.platform))];
@@ -280,7 +280,8 @@ export class Transit {
       const plat = spaceById[pid], [x0, z0, x1] = plat.rect, cx = (x0 + x1) / 2;
       const y0 = LEVELS[plat.level].y, ceil = y0 + plat.ceil;
       const tracks = this.cfgs.filter(c => c.t.platform === pid).sort((a, b) => a.t.no - b.t.no).map(c => c.t.id);
-      for (const z of [z0 + 5, z0 + 70]) this.boards.add({ id: `${pid}_b${z}`, kind: 'nankai_platform', level: plat.level, x: cx, y: y0 + 3.3, z, facing: 0, w: 3.6, h: 0.9, cw: 1024, ch: 256, tracks, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
+      // v27: over the hanging boards of signage.js (TRACK_BOARDS, z -52 and -4), one stack: 5 m behind and at the same height, each covered the other
+      for (const z of [z0 + 10, z0 + 58]) this.boards.add({ id: `${pid}_b${z}`, kind: 'nankai_platform', level: plat.level, x: cx, y: y0 + 4.32, z, facing: 0, w: 3.6, h: 0.9, cw: 1024, ch: 256, tracks, perTrack: 2, doubleSided: true, hang: true, ceilY: ceil });
     }
   }
 
@@ -290,7 +291,7 @@ export class Transit {
   // State of one service at service-time t (null when not present)
   _svcState(cfg, s, t) {
     const line = cfg.line, kin = this.tt.kin[line.id], RS = this.RS, dd = line.door;
-    if (t < s.approachStart || t >= s.goneAt) return null;
+    if (t < s.approachStart || (t >= s.goneAt && !(this._ride && this._ride.svc === s))) return null;
     let state, front, speed = 0, open = 0, psdOpen = 0;
     if (t < s.arr) {
       const tau = (s.arr - t) * RS;
@@ -309,10 +310,41 @@ export class Transit {
     } else {
       const tau = (t - s.dep) * RS;
       const d = kin.depart(tau);
-      front = cfg.sStop + cfg.hDep * d; speed = kin.departSpeed(tau);
+      front = cfg.sStop + cfg.hDep * this._rideDist(s, d); speed = kin.departSpeed(tau);
       state = 'departing';
     }
     return { state, front, speed, open, psdOpen };
+  }
+
+  // ---- v26: what the story needs (js/game/ride.js, js/game/story.js) ------------------------------------------------
+  // hold(track, on): no train is drawn, heard or announced on that track while on (the boards go on showing the next ones). The story holds
+  //   Track 2 only where nothing of it can be seen or heard, so that no train is mid-dwell when cue() replaces the services
+  // cue(track, since): the fixed pattern of Timetable.cue, as if it had been started `since` real seconds ago
+  // ride(track, svc, stay): the player is inside svc: it stays in service after its departure, running on through the tunnel. `stay` =
+  //   {at, period}: from `at` metres out the distance wraps by `period`, a whole number of the tunnel's 30 m lamp pattern. ride(null) ends it
+  hold(trackId, on) { if (on) this._held = trackId; else if (this._held === trackId) this._held = null; }
+  get held() { return this._held || null; }
+  cue(trackId, since = 0, opts) {
+    this.hold(trackId, false);
+    const t0 = this.now() - since / this.RS, s = this.tt.cue(trackId, t0, opts);
+    if (s && since > 0.05) for (const q of this.tt.byTrack[trackId]) if (q.approachStart < this.now()) this._events(this.cfg[trackId], q, 0, this.now(), true);      // picked up half way: what is past stays silent
+    return s;
+  }
+  ride(trackId, svc = null, stay = null) { this._ride = trackId && svc ? { track: trackId, svc, stay } : null; }
+  _rideDist(s, d) {
+    const R = this._ride; if (!R || R.svc !== s || !R.stay || d <= R.stay.at) return d;
+    return R.stay.at - R.stay.period + (d - R.stay.at) % R.stay.period;
+  }
+  // where a car of a service is right now: {along, cross, y, open, state, speed, dep s} (car = index from the front), or null once it has left
+  carAt(trackId, svc, car) {
+    const cfg = this.cfg[trackId], ss = cfg && svc && this._svcState(cfg, svc, this.now()); if (!ss) return null;
+    const c = cfg.layouts[svc.formation].cars[car];
+    return { along: ss.front - cfg.hArr * c.off, cross: cfg.centre, y: cfg.y, open: ss.open, state: ss.state, speed: ss.speed, sinceDep: (this.now() - svc.dep) * this.RS };
+  }
+  // the door of a boarding spot (boardingSpot().door) in car terms: {car, L, doors: [along offsets from the car's centre], half}
+  carInfo(trackId, svc, car) {
+    const cfg = this.cfg[trackId], c = cfg.layouts[svc.formation].cars[car], dir = cfg.hArr * c.face, S = SPECS[c.model];
+    return { car, model: c.model, L: c.L, cars: cfg.layouts[svc.formation].cars.length, doors: c.doors.map(x => x * dir), dw: S.dw, half: S.W / 2 - S.inner, inward: cfg.inward };
   }
 
   update(dt) {
@@ -325,13 +357,15 @@ export class Transit {
     if (jumped && t < last) for (const id in this.tt.byTrack) for (const s of this.tt.byTrack[id]) s._fired = 0;
     // language toggle for LED panels (every 4 real seconds)
     this.renderer.uniforms.uLang.value = Math.floor(this._time / 4) % 2;
+    this.renderer.uniforms.uNext.value = this._ride && t >= this._ride.svc.dep ? 1 : 0;      // v26: under way: the strips above the doors name the station after Namba
     const p = ctx.player && ctx.player.body;
     const py = p ? (p.y != null ? p.y : LEVELS[p.level].y) : 0;
     this.renderer.begin();
     const live = [];
     for (const cfg of this.cfgs) {
       const id = cfg.t.id;
-      const act = this.tt.activeAt(id, t);
+      let act = this.tt.activeAt(id, t);
+      if (this._ride && this._ride.track === id) act = [this._ride.svc]; else if (this._held === id) act = [];      // v26
       let st = null, psdOpen = 0;
       for (const s of act) {
         const ss = this._svcState(cfg, s, t);

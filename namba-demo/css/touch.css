@@ -164,8 +164,6 @@ html.is-touch .g-tip[data-at="prompt"] { top: auto; bottom: 40%; }
   html.is-touch .e-btns { margin-top: 14px; }
   html.is-touch .e-btns .g-btn { min-height: 44px; padding: 10px 18px; }
   html.is-touch .e-talk { margin-top: 14px; }
-  html.is-touch .e-links { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  html.is-touch .e-link { min-height: 48px; padding: 8px 24px 8px 10px; }
   html.is-touch .e-right { padding: 14px 16px 10px; }
   html.is-touch .e-v b { font-size: 24px; }
 }
@@ -202,19 +200,15 @@ html.is-touch #phone-root .dl-chips { padding-top: 6px; padding-bottom: 12px; }
    ============================================================================= */
 
 /* ---- iPhone Safari: the title is a scrollable page so Safari can collapse its bars (js/ui/touch.js iosSwipe) ---- */
-#swipe-spacer { position: absolute; left: 0; top: 0; width: 1px; height: calc(var(--vh, 100vh) + 160px); pointer-events: none; visibility: hidden; }
+#swipe-spacer { position: absolute; left: 0; top: 0; width: 1px; height: calc(var(--vh, 100vh) + 420px); pointer-events: none; visibility: hidden; }
 html.ios-swipe { overflow-y: auto; touch-action: pan-y; }
 html.ios-swipe body { overflow: visible; touch-action: pan-y; }
 html.ios-swipe #title { touch-action: pan-y; }
 html.ios-swipe.ios-lock, html.ios-swipe.ios-lock body, html.ios-swipe.ios-lock #title { overflow: hidden; touch-action: none; }
-.t-swipe, .t-a2hs { display: none; }
+.t-a2hs { display: none; }
 /* v23: two quiet lines under Begin (the swipe cue only while Safari's bars are visibly taking space; the home-screen tip on iPhone / iPad Safari) */
-html.ios-cue .t-swipe { display: block; margin-top: 16px; font: 500 11.5px/1.3 var(--g-sans); letter-spacing: .08em; color: var(--g-dim); pointer-events: none; opacity: 0; animation: t-swipe-in .8s ease 2.6s forwards, t-swipe-bob 1.8s ease-in-out 3.4s infinite; }
 html.ios-a2hs .t-a2hs { display: block; margin-top: 8px; font: 400 11px/1.3 var(--g-sans); letter-spacing: .04em; color: var(--g-faint); pointer-events: none; }
 html.is-touch.ios-a2hs.ios-cue .t-a2hs { margin-top: 4px; }
-@keyframes t-swipe-in { to { opacity: .9; } }
-@keyframes t-swipe-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { html.ios-cue .t-swipe { animation: t-swipe-in .1s ease 0s forwards; } }
 /* the one-line tip in Settings (iPhone Safari only): the pure-CSS twin of the swipe cue */
 html.ios-iphone .g-settings::after { content: 'Play full screen: Share \2192  Add to Home Screen'; display: block; margin-top: 12px; font: 400 11.5px/1.45 var(--g-sans); color: var(--g-faint); letter-spacing: .01em; }
 
@@ -222,7 +216,7 @@ html.ios-iphone .g-settings::after { content: 'Play full screen: Share \2192  Ad
 @media (pointer: coarse) and (max-height: 440px) {
   html.is-touch #title .t-top { padding: max(8px, var(--tu-st)) max(4vw, calc(var(--tu-sr) + 12px)) 0 max(6vw, calc(var(--tu-sl) + 14px)); }
   html.is-touch #title .t-place { font-size: 10px; letter-spacing: .16em; }
-  html.is-touch #title .t-legal { left: max(6vw, calc(var(--tu-sl) + 14px)); top: calc(max(8px, var(--tu-st)) + 38px); font-size: 10.5px; }
+  html.is-touch #title .t-legal { left: max(6vw, calc(var(--tu-sl) + 14px)); top: calc(max(8px, var(--tu-st)) + 38px); font-size: 12px; }
   html.is-touch #title .t-link { padding: 12px 6px; min-height: 40px; }
   html.is-touch #title .t-main { left: max(6vw, calc(var(--tu-sl) + 14px)); bottom: calc(max(var(--tu-sb), 6px) + 30px); }
   html.is-touch #title .t-kana { font-size: 13px; margin-bottom: 6px; }
@@ -287,13 +281,6 @@ html.ios-iphone .g-settings::after { content: 'Play full screen: Share \2192  Ad
   html.is-touch .p-goals p { font-size: 12px; line-height: 1.4; margin-top: 3px; }
   html.is-touch .p-order { font-size: 12.5px; }
   html.is-touch .p-places { max-height: none; }
-  html.is-touch .p-talk .e-links { gap: 8px; }
-  html.is-touch .p-talk .e-link { padding: 8px 22px 8px 9px; border-radius: 12px; gap: 0 9px; min-height: 48px; }
-  html.is-touch .p-talk .e-ic { width: 30px; height: 30px; }
-  html.is-touch .p-talk .e-ic svg { width: 15px; height: 15px; }
-  html.is-touch .p-talk .e-tx b { font-size: 12.5px; }
-  html.is-touch .p-talk .e-tx small { font-size: 10.5px; margin-top: 1px; }
-  html.is-touch .p-talk .e-link i { top: 8px; right: 10px; }
   html.is-touch .p-confirm-q { font-size: 24px; }
   html.is-touch .p-confirm-sub { font-size: 12.5px; margin-top: 8px; }
   html.is-touch .g-set-row { padding: 9px 0; }
@@ -318,6 +305,25 @@ html.ph-wide .g-tip.ph-up { opacity: 0 !important; visibility: hidden !important
   html.ph-wide .h-amb-en { display: none; }
 }
 @media (pointer: coarse) and (max-height: 300px) { html.ph-wide #hud .h-amb { top: 62px; } }
+/* the horizontal iPhone (html.ph-hz, phone.js _layout): it is not full height, so there is a band above it. The button column keeps
+   its place between the walk ring and the phone; the action button and the station captions go into that band, left of the app
+   switcher (144 px wide, 30 px in from the phone's right margin: css/phone.css .ph-band) and its "Lower" button (--hz-low wide, 8 px beside
+   it; a 48 px chevron when the phone is narrow and the action button shows). --ph-hz-top = the phone's top edge from the viewport's bottom. */
+html.ph-hz { --hz-low: 92px; } html.ph-hz-tight.tu-use-on { --hz-low: 48px; }
+html.ph-hz.ph-wide #touch-ui .tu-cluster { right: calc(var(--ph-wide-gap) + 10px); }
+html.ph-hz.ph-wide #touch-ui.ph-up .tu-pause { right: calc(var(--ph-wide-gap) + 14px); }
+html.ph-hz.ph-wide #touch-ui .tu-use { position: fixed; left: calc(100vw - var(--ph-wide-gap) + 4px); bottom: calc(var(--ph-hz-top) + 8px); width: max-content; max-width: min(300px, calc(var(--ph-wide-gap) - var(--sr) - 196px - var(--hz-low))); box-sizing: border-box; }
+html.ph-hz.ph-wide #touch-ui .tu-use-t b { white-space: normal; text-wrap: balance; }
+@media (pointer: coarse) and (max-height: 500px) {
+  /* a caption is there whole (two lines at most) or not at all: the box is a two-line-high column that wraps, so a taller caption
+     moves to a second column, outside the box, where it is clipped */
+  html.ph-hz.ph-wide #hud .h-amb { top: 10px; left: calc(100vw - var(--ph-wide-gap) + 4px); width: calc(var(--ph-wide-gap) - 16px - var(--tu-sr, 0px)); height: 46px; overflow: hidden; flex-flow: column wrap; align-content: flex-start; align-items: flex-start; column-gap: 14px; }
+  html.ph-hz.ph-wide #hud .h-amb::before { content: ''; flex: none; width: 100%; height: 1px; }
+  html.ph-hz.ph-wide #hud .h-amb-i { flex: none; box-sizing: border-box; max-width: 100%; margin-left: 0; transform: none; }
+  html.ph-hz.ph-wide #hud .h-amb-ja, html.ph-hz.ph-wide #hud .h-amb-en:first-child { display: block; overflow: visible; letter-spacing: 0; }
+}
+/* no room for a caption over the action button and the app switcher (Safari's bars showing) */
+@media (pointer: coarse) and (max-height: 365px) { html.ph-hz.ph-wide #hud .h-amb { visibility: hidden; } }
 
 /* ==== v13 tutorial: the thumb coach (js/ui/touch.js coach(), driven by js/game/tutorial.js) ====================
    The opening look + walk steps split the screen into the two areas the thumbs own: left 42 % = the walk stick's
@@ -425,7 +431,6 @@ html.ph-wide #hud .h-mission { left: min(50%, calc(100vw - var(--ph-wide-gap, 30
 /* nothing a player has to read is under 12 px (QA m1): coach kicker, title lines, loading stations */
 .tcz-lab small { font-size: 12px; }
 html.is-touch #title .t-begin small, html.is-touch #title .t-foot, html.is-touch #title .t-hint, html.is-touch #title .t-place { font-size: 12px; }
-html.is-touch .t-swipe { font-size: 12px; }
 html.is-touch .t-a2hs { font-size: 12px; }
 /* the HUD's own E prompt is gone (not just transparent) whenever the Use card shows: one prompt, the card */
 html.tu-use-on #hud .h-prompt:not(.passive) { visibility: hidden !important; }
@@ -438,21 +443,9 @@ html.ios-inapp .t-inapp { display: block; margin-top: 8px; font: 400 12px/1.3 va
 
 /* v24 viewport */
 /* ---- Safari's bars back mid-run (js/ui/touch.js viewportBars) ---- */
-/* the pause menu line: only while the game is paused AND the bars are up on iPhone Safari (html.bars-pause). House style of the title's swipe cue. */
-.p-bars { display: none; }
-html.bars-pause .p-bars { display: block; margin: 12px 4px 0 0; font: 600 12px/1.3 var(--g-sans); letter-spacing: .02em; color: var(--g-ink); animation: vp-bob 1.8s ease-in-out infinite; }
-html.bars-pause .p-bars span { display: inline-block; margin-left: 2px; }
-@keyframes vp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { html.bars-pause .p-bars { animation: none; } }
 /* while unlocked, a swipe on the menu must reach the document (it is what makes Safari fold its bars); the menu's own scroll chains on once it hits its end */
 html.bars-pause .g-pause, html.bars-pause .p-side { touch-action: pan-y; }
 html.bars-pause .p-body { overscroll-behavior-y: auto; }
-/* the chip when the bars come back without a pause: small, top centre under the clock, tap = pause */
-.vp-chip { display: none; position: absolute; left: calc(var(--tu-sl, 0px) + 16px); top: calc(max(6px, var(--tu-st, 0px)) + 56px); z-index: 44; max-width: min(330px, calc(50vw - 68px)); padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(10, 11, 14, .86); color: var(--g-ink); font: 600 12px/1.25 var(--g-sans); letter-spacing: .02em; text-align: center; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-html.is-touch .vp-chip:not([hidden]) { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; animation: vp-in .35s ease both; }
-.vp-chip i { font-style: normal; opacity: .55; }
-.vp-chip b { font-weight: 700; }
-@keyframes vp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 /* the "Aya texted you / Tap your phone" cue retires once the phone has been raised twice (js/ui/touch.js counts phone:open) */
 html.ph-cue-done .ph-cue { display: none !important; }
 
@@ -506,12 +499,9 @@ html.ph-cue-done .ph-cue { display: none !important; }
   html.is-touch .p-nav button { min-height: 36px; padding-top: 5px; padding-bottom: 5px; font-size: 14.5px; }
   html.is-touch .p-nav .p-restart { margin-top: 2px; }
   html.is-touch .p-esc { display: none; }
-  html.bars-pause .p-bars { margin-top: 8px; }
   html.is-touch .p-body { padding-top: max(8px, var(--tu-st)); padding-bottom: calc(10px + var(--tu-sb)); }
   html.is-touch .g-set-row { padding: 6px 0; }
-  .vp-chip { top: 58px; }
 }
-.vp-chip svg { width: 13px; height: 13px; vertical-align: -2px; margin: 0 1px; }
 
 /* ---- v24: the Controls tab on a phone (js/game/settings.js TOUCH_CONTROLS): a round glyph where the keys were, text that may wrap ---- */
 .g-controls-touch .g-ctl { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; padding: 7px 0; }

@@ -6,9 +6,10 @@
 // Draw calls are independent of the number of trains: ≤ 4 per model in view.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../../core/params.js?v=1cbbb27';
-import { buildCar, SPECS, lampPoints } from './cars.js?v=1cbbb27';
-import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H } from './textures.js?v=1cbbb27';
+import { look } from '../../core/params.js?v=8c0ceb6';
+import { buildCar, SPECS, lampPoints } from './cars.js?v=8c0ceb6';
+import { shadeFine, shadeGlass } from './cabin.js?v=8c0ceb6';
+import { buildCarAtlas, buildInteriorAtlas, buildEmissiveAtlas, ROW_H, ICON } from './textures.js?v=8c0ceb6';
 
 const NEXT = look('bake');
 // ?look=next: real car bodies are welded sheet: long shallow waves in the reflection, brake dust that climbs from the skirt, rain streaks
@@ -29,33 +30,80 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), tDust * 0.5); r
   normal = normalize(normal + (viewMatrix * vec4(0.0, tw.y, tw.x, 0.0)).xyz * 0.045 * tF); }`);
 }
 
-export function patchTrainMaterial(mat, uniforms) {
+// more: what cabin.js adds on top (a material keeps one hook: render/lighting/inject.js)
+export function patchTrainMaterial(mat, uniforms, more = null) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
     if (NEXT && mat.name === 'transit_train_body') sheet(sh);
-    sh.uniforms.uLang = uniforms.uLang; sh.uniforms.uRowH = uniforms.uRowH;
+    sh.uniforms.uLang = uniforms.uLang; sh.uniforms.uRowH = uniforms.uRowH; sh.uniforms.uNext = uniforms.uNext;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec2 aDoor;
 attribute float aKind;
 attribute vec4 iA;
 uniform float uLang;
-uniform float uRowH;`)
+uniform float uRowH;
+uniform float uNext;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 { float nbOpen = aDoor.y > 0.0 ? iA.x : iA.y; transformed.x += aDoor.x * nbOpen; }`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
 if (aKind > 0.5 && aKind < 1.5) { vMapUv.x += uLang * 0.5; vMapUv.y -= iA.z * uRowH; }
+if (aKind > 4.5) vMapUv.y -= uNext * ${ICON.next.toFixed(5)};
 #endif`)
       .replace('#include <color_vertex>', `#include <color_vertex>
 #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
 if (aKind > 1.5 && aKind < 2.5) vColor.rgb *= (iA.w > 0.5 ? 1.0 : 0.05);
 if (aKind > 2.5 && aKind < 3.5) vColor.rgb *= ((iA.w > -0.5 && iA.w < 0.5) ? 1.0 : 0.05);
-if (aKind > 3.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.06);
+if (aKind > 3.5 && aKind < 4.5) vColor.rgb *= ((aDoor.y > 0.0 ? iA.x : iA.y) > 0.02 ? 1.0 : 0.06);
 #endif`);
+    if (more) more(sh);
   };
-  mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '') + (NEXT && mat.name === 'transit_train_body' ? 's' : '');
+  mat.customProgramCacheKey = () => 'nb-train-' + mat.type + (mat.transparent ? 't' : '') + (NEXT && mat.name === 'transit_train_body' ? 's' : '') + (more ? more.name : '');
+  return mat;
+}
+
+// v26: the Midosuji cars' interior, lit instead of flat: the two ceiling strips as line lights, soft corners under the seats and along the walls,
+// and in the tunnels the wall lamps (every 10 m, env.js) sweeping past. Per pixel from the car-local position; no texture, no light, no draw call.
+export function shadeCabin(mat) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev && prev.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vCab;
+varying float vCabZ;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+vCab = transformed;
+#ifdef USE_INSTANCING
+vCabZ = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).z;
+#else
+vCabZ = 0.0;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vCab;
+varying float vCabZ;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 n = normalize( cross( dFdx( vCab ), dFdy( vCab ) ) );
+  float az = abs( vCab.z ), e = 0.0;
+  for ( int i = 0; i < 2; i ++ ) {
+    vec2 d = vec2( 2.17 - vCab.y, ( i == 0 ? 0.62 : -0.62 ) - vCab.z );
+    float r = max( length( d ), 0.3 );
+    e += max( dot( n.yz, d / r ), 0.0 ) / r;
+  }
+  float low = smoothstep( 0.0, 0.5, vCab.y );
+  float ao = mix( mix( 1.0, 0.42, smoothstep( 0.62, 1.12, az ) ), 1.0, low );
+  ao *= mix( 0.72, 1.0, smoothstep( 0.0, 0.2, 2.2 - vCab.y ) + step( 0.5, abs( n.y ) ) * 0.6 );
+  float k = ( 0.17 + 0.05 * n.y + 0.36 * e ) * ao;
+  float lamp = abs( fract( ( -206.0 - vCabZ ) * 0.1 + 0.5 ) - 0.5 ) * 10.0;
+  float sweep = step( vCabZ, -203.0 ) * exp( -lamp * lamp * 0.9 ) * smoothstep( 0.5, 1.3, vCab.y ) * smoothstep( 0.2, 1.2, az );
+  diffuseColor.rgb *= mix( vec3( 1.0, 0.965, 0.92 ), vec3( 0.97, 0.985, 1.0 ), smoothstep( 0.0, 1.9, vCab.y ) ) * k + vec3( 0.2, 0.17, 0.12 ) * sweep;
+}`);
+  };
+  mat.customProgramCacheKey = () => 'nb-train-cabin';
   return mat;
 }
 
@@ -66,7 +114,7 @@ export class TrainRenderer {
   constructor(ctx, slots) {
     this.ctx = ctx; this.slots = slots;
     this.models = {}; this.whole = ctx.params.has('novis'); this.near = ctx.engine.mobile ? 20 : 28;      // novis: every car, for the reflection photographs
-    this.uniforms = { uLang: { value: 0 }, uRowH: { value: ROW_H } };
+    this.uniforms = { uLang: { value: 0 }, uRowH: { value: ROW_H }, uNext: { value: 0 } };
   }
   build(modelLevels, caps = {}) {
     const car = buildCarAtlas();
@@ -86,13 +134,22 @@ export class TrainRenderer {
     emit.name = 'transit_train_emit';
     emit.userData.nbUnlit = true;
     this.mats = [body, glass, int, emit];
+    const cabin = shadeCabin(patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms));      // v26
+    cabin.name = 'transit_train_cabin'; cabin.userData.nbUnlit = true;
+    let fine = null, pane = null;
+    if (NEXT) {      // the cars you can ride: everything inside in detail, panes that mirror it (cabin.js)
+      fine = patchTrainMaterial(new THREE.MeshBasicMaterial({ map: this.interiorTex, vertexColors: true, side: THREE.DoubleSide }), this.uniforms, shadeFine);
+      fine.name = 'transit_train_cabin_fine'; fine.userData.nbUnlit = true;
+      pane = patchTrainMaterial(glass.clone(), this.uniforms, shadeGlass); pane.name = 'transit_train_glass_fine'; pane.forceSinglePass = true;
+      this.pane = pane;
+    }
     for (const [base, level] of Object.entries(modelLevels)) for (const lo of NEXT ? [false, true] : [false]) {
       const geo = buildCar(base, lo), key = lo ? base + ':lo' : base;
       const cap = caps[base] || 48;
       const iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       iA.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('iA', iA);
-      const im = new THREE.InstancedMesh(geo, this.mats, cap);
+      const im = new THREE.InstancedMesh(geo, key[0] === 'm' ? (NEXT && !lo ? [body, pane, fine, emit] : [body, glass, cabin, emit]) : this.mats, cap);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.count = 0;
       im.name = 'transit_cars:' + key;
@@ -124,10 +181,18 @@ export class TrainRenderer {
     this.lampPts = {};
     for (const k in this.models) this.lampPts[k] = lampPoints(k.replace(':lo', ''));
   }
-  begin() { this._fresh = true; for (const k in this.models) this.models[k].n = 0; if (this.glow) for (const lv in this.glow) this.glow[lv].n = 0; }
+  begin() {
+    // while you ride (transit.ride): clear glass, so the platform, the people on it and the tunnel lamps are seen through it; from outside it stays the dark mirror
+    const T = this.ctx.transit, aboard = !!(T && T._ride), g = this.pane || this.mats && this.mats[1];
+    if (NEXT && g && aboard !== this._aboard) { this._aboard = aboard; g.color.set(aboard ? 0x223038 : 0x0b1216); g.opacity = aboard ? 0.3 : 0.68; }
+    // at the tunnel's loop (and at the cut) the train around you jumps, the camera only follows after it: for that one frame every car is drawn
+    const at = aboard ? T.carAt(T._ride.track, T._ride.svc, 0) : null, z = at ? at.along : null;
+    this._jump = z != null && this._rideZ != null && Math.abs(z - this._rideZ) > 20; this._rideZ = z;
+    this._fresh = true; for (const k in this.models) this.models[k].n = 0; if (this.glow) for (const lv in this.glow) this.glow[lv].n = 0;
+  }
   // yaw: rotation about Y so that local +x points along (cos yaw, 0, -sin yaw)
   add(key, x, y, z, yaw, openP, openN, slot, lamp) {
-    if (NEXT && !this.whole) {      // a car outside the picture is not drawn; one further away than a carriage and a half gets the plain version (3k triangles, not 27k)
+    if (NEXT && !this.whole && !this._jump) {      // a car outside the picture is not drawn; one further away than a carriage and a half gets the plain version (3k triangles, not 27k)
       const c = this.ctx.camera, s = SPECS[key]; if (!c || !s) return;
       if (!this._fr) { this._fr = new THREE.Frustum(); this._sp = new THREE.Sphere(); }
       if (this._fresh) { this._fr.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); this._fresh = false; }

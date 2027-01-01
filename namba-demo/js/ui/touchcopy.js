@@ -4,7 +4,7 @@
 // keeps its desktop line). Glyphs: <i class="tc-g use"></i> = the Use button, <i class="tc-g phone"></i> = the phone
 // button (drawn by css/touch.css to match the real buttons).
 // =============================================================================
-import { TUTORIAL } from '../game/script.js?v=1cbbb27';
+import { TUTORIAL } from '../game/script.js?v=8c0ceb6';
 
 const USE = '<i class="tc-g use"></i>';
 const PH = '<i class="tc-g phone"></i>';
@@ -16,14 +16,9 @@ export const TUTORIAL_TOUCH = {
   raiseHold: `Your phone buzzed. Tap it, or ${PH}`,
   reply: 'Answer Aya: tap a reply',
   replyDown: `Aya asked you something. Tap ${PH} to answer`,
-  maps: 'Open <b>Maps</b> in the dock',
-  mapsDown: `${PH} then open <b>Maps</b>`,
-  pick: 'Pick where to go: <b>Aya\'s pick</b>, or any place',
-  pickDown: `${PH}, open <b>Maps</b> and pick where to go`,
   pick2Down: `${PH} to pick your next stop`,
   pick2Route: 'Next stop: <b>Tempura Daikichi</b>. Tap Aya\'s pick (or End route)',
   pick2RouteLs: 'Next stop: <b>Tempura Daikichi</b>. Tap Aya\'s pick (or End route)',
-  pickMsg: 'Open Aya\'s link: tap the card (or Maps in the dock)',
   order: `Walk up to the counter, then ${USE}`,
   interact: `${USE} appears when you can use something`,
   interactHere: `${USE} try it`,

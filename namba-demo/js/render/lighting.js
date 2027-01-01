@@ -25,16 +25,16 @@
 //      map only updated near outdoors; sky irradiance follows ctx.exterior.sun.
 // =============================================================================
 import * as THREE from 'three';
-import { look } from '../core/params.js?v=1cbbb27';
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=1cbbb27';
-import { inKit } from '../world/env/citykit.js?v=1cbbb27';
-import { inDine } from '../world/env/dinekit.js?v=1cbbb27';
-import { CELL } from '../world/world.js?v=1cbbb27';
-import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=1cbbb27';
-import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=1cbbb27';
-import { Slices, BAKE, REFL } from './lighting/slice.js?v=1cbbb27';
-import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=1cbbb27';
-import { EnvMaps } from './lighting/envmaps.js?v=1cbbb27';
+import { look } from '../core/params.js?v=8c0ceb6';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../world/layout.js?v=8c0ceb6';
+import { inKit } from '../world/env/citykit.js?v=8c0ceb6';
+import { inDine } from '../world/env/dinekit.js?v=8c0ceb6';
+import { CELL } from '../world/world.js?v=8c0ceb6';
+import { bakeLevel, synthesiseFallback, normLight, packAtlas } from './lighting/bake.js?v=8c0ceb6';
+import { gpuKind, loadGpuTexture } from './textures/gpu.js?v=8c0ceb6';
+import { Slices, BAKE, REFL } from './lighting/slice.js?v=8c0ceb6';
+import { installMaterialHook, U, NB_DYN } from './lighting/inject.js?v=8c0ceb6';
+import { EnvMaps } from './lighting/envmaps.js?v=8c0ceb6';
 
 // install as early as possible: before any lit material compiles
 installMaterialHook();
@@ -168,7 +168,7 @@ export class Lighting {
     }
     const out = [];
     return Promise.all(buckets.filter(b => b.jobs.length).map(b => new Promise((resolve, reject) => {
-      const w = new Worker(new URL('./lighting/bakeworker.js?v=1cbbb27', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./lighting/bakeworker.js?v=8c0ceb6', import.meta.url), { type: 'module' });
       const timer = setTimeout(() => { w.terminate(); reject(new Error('bake worker timeout')); }, 60000);
       w.onmessage = (ev) => {
         const d = ev.data;
@@ -460,7 +460,14 @@ export class Lighting {
       if (bg && bg.isColor) bg.copy(hc);
     } else if (engine.scene.fog) {
       engine.scene.fog.color.copy(this.fogColor); engine.scene.fog.density = this.fogDensity;
-      const bg = engine.scene.background; if (look('bake') && bg && bg.isColor) bg.copy(this.fogColor).multiplyScalar(0.6);      // the far end of a long corridor: dim haze instead of a black hole
+      // v27: what lies behind everything is the haze, never the boot near-black (0x0a0b0d), same clamp as the haze branch above
+      const bg = engine.scene.background;
+      if (bg && bg.isColor && look('bake')) bg.copy(this.fogColor).multiplyScalar(0.6);      // new look: the far end of a long corridor is dim haze
+      else if (bg && bg.isColor) {
+        bg.copy(this.fogColor);
+        const mx = Math.max(bg.r, bg.g, bg.b);
+        if (mx > 0.75) bg.multiplyScalar(0.75 / mx); else if (mx < 0.10) { if (mx > 1e-6) bg.multiplyScalar(0.10 / mx); else bg.setRGB(0.10, 0.10, 0.10); }
+      }
     }
     // ---- specular pool ----
     this._poolT -= dt;

@@ -77,6 +77,12 @@ def body(P):
         for h in hits: v = v + w * target(h)
     return v
 
+def shape(S):   # a face shape as offsets of the base mesh
+    d = np.zeros_like(BASE_V)
+    for f, w in S.items():
+        hits = glob.glob(D + 'targets/' + f + '.target.gz'); assert hits, f
+        for h in hits: d = d + w * target(h)
+    return d
 W_JSON = json.load(open(D + 'rigs/standard/weights.game_engine.json'))['weights']
 # MakeHuman game-engine bone -> our bone, MakeHuman joint of our bone
 BMAP = {'pelvis': 'Hips', 'spine_01': 'Abdomen', 'spine_02': 'Torso', 'spine_03': 'Chest', 'neck_01': 'Neck', 'head': 'Head'}
@@ -119,6 +125,23 @@ def comps(n, f):
         if (Q == P).all(): return P
         P = Q
 
+def fringe(h, body, bf, eye):
+    """a light fringe: tapered strips from the crown's edge down the forehead to the brows, cut from the ragged ends of the hair's own picture"""
+    r_ = np.random.default_rng(11); c = np.array([0, 0, eye[2] - .085]); sk = RayMeshIntersector(trimesh.Trimesh(body, bf, process=False)); hr = RayMeshIntersector(trimesh.Trimesh(h.v, h.f, process=False))
+    def rad(I, th, y):
+        d = np.stack([np.sin(th), 0 * th, np.cos(th)], -1); o = c + d * .5 + np.stack([0 * y, y, 0 * y], -1); loc, ri, _ = I.intersects_location(o, -d, multiple_hits=False); r = np.zeros(len(th)); r[ri] = .5 - np.linalg.norm(loc - o[ri], axis=1); return r
+    # a rounder crown than the source's tent: every direction is pushed out to one egg, all layers of the hair by the same factor
+    o_ = np.array([0, eye[1] + .015, c[2] + .005]); up = h.v[:, 1] > o_[1]; q_ = h.v - o_; ax = np.array([np.abs(q_[up & (q_[:, 1] < .04), 0]).max() * 1.0, q_[:, 1].max() * 1.02, np.abs(q_[up & (q_[:, 1] < .05), 2]).max() * .97]); r = np.linalg.norm(q_, axis=1); dr = q_ / r[:, None]; Re = 1 / np.sqrt(((dr / ax) ** 2).sum(1))
+    nb = cKDTree(dr[up]).query_ball_point(dr, .16); Ro = np.array([r[up][n].max() if len(n) else 1. for n in nb]); k_ = np.clip(Re / Ro, 1, 1.25); k_ = 1 + (k_ - 1) * np.clip(q_[:, 1] / .05, 0, 1); h.v[:] = o_ + q_ * k_[:, None]; print('crown', ax.round(3), 'pushed up to', k_.max().round(3))
+    hr = RayMeshIntersector(trimesh.Trimesh(h.v, h.f, process=False)); y0, y1 = eye[1] + .108, eye[1] + .013; S = 8; t = np.linspace(0, 1, S); V, T, F = [], [], []; h.nf0 = len(h.f)
+    for layer, n in ((0, 22), (1, 17)):
+        for i in range(n):
+            th0 = np.radians(np.interp(i, [0, n - 1], [-60, 60])) + r_.uniform(-.03, .03); side = np.clip(abs(th0) / 1.04, 0, 1); end = y1 - .060 * side ** 3 + r_.uniform(-.004, .010) - .002 * layer; wd = r_.uniform(.10, .17) * (1 - .3 * layer); u0 = r_.uniform(.04, .24); bend = np.sign(th0) * (.05 + .10 * side) + r_.uniform(-.04, .04)
+            yt = y0 + r_.uniform(-.014, .008) - .012 * side; y = yt + (end - yt) * t; mid = th0 * (.82 + .18 * t) + bend * t ** 2; w = wd * (1 - .88 * t ** 2.4) * np.interp(t, [0, .35], [.12, 1]) / 2; o = len(h.v) + sum(map(len, V)); ot = len(h.t) + sum(map(len, T)); P_ = []; U_ = []
+            for s in (-1, 1):
+                th = mid + s * w; r = np.maximum(rad(sk, th, y) + .0035 + .003 * layer + .004 * np.sin(np.pi * t), np.where(t < .55, rad(hr, th, y) + np.interp(t, [0, .2], [-.004, .0015]) + .0015 * layer, 0)); P_.append(np.stack([np.sin(th) * r, y, c[2] + np.cos(th) * r], -1)); U_.append(np.stack([np.full(S, u0 + (s + 1) / 2 * .045), 1 - (.50 + .482 * t)], -1))
+            V.append(np.concatenate(P_)); T.append(np.concatenate(U_)); a = np.arange(S - 1); q = np.concatenate([np.stack([a, a + 1, a + S], 1), np.stack([a + 1, a + S + 1, a + S], 1)]); F.append((q + o, q + ot))
+    k = sum(map(len, V)); h.v = np.concatenate([h.v] + V); h.t = np.concatenate([h.t] + T); h.f = np.concatenate([h.f] + [f for f, _ in F]); h.ft = np.concatenate([h.ft] + [f for _, f in F]); h.W = np.concatenate([h.W, np.zeros((k, h.W.shape[1]))])
 def load_person(P, names):
     v = body(P); B = len(names); idx = {n: i for i, n in enumerate(names)}
     W = np.zeros((len(v), B))
@@ -132,7 +155,7 @@ def load_person(P, names):
     isbody = BASE_G == 'body'; bv = np.unique(BASE_F[isbody]); y0, y1 = v[bv, 1].min(), v[bv, 1].max()
     k = STATURE / (y1 - y0); off = np.array([0, y0, J['Neck'][2] * .5 + J['Hips'][2] * .5])
     fix = lambda q: (q - off) * k + [0, lift, 0]
-    pieces, dele = [], set(); lift = 0.
+    pieces, dele = [], set(); lift = 0.; hd = P.get('hd'); SH = np.stack([shape(SMILE), shape(CLOSED)], 1) * k if hd else None   # (vertex, shape, xyz)
     def fit(folder, kind, cls, dens, tex=None, **kw):
         d = f'{A.mh}/{kind}/{folder}/'; pc = glob.glob(d + '*.mhclo')[0]; sc, (r, w, o), de = mhclo(pc)
         cv, ct, cf, cft, _ = obj(d + [l.split()[1] for l in open(pc) if l.startswith('obj_file')][0])
@@ -142,6 +165,7 @@ def load_person(P, names):
         dele.update(de); tx = tex if tex is not None else image(sorted(glob.glob(d + '*diffuse*.png') + glob.glob(d + '*[0-9].png'))[0])
         ao, nm = glob.glob(d + '*_ao.png'), glob.glob(d + '*_normal.png')
         pieces.append(Piece(folder, fix(p), ct, cf, cft, cw, cls, tx, dens, ao=image(ao[0], 'L') if ao else None, nm=image(nm[0], 'RGB') if nm else None, **kw))
+        if hd and kind == 'eyelashes': pieces[-1].d = np.einsum('ij,ijsk->isk', w, SH[r])
         return pieces[-1]
     for folder, cls, contrast in P['clothes']:
         c = fit(folder, 'clothes', None, 1.0, contrast=contrast)
@@ -154,6 +178,7 @@ def load_person(P, names):
             t = np.clip((c.v[sk, 1] - hp) / .12, 0, 1)[:, None]; c.W[sk] = w * (1 - t) + c.W[sk] * t
     fit(P['shoes'], 'clothes', SHOES, .8, contrast=1.0)
     h = fit(P['hair'], 'hair', HAIR, 1.25)
+    if P.get('fringe'): fringe(h, fix(v), BASE_F[isbody], fix(v[sorted(JOINT['joint-l-eye'])]).mean(0))
     hy = fix(J['Head'][None])[0, 1]; a = np.clip((h.v[:, 1] - (hy - .10)) / .12, 0, 1); h.W[:] = 0; h.W[:, idx['Head']] = a; h.W[:, idx['Chest']] = (1 - a) * .8; h.W[:, idx['Neck']] = (1 - a) * .2
     if P.get('blush') is not None:   # long hair lies on the jacket's back instead of sinking into it
         import scipy.spatial as sp
@@ -169,11 +194,13 @@ def load_person(P, names):
     for p in pieces: p.v[:, 1] += lift
     e = fit('low-poly', 'eyes', KEEP, 2.2, tex=image(A.mh + '/eyes/materials/brown_eye.png'))
     e.W[:] = 0; e.W[:, idx['Head']] = 1
+    if P.get('lashes'): e = fit(P['lashes'], 'eyelashes', KEEP, 5.0); e.W[:] = 0; e.W[:, idx['Head']] = 1; e.lash = True
     brow = fit(P['brow'], 'eyebrows', None, 1); pieces.pop()
     keepv = np.ones(len(v), bool); keepv[sorted(dele)] = False
     m = isbody & keepv[BASE_F].any(1)
     sk = glob.glob(f"{A.mh}/skins/{P['skin']}/*diffuse*.png")[0]
     pieces.insert(0, Piece('skin', fix(v), BASE_T, BASE_F[m], BASE_FT[m], W, SKIN, image(sk), 1.0, ao=None, nm=None))
+    if hd: pieces[0].d = SH
     if 'skirt' in P.get('name', '').lower():   # legs under a skirt: nothing far above the hem, and slimmer near it so that a stride does not push through
         s = pieces[0]; hem += lift
         n = s.v[:, 1]; k_ = 1 - .16 * np.clip((n - hem + .07) / .10, 0, 1); leg_ = (W[:, [idx[b + S] for S in 'LR' for b in ('UpperLeg', 'LowerLeg')]].sum(1) > .5)
@@ -311,7 +338,7 @@ def simplify(items):
 
 # ------------------------------------------------------------------ person -> corner-split mesh, atlas, LODs
 def build(name, H, rig, old):
-    P, pcs = H['P'], H['pieces']; res = A.res; names = rig.names
+    P, pcs = H['P'], H['pieces']; res = A.res; names = rig.names; hd = P.get('hd'); lash = lambda p: getattr(p, 'lash', False)
     # warp this body onto the shared joints of its rig (they differ by a centimetre or two)
     dJ = np.stack([rig.J[n] - H['J'][n] if n in H['J'] else np.zeros(3) for n in names])
     for p in pcs: p.v = p.v + p.W @ dJ
@@ -321,11 +348,23 @@ def build(name, H, rig, old):
     for p in pcs: p.v[:, 1] -= dy * np.clip((.45 - p.v[:, 1]) / .3, 0, 1)
     log(name, 'sole shift %.3f' % dy)
     for p in pcs:
-        p.n = vnormals(p.v, p.f); p.cl = np.full(len(p.f), p.cls) if np.isscalar(p.cls) else p.cls
+        p.n = vnormals(p.v, p.f)
+        if hd and np.isscalar(p.cls) and p.cls == HAIR:   # the crown is shaded as one smooth form, not strip by strip
+            c = H['J']['Head'] + [0, .075, .0]; r = norm((p.v - c) * [1, 1, .85]); t = (.75 * np.clip((p.v[:, 1] - c[1] + .06) / .08, 0, 1))[:, None]; s_ = np.sign((p.n * r).sum(1, keepdims=True)); p.n = norm(p.n * (1 - t) + r * np.where(s_ == 0, 1, s_) * t)
+        p.cl = np.full(len(p.f), p.cls) if np.isscalar(p.cls) else p.cls
+    if hd: q = pcs[1].v; y_ = H['J']['Neck'][1] + .022; q[:, 1] = np.where(q[:, 1] > y_, y_ + (q[:, 1] - y_) * .25, q[:, 1])   # a corner of the collar stood up beside her neck like a loose scrap
+    if hd:   # where her eyes are (left one; the other is its mirror image) and how big: the game draws them
+        e = next(p for p in pcs if p.name == 'low-poly').v; q = e[e[:, 0] > 0]; H['eye'] = [*((q.min(0) + q.max(0)) / 2), (q.max(0) - q.min(0)).max() / 2]; s = pcs[0].v; m_ = np.argsort(-np.abs(pcs[0].d[:, 0, 0]))[:30]; H['mouth'] = s[m_].mean(0); log(name, 'eye', np.round(H['eye'], 4), 'mouth', H['mouth'].round(4))
+        s = pcs[0]; m_ = H['mouth']; X = np.linspace(-.027, .027, 10); new = []   # something behind the lips: they never quite touch, and the light came through
+        for x in X: c_ = np.where((np.abs(s.v[:, 0] - x) < .003) & (np.abs(s.v[:, 1] - m_[1] + .002) < .007) & (s.v[:, 2] > m_[2] - .03) & np.isin(np.arange(len(s.v)), s.f))[0]; new.append(c_[s.v[c_, 2].argmax()])
+        new = np.array(new); o, ot, n_ = len(s.v), len(s.t), len(X); zb = s.v[new, 2] - .008 - .003 * (np.abs(X) / .027) ** 2; ys = m_[1] - .001 - .0040 * np.clip(1 - (X / .02) ** 2, 0, 1)
+        s.v = np.concatenate([s.v, *(np.stack([X, ys + dy, zb], 1) for dy in (-.0045, .0045))]); s.t = np.concatenate([s.t, *(np.stack([.9 + X, np.full(n_, .9 + dy)], 1) for dy in (-.0045, .0045))]); s.W = np.concatenate([s.W, s.W[new], s.W[new]]); s.d = np.concatenate([s.d, s.d[new], s.d[new]])
+        a = np.arange(n_ - 1); q = np.concatenate([np.stack([a, a + 1, a + n_], 1), np.stack([a + 1, a + n_ + 1, a + n_], 1)]); s.f = np.concatenate([s.f, q + o]); s.ft = np.concatenate([s.ft, q + ot]); s.cl = np.full(len(s.f), SKIN); s.n = vnormals(s.v, s.f); H['behind'] = (X, zb)
     mask, cap = face_mask(H, pcs, names), cap_fit(H, pcs)
     # hair: transparent card corners must not hide the scalp
     solid = []
     for p in pcs:
+        if lash(p): continue
         a = np.ones(len(p.f)) if p.name in ('skin', 'low-poly') else bilinear(p.tex[..., 3:], p.t[p.ft].mean(1))[:, 0]
         solid.append(p.v[p.f[a > .9]] if not (np.isscalar(p.cls) and p.cls == HAIR) else p.v[p.f[a > .95]])
     soup = np.concatenate(solid); occ = RayMeshIntersector(trimesh.Trimesh(soup.reshape(-1, 3), np.arange(len(soup) * 3).reshape(-1, 3), process=False))
@@ -336,34 +375,41 @@ def build(name, H, rig, old):
             o = np.einsum('k,ikj->ij', bc, c) + fn * 6e-4; d = hemi(fn, 40); hit = occ.intersects_any(np.repeat(o, 40, 0), d.reshape(-1, 3)); vis = np.maximum(vis, 1 - hit.reshape(-1, 40).mean(1))
         k = vis > (.03 if p.name != 'skin' else .05)
         if p.name == 'skin': k |= (vis > 0) & (c[..., 1].mean(1) > H['hy'] - .06) & (c[..., 2].mean(1) > H['J']['Head'][2] + .03)   # never cut holes in the face, whatever the fringe
+        if P.get('hd') and p.name == 'low-poly': k[:] = p.n[p.f].mean(1)[:, 2] > -.2   # the whole ball: the corners of the lids reach further than the part one sees from the front
+        if lash(p): k[:] = p.v[p.f][..., 1].mean(1) > H['eye'][1]   # the upper ones: lower lashes are single pixels at a metre
+        if hd and p.name == 'skin':   # the lips meet over a real mouth, not over a gap: keep what lies up to 15 mm behind them
+            lip = p.v[p.f[(np.abs(c[..., 0]).max(1) < .012) & (np.abs(c[..., 1].mean(1) - H['mouth'][1]) < .012)]][..., 2].max(); k |= (np.abs(c[..., 0]).max(1) < .042) & (np.abs(c[..., 1].mean(1) - H['mouth'][1]) < .03) & (c[..., 2].mean(1) > lip - .028)
         if p.name == 'skin' and (~k).any():   # a stray hidden triangle is not worth a hole in the neck
             fr = p.f[~k]; r = comps(len(p.v), fr)[fr[:, 0]]; u, i_, n_ = np.unique(r, return_inverse=True, return_counts=True); k[np.where(~k)[0][n_[i_] < 60]] = True
+        if hasattr(p, 'nf0'): p.scalp = np.where(np.arange(len(p.f))[k] < p.nf0)[0]   # (the fringe casts no hairline shade)
         p.f, p.ft, p.cl = p.f[k], p.ft[k], p.cl[k]; p.kept = k.mean()
     log(name, 'visible', {p.name: f'{len(p.f)}/{p.kept:.2f}' for p in pcs})
     # near LOD: simplify every piece on its own, seams kept
-    budget = {'skin': 2500, 'hair': 1400, 'eye': 90, 'shoe': 700, 'cloth': 2900}
+    budget = {'skin': 2500, 'hair': 3300 if hd else 1400, 'eye': 900 if hd else 90, 'lash': 400, 'shoe': 700, 'cloth': 2900}
     M = []
     for p in pcs:
         key = p.f.astype(np.int64) * (len(p.t) + 1) + p.ft; u, inv = np.unique(key, return_inverse=True); vi, ti = u // (len(p.t) + 1), u % (len(p.t) + 1); inv = inv.reshape(-1, 3)
         M.append([p, vi, ti, inv])
-    kind = lambda p: 'skin' if p.name == 'skin' else 'eye' if p.name == 'low-poly' else 'hair' if np.isscalar(p.cls) and p.cls == HAIR else 'shoe' if np.isscalar(p.cls) else 'cloth'
+    kind = lambda p: 'lash' if lash(p) else 'skin' if p.name == 'skin' else 'eye' if p.name == 'low-poly' else 'hair' if np.isscalar(p.cls) and p.cls == HAIR else 'shoe' if np.isscalar(p.cls) else 'cloth'
     items = []; ref = []
     for m in M:
-        p, vi, ti, f = m; K = kind(p); parts = [np.ones(len(f), bool)]; bud = [budget[K]]
+        p, vi, ti, f = m; K = kind(p); parts = [np.ones(len(f), bool)]; bud = [budget[K]]; opts = [0, 0, 0]
         if K == 'skin':   # the face gets most of the skin budget, hands the rest
             y = p.v[vi][f][:, :, 1].mean(1); z = p.v[vi][f][:, :, 2].mean(1); x = np.abs(p.v[vi][f][:, :, 0].mean(1)); hd = (y > H['hy'] - .30) & (x < .2)   # split below the collar: separate parts do not share their border vertices
-            hand = x > .3; parts = [hd, hand & ~hd, ~hd & ~hand]; n = [q.sum() for q in parts]; bud = [1580, 860, 200 if n[2] else 0]
+            hand = x > .3; parts = [hd, hand & ~hd, ~hd & ~hand]; n = [q.sum() for q in parts]; bud = [3000 if P.get('hd') else 1580, 860, 200 if n[2] else 0]
+            if P.get('hd'):   # the mouth keeps every triangle (reduced, the lips tear open), the face around it keeps its edge
+                mth = hd & (x < .033) & (np.abs(y - H['mouth'][1] + .002) < .015) & (z > H['mouth'][2] - .035); parts = [hd & ~mth, mth] + parts[1:]; bud = [2700, int(mth.sum())] + bud[1:]; opts = [3, 4, 0, 0]
         if K == 'cloth': bud = [budget[K]]
-        for q, b in zip(parts, bud):
-            if q.any(): items.append((p.v[vi], p.n[vi], p.t[ti], f[q], b, 0)); ref.append(m)
+        for q, b, sl in zip(parts, bud, opts):
+            if q.any(): items.append((p.v[vi], p.n[vi], p.t[ti], f[q], b, sl)); ref.append(m)
     res_ = simplify(items); near = {}
     for m, f in zip(ref, res_): near.setdefault(id(m), []).append(f)
     verts = []; o = 0; F = []; FC = []
     for m in M:
         p, vi, ti, f0 = m; f = np.concatenate(near[id(m)]); pc = M.index(m)
         cls = np.full(len(p.v), -1); cls[p.f.ravel()] = np.repeat(p.cl, 3)
-        verts.append((p.v[vi], p.n[vi], p.t[ti], p.W[vi], cls[vi], np.full(len(vi), pc))); F.append(f + o); o += len(vi)
-    V, N, UV, Wt, CL, PC = (np.concatenate(x) for x in zip(*verts)); F = np.concatenate(F)
+        verts.append((p.v[vi], p.n[vi], p.t[ti], p.W[vi], cls[vi], np.full(len(vi), pc), (p.d[vi] if hasattr(p, 'd') else np.zeros((len(vi), 2, 3))))); F.append(f + o); o += len(vi)
+    V, N, UV, Wt, CL, PC, DS = (np.concatenate(x) for x in zip(*verts)); F = np.concatenate(F)
     log(name, 'near tris', len(F), {p.name: int((PC[F[:, 0]] == i).sum()) for i, p in enumerate(pcs)})
     # ---- atlas: every UV island keeps its shape, scaled to a common texel density (the face gets more)
     cid = comps(len(V), F); dens = np.ones(len(F)); a3 = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2
@@ -371,7 +417,7 @@ def build(name, H, rig, old):
     fp = PC[F[:, 0]]; scl = np.ones(len(F)); fc = cid[F[:, 0]]
     ctr = V[F].mean(1); sk = fp == 0; face = sk & (ctr[:, 1] > H['hy'] - .06) & (N[F].mean(1)[:, 2] > -.1)
     for c in np.unique(fc):
-        q = fc == c; p = pcs[fp[q][0]]; k = p.dens * (2.0 if (face & q).sum() > .3 * q.sum() else 1); scl[q] = k * np.sqrt(a3[q].sum() / max(a2[q].sum(), 1e-12))
+        q = fc == c; p = pcs[fp[q][0]]; k = p.dens * ((P.get('hd') or 2.0) if (face & q).sum() > .3 * q.sum() else 1); scl[q] = k * np.sqrt(a3[q].sum() / max(a2[q].sum(), 1e-12))
     vs = np.ones(len(V)); vs[F.ravel()] = np.repeat(scl, 3); uvm = (UV * vs[:, None]).astype(np.float32)
     used = np.unique(F); mp = np.full(len(V), -1); mp[used] = np.arange(len(used))
     def pack(tpu):
@@ -384,20 +430,22 @@ def build(name, H, rig, old):
         else: hi = mid
     a = pack(lo); vm, fi, au = a[0]; log(name, 'atlas px/m %.0f' % lo, 'util %.2f' % a.utilization, 'charts', a.chart_count, a.width, a.height)
     # rebuild vertices after packing; keep 8x8 px in the last corner for the untextured accessories
-    src = used[vm]; V, N, UV, Wt, CL, PC, CH = V[src], N[src], UV[src], Wt[src], CL[src], PC[src], cid[src]; F = fi.astype(int); AT = au * [a.width / res, a.height / res]
+    src = used[vm]; V, N, UV, Wt, CL, PC, CH = V[src], N[src], UV[src], Wt[src], CL[src], PC[src], cid[src]; DS = DS[src]; F = fi.astype(int); AT = au * [a.width / res, a.height / res]
     # ---- bake
     ha = np.ones(len(F)); hp = [i for i, p in enumerate(pcs) if np.isscalar(p.cls) and p.cls == HAIR][0]; q = PC[F[:, 0]] == hp; ha[q] = bilinear(pcs[hp].tex[..., 3:], UV[F[q]].mean(1))[:, 0]
-    F2 = F[ha > .8]; occ = RayMeshIntersector(trimesh.Trimesh(V[F2].reshape(-1, 3), np.arange(len(F2) * 3).reshape(-1, 3), process=False))
+    F2 = F[(ha > .8) & ~np.isin(PC[F[:, 0]], [i for i, p in enumerate(pcs) if lash(p)])]; occ = RayMeshIntersector(trimesh.Trimesh(V[F2].reshape(-1, 3), np.arange(len(F2) * 3).reshape(-1, 3), process=False))
     atlas, mats = bake(name, H, pcs, V, N, UV, AT, F, PC, CL, occ, res)
     # ---- LODs 1, 2: weld by position, simplify, then take the texture coordinates back from the near mesh island by island
     lods = [dict(V=V, N=N, AT=AT, W=Wt, CL=CL, F=F)]
-    lods += far_lods(name, V, N, AT, Wt, CL, F[ha > .5], PC)
+    il = [i for i, p in enumerate(pcs) if lash(p)]
+    lods += far_lods(name, V, N, AT, Wt, CL, F[(ha > .5) & ~np.isin(PC[F[:, 0]], il)], PC)
+    if P.get('hd'): lods[0]['D'] = DS; lods[0]['CL'] = np.where(np.isin(PC, il), HAIR, CL)   # lashes take the hair's colour
     for L, m in zip(lods, mask + [None]):
         L['PT'] = np.zeros(len(L['V']), np.uint8)
         if m is None: continue
-        o = len(L['V']); mv, mn, mw, mf = m; L['F'] = np.concatenate([L['F'], mf + o]); L['V'] = np.concatenate([L['V'], mv]); L['N'] = np.concatenate([L['N'], mn]); L['W'] = np.concatenate([L['W'], mw])
+        o = len(L['V']); mv, mn, mw, mf = m; L.update(D=np.concatenate([L['D'], np.zeros((len(mv), 2, 3))])) if 'D' in L else 0; L['F'] = np.concatenate([L['F'], mf + o]); L['V'] = np.concatenate([L['V'], mv]); L['N'] = np.concatenate([L['N'], mn]); L['W'] = np.concatenate([L['W'], mw])
         L['AT'] = np.concatenate([L['AT'], np.zeros((len(mv), 2))]); L['CL'] = np.concatenate([L['CL'], np.zeros(len(mv), int)]); L['PT'] = np.concatenate([L['PT'], np.full(len(mv), MASK_PART, np.uint8)])
-    return dict(name=name, lods=lods, mats=mats, atlas=atlas, cap=cap)
+    return dict(name=name, lods=lods, mats=mats, atlas=atlas, cap=cap, eye=H.get('eye'))
 
 MASK_PART = 20   # looks.js BIT.MASK + 1: the crowd shows it per person
 def face_mask(H, pcs, names):

@@ -2,10 +2,10 @@
 // Phone apps other than Maps: home screen, Notes (quest checklist), Messages
 // (texts from Aya via 'phone:message'), Transit (lines + departures).
 // =============================================================================
-import { LINES } from './places.js?v=1cbbb27';
-import { businessBySlot } from '../../world/directory.js?v=1cbbb27';
-import { placeArt } from './art.js?v=1cbbb27';
-import { bizSub, levelLabel, zoneShort } from './destinations.js?v=1cbbb27';
+import { LINES } from './places.js?v=8c0ceb6';
+import { businessBySlot } from '../../world/directory.js?v=8c0ceb6';
+import { placeArt } from './art.js?v=8c0ceb6';
+import { bizSub, levelLabel, zoneShort } from './destinations.js?v=8c0ceb6';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = (m) => { m = Math.round(m) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -107,7 +107,8 @@ export class MessagesApp {
       if (e.target.closest('.ms-link')) { this.phone.lodestoneAction(); return; }
       const pl = e.target.closest('.ms-place'); if (pl) { this._pinSeen = pl.dataset.id; this.phone.openPlace(pl.dataset.id); this._syncPin(); return; }
       const c = e.target.closest('.ms-chip'); if (c) { this.reply(+c.dataset.i); return; }
-      if (e.target.closest('.ms-cam')) this.snap();      // v23: the camera button
+      if (e.target.closest('.ms-cam')) { this.snap(); return; }      // v23: the camera button
+      if (this.phone._hz && e.target.closest('.ms-back')) this.phone.openApp('home');      // v41: the horizontal iPhone's back button
     });
     this.render();
   }
@@ -123,9 +124,9 @@ export class MessagesApp {
     const reps = Array.isArray(m.replies) ? m.replies.filter(r => r && r.text).slice(0, 3) : [];
     if (reps.length) this.pending = { msgId: id, from, replies: reps.map((r, i) => ({ id: r.id != null ? r.id : 'r' + i, text: String(r.text), photo: !!r.photo })), at: this.phone._now || 0 };
     if (m.link === 'lodestone') this.phone._noteOffer();
-    // v23: Aya's "send me a pic of whatever's near you 📸" is the cue to the camera button: it pulses once the thread is on screen
-    if (/send me a pic of whatever/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
-    const reading = this.phone.isOpen && this.phone.app === 'messages';
+    // v23: Aya's first "send me a pic of ... 📸" (v36: in Namba CITY) is the cue to the camera button: it pulses once the thread is on screen
+    if (/^send me a pic of/i.test(String(m.text || '')) && !this._pulsed) this._pulsePending = true;
+    const reading = this.phone.showing('messages');      // v26: on screen, active or not
     if (!reading) this.unread++;
     this.render();
     this.phone.notify('messages', { title: from, text: m.text, reply: !!reps.length });
@@ -271,8 +272,8 @@ export class MessagesApp {
       if (!was || (c.s === 'hide') !== (was.s === 'hide')) this.render();
       else { const b = this.root.querySelector('.ms-cam'); if (b) { b.dataset.s = c.s; b.style.setProperty('--p', c.p.toFixed(2)); b.setAttribute('aria-disabled', c.s !== 'ready'); } }
     }
-    if (this._pulsePending && this.phone.isOpen && this.phone.app === 'messages') this._pulseCam();
-    this._pinC = (this._pinC || 0) - dt; if (this._pinC <= 0) { this._pinC = 0.5; if (this.phone.isOpen && this.phone.app === 'messages') this._syncPin(); }
+    if (this._pulsePending && this.phone.showing('messages')) this._pulseCam();
+    this._pinC = (this._pinC || 0) - dt; if (this._pinC <= 0) { this._pinC = 0.5; if (this.phone.showing('messages')) this._syncPin(); }
     if (this._typT > 0) { this._typT -= dt; if (this._typT <= 0 && this.typingFrom) { this.typingFrom = null; this._renderTyping(); } }
   }
   // the camera button pulses once, the first time the thread is on screen after Aya's "send me a pic" line
@@ -301,9 +302,9 @@ export class MessagesApp {
     const meta = [levelLabel(d.level), zoneShort(d.zone)].filter(Boolean).join(' · ');
     const st = sub ? (sub.closed ? '<u class="cl">Closed</u>' : '<u class="op">Open</u>') : '';
     const kb = newest && !(this.ctx.input && this.ctx.input.touch) && ph.upgradeStage !== 'offer' ? '<kbd>Enter</kbd>' : '';
-    return `<button class="ms-place ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}: open in ${ld ? 'Lodestone' : 'Maps'}">
+    return `<button class="ms-place ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}${ld ? ': open in Lodestone' : ''}">
       ${tile}<span class="ms-p-t"><b>${esc(d.name)}</b><small>${esc(meta)} · <span class="ms-p-d">${esc(this._placeDist(id))}</span></small>
-      <em>${ld ? 'Open in Lodestone' : 'Open in Maps'} ›${kb}</em></span></button>`;
+      ${ld ? `<em>Open in Lodestone ›${kb}</em>` : ''}</span></button>`;
   }
   // the distance as the active app sees it: Maps' crow-flies from where it THINKS you are, Lodestone's true path
   _placeDist(id) {
@@ -345,6 +346,7 @@ export class MessagesApp {
   _syncPin() {
     const pin = this.root.querySelector('.ms-pinrow'), list = this.root.querySelector('.ms-list');
     if (!pin || !list) return;
+    if (this.phone.upgradeStage !== 'ready') return;          // no docked line for the Maps link: the player is not pushed into Maps
     const lr = list.getBoundingClientRect(); if (!lr.height) return;           // (the view is hidden: leave it as it is)
     const id = this.lastPlace, d = this.phone.destination;
     let show = false;
@@ -361,7 +363,7 @@ export class MessagesApp {
   _pinStrip(id) {
     const ph = this.phone, d = ph.dest && ph.dest.resolve(id); if (!d) return '';
     const ld = ph.upgradeStage === 'ready';
-    return `<button type="button" class="ms-place ms-pin ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}: open in ${ld ? 'Lodestone' : 'Maps'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg><b>${esc(d.name)}</b><em>${ld ? 'Open in Lodestone' : 'Open in Maps'} ›</em></button>`;
+    return `<button type="button" class="ms-place ms-pin ${ld ? 'ld' : 'mp'}" data-id="${esc(id)}" aria-label="${esc(d.name)}${ld ? ': open in Lodestone' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg><b>${esc(d.name)}</b><em>Open in Lodestone ›</em></button>`;
   }
   _typingHtml() { return this.typingFrom ? `<div class="ms-b ms-typing" aria-label="${esc(this.typingFrom)} is typing"><p><i></i><i></i><i></i></p></div>` : ''; }
   _renderTyping() {
@@ -377,16 +379,18 @@ export class MessagesApp {
     let lastPlI = -1; for (let i = last; i >= 0; i--) if (this.msgs[i].place) { lastPlI = i; break; }
     const lastPl = lastPlI >= 0 ? this.msgs[lastPlI].place : null;
     const bubble = (m, i) => {
-      if (m.day) return `<div class="ms-day">${esc(m.day)}</div>`;
+      const nx = this.msgs[i + 1];
+      if (m.day) return `<div class="ms-day">${esc(m.day)}${nx && nx.time ? `<i class="ms-hz"> at ${esc(nx.time)}</i>` : ''}</div>`;
+      const tail = !nx || nx.day || !!nx.me !== !!m.me ? ' ms-tail' : '';      // v41: iMessage's tail, on the last bubble of a run
       const fresh = sentNow && i === last && m.me ? ' ms-sent' : '';
-      if (m.img) return `<div class="ms-b me ms-photo${fresh}${fresh && m.late ? ' late' : ''}"><img src="${m.img}" alt="Photo you sent"><small>${esc(m.time)}${i === last && m.sent ? ' · Delivered' : ''}</small></div>`;   // v11
-      return `<div class="ms-b ${m.me ? 'me' : ''}${fresh}${m.place ? ' ms-has-place' : ''}"><p>${esc(m.text)}</p>${m.link ? this._linkCard() : ''}${m.place ? this._placeCard(m.place, m.place === lastPl && i === lastPlI) : ''}<small>${esc(m.time)}${m.me && i === last && m.sent ? ' · Delivered' : ''}</small></div>`;
+      if (m.img) return `<div class="ms-b me ms-photo${fresh}${fresh && m.late ? ' late' : ''}"><img src="${m.img}" alt="Photo you sent"><small><i class="ms-t">${esc(m.time)}${i === last && m.sent ? ' · ' : ''}</i>${i === last && m.sent ? 'Delivered' : ''}</small></div>`;   // v11
+      return `<div class="ms-b ${m.me ? 'me' : ''}${fresh}${m.place ? ' ms-has-place' : ''}${tail}"><p>${esc(m.text)}</p>${m.link ? this._linkCard() : ''}${m.place ? this._placeCard(m.place, m.place === lastPl && i === lastPlI) : ''}<small><i class="ms-t">${esc(m.time)}${m.me && i === last && m.sent ? ' · ' : ''}</i>${m.me && i === last && m.sent ? 'Delivered' : ''}</small></div>`;
     };
-    this.root.innerHTML = `<div class="ms-h"><span class="ms-back">‹</span><div class="ms-av">A</div><div><b>Aya</b><small>${this.typingFrom ? 'typing…' : 'Osaka · usually replies fast'}</small></div></div>
+    this.root.innerHTML = `<div class="ms-h"><span class="ms-back">‹</span><div class="ms-av">A</div><div><b>Aya<i class="ms-hz ms-chev">›</i></b><small>${this.typingFrom ? 'typing…' : 'Osaka · usually replies fast'}</small></div><span class="ms-hz ms-vid" aria-hidden="true"><svg viewBox="0 0 30 20"><rect x="1.2" y="1.2" width="19" height="17.6" rx="4.6"/><path d="M20.2 8.2 28 3.4v13.2l-7.800-4.800z"/></svg></span></div>
       <div class="ms-list">${this.msgs.map(bubble).join('')}${this._typingHtml()}</div>
       <div class="ms-pinrow" hidden></div>
       ${this._chips()}
-      <div class="ms-in">${this._camHtml()}<div class="ms-field"><span>iMessage</span><i>↑</i></div></div>`;
+      <div class="ms-in">${this._camHtml() || `<button type="button" class="ms-hz ms-cam ms-cam-off" data-s="off" aria-label="Camera: nothing to photograph yet" aria-disabled="true"><span class="ms-cam-ic">${CAM_ICON}</span></button>`}<div class="ms-field"><span>Message</span><i>↑</i><svg class="ms-hz ms-wave" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 7.500v3M6 4.500v9M10 1.500v15M14 4.500v9M18 7.500v3"/></svg></div></div>`;
     this.root.classList.toggle('ms-has-replies', !!this.pending);
     this.root.classList.toggle('ms-is-typing', !!this.typingFrom);
     this._pin();

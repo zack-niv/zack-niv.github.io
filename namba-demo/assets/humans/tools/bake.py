@@ -62,30 +62,53 @@ def bake(name, H, pcs, V, N, UV, AT, F, PC, CL, occ, res):
         for K in np.unique(cq):
             z = cq == K
             if K in (TOP, BOTTOM, HAIR, INNER, SHOES):
-                L = lum[z]; keep = np.zeros(len(L))
+                L = lum[z]
+                if K == HAIR and P.get('hd'):   # one colour from root to tip, the strands stay
+                    b_ = np.clip((uv[q][z][:, 1] * 40).astype(int), 0, 39); ok_ = a[z] > .5; mb = np.array([L[(b_ == i) & ok_].mean() if ((b_ == i) & ok_).sum() > 20 else np.nan for i in range(40)]); mb = np.where(np.isnan(mb), np.nanmean(mb), mb); L = L / np.interp(uv[q][z][:, 1] * 40 - .5, np.arange(40), mb)
+                keep = np.zeros(len(L))
                 if p.name == 'male_elegantsuit01' and K == TOP:   # white shirt, cuffs and tie keep their own colours
                     u = uv[q][z]; keep = np.maximum(np.clip((L - .10) / .1, 0, 1), ((u[:, 0] > .345) & (u[:, 0] < .5) & (1 - u[:, 1] < .19) & (np.abs(po[z][:, 0]) < .05) & (po[z][:, 2] > .04)) * 1.0)
-                mean = np.median(L[keep < .5]) if K != HAIR else L[a[z] > .5].mean(); x = L / max(mean, 1e-4); ct = getattr(p, 'contrast', 1); ct = ct if K in (TOP, INNER) else 1; ct = .75 if K == HAIR else .55 if K == BOTTOM and 'casual' in p.name else ct
+                mean = np.median(L[keep < .5]) if K != HAIR else L[a[z] > .5].mean(); x = L / max(mean, 1e-4); ct = getattr(p, 'contrast', 1); ct = ct if K in (TOP, INNER) else 1; ct = (1.15 if P.get('hd') else .75) if K == HAIR else .55 if K == BOTTOM and 'casual' in p.name else ct
                 x = np.clip(x, .02, 6) ** ct
                 if K != HAIR: x /= np.mean(x[keep < .5])
                 out[z] = np.where(keep[:, None] > .5, c[z], (.5 * np.clip(x, 0, 2))[:, None]); aa[z] = np.where(keep > .5, A_KEEP, A_TINT); gain[int(K)] = [2., 2., 2.]
             elif K == SKIN: aa[z] = A_TINT
         if p.name == 'low-poly':   # dark brown iris, slightly shaded white
             L = out.max(1, keepdims=True); d = np.clip((.45 - L) / .2, 0, 1); out = (out * .5 + out.mean(1, keepdims=True) * .5) * (.8 - .5 * d)
-        if p.name == 'skin': out, aa = skin_paint(H, P, po, nor[q], out, aa, pcs, gain)
+        if P.get('hd') and p.name == 'low-poly': out = eye_paint(H, po)
+        if getattr(p, 'lash', False): out = np.tile([.012, .009, .008], (len(a), 1)); aa = np.where(a < .22, a, A_KEEP); ao[q] = 1
+        if p.name == 'skin':
+            out, aa = skin_paint(H, P, po, nor[q], out, aa, pcs, gain)
+            if 'seam' in H: ao[q] = np.maximum(ao[q], .55 * H['seam'])
         if not np.isscalar(p.cls) or p.cls != HAIR: pass
         else: aa = np.where(a < .5, a * .7, aa); out = np.where(a[:, None] < .02, np.median(out, 0), out)
         col[q] = out; al[q] = aa
+    if P.get('hd'): eq = np.isin(pc, [i for i, p in enumerate(pcs) if p.name == 'low-poly']); ao[eq] = .75 + .25 * ao[eq]   # an eye is wet: it never goes as dark as its socket
     col *= (.28 + .72 * ao ** .9)[:, None]
     img = np.zeros((res, res, 4), np.float32); img[yy, xx, :3] = srgb(np.clip(col, 0, 1)); img[yy, xx, 3] = al; ok = tid >= 0
     rgb = fill(img[..., :3], ok); a = np.where(ok, img[..., 3], fill(img[..., 3:], ok)[..., 0]); a = np.where(ok, a, np.maximum(a, 0))
     return np.dstack([rgb, a]), gain
 
+def eye_paint(H, p):
+    """white, dark brown iris with a darker rim, pupil: the same eye the game draws up close (js/npc/humans.js EYE), for the distance"""
+    e = np.array(H['eye']); c = e[:3] * np.stack([np.sign(p[:, 0]), np.ones(len(p)), np.ones(len(p))], 1); d = norm(p - c); a = np.degrees(np.arccos(np.clip(d[:, 2], -1, 1)))
+    w = np.tile([.60, .56, .53], (len(p), 1)); t = lambda x, w_: np.clip((a - x) / w_ + .5, 0, 1)[:, None]
+    iris = np.array([.060, .028, .014]) * (1.15 - .75 * t(24, 7)); c_ = iris * t(11, 2) + np.array([.004, .003, .003]) * (1 - t(11, 2)); return c_ * (1 - t(30, 3)) + w * t(30, 3)
+
 def skin_paint(H, P, p, n, c, a, pcs, gain):
     face = (p[:, 1] > H['hy'] - .05) & (p[:, 2] > .02); ref = np.median(c[face], 0); gain[SKIN] = list(1 / ref)
+    if P.get('hd'):   # where the lips touch: one soft dark line, and dark behind it. The line is the deepest point between the two lips, traced from the front
+        s = pcs[0]; I = RayMeshIntersector(trimesh.Trimesh(s.v, s.f, process=False)); m = H['mouth']; X, Y = np.linspace(-.026, .026, 53), m[1] + np.linspace(-.0065, .005, 61)
+        def front(x, y): loc, ri, _ = I.intersects_location(np.stack([x, y, np.full(len(x), 1.)], -1), np.tile([0, 0, -1.], (len(x), 1)), multiple_hits=False); z = np.full(len(x), 0.); z[ri] = loc[:, 2]; return z
+        gx, gy = np.meshgrid(X, Y, indexing='ij'); z = front(gx.ravel(), gy.ravel()).reshape(gx.shape); hull = np.maximum(np.maximum.accumulate(z, 1), 0); hull = np.minimum(hull, np.maximum.accumulate(z[:, ::-1], 1)[:, ::-1]); dip = hull - z
+        ys = Y[dip.argmax(1)]; w = dip.max(1) + 1e-6; q = np.polyfit(X, ys, 4, w=w); print('seam', np.round(np.polyval(q, [-.02, 0, .02]) - m[1], 4), 'dip mm', np.round(dip.max(1)[::8] * 1e3, 2))
+        near_ = (np.abs(p[:, 0]) < .045) & (np.abs(p[:, 1] - m[1]) < .03) & (p[:, 2] > m[2] - .04); k = np.zeros(len(p)); g = p[near_]; dy = np.abs(g[:, 1] - np.polyval(q, np.clip(g[:, 0], -.026, .026))); fade = np.clip((.027 - np.abs(g[:, 0])) / .006, 0, 1); X_, zb_ = H['behind']; deep = (np.abs(g[:, 2] - np.interp(g[:, 0], X_, zb_)) < .0009) * (np.abs(g[:, 0]) < .0275) * (np.abs(g[:, 1] - m[1] + .002) < .010) * 1.0
+        k[near_] = np.maximum(np.clip(1.2 - dy / .0014, 0, 1) * fade, deep); c = c * (1 - k[:, None]) + np.array([.15, .035, .030]) * k[:, None]; H['seam'] = k
+        ey = np.array(H['eye']); med = np.median(c[face & (p[:, 1] < ey[1] - .02) & (p[:, 1] > ey[1] - .04)], 0)   # tired red-brown sockets out of the scan: halfway back to the colour of the cheek
+        r = np.hypot((np.abs(p[:, 0]) - ey[0]) / 1.5, p[:, 1] - ey[1]); t = (np.clip((.026 - r) / .012, 0, 1) * face * .6)[:, None]; c = c * (1 - t) + (med * .97) * t
     b = H['brow']; tm = trimesh.Trimesh(b.v, np.vstack([b.f, b.f[:, ::-1]]), process=False); I = RayMeshIntersector(tm); idx = np.where(face)[0]; o = p[idx] - n[idx] * .006
     loc, ri, ti = I.intersects_location(o, n[idx], multiple_hits=False); near = np.linalg.norm(loc - o[ri], axis=1) < .022; loc, ri, ti = loc[near], ri[near], ti[near] % len(b.f)
-    w = trimesh.triangles.points_to_barycentric(b.v[b.f[ti]], loc); s = bilinear(b.tex, np.einsum('ij,ijk->ik', w, b.t[b.ft[ti]])); k = np.zeros(len(p)); k[idx[ri]] = np.minimum(1, s[:, 3] * 1.6)
+    w = trimesh.triangles.points_to_barycentric(b.v[b.f[ti]], loc); s = bilinear(b.tex, np.einsum('ij,ijk->ik', w, b.t[b.ft[ti]])); k = np.zeros(len(p)); k[idx[ri]] = np.minimum(1, s[:, 3] * (2.1 if P.get('hd') else 1.6))
     c = c * (1 - .8 * k[:, None]) + np.array([.022, .016, .012]) * .8 * k[:, None]
     if P.get('blush'):   # a little colour on the cheeks and lips
         ey = next(q for q in pcs if q.name == 'low-poly').v
@@ -93,11 +116,11 @@ def skin_paint(H, P, p, n, c, a, pcs, gain):
             q = ey[np.sign(ey[:, 0]) == sx].mean(0) + [sx * .008, -.030, 0]; k = np.exp(-((p[:, 0] - q[0]) ** 2 + (p[:, 1] - q[1]) ** 2) / (2 * .013 ** 2)) * face * P['blush']; c = c * (1 - k[:, None] * np.array([0., .30, .26]))
     e = next(q for q in pcs if q.name == 'low-poly')   # soft lash line where the lids meet the eye
     for sx in (-1, 1):
-        ev = e.v[np.sign(e.v[:, 0]) == sx]; ctr = (ev.min(0) + ev.max(0)) / 2; R = (ev.max(0) - ev.min(0)).max() / 2; d = np.linalg.norm(p - ctr, axis=1) - R; up = np.clip((p[:, 1] - ctr[1]) / .004 + .5, 0, 1); front = p[:, 2] > ctr[2]
+        ev = e.v[np.sign(e.v[:, 0]) == sx]; ctr = (ev.min(0) + ev.max(0)) / 2; R = (ev.max(0) - ev.min(0)).max() / 2; d = np.linalg.norm(p - ctr, axis=1) - R; up = np.clip((p[:, 1] - ctr[1]) / .004 + .5, 0, 1) * (.75 if P.get('hd') else 1); front = p[:, 2] > ctr[2]
         k = np.clip(1 - np.maximum(d - .0004, 0) / .0016, 0, 1) * front * (.05 + .75 * up); c = c * (1 - k[:, None]) + np.array([.02, .014, .012]) * k[:, None]
     # scalp shade under and just outside the hair, so the cut-out hairline has no hard edge
-    h = next(q for q in pcs if np.isscalar(q.cls) and q.cls == HAIR); bc = np.random.default_rng(1).dirichlet([1, 1, 1], 24); hp = np.einsum('sk,fkj->fsj', bc, h.v[h.f]).reshape(-1, 3)
-    ha = bilinear(h.tex[..., 3:], np.einsum('sk,fkj->fsj', bc, h.t[h.ft]).reshape(-1, 2))[:, 0]; hp = hp[ha > .5]; idx = np.where(p[:, 1] > H['hy'] - .02)[0]
+    h = next(q for q in pcs if np.isscalar(q.cls) and q.cls == HAIR); hq = h.scalp if hasattr(h, 'scalp') else slice(None); bc = np.random.default_rng(1).dirichlet([1, 1, 1], 24); hp = np.einsum('sk,fkj->fsj', bc, h.v[h.f[hq]]).reshape(-1, 3)
+    ha = bilinear(h.tex[..., 3:], np.einsum('sk,fkj->fsj', bc, h.t[h.ft[hq]]).reshape(-1, 2))[:, 0]; hp = hp[ha > .5]; idx = np.where(p[:, 1] > H['hy'] - .02)[0]
     d = cKDTree(hp).query(p[idx], distance_upper_bound=.02)[0]; k = np.clip(1 - np.maximum(d - .002, 0) / .008, 0, 1) ** 1.5 * .8; c[idx] = c[idx] * (1 - k[:, None]) + np.array([.03, .022, .017]) * k[:, None]
     if P.get('tights'):
         z = p[:, 1] < .95; c[z] = c[z] * .03 + .006; a[z] = A_KEEP

@@ -6,10 +6,10 @@
 // panel with big letters or the service doors. Frame: a along the wall, d < 0 = into the hall, d > 0 = into the wall.
 // =============================================================================
 import * as THREE from 'three';
-import { WHITE } from './kit.js?v=1cbbb27';
-import { props } from '../../render/props.js?v=1cbbb27';
-import { letters } from './citykit.js?v=1cbbb27';
-import { rng, hash } from '../../core/rng.js?v=1cbbb27';
+import { WHITE } from './kit.js?v=8c0ceb6';
+import { props } from '../../render/props.js?v=8c0ceb6';
+import { letters } from './citykit.js?v=8c0ceb6';
+import { rng, hash } from '../../core/rng.js?v=8c0ceb6';
 
 const BLACK = [0.03, 0.03, 0.033], INK = [0.05, 0.05, 0.055], BRASS = [0.72, 0.55, 0.3], STEEL = [0.62, 0.63, 0.64], PLASTER = [0.84, 0.825, 0.79], BOARD = [0.88, 0.865, 0.83], OAK = [1, 0.95, 0.88], STONE = [0.74, 0.715, 0.67], WARM = [2.3, 2.0, 1.62];
 const LEATHER = [[0.32, 0.17, 0.09], [0.09, 0.085, 0.085], [0.62, 0.4, 0.22], [0.42, 0.09, 0.1], [0.75, 0.68, 0.57], [0.17, 0.22, 0.3]];
@@ -24,10 +24,10 @@ const WALLS = {
     [-30, 50, -5, 50, [0, 1], 5.97, [['poster', 1], ['slat'], W1('Trail Head', 'sage', 2), ['niche', 0], W1('Urban Kimono Lab', 'plum', 1)]],
     [5, 50, 30, 50, [0, 1], 5.97, [W1('Hat Trick', 'cream', 3), ['niche', 1], W1('Midnight Market', 'ink', 0), ['slat'], ['poster', 0]]],
     [-30, 86, -5, 86, [0, -1], 5.97, [['slat'], W1('KOTOBUKI DENIM', 'ink', 2), ['niche', 1], ['slat'], ['poster', 2]]],
-    [5, 86, 30, 86, [0, -1], 5.97, [['poster', 3], ['slat'], ['niche', 0], W1('WEEKEND HOUSE', 'blush', 1), ['slat']]],
+    [5, 86, 30, 86, [0, -1], 5.97, [['plain'], ['slat'], ['niche', 0], W1('WEEKEND HOUSE', 'blush', 1), ['slat']]],
   ],
   city_1f_main: [[-5, 180, 5, 180, [0, -1], 4, [['end', 2]]]],
-  city_1f_x1: pass(40, 46, 4, [W1('STUDIO KASANE', 'sand', 0), W1('Hat Trick', 'cream', 3), W1('Room Ninety', 'sage', 4), W1('STEEL BLUE', 'ink', 2), W1('Walk Walk', 'cream', 8), W1('WEEKEND HOUSE', 'blush', 1), W1('Baumkuchen Kirin', 'oak', 5), W1('NAMI NAMI', 'sand', 0)]), city_1f_x2: pass(130, 136, 4, [W1('NAMI NAMI', 'blush', 1), W1('Kitchen Hakobune', 'sage', 4), W1('Kutsu no Hanada', 'cream', 8), W1('KOTOBUKI DENIM', 'ink', 2), W1('Tane Tane', 'oak', 4), W1('Urban Kimono Lab', 'plum', 1), W1('Donut Marumaru', 'blush', 5), W1('Wallet Works', 'cream', 3)]),
+  city_1f_x1: pass(40, 46, 4, [W1('STUDIO KASANE', 'sand', 0), W1('Hat Trick', 'cream', 3), W1('Room Ninety', 'sage', 4), W1('STEEL BLUE', 'ink', 2), W1('Walk Walk', 'cream', 8), W1('WEEKEND HOUSE', 'blush', 1), W1('Baumkuchen Kirin', 'oak', 5), W1('NAMI NAMI', 'sand', 0)]), city_1f_x2: pass(130, 136, 4, [W1('NAMI NAMI', 'blush', 1), W1('Kitchen Hakobune', 'sage', 4), W1('Kutsu no Hanada', 'cream', 8), W1('KOTOBUKI DENIM', 'ink', 2), W1('Tane Tane', 'oak', 4), W1('Urban Kimono Lab', 'plum', 1), W1('Donut Marumaru', 'blush', 5), W1('Wallet Works', 'cream', 3)], true),
 };
 // B1: more brick and oak, everyday things in the windows
 Object.assign(WALLS, {
@@ -41,17 +41,17 @@ Object.assign(WALLS, {
   city_b1_court: [
     [-30, 50, -30, 86, [1, 0], 4, [['slat'], W1('Tsumugi', 'sand', 1), ['word', 'B1'], W1('Step Up', 'cream', 8), ['brick'], ['service'], ['slat']]],
     [30, 50, 30, 86, [-1, 0], 4, [['slat'], W1('AOZORA', 'sage', 0), ['brick'], ['word', 'Namba CITY'], ['brick'], W1('Pearl Osaka', 'plum', 3), ['slat']]],
-    [-30, 50, -5, 50, [0, 1], 4, [['brick'], ['slat'], W1('FOG & FERN', 'sage', 1), ['niche', 0], ['slat']]], [5, 50, 30, 50, [0, 1], 4, [['slat'], ['niche', 1], W1('Mont Blanc Kuri', 'cream', 5), ['slat'], ['brick']]],
+    [-30, 50, -5, 50, [0, 1], 4, [['brick'], ['slat'], W1('FOG & FERN', 'sage', 1), ['niche', 0], ['slat']]], [5, 50, 30, 50, [0, 1], 4, [['slat'], ['niche', 1], W1('Mont Blanc Kuri', 'cream', 5), ['slat'], ['plain']]],
     [-30, 86, -5, 86, [0, -1], 4, [['slat'], ['plain'], W1('Utsuwa Shiki', 'sage', 4), ['brick'], ['slat']]], [5, 86, 30, 86, [0, -1], 4, [['slat'], ['brick'], W1('Hitotsubu', 'sand', 0), ['plain'], ['slat']]],
   ],
   city_b1_x1: pass(30, 36, 3.4, [W1('Audio Plaza', 'ink', 6), W1('Tsumugi', 'sand', 1), W1('Shoseki Namba', 'oak', 7), W1('Mont Blanc Kuri', 'cream', 5), W1('AOZORA', 'sage', 0), W1('Bag Garden', 'cream', 3), W1('Yonaga Books', 'sage', 7), W1('River Side Outdoor', 'sand', 2)]), city_b1_x2: pass(96, 102, 3.4, [W1('Step Up', 'cream', 8), W1('Hitotsubu', 'sage', 0), W1('Utsuwa Shiki', 'sage', 4), W1('Mori Gurashi', 'oak', 2), W1('Bijou Momo', 'plum', 3), W1('Hello Sunday', 'blush', 1), W1('Taiyaki Namba', 'cream', 5), W1('Run Run', 'cream', 8)]),
   city_b1_dining: [[-8, 186, 8, 186, [0, -1], 3.2, [['slat'], ['word', 'Dining Street'], ['slat']]], [-8, 150, -5, 150, [0, 1], 3.2, [['slat']]], [5, 150, 8, 150, [0, 1], 3.2, [['slat']]]],
 });
 // a side passage: windows, a planted niche and posters along it, something green and bright at its far end. win: eight windows
-function pass(z0, z1, H, w) {
+function pass(z0, z1, H, w, guide) {      // guide: the floor guide board (world/floorguide.js) hangs on this bay, so no posters behind it
   return [
     [-30, z0, -5, z0, [0, 1], H, [['poster', 0], ['slat'], w[0], ['niche', 0], w[1]]], [-30, z1, -5, z1, [0, -1], H, [w[2], ['service'], w[3], ['slat'], ['poster', 1]]],
-    [5, z0, 30, z0, [0, 1], H, [w[4], ['niche', 1], w[5], ['slat'], ['poster', 2]]], [5, z1, 30, z1, [0, -1], H, [['poster', 3], ['slat'], w[6], ['service'], w[7]]],
+    [5, z0, 30, z0, [0, 1], H, [w[4], ['niche', 1], w[5], ['slat'], ['poster', 2]]], [5, z1, 30, z1, [0, -1], H, [guide ? ['plain'] : ['poster', 3], ['slat'], w[6], ['service'], w[7]]],
     [-30, z0, -30, z1, [1, 0], H, [['end', 0]]], [30, z0, 30, z1, [-1, 0], H, [['end', 1]]],
   ];
 }

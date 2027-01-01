@@ -5,8 +5,11 @@
 // All generated once at init (lazily cached through ctx.materials.texture).
 // =============================================================================
 import * as THREE from 'three';
-import { DESTS, TYPES, LINES } from './timetable.js?v=1cbbb27';
-import { lcanvas } from '../../render/canvasres.js?v=1cbbb27';
+import { DESTS, TYPES, LINES } from './timetable.js?v=8c0ceb6';
+import { lcanvas } from '../../render/canvasres.js?v=8c0ceb6';
+import { look } from '../../core/params.js?v=8c0ceb6';
+
+const NEXT = look('bake');
 
 export const JP = '"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif';
 export const EN = '"Inter","Helvetica Neue",Arial,sans-serif';
@@ -116,8 +119,13 @@ const ISWC = {
 };
 export const iswUV = (name) => { const i = ISW[name]; return [((i % 32) * 32 + 16) / 1024, 1 - (Math.floor(i / 32) * 32 + 16) / 1024]; };
 // UV rect of advert k (0..23): [u0, v0, u1, v1]
-export const adRect = (k) => { k = k % 24; const cx = k % 4, cy = Math.floor(k / 4); const x0 = cx * 256 + 4, y0 = 64 + cy * 128 + 4; return [x0 / 1024, 1 - (y0 + 120) / 1024, (x0 + 248) / 1024, 1 - y0 / 1024]; };
+export const adRect = (k) => { k = k % (NEXT ? 12 : 24); const cx = k % 4, cy = Math.floor(k / 4); const x0 = cx * 256 + 4, y0 = 64 + cy * 128 + 4; return [x0 / 1024, 1 - (y0 + 120) / 1024, (x0 + 248) / 1024, 1 - y0 / 1024]; };
 export const stripRect = (which) => which === 'metro' ? [0, 1 - 960 / 1024, 1, 1 - 832 / 1024] : [0, 0, 1, 1 - 960 / 1024];
+
+// ?look=next: 12 small ones, then two hanging posters (512 x 256, y 448), a long one (1024 x 114, y 704) and the line map over the doors (392 x 128, y 832)
+const pxRect = (x, y, w, h) => [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024];
+export const bigRect = (k) => pxRect((k % 2) * 512 + 2, 450, 508, 252);
+export const wideRect = (k) => k ? pxRect(2, 706, 1020, 110) : pxRect(1, 833, 390, 126);
 
 const ADS = [
   ['#ffd400', '#111', '夏の北海道フェア', '高島屋 8F 催会場', 'HOKKAIDO FAIR'],
@@ -149,6 +157,55 @@ const ADS = [
 const METRO_STOPS = ['千里中央', '桃山台', '緑地公園', '江坂', '東三国', '新大阪', '西中島南方', '中津', '梅田', '淀屋橋', '本町', '心斎橋', 'なんば', '大国町', '動物園前', '天王寺', '昭和町', '西田辺', '長居', 'あびこ', '北花田', '新金岡', 'なかもず'];
 const NANKAI_STOPS = ['なんば', '新今宮', '天下茶屋', '堺', '岸和田', '泉佐野', 'りんくうタウン', '関西空港'];
 
+// invented adverts, each with a picture: [sky, ground, ink, headline, line, latin, picture]
+const POSTERS = [
+  ['#ffe9c2', '#e8742a', '#5a1f0c', '秋の味覚まつり', '栗・きのこ・新米', 'AUTUMN TABLE', 'hills'], ['#1d6fd6', '#0d4aa0', '#ffffff', '英会話は、駅前で。', 'まずは無料体験から', 'SPEAK TODAY', 'talk'],
+  ['#dff3f6', '#58b3c4', '#0e4a58', '山の天然水', 'すっきり、おいしい。', 'SPRING WATER', 'hills'], ['#17233f', '#2c4173', '#ffd36b', '夜明けの街', '全国ロードショー', 'NOW SHOWING', 'town'],
+  ['#f6f8fb', '#9cc9f2', '#0d47a1', '歯のクリニック', '平日夜8時まで診療', 'DENTAL CARE', 'sun'], ['#fff3d6', '#d98a3a', '#4e2a16', 'うちの肉まん', '蒸したて、あります。', 'STEAMED BUNS', 'bowl'],
+  ['#0f5b4c', '#08392f', '#f3e9c8', '大人の休日 古都', '紅葉の季節に', 'OLD CAPITAL', 'hills'], ['#fbe3ea', '#e58aa6', '#8c1f45', '春の新作 マフラー', '3階 婦人服売場', 'SOFT WOOL', 'sun'],
+  ['#e9f5e1', '#7dbb57', '#24521a', '市民公園マルシェ', '毎月 第2日曜日', 'PARK MARKET', 'town'], ['#ffd94a', '#f2a900', '#3a2a00', 'マナーを守って', '席は、ゆずりあって。', 'GOOD MANNERS', 'talk'],
+  ['#20242c', '#434b5a', '#f2f4f7', '転職、はじめよう。', 'あなたの次の一歩へ', 'NEXT STEP', 'town'], ['#f3ece2', '#c9543b', '#6b1f12', 'だしの効いた一杯', '深夜まで営業中', 'NOODLES', 'bowl'],
+];
+function paintPosters(g) {
+  const art = (kind, x, y, w, h, a, b, ink) => {      // a small flat drawing in the poster's own colours
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(x, y, w, h);
+    const cx = x + w * 0.72, cy = y + h * 0.5, r = h * 0.3;
+    g.fillStyle = b;
+    if (kind === 'hills') { g.globalAlpha = 0.9; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx + r, y + h * 0.3, r * 0.45, 0, 7); g.fill(); [0.35, 0.65, 1].forEach((al, i) => { g.globalAlpha = al; g.fillStyle = i === 2 ? ink : b; g.beginPath(); g.moveTo(x, y + h); for (let q = 0; q <= 24; q++) g.lineTo(x + w * q / 24, y + h * (0.62 + i * 0.13 - 0.16 * Math.abs(Math.sin(q * (0.36 + i * 0.13) + i * 2)))); g.lineTo(x + w, y + h); g.fill(); }); }
+    else if (kind === 'town') { for (let i = 0; i < 16; i++) { const bw = w / 15, bh = h * (0.2 + 0.4 * Math.abs(Math.sin(i * 2.3 + 1))); g.globalAlpha = 0.85; g.fillStyle = i % 2 ? b : ink; g.fillRect(x + i * bw, y + h - bh, bw * 0.92, bh); g.globalAlpha = 0.7; g.fillStyle = '#ffe9a8'; for (let q = 1; q < bh / (h * 0.1); q++) if ((q * 7 + i * 5) % 3) g.fillRect(x + i * bw + bw * 0.25, y + h - bh + q * h * 0.09, bw * 0.16, h * 0.035); } }
+    else if (kind === 'bowl') { g.fillStyle = ink; g.beginPath(); g.arc(cx, cy + r * 0.2, r * 1.25, 0, Math.PI); g.fill(); g.fillStyle = '#fff6e2'; g.beginPath(); g.ellipse(cx, cy + r * 0.2, r * 1.25, r * 0.32, 0, 0, 7); g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = h * 0.03; g.globalAlpha = 0.8; for (const d of [-0.5, 0, 0.5]) { g.beginPath(); g.moveTo(cx + d * r, cy - r * 0.2); g.bezierCurveTo(cx + d * r + r * 0.3, cy - r * 0.6, cx + d * r - r * 0.3, cy - r * 0.8, cx + d * r, cy - r * 1.3); g.stroke(); } }
+    else if (kind === 'talk') { for (const [dx, dy, k] of [[-0.15, 0.55, 0.62], [0.62, 0.95, 0.52]]) { g.fillStyle = dx < 0 ? '#ffffff' : ink; g.globalAlpha = 0.92; g.beginPath(); g.ellipse(cx + dx * r * 1.6, cy + dy * r * 1.4, r * k, r * 0.68 * k, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(cx + dx * r * 1.6 - r * 0.2, cy + dy * r * 1.4 + r * 0.45 * k); g.lineTo(cx + dx * r * 1.6 - r * 0.55, cy + dy * r * 1.4 + r * 1.05 * k); g.lineTo(cx + dx * r * 1.6 + r * 0.25, cy + dy * r * 1.4 + r * 0.55 * k); g.fill(); } }
+    else for (let i = 4; i > 0; i--) { g.globalAlpha = 0.28; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, r * 0.42 * i, 0, 7); g.fill(); }
+    g.restore();
+  };
+  POSTERS.forEach(([a, b, ink, t, u, en, kind], k) => {
+    const x = (k % 4) * 256, y = 64 + Math.floor(k / 4) * 128; art(kind, x, y, 256, 128, a, b, ink);
+    g.fillStyle = ink; g.font = `900 27px ${JP}`; fitText(g, t, x + 14, y + 42, 200); g.font = `500 15px ${JP}`; fitText(g, u, x + 14, y + 66, 150);
+    g.fillStyle = a; g.globalAlpha = 0.9; g.fillRect(x + 12, y + 97, 100, 20); g.globalAlpha = 1; g.fillStyle = ink; g.font = `700 12px ${EN}`; fitText(g, en, x + 18, y + 112, 90);
+  });
+  // the two that hang in the aisle, and the long one above the windows
+  const big = (x, kind, a, b, ink, t1, t2, u, en) => {
+    art(kind, x, 448, 512, 256, a, b, ink); g.fillStyle = ink; g.font = `900 52px ${JP}`; fitText(g, t1, x + 26, 520, 400); fitText(g, t2, x + 26, 580, 400);
+    g.font = `500 21px ${JP}`; fitText(g, u, x + 28, 618, 300); g.fillStyle = '#ffffff'; g.globalAlpha = 0.92; g.fillRect(x, 662, 512, 42); g.globalAlpha = 1; g.fillStyle = '#23262b'; g.font = `700 20px ${EN}`; fitText(g, en, x + 26, 690, 460);
+  };
+  big(0, 'hills', '#fff1da', '#e2683a', '#7a1f12', '紅葉の山へ、', 'ゆっくりと。', 'この秋、すこし遠くまで。', 'Autumn in the mountains');
+  big(512, 'town', '#cfe6f7', '#5f9fd0', '#123a63', '迷うのも、', '旅のうち。', '大阪まち歩き 秋のしおり', 'Getting lost is part of the trip');
+  art('hills', 0, 704, 1024, 128, '#eaf4ee', '#4fa36d', '#1d5a38'); g.fillStyle = '#17482d'; g.font = `900 46px ${JP}`; fitText(g, '緑のある暮らし、はじめませんか。', 30, 772, 640); g.font = `600 20px ${EN}`; fitText(g, 'A little more green, every day', 34, 804, 400);
+}
+// the line map over the doors: ten stops, big enough to read
+function lineMap(g) {
+  const S = ['江坂', '新大阪', '中津', '梅田', '淀屋橋', '本町', '心斎橋', 'なんば', '大国町', '天王寺'];
+  g.fillStyle = '#f7f8f8'; g.fillRect(0, 832, 392, 128); g.fillStyle = '#E5171F'; g.fillRect(0, 832, 392, 20); g.fillStyle = '#fff'; g.font = `700 13px ${JP}`; g.fillText('御堂筋線  Midosuji Line', 10, 847);
+  g.fillStyle = '#E5171F'; g.fillRect(14, 934, 364, 9);
+  S.forEach((ja, i) => {
+    const x = 24 + i * 38, here = ja === 'なんば';
+    g.fillStyle = here ? '#E5171F' : '#fff'; g.strokeStyle = here ? '#7a0a10' : '#E5171F'; g.lineWidth = 3; g.beginPath(); g.arc(x, 938.5, here ? 9 : 7, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = here ? '#c40d15' : '#1d2126'; g.font = `700 17px ${JP}`; g.textAlign = 'center'; const n = ja.length; for (let q = 0; q < n; q++) g.fillText(ja[q], x, 922 - (n - 1 - q) * 18);
+    g.textAlign = 'left';
+  });
+}
+
 export function buildInteriorAtlas() {
   const c = canvas(1024, 1024), g = c.getContext('2d');
   g.fillStyle = '#888'; g.fillRect(0, 0, 1024, 1024);
@@ -156,7 +213,7 @@ export function buildInteriorAtlas() {
     const i = ISW[name]; g.fillStyle = col; g.fillRect((i % 32) * 32, Math.floor(i / 32) * 32, 32, 32);
   }
   // seat fabric texture noise on seat swatches (subtle)
-  ADS.forEach((a, k) => {
+  if (NEXT) paintPosters(g); else ADS.forEach((a, k) => {
     const cx = k % 4, cy = Math.floor(k / 4);
     const x = cx * 256, y = 64 + cy * 128;
     g.fillStyle = '#ddd'; g.fillRect(x, y, 256, 128);
@@ -182,8 +239,9 @@ export function buildInteriorAtlas() {
       g.fillStyle = '#222'; g.font = `700 ${h > 100 ? 15 : 11}px ${JP}`; g.fillText(s, 0, 0); g.restore();
     });
   };
-  strip(832, 128, METRO_STOPS, '#E5171F', 'なんば');
+  if (!NEXT) strip(832, 128, METRO_STOPS, '#E5171F', 'なんば');
   strip(960, 64, NANKAI_STOPS, '#F08300', 'なんば');
+  if (NEXT) lineMap(g);      // last: the strip's slanted names reach up into this row
   return canvasTex(c, { aniso: 8 });
 }
 
@@ -203,6 +261,7 @@ export const ICON = {
   noentry: [576 / 1024, 1 - 64 / 4096, 640 / 1024, 1],
   ic: [640 / 1024, 1 - 64 / 4096, 704 / 1024, 1],
   lcd: [704 / 1024, 1 - 128 / 4096, 1, 1],
+  next: 3968 / 4096,      // v26: how far below it the same screen for the next station sits (the atlas's last row; trains.js kind 5)
   lcd_nk: [512 / 1024, 1 - 128 / 4096, 704 / 1024, 1 - 64 / 4096],
 };
 
@@ -249,6 +308,7 @@ export function buildEmissiveAtlas(slots) {
     g.font = `600 ${Math.round(h * 0.15)}px ${EN}`; g.fillStyle = '#bfe3ff'; g.fillText(cEn, x + 12, y + h * 0.9);
   };
   lcd(704, 0, 320, 128, '#E5171F', 'つぎは  Next', 'なんば', 'Namba  M20');
+  if (slots.list.length < 31) lcd(704, 3968, 320, 128, '#E5171F', 'つぎは  Next', '心斎橋', 'Shinsaibashi  M19');      // v26: Track 2's next stop
   lcd(512, 64, 192, 64, '#F08300', 'つぎは', '新今宮', 'Shin-Imamiya');
   // LED destination cells
   slots.list.forEach((d, s) => {

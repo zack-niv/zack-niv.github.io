@@ -48,15 +48,15 @@
 //   the player picks from the "Where to?" list (both apps; 1–9 / ↑↓ Enter / click; / focuses the search box).
 //   listens 'phone:message' {id?,from,text,time,link?,replies?}, 'phone:typing' {from,on}, 'quest:update', 'demo:arrive'
 // =============================================================================
-import { Positioning } from './phone/positioning.js?v=1cbbb27';
-import { MapApp } from './phone/mapapp.js?v=1cbbb27';
-import { HomeApp, NotesApp, MessagesApp, TransitApp } from './phone/apps.js?v=1cbbb27';
-import { LodestoneApp } from './phone/lodestone.js?v=1cbbb27';
-import { PhoneStats } from './phone/stats.js?v=1cbbb27';
-import { Glance } from './phone/glance.js?v=1cbbb27';
-import { buzzSound } from './phone/track.js?v=1cbbb27';
-import { Destinations, DEST_KEYS } from './phone/destinations.js?v=1cbbb27';
-import { CameraMode } from './phone/camera.js?v=1cbbb27';
+import { Positioning } from './phone/positioning.js?v=8c0ceb6';
+import { MapApp } from './phone/mapapp.js?v=8c0ceb6';
+import { HomeApp, NotesApp, MessagesApp, TransitApp } from './phone/apps.js?v=8c0ceb6';
+import { LodestoneApp } from './phone/lodestone.js?v=8c0ceb6';
+import { PhoneStats } from './phone/stats.js?v=8c0ceb6';
+import { Glance } from './phone/glance.js?v=8c0ceb6';
+import { buzzSound } from './phone/track.js?v=8c0ceb6';
+import { Destinations, DEST_KEYS } from './phone/destinations.js?v=8c0ceb6';
+import { CameraMode } from './phone/camera.js?v=8c0ceb6';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -82,6 +82,13 @@ function safeRight() {
   return _sr;
 }
 addEventListener('resize', () => { _sr = null; });
+// v26: the left one, for Duo's fit rule only
+function safeLeft() {
+  try {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;width:env(safe-area-inset-left,0px);height:0;visibility:hidden';
+    document.body.appendChild(d); const w = d.getBoundingClientRect().width || 0; d.remove(); return w;
+  } catch (e) { return 0; }
+}
 
 // pose geometry (device units: the phone is 340 x 700)
 const GLANCE_H = 126;          // how much of the phone's top shows in the glance pose (device px)
@@ -99,10 +106,21 @@ const ALERT_AGAIN = [20, 45];  // seconds after an unanswered text: nudge again 
 const CUE_MAX = 4;             // touch: the "tap your phone" cue shows on the first few alerts
 const FLAT_BEZ = 8;            // v23: the raised touch phone's bezel (device px)
 const FLAT_TOP = 6;            // v23: the raised touch phone's top edge sits this far under the viewport's top edge
+const HZ_FRAC = 0.62;          // v41: the horizontal iPhone's height as a share of the viewport's
+const HZ_MIN_H = 236, HZ_MAX_H = 300;      // ... within these (CSS px)
+const HZ_SCALE = 0.8;            // ... drawn at this scale: the phone keeps its size on the glass, its screen holds 1.25x more each way
+const HZ_RATIO = 2.16;         // ... and its length (an iPhone's proportions)
+const HZ_LEFT = 232;           // ... what stays free left of it, beyond the safe area: the walk ring (to 160), 10, the 52 px buttons, 10
+const HZ_MIN_W = 400;          // ... shorter than this it is no use: the tall phone
+const HZ_ABOVE = 70;           // ... and what stays free above it: the app switcher, the action button
 const WALK_LOWER_S = 3.5;      // seconds of walking with the phone up before it lowers itself
 const WIDE_FRAC = 0.70;        // v12: the raised landscape phone's share of the screen width
 const WALK_LOWER_WIDE_S = 1.0; // v12: the wide phone covers the crosshair and the look area: walking lowers it to the
                                // glance strip (which carries the next step) after ~1 s instead of 3.5 s
+
+const HINT_S = 4, HINT_N = 2;  // the horizontal iPhone: "Walk or tap ⌄ to lower" shows this long, on this many raises
+const HZ_TIGHT = 510;          // ... narrower than this (CSS px) its "Lower" button is only a chevron beside the action button
+const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 // critically-ish damped spring step (semi-implicit Euler, sub-stepped)
 function spring(s, target, dt, w, z) {
@@ -118,7 +136,7 @@ export class Phone {
   constructor(ctx) {
     this.ctx = ctx;
     this.isOpen = false;
-    this.app = 'maps';
+    this.app = 'messages';
     this.handlesMessages = true;
     // the final key bindings (for Story's hints): see notes/v3-phone.md
     this.keys = { raise: 'Q', lower: 'Q', apps: 'Tab', reply: ['1', '2', '3'], appSlots: ['1', '2', '3'], stack: 'V', install: 'Enter', pick: DEST_KEYS, search: '/', endRoute: 'X', openLink: 'Enter' };
@@ -138,6 +156,7 @@ export class Phone {
     this._sp = { u: { x: 0, v: 0 }, tilt: { x: 0, v: 0 }, d: { x: 1, v: 0 }, a: { x: 0, v: 0 } };   // a: the alert pop (v13)
     this._alertT = 0; this._alertQ = null; this._alertMsg = null; this._cueN = 0;
     this._bob = { x: 0, y: 0 };
+    this._low = { n: 0, t: 0, tap: false, walk: false };      // the "how to lower it" hint: raises it showed on, seconds left, ways already used
     this._now = 0;
   }
 
@@ -222,7 +241,7 @@ export class Phone {
     const { ctx } = this;
     // stylesheet
     if (!document.querySelector('link[data-namba="phone-css"]')) {
-      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/phone.css?v=1cbbb27'; l.dataset.namba = 'phone-css';
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/phone.css?v=8c0ceb6'; l.dataset.namba = 'phone-css';
       document.head.appendChild(l);
     }
     this.lowQ = ctx.engine && ctx.engine.qualityName === 'low';
@@ -242,7 +261,7 @@ export class Phone {
     this.glance = new Glance(this, this.el.isl);
     this.camera = new CameraMode(this);          // v23: camera mode (a viewfinder over the world)
     this.apps = { home: this.home, maps: this.maps, notes: this.notes, messages: this.messages, transit: this.transit, lodestone: this.lodestone };
-    this._showApp('maps');
+    this._showApp('messages');
     this._applyPose(0, true);
     // signage finishes its content in the background (never awaited here)
     if (ctx.signage && ctx.signage.start) ctx.signage.start();
@@ -252,6 +271,81 @@ export class Phone {
     // v4: the destination lists' keys (1–9, ↑ ↓, Enter, /) — captured before the game sees them (no walking on ↑ ↓)
     addEventListener('keydown', (e) => this._listKey(e), true);
     ctx.events.on('nav:destination', () => { this._ended = false; });
+    // v26: the foldable (never awaited: until it has loaded, and whenever it is off, this is the classic phone)
+    addEventListener('resize', () => this._duoResolve());
+    this._duoResolve();
+  }
+
+  // ---- v26: Duo, the foldable (ui/phone/duo.js, css/duo.css) ----------------------------------------------------------
+  // Everything Duo does goes through _duo(): with this.duo null each seam is a no-op, and a throw inside Duo unmounts it for the
+  // rest of the page and lets the classic phone carry on in the same frame.
+  duoInfo() {
+    const w = this._duoWhy || { on: false, why: '' }, D = this.duo;
+    return { on: false, unfolded: false, canOpen: false, opens: 0, autoFolds: 0, openSeconds: 0, ...(this._duoLast || {}), ...(D ? D.info() : { on: false, unfolded: false, canOpen: false }), why: w.why, fallback: this._duoDead || null };
+  }
+  // an app is on screen (Open shows two)
+  showing(id) { return this.isOpen && (this.app === id || !!(this.duo && this.duo.shows(id))); }
+  _duo(name, ...a) {
+    const D = this.duo; if (!D) return undefined;
+    try { return D[name](...a); } catch (e) { this._duoFail(name, e); return undefined; }
+  }
+  _duoFail(where, e) {
+    const D = this.duo; this.duo = null;
+    const er = { kind: 'duo', where, msg: String((e && e.message) || e || 'unknown').slice(0, 160) };
+    this._duoDead = `${where}: ${er.msg}`; this._duoWhy = { on: false, why: 'failed' };
+    if (D) { this._duoLast = { opens: D.opens, autoFolds: D.autoFolds, openSeconds: D.openSeconds }; D.unmount(); this._layout(); }
+    const ctx = this.ctx;
+    if (ctx.errorLog && ctx.errorLog.length < 30) ctx.errorLog.push(er);        // (analytics may load later: it reads this list first)
+    ctx.events.emit('app:error', er);
+  }
+  // the horizontal iPhone: phones only (a tablet has room for the tall one), not with ?duo or ?tallphone, and not in
+  // the retired ?lodestone arc (Lodestone has no layout for it)
+  _hzWant() {
+    const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
+    if (has('tallphone') || has('lodestone') || Math.min(innerWidth, innerHeight) > 500) return false;
+    // no room for it beside the stick and the buttons, or for the app switcher and the action button above it (Safari's bars
+    // showing, the oldest iPhones): the tall phone
+    if (innerWidth - 12 - 2 * safeRight() - HZ_LEFT < HZ_MIN_W || innerHeight - this._hzUp() - HZ_MIN_H < HZ_ABOVE) return false;
+    return !has('duo');      // (Duo has no setting any more: only ?duo asks for it)
+  }
+  // the horizontal iPhone's bottom edge, above the viewport's
+  _hzUp() { return Math.max(6, safeBottom() - 8); }
+  // the right margin of the unfolded phone: the bezel may sit in the notch-side inset, the screen may not
+  _duoMargin() { return Math.max(12, safeRight() - FLAT_BEZ); }
+  // two panes beside a world strip on a W px wide touch screen: the pane width (at most today's), or 0. The strip (>= 180 px) may
+  // reach into the left inset (only the world is drawn there) but keeps at least 120 px beyond it for the controls. 28 = three
+  // bezels' worth and the hinge: 8 + 8 round the cover, 12 between the panes... the leaf's outer bezel is inside its own reach.
+  _duoFit(W, today) {
+    const room = W - this._duoMargin() - 28, L = Math.ceil(safeLeft()), p = Math.min(today, Math.floor((room - Math.max(180, L + 120)) / 2));
+    // the smallest phones (812 wide, 44 or 50 px insets): panes of exactly 290 beside a strip of at least 160, 110 of it for the controls
+    return p >= 290 ? p : room - 580 >= Math.max(160, L + 110) && today >= 290 ? 290 : 0;
+  }
+  _duoWant() {
+    const { ctx } = this, q = ctx.params, has = (k) => !!(q && q.has && q.has(k));
+    if (this._duoDead) return { on: false, why: 'failed' };
+    if (has('noduo')) return { on: false, why: '?noduo' };
+    if (has('duo')) return { on: true, why: '?duo' };
+    return { on: false, why: 'off' };                                          // switched off for everyone: ?duo is the only way in
+  }
+  _duoResolve() {
+    if (this._flat && this._hz !== this._hzWant()) this._layout();
+    const w = this._duoWhy = this._duoWant();
+    if (!w.on) { const D = this.duo; if (D) { this.duo = null; this._duoLast = D.info(); D.unmount(); this._layout(); } return; }
+    if (this.duo || this._duoBusy) return;
+    this._duoBusy = true;
+    const css = new Promise((ok, no) => {
+      let l = document.querySelector('link[data-namba="duo-css"]');
+      if (l) return ok();
+      l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/duo.css?v=8c0ceb6'; l.dataset.namba = 'duo-css';
+      l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error('css/duo.css did not load')); };
+      document.head.appendChild(l);
+    });
+    Promise.all([import('./phone/duo.js?v=8c0ceb6'), css]).then(([m]) => {
+      this._duoBusy = false;
+      if (this._duoDead || this.duo || !this._duoWant().on) return;               // (switched off meanwhile)
+      this.duo = new m.Duo(this);
+      this._duo('mount');
+    }).catch((e) => { this._duoBusy = false; this._duoFail('load', e); });
   }
 
   // the "Where to?" list on screen right now (Maps / Lodestone, phone up), or null
@@ -274,6 +368,8 @@ export class Phone {
     if (this.isOpen && !this._held && this.app === 'messages' && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && this.upgradeStage !== 'offer') {
       const id = this.messages && this.messages.lastPlace; if (id && this.openPlace(id)) return eat();
     }
+    // Esc on the steps of a route: back to the plain map, the route stays on (with the phone up Esc does nothing else)
+    if (e.code === 'Escape' && !e.repeat && this.isOpen && !this._held && this.app === 'maps' && this.maps.sheet === 'steps') { this.maps.closePanel(); return eat(); }
     const L = this._activeList(); if (!L) return;
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (m) {
@@ -343,6 +439,7 @@ export class Phone {
           <div class="ph-glare"></div>
         </div>
       </div>
+      <div class="ph-band"><button type="button" class="ph-lower" aria-label="Lower phone">${CHEV}<span>Lower</span><i class="ph-hint" aria-hidden="true">Walk or tap ${CHEV} to lower</i></button></div>
       <div class="ph-peek" hidden></div>
       <button type="button" class="ph-cue" hidden><span class="ph-cue-t"></span><i aria-hidden="true"></i></button>`;
     this.wrap = r.querySelector('.ph-wrap');
@@ -353,19 +450,21 @@ export class Phone {
       time: r.querySelector('.ph-time'), sig: r.querySelectorAll('.ph-sig i'), net: r.querySelector('.ph-net'), bat: r.querySelector('.ph-bat'),
       batB: r.querySelector('.ph-bat b'), batI: r.querySelector('.ph-bat i'), notif: r.querySelector('.ph-notif'), toast: r.querySelector('.ph-toast'),
       peek: r.querySelector('.ph-peek'), isl: r.querySelector('.ph-isl'), sigBox: r.querySelector('.ph-sig'),
-      dock: r.querySelector('.ph-dock'), screen: r.querySelector('.ph-screen'), cue: r.querySelector('.ph-cue'),
+      dock: r.querySelector('.ph-dock'), band: r.querySelector('.ph-band'), lower: r.querySelector('.ph-lower'), hint: r.querySelector('.ph-hint'), screen: r.querySelector('.ph-screen'), cue: r.querySelector('.ph-cue'),
     };
     this.el.cue.addEventListener('click', (e) => { e.stopPropagation(); if (this._canUse()) this.open(this._alertMsg && this._alertMsg.app || 'messages'); });
+    // "Lower" is the touch controls' phone button a second time (an open search box lets go first)
+    this.el.lower.addEventListener('click', () => { const a = document.activeElement; if (a && this.root.contains(a)) a.blur(); this.ctx.input && this.ctx.input.tap && this.ctx.input.tap('phone'); });
     this.el.dock.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { this._lastPhoneInput = this._now; this._showApp(b.dataset.app); }));
     if (this.ctx.input && this.ctx.input.touch) this.el.dock.querySelector('.ph-d-k').remove();
-    r.querySelector('.ph-homebar').addEventListener('click', () => this._showApp(this.app === 'home' ? (this.upgradeStage === 'ready' ? 'lodestone' : 'maps') : 'home'));
+    r.querySelector('.ph-homebar').addEventListener('click', () => this._showApp(this.app === 'home' ? (this.upgradeStage === 'ready' ? 'lodestone' : 'messages') : 'home'));
     this.el.notif.addEventListener('click', () => { this.el.notif.hidden = true; this.openApp(this._notifApp || 'messages'); });
     // the glance card is a button when the cursor is free (paused-less touch / unlocked mouse)
     this.el.isl.addEventListener('click', () => { if (this.pose === 'glance' && this._canUse()) this.open(this.glance.note ? 'messages' : null); });
     // pointer inside the phone never reaches the game
-    for (const ev of ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart']) this.wrap.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    for (const ev of ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart']) for (const el of [this.wrap, this.el.band]) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     // recent pointer use on the screen keeps it up while you walk (you are reading / dragging the map)
-    for (const ev of ['pointerdown', 'pointermove', 'wheel']) this.wrap.addEventListener(ev, () => { if (this.isOpen) this._lastPointerT = this._now; }, { passive: true });
+    for (const ev of ['pointerdown', 'pointermove', 'wheel']) for (const el of [this.wrap, this.el.band]) el.addEventListener(ev, () => { if (this.isOpen) this._lastPointerT = this._now; }, { passive: true });
     this._layout();
     addEventListener('resize', () => this._layout());
   }
@@ -384,6 +483,9 @@ export class Phone {
     // right. Slim chrome: no status row (iOS hides it in landscape too) and a 40 px icon dock. The lowered glance card keeps its old size (_sRef).
     const flat = touch && W > H && !legacyWide;
     this._flat = flat;
+    // v41 (Zack: "a simple iphone, just held horizontally"): on a phone-sized screen the raised phone is a whole iPhone on its
+    // side, real size, in the bottom right corner: the street stays in view above it and to its left. ?tallphone: the v23 one.
+    const hz = this._hz = flat && this._hzWant();
     // v11 touch (portrait "play anyway", or ?widephone): legibility first. A 390-px-tall landscape phone would get a 0.55 phone.
     if (touch && !flat) {
       if (H > W) { s = Math.max(0.6, Math.min(1, (W - 24) / 340, (H * 0.8) / 700)); dh = Math.round(Math.min(700, Math.max(430, (H - 14) / s))); }
@@ -397,9 +499,18 @@ export class Phone {
       // from it. The visible part (status row .. viewport bottom) is the usable box: app view, then a slim dock.
       bez = FLAT_BEZ; st = 28; sbot = safeBottom(); dk = 40 + sbot;
       sRef = Math.max(0.56, Math.min(1, H / 560, (W * 0.42) / 340));
-      const sw = Math.max(300, Math.min(400, Math.floor(W * 0.4)));
+      let sw = Math.max(300, Math.min(400, Math.floor(W * 0.4)));
+      if (this.duo) sw = this._duo('paneW', W, sw) || sw;      // v26: folded and unfolded panes are the same box
       s = 1; PW = sw + 2 * bez; dh = Math.max(Math.round(PW * 2.1), H - FLAT_TOP + bez + 60);
       viewH = Math.max(120, H - FLAT_TOP - bez - st - dk);
+      if (hz) {
+        const room = W - 12 - safeRight() - Math.ceil(safeLeft()) - HZ_LEFT;      // what is left beside the walk stick and the buttons: the phone gives way, not they
+        s = HZ_SCALE;
+        const ph = Math.max(HZ_MIN_H, Math.min(HZ_MAX_H, H * HZ_FRAC));      // on the glass
+        dh = Math.round(ph / s);
+        this._landW = Math.round(Math.min(room, ph * HZ_RATIO) / s);
+        PW = 340; st = 0; dk = 0; viewH = dh - 2 * bez;
+      }
     }
     this._dh = dh; this._sRef = sRef; this._flatPW = PW; this._bez = bez;
     this.wrap.style.height = dh + 'px';
@@ -414,15 +525,28 @@ export class Phone {
     rs.setProperty('--bez', bez + 'px'); rs.setProperty('--ph-st', st + 'px'); rs.setProperty('--ph-dk', dk + 'px');
     const vh2 = viewH != null ? viewH : dh - 2 * bez - st - dk;
     rs.setProperty('--ph-sb', sbot + 'px');
-    rs.setProperty('--ph-view-w', (PW - 2 * bez) + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
-    this.viewBox = { w: PW - 2 * bez, h: vh2 };
+    const vw2 = (hz ? this._landW : PW) - 2 * bez;
+    rs.setProperty('--ph-view-w', vw2 + 'px'); rs.setProperty('--ph-view-h', vh2 + 'px');
+    this.viewBox = { w: vw2, h: vh2 };
+    this.root.classList.toggle('ph-hz', hz);
+    // the horizontal iPhone's app switcher stands on the page above the phone, not in the phone's moving, scaled box (css .ph-band)
+    const dock = this.el.dock;
+    if (hz) { if (dock.parentNode !== this.el.band) this.el.band.appendChild(dock); }
+    else if (dock.parentNode === this.el.band) this.el.screen.insertBefore(dock, this.el.notif);
+    // light like the tall phone; ?phonedark: dark Messages and night Maps (css/phone.css .ph-dark, mapapp.js _theme)
+    const q = this.ctx.params; this._hzDark = hz && !!(q && q.has && q.has('phonedark'));
+    this.root.classList.toggle('ph-dark', this._hzDark);
+    // the touch controls and the station captions lay themselves out round it (css/touch.css, html.ph-hz)
+    document.documentElement.classList.toggle('ph-hz', hz);
+    document.documentElement.classList.toggle('ph-hz-tight', hz && this._landW * s < HZ_TIGHT);
+    document.documentElement.style.setProperty('--ph-hz-top', (hz ? Math.round(dh * s + this._hzUp()) : 0) + 'px');      // its top edge, from the viewport's bottom
     // v12 (item 2b): on a short landscape screen (a phone held sideways) the RAISED phone turns sideways too (opt-in now: ?widephone)
-    const wide = legacyWide && dh < 640;
+    const wide = hz || (legacyWide && dh < 640);
     this._wideOK = wide;
     // v12 (lead / Zack: the lowered card was 301×100 at 852×393, too big): a phone-sized screen holds it further away
     // v23: relative to _sRef; the flat phone's screen is 24 px wider than v13's, so the card gets a touch smaller scale
     this._gS = flat ? GLANCE_S_COMPACT * 0.93 : touch && dh < 640 ? GLANCE_S_COMPACT : GLANCE_S;
-    this._landW = wide ? Math.round(Math.min(820, Math.max(540, (innerWidth * WIDE_FRAC) / s))) : 340;
+    if (!hz) this._landW = wide ? Math.round(Math.min(820, Math.max(540, (innerWidth * WIDE_FRAC) / s))) : 340;
     if (!wide && this.land) this._setLand(false);
     else if (wide && this.isOpen && !this.land) this._setLand(true);
     // where the raised phone starts, from the right edge (CSS px): the touch HUD keeps left of it (contract: Shell)
@@ -433,6 +557,7 @@ export class Phone {
     // free strip left of it, the tutorial hints step aside, and the upper half of the left strip turns the view
     document.documentElement.style.setProperty('--ph-wide-gap', (wide || flat ? this.upGap : 0) + 'px');
     if (this.land || flat) document.documentElement.classList.toggle('ph-wide', this.isOpen);
+    if (this.duo) this._duo('layout');
     this._poseDirty = true;
     this._landDirty = true;
   }
@@ -454,14 +579,16 @@ export class Phone {
     if (app) this._showApp(app);
     if (this.isOpen) { if (!hold && this._held) { this._held = false; this._unlockForUse(); } return; }
     this.isOpen = true;
+    if (this.ctx.input && this.ctx.input.holdRun) this.ctx.input.holdRun(true);      // running lowers the phone: a sticky run waits until it is down
     this._upAt = this._now; this._walkUp = 0; this._raises = (this._raises || 0) + 1;
+    const H = this._low; H.t = this._hzWantHint() ? HINT_S : 0; H.counted = false;
     if (this._wideOK) this._setLand(true);
     document.documentElement.classList.toggle('ph-wide', !!(this.land || this._flat));
     this.wrap.classList.add('open');
     this.root.classList.add('ph-is-open');
     if (!hold) this._unlockForUse();
     this.maps._dirty = true;
-    if (this.app === 'messages') this.messages.onShow();
+    if (this.app === 'messages') { if (!(this.duo && this._duo('stay'))) this.messages.onShow(); }
     else if (this.app === 'maps') this.maps.onShow();          // v23: the badge's words show for 5 s again, the floor strip is placed
     this.glance.clearNote(true);
     this._endAlert(true);
@@ -469,12 +596,23 @@ export class Phone {
     this.ctx.audio && this.ctx.audio.play && this.ctx.audio.play('ui_open');
     this.ctx.events.emit('phone:open', { app: this.app });
     this._setPose('up');
+    if (this.duo) this._duo('raised');
+  }
+  // the horizontal iPhone says how it is lowered: on its first two raises, until the player has done it both ways
+  _hzWantHint() { const H = this._low; return !!this._hz && H.n < HINT_N && !(H.tap && H.walk); }
+  _hzHint(dt) {
+    const H = this._low, S = this.ctx.game && this.ctx.game.story;
+    // it waits while the walkthrough points at something on the phone (answer Aya, pick a place): one instruction at a time
+    const on = this.isOpen && !!this._hz && H.t > 0 && this._now - this._upAt > 0.6 && !(S && S.tut && S.tut.pointing);
+    if (on) { H.t -= dt; if (!H.counted) { H.counted = true; H.n++; } }
+    if (on !== !!H.on) { H.on = on; this.el.hint.classList.toggle('on', on); }
   }
   _unlockForUse() { try { this.ctx.input.exitLock(); } catch (e) { /* ignore */ } }
   close(fromLock) {
     if (!this.isOpen) return;
     const wasHeld = this._held;
     this.isOpen = false; this._held = false; this._keepUpAfterHold = false;
+    if (this.ctx.input && this.ctx.input.holdRun) this.ctx.input.holdRun(false);
     document.documentElement.classList.remove('ph-wide');       // (the wide layout itself stays until it is down: _applyPose)
     this.wrap.classList.remove('open');
     this.root.classList.remove('ph-is-open');
@@ -524,9 +662,11 @@ export class Phone {
     if (!this.views[id]) return;
     const prev = this.app;
     this.app = id;
-    for (const k in this.views) this.views[k].classList.toggle('on', k === id);
-    this.el.screen.dataset.app = id;
-    this.el.dock.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.app === id));
+    if (!(this.duo && this._duo('show', id))) {
+      for (const k in this.views) this.views[k].classList.toggle('on', k === id);
+      this.el.screen.dataset.app = id;
+      this.el.dock.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.app === id));
+    }
     const a = this.apps && this.apps[id];
     if (a && a.onShow) a.onShow();
     this._badges();
@@ -553,7 +693,7 @@ export class Phone {
   // unread badges: home screen + dock (a reply waiting counts as 1 while you are not looking at the thread)
   _badges() {
     const M = this.messages; if (!M) return;
-    const n = M.unread || (M.pending && !(this.isOpen && this.app === 'messages') ? 1 : 0);
+    const n = M.unread || (M.pending && !this.showing('messages') ? 1 : 0);
     this.home && this.home.badge('messages', n);
     const b = this.el.dock.querySelector('.ph-d-badge');
     if (b) { b.hidden = !n; b.textContent = n; }
@@ -565,7 +705,7 @@ export class Phone {
       this.ctx.audio && this.ctx.audio.play && this.ctx.audio.play('phone_buzz');
       this._notifApp = app;
       const html = `<i class="ph-n-ic ic-msg"></i><div><b>${esc(msg.title)}</b><span>${msg.reply ? 'tap to reply' : 'now'}</span><p>${esc(msg.text)}</p></div>`;
-      if (this.isOpen && this.app !== 'messages') {
+      if (this.isOpen && !this.showing('messages')) {
         this.el.notif.innerHTML = html; this.el.notif.hidden = false;
         clearTimeout(this._nT); this._nT = setTimeout(() => { this.el.notif.hidden = true; }, 5000);
       } else if (!this.isOpen) {
@@ -679,7 +819,7 @@ export class Phone {
       const M = this.messages;
       if (this.isOpen && this._held) { this._held = false; this._unlockForUse(); }          // Q while holding: keep it up, free the cursor
       else if (!this.isOpen && (this.glance.note || (M.pending && M.unread > 0))) { this.open('messages'); this._openTo = null; }
-      else this.toggle();
+      else { if (this.isOpen) this._low.tap = true; this.toggle(); }
     }
     // V: expand / collapse Lodestone's 3D stack while the phone is up
     if (this.isOpen && !this.typing && inp && inp.pressed('KeyV') && this.app === 'lodestone') this.lodestone.toggleStack();
@@ -695,7 +835,9 @@ export class Phone {
     this._alertTick(dt);
     if (this.isOpen && this.upgradeStage === 'offer' && !this.typing && inp && (inp.pressed('Enter') || inp.pressed('KeyE') || inp.pressed('KeyI'))) this.installLodestone();
     if (this._keepUpAfterHold && !this._busyUpgrade() && this._now - this._upAt > 1) { this._keepUpAfterHold = false; if (!this._held) this.close(true); }
+    if (this.duo) this._duo('update', dt);          // v26: before the auto-lower rules (walking folds it first)
     this._autoPose(dt);
+    this._hzHint(dt);
     // battery: drains faster while the screen is on
     this.battery = Math.max(3, this.battery - dt * (this.isOpen ? 1 / 75 : 1 / 420));
     // status bar (cheap DOM writes only when values change)
@@ -716,9 +858,9 @@ export class Phone {
     }
     this._applyPose(dt);
     if (this._landDirty) { this._landDirty = false; try { this.lodestone.onLayout(); this.maps._dirty = true; } catch (e) { /* ignore */ } }
-    this.maps.update(dt, this.isOpen && this.app === 'maps');
-    this.lodestone.update(dt, this.isOpen && this.app === 'lodestone', this.pose === 'glance', this.pose !== 'down');
-    if (this.isOpen && this.app === 'transit') this.transit.update(dt);
+    this.maps.update(dt, this.showing('maps'));
+    this.lodestone.update(dt, this.showing('lodestone'), this.pose === 'glance', this.pose !== 'down');
+    if (this.showing('transit')) this.transit.update(dt);
     this.glance.update(dt, this.pose === 'glance');
     // v5: Maps' milestone changes ('nav:milestone'; Lodestone emits its own from its route tick)
     this._msT = (this._msT || 0) - dt;
@@ -744,10 +886,10 @@ export class Phone {
     const protectedUp = this._busyUpgrade() || (this.lodestone && this.lodestone.revealing) || this.typing || this._now - this._upAt < 1.2
       || this._now - (this._lastPointerT || -1e9) < 2.5;
     if (protectedUp) { this._walkUp = 0; return; }
-    if (running) { this.close(); return; }
+    if (running) { this._low.walk = true; this.close(); return; }
     if (this._held) { this._walkUp = 0; return; }                    // holding it up on purpose
     this._walkUp = moving ? this._walkUp + dt : Math.max(0, this._walkUp - dt * 2);
-    if (this._walkUp > (this.land ? WALK_LOWER_WIDE_S : WALK_LOWER_S)) this.close();
+    if (this._walkUp > (this.land && !this._hz ? WALK_LOWER_WIDE_S : WALK_LOWER_S)) { this._low.walk = true; this.close(); }
   }
 
   // the hand: spring-driven transform (lift, tilt, settle) + walking bob
@@ -798,7 +940,8 @@ export class Phone {
     // left thumb's stick; portrait: centred.
     const uw = PW * s;
     let upCx = Math.max(uw / 2 + 8, Math.min(vw - uw / 2 - 16, vw / 2 + uw / 2 + 28)), upY = 35;
-    if (this._touch) { upY = flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
+    if (this._touch) { upY = this._hz ? -this._hzUp() : flat ? DH - innerHeight + FLAT_TOP : -6; upCx = innerHeight > vw ? vw / 2 : vw - uw / 2 - 12 - safeRight(); }
+    if (this.duo) { const x = this._duo('upCx', uw, vw); if (x != null) upCx = x; }
     // glance: bottom-right corner, only the top GLANCE_H shows
     const gw = (flat ? PW : 340) * sg, gCx = Math.min(vw - gw / 2 - 8 - (this._touch ? safeRight() : 0), Math.max(vw * 0.62, vw - 36 - gw / 2)), gY = DH * sg - GH * sg;
     const sc = lerp(sg, s, u);
@@ -806,7 +949,7 @@ export class Phone {
     let y = lerp(gY, upY, u);
     y += d * (GH * sg + 60);                                          // pocketed: slides out of view
     // (a wide phone tilts less: its corners stay on screen; v13: popped up by an alert, it turns toward you a little)
-    const rz = lerp(3.2 - a * 2.4, this.land ? -0.35 : flat ? 0 : -1.2, u) + br;
+    const rz = lerp(3.2 - a * 2.4, flat ? 0 : this.land ? -0.35 : -1.2, u) + br;
     const rx = lerp(9, flat ? 0 : 2.5, tl);                                      // tilted away a little when lowered
     const lift = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) * -14; // a little arc on the way up
     this.wrap.style.transform = `translate3d(${(cx - PW / 2 + bx).toFixed(1)}px, ${(y + by + lift).toFixed(1)}px, 0) scale(${sc.toFixed(4)}) rotate(${rz.toFixed(2)}deg)`;

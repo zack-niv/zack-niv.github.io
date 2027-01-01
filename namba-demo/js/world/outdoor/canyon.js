@@ -9,14 +9,17 @@
 // Openings: canyon-view doorways, the garden stairs, bridges and skywalks.
 // =============================================================================
 import * as THREE from 'three';
-import { CELL } from '../world.js?v=1cbbb27';
-import { LEVELS } from '../layout.js?v=1cbbb27';
-import { rng } from '../../core/rng.js?v=1cbbb27';
-import { MeshAcc, lin, mulc } from './meshacc.js?v=1cbbb27';
-import { STAND, CANYON } from '../directory.js?v=1cbbb27';
-import { envFor } from '../shops.js?v=1cbbb27';
-import { shopViewMaterial } from './shopview.js?v=1cbbb27';
-import { canyonLook, setBands } from './stone.js?v=1cbbb27';
+import { CELL } from '../world.js?v=8c0ceb6';
+import { LEVELS, rampFlat } from '../layout.js?v=8c0ceb6';
+import { rng } from '../../core/rng.js?v=8c0ceb6';
+import { MeshAcc, lin, mulc } from './meshacc.js?v=8c0ceb6';
+import { GeoBatch } from '../../render/geobatch.js?v=8c0ceb6';
+import { STAND, CANYON } from '../directory.js?v=8c0ceb6';
+import { envFor } from '../shops.js?v=8c0ceb6';
+import { shopViewMaterial } from './shopview.js?v=8c0ceb6';
+import { canyonLook, setBands } from './stone.js?v=8c0ceb6';
+import { buildCanyonShops } from './canyonshops.js?v=8c0ceb6';
+import { isGardenStairs } from './gardenstairs.js?v=8c0ceb6';
 
 export const PALETTE = {
   ochre: lin(0xc89a62), rust: lin(0xa8603f), sand: lin(0xdcc29c), terracotta: lin(0xbc7552),
@@ -61,7 +64,7 @@ function filt(a, rad, fn) { return a.map((_, i) => { let r = fn === 'max' ? -Inf
 export function buildCanyon(ctx, parks) {
   const { world, materials } = ctx;
   const L = world.layout;
-  const NEW = canyonLook(ctx), W1 = [1, 1, 1], WALL = NEW ? { ...PALETTE, cream: W1 } : PALETTE;      // new look: the colour of a layer comes from its height (stone.js), vertex colours only shade
+  const NEW = canyonLook(ctx), W1 = [1, 1, 1], WALL = NEW ? { ...PALETTE, cream: W1, brown: W1 } : PALETTE;      // new look: the colour of a layer comes from its height (stone.js), vertex colours only shade
   const g = world.grids['2F'];
   const regionSet = new Set(['parks_canyon', 'parks_stage'].map(id => world.spaceIndex.get(id)));
   const R = rng(1234);
@@ -230,7 +233,7 @@ export function buildCanyon(ctx, parks) {
   const UVs = (fa, fb, y0, y1) => [[fa.s / 4, y0 / 4], [fb.s / 4, y0 / 4], [fb.s / 4, y1 / 4], [fa.s / 4, y1 / 4]];
   const openAt = (i, b) => {
     if (b.ground && (gOpen[i] || shopAt[i] >= 0)) return gOpen[i] ? { depth: gOpen[i] === 'stand' ? STAND_REVEAL : 2.6 } : { depth: 0.6, shop: true };
-    if (gOpen[i] === 'ramp' && b.y0 < F[i].H) return { depth: 9 };
+    if (gOpen[i] === 'ramp' && b.y0 < F[i].H) return { depth: canyonLook() ? 0.3 : 9 };      // the new stairs' own walls line the cut; these jambs stand square to the curved wall and ran slantwise over the garden path
     const u = upOpen(F[i], b.y0, b.y1);
     if (u) return { depth: Math.max(1, (F[i].nx > 0 ? F[i].x - u.x0 : u.x1 - F[i].x) + 0.3), up: u };
     return null;
@@ -259,9 +262,10 @@ export function buildCanyon(ctx, parks) {
       if (nxt && nxt.y0 < H - 0.01) {
         const opN = segOpen(i, nxt);
         const oa2 = bandOff(nxt, fa), ob2 = bandOff(nxt, fb);
-        const y = b.y1;
+        let y = b.y1;
         if (!op && !opN) {
           const up = (oa + ob) > (oa2 + ob2);
+          if (NEW && up && L.spaces.some(q => q.style === 'canyon_bridge' && Math.abs(LEVELS[q.level].y - y) < 0.02 && fa.x > q.rect[0] - 1 && fa.x < q.rect[2] + 1 && Math.max(fa.z, fb.z) > q.rect[1] - 1 && Math.min(fa.z, fb.z) < q.rect[3] + 1)) y -= 0.04;      // under the bridge's boards, not in their plane: it showed as a pale line across the 4F deck
           const c = mulc(WALL.cream, 0.95);
           acc.quadAuto(V(fa, oa2, y), V(fb, ob2, y), V(fb, ob, y), V(fa, oa, y), null, up ? c : mulc(c, 0.7));
           if (b.fin) {
@@ -317,8 +321,71 @@ export function buildCanyon(ctx, parks) {
       }
     }
   }
+  // v26: the opening for the garden stairs is wider than the stairs; beside them you saw through the slot to the city
+  // below the garden. Fill it: the wall face carries on to the stairs' edge and turns along them.
+  for (let i = 0; i < N - 1; i++) {
+    const a = gOpen[i] === 'ramp', b = gOpen[i + 1] === 'ramp';
+    if (a === b) continue;
+    const f = a ? F[i + 1] : F[i], inn = a ? -1 : 1;             // f: the jamb (last closed sample), inn: index step into the opening
+    let k = a ? i : i + 1, x0 = Infinity, z0 = Infinity, z1 = -Infinity, stairs = null;
+    while (k > 0 && k < N && gOpen[k] === 'ramp') k += inn;
+    const g0 = f, g1 = F[Math.max(0, Math.min(N - 1, k))];       // the two jambs bound the stairs' cells in z
+    for (let cz = 0; cz < g.h; cz++) for (let cx = 0; cx < g.w; cx++) {
+      if (g.type[cz * g.w + cx] !== CELL.RAMP) continue;
+      const X = g.x0 + cx, Z = g.z0 + cz;
+      if (Math.abs(X - f.x) > 9 || Z + 1 < Math.min(g0.z, g1.z) - 1 || Z > Math.max(g0.z, g1.z) + 1) continue;
+      stairs = L.ramps[g.ramp[cz * g.w + cx]];
+      x0 = Math.min(x0, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z + 1);
+    }
+    if (!Number.isFinite(x0)) continue;
+    const north = f.z < g1.z, ze = north ? z0 - 0.01 : z1 + 0.01, gap = north ? ze - f.z : f.z - ze;
+    if (gap < 0.05 || gap > 2.5) continue;
+    const dir = Math.sign(-f.nx) || 1, xe = isGardenStairs(stairs) && dir > 0 ? Math.min(f.x + 9, stairs.rect[2] - 0.1) : f.x + dir * 9;       // away from the canyon, as deep as the jamb (9 m); not past the stairs, where it stood on the garden path as a thin sheet
+    const face = (P, n, uv, col) => {                            // wind the quad towards n
+      const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[3][0] - P[0][0], P[3][1] - P[0][1], P[3][2] - P[0][2]];
+      const c = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+      if (c >= 0) acc.quad(P[0], P[1], P[2], P[3], n, uv, col); else acc.quad(P[1], P[0], P[3], P[2], n, [uv[1], uv[0], uv[3], uv[2]], col);
+    };
+    for (const b of bands) {
+      if (b.y0 >= f.H - 0.01) break;
+      const y1 = Math.min(b.y1, f.H), o = bandOff(b, f), x = f.x + f.nx * o, zj = f.z + f.nz * o;
+      const s0 = f.s / 4, s1 = (f.s + gap) / 4, d1 = (f.s + gap + 9) / 4;
+      face([[x, b.y0, zj], [x, b.y0, ze], [x, y1, ze], [x, y1, zj]], [-dir, 0, 0], [[s0, b.y0 / 4], [s1, b.y0 / 4], [s1, y1 / 4], [s0, y1 / 4]], mulc(b.col, 0.95));
+      const nx = bands[bands.indexOf(b) + 1];      // the ledge between two layers of different depth: open, it let a sliver of sky through
+      if (NEW && nx && nx.y0 < f.H - 0.01) { const o2 = bandOff(nx, f), x2 = f.x + f.nx * o2, z2 = f.z + f.nz * o2; if (Math.abs(o2 - o) > 0.001) face([[x, y1, zj], [x, y1, ze], [x2, y1, ze], [x2, y1, z2]], [0, o > o2 ? 1 : -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(WALL.cream, o > o2 ? 0.95 : 0.66)); }
+      // along the stairs: only the first 0.3 m rises over the terrace deck behind (12.0), the rest stays under it
+      const deck = f.H - 0.62, deep = (y, xx) => (y > deck + 0.01 ? x + dir * 0.3 : xx);
+      for (const [ya, yb] of y1 > deck && b.y0 < deck ? [[b.y0, deck], [deck, y1]] : [[b.y0, y1]]) {
+        const xx = deep(yb, xe);
+        face([[x, ya, ze], [xx, ya, ze], [xx, yb, ze], [x, yb, ze]], [0, 0, north ? 1 : -1], [[s1, ya / 4], [d1, ya / 4], [d1, yb / 4], [s1, yb / 4]], mulc(b.col, 0.85));
+      }
+    }
+    // the stairs start in front of the wall (x0) between one-sided side walls: from outside you looked through them, under
+    // the treads, at the city ground. Close that up to the line of the treads only, so the stairs stay in view from the canyon.
+    const old = !isGardenStairs(stairs);      // the new flight has solid walls of its own (gardenstairs.js)
+    if (old && dir > 0 && x0 < f.x) {
+      const flat = rampFlat(stairs), len = stairs.rect[2] - stairs.rect[0], rise = 6 / (len - 2 * flat), top = (x) => GROUND + 0.25 + Math.max(0, x - x0 - flat) * rise;
+      const xs = [x0, x0 + flat, f.x].filter((x, q) => q !== 1 || x < f.x);
+      const col = mulc(WALL.brown, 0.85);
+      for (let q = 0; q < xs.length - 1; q++) {
+        const xa = xs[q], xb = xs[q + 1], n = [0, 0, north ? -1 : 1];
+        face([[xa, GROUND, ze], [xb, GROUND, ze], [xb, top(xb), ze], [xa, top(xa), ze]], n, [[xa / 4, GROUND / 4], [xb / 4, GROUND / 4], [xb / 4, top(xb) / 4], [xa / 4, top(xa) / 4]], col);
+      }
+    }
+    // v26: the treads stop 0.12 m short of the side wall (seen edge-on you looked down that slit): a sloping strip under them
+    if (old) {
+      const len = stairs.rect[2] - stairs.rect[0], fl = rampFlat(stairs), yL = (q) => GROUND - 0.06 + 6 * Math.min(1, Math.max(0, (q - fl) / (len - 2 * fl)));
+      const zb = ze + (north ? 0.16 : -0.16), qs = [0, fl, len - fl, len];
+      for (let q = 0; dir > 0 && q < 3; q++) face([[x0 + qs[q], yL(qs[q]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), ze], [x0 + qs[q + 1], yL(qs[q + 1]), zb], [x0 + qs[q], yL(qs[q]), zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mulc(WALL.brown, 0.7));
+    }
+    const cap = (xa, xb, za, zb, y) => face([[xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], WALL.cream);
+    cap(f.x, f.x + dir * 0.3, f.z, ze, f.H - ZF);
+    parks.stairFill = (parks.stairFill || []).concat([{ x: f.x, z: f.z, ze, gap, H: f.H }]);
+  }
   const mesh = acc.mesh(materials.get('parks_strata'), { name: 'parks:canyon' });
   parks.root.add(mesh);
+
+  floorApron(ctx, parks, g, regionSet);
 
   // ---- collision along the face --------------------------------------------
   let boxes = 0;
@@ -337,51 +404,51 @@ export function buildCanyon(ctx, parks) {
   }
 
   // ---- shopfronts --------------------------------------------------------------
-  buildShopfronts(ctx, parks, F, shops);
+  // the new look: photographed stone, rooms behind the glass, the shops' names on the band above; the earlier look: canyonshops.js
+  if (NEW) buildShopfronts(ctx, parks, F, shops);
+  const shopLetters = NEW ? nameShopfronts(ctx, parks, F, shops, stand) : buildCanyonShops(ctx, parks, F, shops, stand);
 
   parks.canyon = { F, bands, shops, ups, boxes, gOpen, shopAt, stand };
   try { bridgeUndersides(ctx, parks, F, ups); } catch (e) { console.warn('[canyon] bridge undersides', e); }
-  parks.canyon.update = nameShopfronts(ctx, parks, F, shops, stand);
+  parks.canyon.update = shopLetters;
   return parks.canyon;
 }
 
 // ---------------------------------------------------------------------------
-// Glazed shopfronts recessed into the strata at canyon level.
-function shopInteriorTexture(ctx) {
-  return ctx.materials.texture('parks_shopint', () => {
-    const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d');
-    const R = rng(808);
-    for (let k = 0; k < 4; k++) {
-      const x0 = k * 256;
-      const warm = [[244, 226, 200], [236, 232, 224], [250, 220, 180], [228, 236, 240]][k];
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, `rgb(${warm.map(v => v * 0.95 | 0)})`); grd.addColorStop(0.75, `rgb(${warm.map(v => v * 0.7 | 0)})`); grd.addColorStop(1, `rgb(${warm.map(v => v * 0.45 | 0)})`);
-      g.fillStyle = grd; g.fillRect(x0, 0, 256, H);
-      // ceiling lights
-      for (let j = 0; j < 5; j++) { g.fillStyle = 'rgba(255,250,235,0.95)'; g.fillRect(x0 + 18 + j * 48, 8, 26, 5); }
-      // shelves / racks / tables with products
-      for (let j = 0; j < 7; j++) {
-        const x = x0 + 10 + j * 35 + R.range(-4, 4), y = R.range(70, 120), w = R.range(18, 30), h = H - y - 30;
-        if (k === 2 && j % 2) { g.fillStyle = 'rgba(80,60,40,0.85)'; g.fillRect(x, H - 70, w + 10, 6); g.fillRect(x + 4, H - 64, 3, 40); continue; } // cafe tables
-        g.fillStyle = 'rgba(70,58,48,0.75)'; g.fillRect(x, y, 2, h);
-        for (let r = 0; r < 4; r++) {
-          const yy = y + r * h / 4;
-          g.fillStyle = 'rgba(90,80,70,0.8)'; g.fillRect(x, yy, w, 2);
-          for (let q = 0; q < 5; q++) { g.fillStyle = `hsl(${R.range(0, 360)},${R.range(20, 60)}%,${R.range(35, 75)}%)`; g.fillRect(x + 2 + q * w / 5, yy - R.range(8, 18), w / 5 - 2, R.range(8, 16)); }
-        }
-      }
-      // floor
-      g.fillStyle = 'rgba(60,45,35,0.5)'; g.fillRect(x0, H - 24, 256, 24);
+// v26: the canyon floor is laid per walkable 1 m cell, but the openings in the wall reach up to 2.6 m behind that grid
+// (the hall corner at x 20..23, z 214..224, and slivers along the curved walls and beside the garden stairs). There was
+// no floor there: you looked 6 m down onto the grey city ground, or at the sky. Pave the solid cells next to the canyon,
+// same material and world UVs as the floor itself so the joint does not show. Collision is unchanged.
+const APRON = 3;   // cells behind the walkable edge (the deepest opening is 2.6 m)
+function floorApron(ctx, parks, g, regionSet) {
+  const near = (cx, cz) => {
+    for (let dz = -APRON; dz <= APRON; dz++) for (let dx = -APRON; dx <= APRON; dx++) {
+      const x = cx + dx, z = cz + dz;
+      if (x < 0 || z < 0 || x >= g.w || z >= g.h) continue;
+      const j = z * g.w + x;
+      if (g.type[j] === CELL.WALK && regionSet.has(g.space[j])) return true;
     }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  });
+    return false;
+  };
+  const gb = new GeoBatch();
+  for (let cz = 0; cz < g.h; cz++) {
+    let c0 = -1;
+    for (let cx = 0; cx <= g.w; cx++) {
+      const i = cz * g.w + cx, t = cx < g.w ? g.type[i] : -1;
+      // under stairs that climb from here too: their treads stop 12 cm short of the side walls
+      const on = (t === CELL.SOLID || (t === CELL.RAMP && ctx.world.layout.ramps[g.ramp[i]].lower === '2F')) && near(cx, cz);
+      if (on && c0 < 0) c0 = cx;
+      // 4 mm low: never in the plane of a threshold strip or sill that ends on the wall line
+      if (!on && c0 >= 0) { gb.rectH('floor_paving_warm', g.x0 + c0, g.z0 + cz, g.x0 + cx, g.z0 + cz + 1, GROUND - 0.004, true); c0 = -1; }
+    }
+  }
+  for (const m of gb.build(ctx.materials, { name: 'parks:apron' })) parks.root.add(m);
 }
 
+const LID = -0.135;      // front edge of the lid = the bronze portal's plane, behind the sign band (-0.12) and the name board (PLAQUE.o)
+// The fronts of the new look (?look=off: canyonshops.js). Glazed shopfronts recessed into the strata at canyon level.
 function buildShopfronts(ctx, parks, F, shops) {
   const M = ctx.materials;
-  if (!M.factories.has('parks_shop_interior')) M.define('parks_shop_interior', () => new THREE.MeshBasicMaterial({ map: shopInteriorTexture(ctx), color: new THREE.Color(1.15, 1.1, 1.05) }));
   const glass = new MeshAcc(), frame = new MeshAcc(), inter = new MeshAcc();
   const V = (f, o, y) => [f.x + f.nx * o, y, f.z + f.nz * o];
   const R = rng(55);
@@ -392,15 +459,15 @@ function buildShopfronts(ctx, parks, F, shops) {
     // interior backdrop (curved with the wall), floor & ceiling glow
     for (let i = sh.i0; i < sh.i1; i++) {
       const a = F[i], b = F[i + 1];
-      const u0 = (variant + (i - sh.i0) / (sh.i1 - sh.i0)) / 4, u1 = (variant + (i + 1 - sh.i0) / (sh.i1 - sh.i0)) / 4;
-      if (canyonLook()) {      // the room behind the glass: metres along the front from its left end, as seen from outside
+      {      // the room behind the glass: metres along the front from its left end, as seen from outside
         const e = F[sh.i1].s, w = e - F[sh.i0].s, c = [w / 20, variant / 4, (k * 7 % 61) / 64];
         inter.quadAuto(V(b, -0.2, 6.0), V(a, -0.2, 6.0), V(a, -0.2, 9.2), V(b, -0.2, 9.2), [[e - b.s, 0], [e - a.s, 0], [e - a.s, 3.2], [e - b.s, 3.2]], c);
-      } else
-      inter.quadAuto(V(b, -0.6, 6.0), V(a, -0.6, 6.0), V(a, -0.6, 9.7), V(b, -0.6, 9.7), [[u1, 0], [u0, 0], [u0, 1], [u1, 1]]);
+      }
       glass.quadAuto(V(a, -0.18, 6.0), V(b, -0.18, 6.0), V(b, -0.18, 9.2), V(a, -0.18, 9.2));
       frame.quadAuto(V(a, -0.6, 6.01), V(b, -0.6, 6.01), V(b, 0, 6.01), V(a, 0, 6.01), null, lin(0x8a7258));
-      frame.quadAuto(V(a, 0, 9.7), V(b, 0, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
+      // the lid over the window: it ends behind the band. (It used to run out to the wall face, 10 cm in front of the name board that
+      // hangs across this height: a dark line through the letters.)
+      frame.quadAuto(V(a, LID, 9.7), V(b, LID, 9.7), V(b, -0.6, 9.7), V(a, -0.6, 9.7), null, lin(0x2a2724));
       // transom / sign band
       frame.quadAuto(V(b, -0.12, 9.2), V(a, -0.12, 9.2), V(a, -0.12, 9.7), V(b, -0.12, 9.7), null, lin(0x34302b));
       if ((i - sh.i0) % 3 === 0) {
@@ -410,7 +477,7 @@ function buildShopfronts(ctx, parks, F, shops) {
       }
     }
     // new look: the opening is one sample wider and half a metre higher than the window (you could see the sky through the gap): a bronze portal closes it
-    if (canyonLook()) for (let i = Math.max(0, sh.i0 - 1); i <= Math.min(F.length - 2, sh.i1); i++) {
+    for (let i = Math.max(0, sh.i0 - 1); i <= Math.min(F.length - 2, sh.i1); i++) {
       const a = F[i], b = F[i + 1], side = i < sh.i0 || i >= sh.i1, y0 = side ? 6.0 : 9.68;
       frame.quadAuto(V(b, -0.135, y0), V(a, -0.135, y0), V(a, -0.135, GROUND_TOP + 0.05), V(b, -0.135, GROUND_TOP + 0.05), null, lin(0x2e2a26));
     }
@@ -423,8 +490,9 @@ function buildShopfronts(ctx, parks, F, shops) {
   });
   parks.root.add(glass.mesh(M.get('parks_glass'), { cast: false, receive: false, name: 'parks:shopglass' }));
   parks.root.add(frame.mesh(vcolMat(ctx, 'parks_shopframe', 0xffffff, 0.6), { cast: false, name: 'parks:shopframe' }));
-  parks.root.add(inter.mesh(canyonLook() ? shopViewMaterial() : M.get('parks_shop_interior'), { cast: false, receive: false, name: 'parks:shopint' }));
+  parks.root.add(inter.mesh(shopViewMaterial(), { cast: false, receive: false, name: 'parks:shopint' }));
 }
+
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 // v25: the canyon bridges (structures.js: grey flat soffit 'parks_slab_under', cream fascia boxes, steel ribs every 3 m)
@@ -463,7 +531,7 @@ function bridgeUndersides(ctx, parks, F, ups) {
   parks.root.add(clad.mesh(vcolMat(ctx, 'parks_bridge_clad', 0xffffff, 0.8), { cast: false, name: 'parks:bridge_clad' }));
 }
 
-// v25: name fascias (JA + EN, invented, one trade each) on the four fake shopfronts nearest the stand. Drawn with the
+// v25: name fascias (JA + EN, invented, one trade each) on the shopfronts (merge with v35: all twelve; the four nearest the stand first). Drawn with the
 // same fascia painter the real shops use, on the shared daylight 'print' atlas (no new texture page): the plaque is a
 // strip of curved quads in the transom band, 0.95 m tall (English capitals ~0.36 m). Built once, after the web fonts
 // are ready (the region width is measured with them); `update` is a no-op afterwards.
@@ -473,7 +541,7 @@ function nameShopfronts(ctx, parks, F, shops, stand) {
   const ref = stand ? { x: stand.cx, z: stand.cz } : { x: 44, z: 252 };
   const live = shops.map((sh, k) => ({ sh, k })).filter(o => !o.sh.dead);
   const d2 = (o) => { const f = F[(o.sh.i0 + o.sh.i1) >> 1]; return Math.hypot(f.x - ref.x, f.z - ref.z); };
-  const near = live.sort((a, b) => d2(a) - d2(b)).slice(0, CANYON.shops.length);
+  const first = live.slice().sort((a, b) => d2(a) - d2(b)).slice(0, 4), near = first.concat(live.filter(o => !first.includes(o))).slice(0, CANYON.shops.length);      // the same shop has the same name as in canyonshops.js
   near.forEach((o, n) => { o.sh.name = CANYON.shops[n]; });
   return function update() {
     if (done) return;

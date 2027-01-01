@@ -13,7 +13,7 @@ for (let k = 0, n = dv.getUint32(0, true); k < n; k++) {
   for (let i = 0; i < nv; i++) { pos.set(all.subarray(i * 8, i * 8 + 3), i * 3); att.set(all.subarray(i * 8 + 3, i * 8 + 8), i * 5); }
   let r = idx;
   if (ni / 3 > tris && tris > 0) {
-    r = mode === 0 ? S.simplifyWithAttributes(idx, pos, 3, att, 5, [0.4, 0.4, 0.4, 0.5, 0.5], null, tris * 3, 1, [])[0]
+    r = mode === 0 || mode === 3 ? S.simplifyWithAttributes(idx, pos, 3, att, 5, [0.4, 0.4, 0.4, 0.5, 0.5], null, tris * 3, 1, mode === 3 ? ['LockBorder'] : [])[0]
       : S.simplifyWithAttributes(idx, pos, 3, att, 5, [0.15, 0.15, 0.15, 0, 0], null, tris * 3, 1, mode === 2 ? ['Prune', 'Permissive'] : ['Prune'])[0];
   }
   out.push(Uint32Array.of(r.length), r);

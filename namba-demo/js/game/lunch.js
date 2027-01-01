@@ -9,10 +9,11 @@
 // Without a 3D shot possible (no interior / no seat) it degrades to a card over black with the same clock and lines.
 // =============================================================================
 import * as THREE from 'three';
-import { GeoBatch } from '../render/geobatch.js?v=1cbbb27';
-import { params } from '../core/params.js?v=1cbbb27';
-import { LEVELS } from '../world/layout.js?v=1cbbb27';
-import { canServe, serve } from './lunchset.js?v=1cbbb27';
+import { GeoBatch } from '../render/geobatch.js?v=8c0ceb6';
+import { params } from '../core/params.js?v=8c0ceb6';
+import { LEVELS } from '../world/layout.js?v=8c0ceb6';
+import { SEAT } from './watcher.js?v=8c0ceb6';
+import { canServe, serve } from './lunchset.js?v=8c0ceb6';
 
 const TEST = !!params.test;      // the window hooks below exist only on ?test pages
 const SKIP_AFTER = 1.5, HINT_AFTER = 3, WATCHDOG = 25, ADVANCE_MIN = 42;
@@ -35,7 +36,9 @@ export const LUNCH_LINES = {
 // ---- the seats --------------------------------------------------------------------------------------------------
 // Two neighbouring counter stools nearest the door: the camera sits on one, Aya on the other. Returns null when the
 // shop has no usable seat pair (then the caller plays the card version).
-function pickSeats(ctx, biz) {
+// far (the watcher stands in the door, watcher.js SEAT): the two stools at the end of the counter past the door, Aya on the door's side.
+const HIM_X = 0.62, FAR_ASPECT = 1.5, FAR_END = 3.5;      // where he is across the picture (0 middle, 1 edge). A narrower picture would cut Aya: today's shot
+function pickSeats(ctx, biz, far = false) {
   const slot = biz.slot, sh = ctx.shops;
   const P = ctx.crowd && ctx.crowd.sim && ctx.crowd.sim.places, B = P && P.bizBySlot && P.bizBySlot[slot];
   let seats = [];
@@ -49,9 +52,11 @@ function pickSeats(ctx, biz) {
     if (Math.abs(wrap(a.yaw - b.yaw)) > 0.2 || a.h > 0.7) continue;
     const g = Math.hypot(a.x - b.x, a.z - b.z); if (g < 0.55 || g > 1.05) continue;
     const dd = Math.hypot((a.x + b.x) / 2 - d.x, (a.z + b.z) / 2 - d.z);
-    if (dd < bd) { bd = dd; best = [a, b]; }
+    if (far && (a.z + b.z) / 2 < d.z) continue;
+    if (far ? best === null || dd > bd : dd < bd) { bd = dd; best = [a, b]; }
   }
-  if (!best) return null;
+  if (best && far) best.sort((a, b) => Math.hypot(b.x - d.x, b.z - d.z) - Math.hypot(a.x - d.x, a.z - d.z));
+  if (!best || (far && best[0].z - d.z < FAR_END)) return null;      // (far: the end stool itself or nothing)
   // the camera takes the stool whose neighbour lies on the door-ward side
   let [me, her] = best;
   return { me, her, B, P };
@@ -142,6 +147,19 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     a.lookYaw = Math.max(-0.5, Math.min(0.5, wrap(toCam - a.yaw))); a.lookT = 5;
   };
 
+  // -- where the camera is on a stool: a little back from the counter, leaning away from her so that she fits the frame beside the plates
+  const eyeAt = ({ me, her }) => {
+    const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), gl = Math.hypot(her.x - me.x, her.z - me.z) || 1, ax = (her.x - me.x) / gl, az = (her.z - me.z) / gl;
+    return [me.x - fx * 0.3 - ax * 0.14, me.z - fz * 0.3 - az * 0.14];
+  };
+  // -- the seats with the watcher in the door, if all of it is possible now (he is placed here, under black); else null: the other shot, without him
+  const farSeats = () => {
+    try {
+      if (!demo.watcher.canSeat() || ctx.engine.camera.aspect < FAR_ASPECT) return null;
+      const sp = pickSeats(ctx, biz, true);
+      return sp && demo.watcher.seat(...eyeAt(sp), () => S.clear && !S.abort && !S.dead) ? sp : null;
+    } catch (e) { try { demo.watcher.unseat(); } catch (x) { /* ok */ } return null; }
+  };
   // -- the seated camera
   const seat = () => {
     const { me, her } = seats, y0 = LEVELS[biz.level].y;
@@ -169,11 +187,10 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
         aya.fade = 1; aya.fadeDir = 1;
         // she turns a little towards you
         S.aya = aya; S.herSeat = her;
+        aya.smile = aya.serial;      // v26: the ride's smile (npc/render.js), while she sits beside you
       } catch (e) { log(e, 'aya'); }
     }
-    // you sit a little back from the counter and lean away from her so that she fits the frame beside the plates
-    const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), gl = Math.hypot(her.x - me.x, her.z - me.z) || 1, ax = (her.x - me.x) / gl, az = (her.z - me.z) / gl;
-    const cx = me.x - fx * 0.3 - ax * 0.14, cz = me.z - fz * 0.3 - az * 0.14;
+    const [cx, cz] = eyeAt(seats);
     ctx.teleport({ level: biz.level, x: me.x, z: me.z, yaw: me.yaw, pitch: -0.12 });
     body.x = cx; body.z = cz;
     p.eye = me.h + 0.72;
@@ -182,9 +199,11 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     // the look: between the counter and Aya
     const toHer = Math.atan2(-(her.x - cx), -(her.z - cz)), d = wrap(toHer - me.yaw);
     S.look = { yaw: me.yaw + d * 0.6, pitch: -0.17 };
+    // with him in the door: turned until he is at HIM_X of the picture's half width, whatever its shape; Aya is left of the middle
+    if (S.far) { const cam = ctx.engine.camera, off = Math.atan(HIM_X * Math.tan((ctx.input.settings && ctx.input.settings.fov || cam.fov) * Math.PI / 360) * cam.aspect); S.look.yaw = Math.atan2(-(SEAT.at[1] - cx), -(SEAT.at[2] - cz)) + off; }
     p.yaw = S.look.yaw; p.pitch = S.look.pitch;
     game.lookYaw(S.look.yaw, S.look.pitch, 6);
-    if (canServe()) try { set = serve(ctx, biz.level, me, her); } catch (e) { log(e, 'dishes'); }      // ?look=props: the real dishes
+    if (canServe()) try { set = serve(ctx, biz.level, me, S.far ? null : her); } catch (e) { log(e, 'dishes'); }      // ?look=props: the real dishes
     set = set || buildSet(ctx, biz.level, me, her);
   };
 
@@ -201,10 +220,13 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
   const cleanup = () => {
     if (S.clean) return; S.clean = true;
     S.dead = true; flush();
+    if (S.aya) S.aya.smile = 0;
     try { clearInterval(tick); } catch (e) { /* ok */ }
     removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); document.removeEventListener('visibilitychange', onHide);
     try { if (p.eye !== saved.eye) p.eye = saved.eye; } catch (e) { /* ok */ }
     if (S.seated) { try { outside(); } catch (e) { log(e, 'outside'); } }
+    demo.watcher.unseat();      // (the door is empty before the picture comes back; seen from the stool: no second sighting)
+    demo.watcher.lunch();      // (only with ?watcherfree=on: he is standing ahead of you when the picture comes back)
     try { if (seats) seats.me.s.used = 0; } catch (e) { /* ok */ }
     try { if (seats && seats.P) delete seats.P.takeSpot; } catch (e) { /* ok */ }
     try { set && set.dispose(); } catch (e) { /* ok */ }
@@ -237,7 +259,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
         const f = me0();
         if (f) { body.x = S.view.x + f.x * 0.08 * e; body.z = S.view.z + f.z * 0.08 * e; }
         faceCamera();
-        if (S.look) game.lookYaw(S.look.yaw - (S.look.yaw - seats.me.yaw) * 0.06 * e, S.look.pitch + 0.02 * e, 3);
+        if (S.look) game.lookYaw(S.look.yaw - (S.far ? 0 : (S.look.yaw - seats.me.yaw) * 0.06 * e), S.look.pitch + 0.02 * e, 3);
       }
     }, 33);
     const me0 = () => (seats ? { x: -Math.sin(S.look ? S.look.yaw : 0) * 0.6, z: -Math.cos(S.look ? S.look.yaw : 0) * 0.6 } : null);
@@ -249,7 +271,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     try { hud.clearCaptions(); } catch (e) { /* ok */ }
     demo._showMarker(false); demo._wave = 0; demo._aya = null;
     seats = null;
-    try { const sp = pickSeats(ctx, biz); if (sp && ctx.shops.recs.get(biz.slot)) { seats = sp; seat(); } } catch (e) { log(e, 'seat'); seats = null; if (S.seated) { try { outside(); } catch (x) { /* ok */ } S.seated = false; } }
+    try { const far = ctx.shops.recs.get(biz.slot) ? farSeats() : null, sp = far || pickSeats(ctx, biz); S.far = !!far; if (sp && ctx.shops.recs.get(biz.slot)) { seats = sp; seat(); } } catch (e) { log(e, 'seat'); demo.watcher.unseat(); S.far = false; seats = null; if (S.seated) { try { outside(); } catch (x) { /* ok */ } S.seated = false; } }
     demo._releaseQueue();
     if (!seats) {
       // the card: the shop's name, the readout, the lines (no 3D shot possible)
@@ -270,6 +292,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     const unsay = () => { try { if (cap) { cap.style.display = 'none'; hud._retire(cap); } } catch (e) { /* ok */ } cap = null; };
     await until(0.9);
     try { const fe = hud.el && hud.el.fade; for (let i = 0; seats && fe && i < 20 && !S.abort && parseFloat(getComputedStyle(fe).opacity) > 0.3; i++) await T(0.1); base = Math.max(t0, Math.min(S.t - 0.9, t0 + 2)); } catch (e) { /* ok */ }
+    S.clear = true;      // (the fade in has painted: from here he can be seen)
     if (!S.abort) { ctx.audio && ctx.audio.play && ctx.audio.play('tempura'); say(lines[0].en); }
     await until(3.2);
     if (!S.abort && seatsMade) { ui.pop.textContent = '+1,000 seats'; ui.pop.classList.remove('on'); void ui.pop.offsetWidth; ui.pop.classList.add('on'); try { ctx.audio.play('notify'); } catch (e) { /* ok */ } }
@@ -281,6 +304,7 @@ export function playLunch(demo, { aya = null, seatsMade = true, door = null, fro
     if (!S.abort) say(lines[2].en);
     await until(10.4); unsay();
     // 4) to black, step out, fade in
+    S.clear = false;
     if (ui) { ui.clock.classList.remove('on'); ui.skip.classList.remove('on'); }
     await fade(1, S.skipped ? 450 : 700);
     if (S.dead) return;

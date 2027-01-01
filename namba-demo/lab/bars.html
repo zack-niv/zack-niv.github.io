@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#08080a">
+<meta name="robots" content="noindex">
+<title>Namba: slide up test</title>
+<link rel="stylesheet" href="css/style.css?v=8c0ceb6">
+<link rel="stylesheet" href="css/game.css?v=8c0ceb6">
+<link rel="stylesheet" href="css/touch.css?v=8c0ceb6">
+<link rel="stylesheet" href="css/touchmenu.css?v=8c0ceb6">
+<link rel="stylesheet" href="css/barslide.css?v=8c0ceb6">
+<style>
+  /* the test page only: the real screens' markup and styles, a still picture instead of the 3D world */
+  #pic { position: fixed; inset: 0; background: #08080a url(og.jpg) center / cover; }
+  #pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #08080a 54%, rgba(5,5,7,.4)); }
+  #loading .nbl-tip { display: none; }
+  #loading .nbl-kana { font-size: 52px; } #loading .nbl-latin { margin-bottom: 22px; }
+  .lab { position: fixed; z-index: 90; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font: 500 12px/1.3 system-ui, sans-serif; color: #f4f1ea; pointer-events: none; }
+  .lab button { pointer-events: auto; touch-action: manipulation; min-height: 36px; padding: 0 12px; border: 1px solid rgba(244,241,234,.3); border-radius: 18px; background: rgba(12,13,17,.85); color: inherit; font: 600 12px system-ui, sans-serif; }
+  .lab button.on { background: #f4f1ea; color: #111; }
+  .lab output { flex: 1 1 200px; text-align: right; text-shadow: 0 1px 4px #000; }
+  #in { position: absolute; inset: 0; z-index: 45; display: grid; place-content: center; text-align: center; gap: 8px; background: rgba(5,5,7,.55); pointer-events: auto; font: 400 15px/1.5 system-ui, sans-serif; }
+  #in b { font-size: 30px; } #in[hidden] { display: none; }
+  .tap .t-begin { color: #ffcc33 !important; }
+</style>
+</head>
+<body>
+<div id="pic"></div>
+<div id="ui">
+  <div id="loading">
+    <div class="nbl-bg"></div>
+    <div class="nbl-inner">
+      <div class="nbl-kana" lang="ja">なんば</div><div class="nbl-latin">Lost in Namba</div>
+      <div class="nbl-line"><div class="nbl-track"><i class="nbl-fill"></i></div></div>
+      <div class="nbl-row"><div class="ld-msg">Loading… (pretend, 12 seconds)</div><div class="nbl-pct">0%</div></div>
+    </div>
+  </div>
+  <div id="title" class="g-title-screen" hidden>
+    <div class="t-main">
+      <div class="t-kana">なんば</div><div class="t-latin">Lost in Namba</div><div class="t-rule"></div>
+      <div class="t-tag">Somewhere in this labyrinth, a tempura lunch is waiting.</div>
+      <button type="button" class="t-begin"><span class="t-begin-line"></span><span class="lbl">Tap to begin</span></button>
+    </div>
+  </div>
+  <div id="in" hidden><b>You’re in Namba</b><span class="how"></span></div>
+</div>
+<div class="lab">
+  <button type="button" data-a="loading">Loading</button><button type="button" data-a="menu">Menu</button><button type="button" data-a="auto">Button that scrolls by itself</button>
+  <output></output>
+</div>
+<div id="rotate" role="dialog"><div class="rt-card"><h2 class="rt-h">Turn your phone sideways</h2><p class="rt-p">The game plays sideways, so this test does too.</p></div></div>
+<script type="module">
+import { bootTouch, iosSwipe, iphoneSafari } from './js/ui/touch.js?v=8c0ceb6';
+import { mountBarSlide, barsShowing } from './js/ui/barslide.js?v=8c0ceb6';
+const $ = (s) => document.querySelector(s);
+bootTouch();
+const load = $('#loading'), title = $('#title'), inn = $('#in'), out = $('.lab output');
+let note = '', t0 = performance.now(), dragging = false, screenNow = '';
+const show = (s) => {
+  screenNow = s; t0 = performance.now(); title.classList.remove('tap');
+  load.hidden = s !== 'loading'; load.style.display = s === 'loading' ? '' : 'none';
+  title.hidden = s !== 'menu'; title.classList.toggle('on', s === 'menu');
+  inn.hidden = s !== 'in';
+  document.querySelectorAll('.lab [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === s));
+};
+// a soft two-note chime on a fresh AudioContext, so each try is judged on its own gesture; resolves to "was it allowed"
+const chime = () => new Promise((res) => {
+  try {
+    const c = new (window.AudioContext || window.webkitAudioContext)();
+    Promise.resolve(c.resume()).catch(() => {});
+    [660, 880].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * .18; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .7); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .8); });
+    setTimeout(() => { const ok = c.state === 'running'; if (!ok) c.close().catch(() => {}); res(ok); }, 400);
+  } catch (e) { res(false); }
+});
+const enter = (how) => { show('in'); $('#in .how').textContent = how; };
+let sound = null;
+mountBarSlide(load, { onSettled: ({ folded }) => { note = folded ? 'Slide: bars hidden ✓' : 'Slide: bars still there ✗'; } });
+mountBarSlide(title, {
+  onRelease: () => { sound = chime(); },
+  onSettled: async ({ folded }) => {
+    const ok = await sound;
+    note = `Slide: ${folded ? 'bars hidden ✓' : 'bars still there ✗'} · sound ${ok ? 'started ✓' : 'needs a tap'}`;
+    if (folded && ok) enter('One slide: bars hidden, sound on.');
+    else if (folded) title.classList.add('tap');
+  },
+});
+title.addEventListener('click', async () => { const ok = await chime(); enter(`Started by a tap. Sound ${ok ? 'on' : 'blocked'}.`); });
+document.querySelectorAll('.lab [data-a]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.a !== 'auto') return show(b.dataset.a);
+  if (!barsShowing()) { note = 'Bars are already hidden. Bring them back first.'; return; }
+  note = 'Scrolling by script…'; iosSwipe.setHold(true); scrollTo(0, 0);
+  requestAnimationFrame(() => scrollTo({ top: 300, behavior: 'smooth' }));
+  setTimeout(() => { const f = !barsShowing(), moved = scrollY; note = `Scrolling button: ${f ? 'bars hidden ✓' : 'bars stayed ✗'} (page moved ${Math.round(moved)})`; if (!f) iosSwipe.rearm(); iosSwipe.setHold(false); }, 1500);
+}));
+show('loading');
+setInterval(() => {
+  const p = Math.min(1, (performance.now() - t0) / 12000);
+  if (screenNow === 'loading') { $('.nbl-fill').style.transform = `scaleX(${p})`; $('.nbl-pct').textContent = `${Math.round(p * 100)}%`; if (p === 1 && !iosSwipe.hold) show('menu'); }
+  const where = !iphoneSafari() ? (document.documentElement.classList.contains('ios-inapp') ? 'Inside an app: bars can’t be hidden. Open in Safari' : 'Not iPhone Safari: slider stays away') : barsShowing() ? 'Bars showing' : 'Bars hidden';
+  out.textContent = `${where} (${innerHeight}/${Math.min(screen.width, screen.height)})${note ? ' · ' + note : ''}`;
+}, 100);
+</script>
+</body>
+</html>

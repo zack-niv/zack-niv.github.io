@@ -16,12 +16,12 @@
 //      hud.ic({balance,fare,ok,reason,label,note}) · hud.cup(on, label?, count?) · hud.fade(alpha, ms) → Promise
 //      hud.chapter({ja,en,sub}) · hud.hint('keys'|'phone'|html, seconds) · hud.setVisible(bool)
 // =============================================================================
-import { params } from '../core/params.js?v=1cbbb27';
-import { LEVEL_ORDER } from '../world/layout.js?v=1cbbb27';
+import { params } from '../core/params.js?v=8c0ceb6';
+import { LEVEL_ORDER } from '../world/layout.js?v=8c0ceb6';
 
 export function ensureGameCss() {
-  if (document.querySelector('link[data-game-css]') || document.querySelector('link[href$="css/game.css?v=1cbbb27"]')) return;
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/game.css?v=1cbbb27'; l.dataset.gameCss = '1';
+  if (document.querySelector('link[data-game-css]') || document.querySelector('link[href$="css/game.css?v=8c0ceb6"]')) return;
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/game.css?v=8c0ceb6'; l.dataset.gameCss = '1';
   document.head.appendChild(l);
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -52,6 +52,7 @@ export class Hud {
       <div class="h-amb" aria-live="off"></div>
       <div class="h-ic"><div class="h-ic-card"><span class="h-ic-logo">ICOCA</span><span class="h-ic-chip"></span></div><div class="h-ic-info"><div class="h-ic-row h-ic-state"></div><div class="h-ic-note"></div><div class="h-ic-row"><span>残額 Balance</span><b class="h-ic-bal"></b></div></div></div>
       <div class="h-cup" title="Coffee in hand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 11h14l-1.6 15.2a2 2 0 0 1-2 1.8h-6.8a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8.5h16v2.5H7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 6.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.6 16.5h10.8" stroke="currentColor" stroke-width="1.2" opacity=".6"/><path class="h-steam" d="M13 4c-1-1.2 1-2 0-3.2M17 4c-1-1.2 1-2 0-3.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></div>
+      <div class="h-run" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="14.5" cy="4.6" r="2.1" fill="currentColor"/><path d="M9 21l2.6-5.4 3 2.4.4 3M7.2 11.6l2.6-3.1 4 .4 2 3.3 2.7 1M11.6 15.6l1.7-6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><kbd class="g-key wide">Shift</kbd></div>
       <div class="h-hint"></div>
       <div class="h-notify"></div>
       <div class="h-chapter"><div class="h-chapter-ja"></div><div class="h-chapter-en"></div><div class="h-chapter-sub"></div></div>
@@ -61,7 +62,7 @@ export class Hud {
     this.el = {
       dot: q('.h-dot'), prompt: q('.h-prompt'), promptSub: q('.h-prompt-sub'), promptText: q('.h-prompt-text'), promptJa: q('.h-prompt-ja'), promptKey: q('.h-prompt .g-key'),
       toasts: q('.h-toasts'), captions: q('.h-captions'), amb: q('.h-amb'), ic: q('.h-ic'), icState: q('.h-ic-state'), icNote: q('.h-ic-note'), icBal: q('.h-ic-bal'),
-      mission: q('.h-mission'), mL: q('.h-m-l'), mT: q('.h-m-t'), mS: q('.h-m-s'), mP: q('.h-m-pop'), cup: q('.h-cup'), hint: q('.h-hint'), notify: q('.h-notify'), chapter: q('.h-chapter'), fade: q('.h-fade'),
+      mission: q('.h-mission'), mL: q('.h-m-l'), mT: q('.h-m-t'), mS: q('.h-m-s'), mP: q('.h-m-pop'), cup: q('.h-cup'), run: q('.h-run'), hint: q('.h-hint'), notify: q('.h-notify'), chapter: q('.h-chapter'), fade: q('.h-fade'),
     };
     // Other leads screenshot with ?test: keep the HUD out of their pictures.
     this.quiet = params.test && !params.has('play');
@@ -115,8 +116,9 @@ export class Hud {
     const di = Math.abs(LEVEL_ORDER.indexOf(lv) - LEVEL_ORDER.indexOf(b.level));
     return inStation && di <= 1;
   }
-  // the arrival moment (and the end card after it): nothing but Aya and the chef may speak or pop up
-  arrival() { const g = this.ctx.game; return !!(g && g.demo && g.demo.over); }      // v22: the lunch beat / the end of leg 2 (not the whole of leg 2)
+  // the arrival moment (and the end card after it): nothing but Aya and the chef may speak or pop up. Free roam after the card is
+  // ordinary play again (demo.over stays true for good, so it alone would keep the station silent on screen).
+  arrival() { const g = this.ctx.game, d = g && g.demo; return !!(d && d.over && !(d.ended && d.card && !g._endCard)); }      // v22: the lunch beat / the end of leg 2 (not the whole of leg 2)
   setVisible(v) { if (!this.quiet) this.root.style.visibility = v ? '' : 'hidden'; }
 
   // ---- interaction prompt -----------------------------------------------------
@@ -285,16 +287,26 @@ export class Hud {
   ride(on) { this.el.fade.classList.toggle('ride', !!on); }
   fadeText(html) { this.el.fade.innerHTML = html ? `<div class="h-fade-text">${html}</div>` : ''; }
 
+  // the run badge (bottom left, keyboard only; css/deskrun.css): dim, gold while the sticky run is on or Shift is held. An indicator, not a button.
+  _runBadge() {
+    const g = this.ctx.game, inp = this.ctx.input;
+    const show = !!(g && inp && g.started && !g.titleUp && !g.paused && !g.busy && !g.intro && !g.ended && !g._endCard && !inp.touch && inp.device !== 'gamepad');
+    const cls = 'h-run' + (show ? ' on' : '') + (show && (inp.runLatch || inp.shiftHeld) ? ' gold' : '');
+    if (cls !== this._runCls) { this._runCls = cls; this.el.run.className = cls; }
+  }
+
   // v22: the mission chip (top centre): LUNCH = the seats clock, TRAIN = the train clock (mission.js; game.mission). Hidden during the lunch
   // beat, cut-scenes, the pause menu, the end card and free roam. No live score. Amber under 2 min, red under 30 s, a soft pulse at a deadline.
   update() {
     const el = this.el && this.el.mission; if (!el) return;
+    this._runBadge();
     const g = this.ctx.game, m = g && g.mission, d = g && g.demo;
     const show = !!(m && (m.leg === 1 || m.leg === 2) && d && d.began && !d.over && !g.paused && !g.busy && !g.intro && !g._endCard && !g.ended && !g.titleUp && !(g.story && g.story.classic));
     if (!show) { if (!el.hidden) el.hidden = true; return; }
     const T = m.leg === 1 ? m.seats : m.train, left = T.left, gone = left <= 0;
     const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    const label = m.leg === 1 ? 'LUNCH' : 'TRAIN', big = gone ? (m.leg === 1 ? 'seats gone' : 'train gone') : fmt(Math.ceil(left)), sub = Math.round(m.liveScore).toLocaleString('en-US');      // the live score: 10,000 - tenths + banked bonuses (story._missionTick)
+    // v26: a clock held at its end by the story (1e-6: the last train is still boarding) reads 0:00, not the 0:01 it would round up to
+    const label = m.leg === 1 ? 'LUNCH' : 'TRAIN', big = gone ? (m.leg === 1 ? 'seats gone' : 'train gone') : fmt(left < 1e-3 ? 0 : Math.ceil(left)), sub = Math.round(m.liveScore).toLocaleString('en-US');      // the live score: 10,000 - tenths + banked bonuses (story._missionTick)
     // the bonus pops: seats made (banked at the lunch, shown when the chip comes back), coffee bought
     const pop = (txt) => { const P = this.el.mP; P.textContent = txt; P.classList.remove('on'); void P.offsetWidth; P.classList.add('on'); };
     this._mSeen = this._mSeen || { s: false, c: false };

@@ -17,14 +17,16 @@
 //   ctx.phone.stats()            (guarded; own fallbacks computed here)
 // Emits 'demo:arrive' and 'demo:end'.
 // =============================================================================
-import { businessBySlot } from '../world/directory.js?v=1cbbb27';
-import { params, look as lookOn } from '../core/params.js?v=1cbbb27';
-import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT } from './script.js?v=1cbbb27';
-import { Story } from './story.js?v=1cbbb27';
-import { makeLook, BIT } from '../npc/looks.js?v=1cbbb27';
-import { showEndCard } from './endcard.js?v=1cbbb27';
-import { newMission } from './mission.js?v=1cbbb27';
-import { playLunch } from './lunch.js?v=1cbbb27';
+import { businessBySlot } from '../world/directory.js?v=8c0ceb6';
+import { params, look as lookOn } from '../core/params.js?v=8c0ceb6';
+import { DEMO, UPGRADE, QUEUE_LINES, ARRIVAL, CANYON_TEXT, QUESTS } from './script.js?v=8c0ceb6';
+import { Story } from './story.js?v=8c0ceb6';
+import { makeLook, BIT } from '../npc/looks.js?v=8c0ceb6';
+import { showEndCard } from './endcard.js?v=8c0ceb6';
+import { newMission } from './mission.js?v=8c0ceb6';
+import { playLunch } from './lunch.js?v=8c0ceb6';
+import { Ride } from './ride.js?v=8c0ceb6';
+import { Watcher } from './watcher.js?v=8c0ceb6';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
@@ -50,6 +52,9 @@ export class Demo {
     // v22: `arrived` = reached Aya (the lunch beat); it stays true. `beat` = the lunch beat is playing; `finished` = leg 2 is over
     // (train made or missed) and the end card is coming: the places that used to read `arrived` as "game over" read `finished` now
     this.arrived = false; this.arriveT = null; this.arriveDist = 0;
+    // metres on foot over both legs (the race card and the posted `m`): counted while a leg can be walked, not in the lunch beat, not aboard.
+    // _footFrom null = not counting; _foot null = unknown (a save from before the metres were kept): no figure rather than a part of one
+    this._foot = 0; this._footFrom = null;
     this.beat = false; this.finished = false;
     this.mission = newMission(DEMO.seatsS, DEMO.trainS); game.mission = this.mission;      // one object, mutated in place (mission.js)
     this.ended = false;
@@ -66,6 +71,8 @@ export class Demo {
     this._offerAt = params.has('offerat') ? +params.get('offerat') : DEMO.offerAt;
     this._offerMin = params.has('offerat') ? Math.min(DEMO.offerMin, this._offerAt) : DEMO.offerMin;
     this.story = new Story(ctx, game, this);
+    this.ride = new Ride(ctx, game, this);      // v26: the Track 2 train that ends leg 2
+    this.watcher = new Watcher(ctx, game, this);      // the man in the suit, a few times a run (?nowatcher: never)
   }
 
   // v22: "the run is over / a cut-scene owns the screen" — the lunch beat or the end of leg 2 (the old arc: arrival). What used to read `arrived`
@@ -82,6 +89,9 @@ export class Demo {
     ev.on('phone:upgrade', (e) => this._onUpgrade(e));
     ev.on('player:teleport', () => { this._tpGuard = 1.6; });
     this._buildMarker();
+    // the man in the suit, in the door of the train you have just left: the run then opens beside that door (watcher.js glance; null: where it always did)
+    const glance = cinematic ? this.watcher.glance() : null;
+    if (glance) ctx.teleport({ ...glance, yaw: DEMO.introYaw, pitch: 0 });
     // the navigation field the "am I lost?" test and the queue banter read
     const b = this.biz;
     if (b && ctx.nav) {
@@ -92,6 +102,7 @@ export class Demo {
     }
     this._startLeg('dk', this._lost.init || 500, this.biz && this.biz.level);
     this._walk0 = game.journal.distance;
+    this._footStart();
 
     let tt = 0;
     if (cinematic) {
@@ -101,13 +112,14 @@ export class Demo {
       p.yaw = DEMO.introYaw; p.pitch = 0.0;
       game.lookYaw(DEMO.introYaw, 0.02, 3);
       game.after(0.2, () => hud?.chapter({ ja: '南海なんば駅', en: 'Nankai Namba Station', sub: `Platform 4 · ${ctx.clock.hhmm} · off the rapi:t from Kansai Airport` }, 6.5));
-      game.after(2.6, () => game.lookYaw(0, 0.0, 0.55));
+      game.after(2.6, () => game.lookYaw(0, 0.0, glance ? DEMO.introTurn : 0.55));
       game.after(DEMO.introHold, () => { game.intro = false; game.clearLook(); game._syncFrozen(); });
       // you are not the only one off the rapi:t: fellow passengers (suitcases, commuters) step out of the
       // doors around you over the first ~15 s and head for the gates, so the platform is alive from frame one
-      game.after(0.3, () => { try { const D = ctx.crowd && ctx.crowd.behave && ctx.crowd.behave.director; if (D && D.onTrainArrive) D.onTrainArrive({ track: 'nk_track_4', line: 'nankai', platform: 'nk_plat_2', dwell: 40, force: true }, false); } catch (e) { /* the crowd is optional */ } });
+      game.after(0.3, () => { try { const D = ctx.crowd && ctx.crowd.behave && ctx.crowd.behave.director; if (D && D.onTrainArrive) D.onTrainArrive({ track: 'nk_track_4', line: 'nankai', platform: 'nk_plat_2', dwell: 40, force: true, doors: this.watcher.doors() }, false); } catch (e) { /* the crowd is optional */ } });
       tt = DEMO.introHold;
     }
+    if (cinematic) this.watcher.start();
     // the terminal PA ("Namba, Namba. This is the last stop."): transit speaks it and the HUD captions it;
     // if nothing arrived by 1.8 s (no transit announcement, no audio), caption it ourselves
     let heard = false;
@@ -120,6 +132,18 @@ export class Demo {
     if (resume) { try { this.story.resume(resume); } catch (e) { console.error('[demo] resume', e); ctx.errors.push(`resume: ${e.message}`); } }
   }
 
+  _footStart() { this._footFrom = this.game.journal.distance; }
+  _footStop() { this._foot = this.footMetres(); this._footFrom = null; }
+  footMetres() {
+    if (this._foot == null) return null;
+    return this._foot + (this._footFrom == null ? 0 : Math.max(0, this.game.journal.distance - this._footFrom));
+  }
+  // v15 resume (story.js): the journal starts again at 0, so the saved metres are carried; `walking` false = killed aboard
+  footResume(saved, walking) {
+    this._foot = Number.isFinite(saved) && saved >= 0 ? saved : null;
+    this._footFrom = walking ? this.game.journal.distance : null;
+  }
+
   // ---------------------------------------------------------------------------
   // Per-frame
   update(dt) {
@@ -128,6 +152,7 @@ export class Demo {
     this.t += dt;
     const b = ctx.player.body;
     this.story.update(dt);
+    if (!this.story.classic) { this.ride.update(dt); this.watcher.update(dt); }
     // positioning samples: the phone's belief vs the truth (own fallback for phone.stats()). Never right after a
     // teleport (the phone needs a moment), and only in the phase the phone's own mode says we are in.
     this._sampleT -= dt; this._tpGuard -= dt;
@@ -151,7 +176,7 @@ export class Demo {
       this._checkRoute(0.5);
     }
     // Lodestone's route runs through the Namba Parks canyon: Aya says so as the player reaches the bridge
-    if (!this._canyonSent && !game.busy && !game.intro && !game.paused) {
+    if (this.story.classic && !this._canyonSent && !game.busy && !game.intro && !game.paused) {
       const sp = ctx.player.space && ctx.player.space.id;
       if (sp === 'parks_bridge' || (b.level === '2F' && b.x > -6 && b.x < 6 && b.z > 188 && b.z < 206)) this._canyonAt = this._canyonAt != null ? this._canyonAt : this.t;
       // v10: not on top of a Lodestone offer that is landing right now (Parks entry); dropped if 40 s late
@@ -216,7 +241,7 @@ export class Demo {
         while (L.hist.length > 2 && L.hist[1][0] < this.t - 62) L.hist.shift();
         // queue banter as the route shortens ("the noren" line only once you are on the dining floor)
         if (this.offered || !this.story.classic) for (const [at, text] of QUEUE_LINES) {      // v22: no Lodestone offer any more: the queue banter runs on its own
-          if (d < at && !this._sent.has(at) && !game.busy && (at > 100 || b.level === this.biz.level)) { this._sent.add(at); this._banter(text); }
+          if (d < (at === 230 && this.story.classic ? 170 : at) && !this._sent.has(at) && !game.busy && (at > 100 || b.level === this.biz.level)) { this._sent.add(at); this._banter(text); }
         }
       }
     }
@@ -322,7 +347,7 @@ export class Demo {
       this.offered = true; this.upgraded = true;
       this.readyT = this.t; this.readyDist = game.journal.distance;
       this.remReady = this._navRem();
-      game.after(3.0, () => { if (!this.arrived) game.message(this.story.readyText ? this.story.readyText(this._sent.has(170)) : UPGRADE.ready); });
+      game.after(3.0, () => { if (!this.arrived) game.message(this.story.readyText ? this.story.readyText(this._sent.has(230)) : UPGRADE.ready); });
     }
   }
 
@@ -335,7 +360,7 @@ export class Demo {
     const { ctx, game } = this;
     const hud = game.hud, b = this.biz, body = ctx.player.body;
     const classic = this.story.classic;
-    if (!classic) { this.beat = true; this.story.lunchDone(); }      // v22: leg 1 ends (the seats clock stops), the lunch beat plays
+    if (!classic) { this._footStop(); this.beat = true; this.story.lunchDone(); }      // v22: leg 1 ends (the seats clock stops), the lunch beat plays
     const seatsMade = classic || this.mission.seats.made;
     game.busy = true; game._syncFrozen();
     hud?.prompt(null);
@@ -376,6 +401,7 @@ export class Demo {
       const c = safe(() => ctx.shops && ctx.shops.counter && ctx.shops.counter(b.slot));
       if (c) game.lookDir(c.x - body.x, c.z - body.z, -0.06, 1.8);
     }
+    if (aya && aya.look && aya.look.own) aya.smile = aya.serial;      // v37: she sees you (npc/render.js _face)
     if (aya) hud?.caption({ ja: ARRIVAL.aya.ja, en: ARRIVAL.aya.en, speaker: 'Aya', duration: 3.4 });
     ctx.audio?.play?.('notify');
     // v4: her iced latte — handed over (the cup leaves your HUD), or a tease if you came empty-handed
@@ -397,6 +423,7 @@ export class Demo {
       this._wave = 0; this._aya = null; this._showMarker(false); this._releaseQueue();
       this.beat = false; game.busy = false; game.clearLook(); game._syncFrozen();
       try { ctx.input.requestLock(); } catch (e) { /* optional */ }
+      this._footStart();
       st.leg2Begin();
       return;
     }
@@ -415,16 +442,25 @@ export class Demo {
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }
     st.leg2Begin();
   }
-  // v22: leg 2 is over — 'gate' (tapped in at a Midosuji gate; v22-v24: a Nankai gate) or 'timeout' (the train clock reached zero). Aya answers, the end card follows
+  // v22: leg 2 is over — 'board' (v26: stepping aboard a Track 2 train; the result is latched here, before the doors close) or 'timeout' (the train clock
+  // reached zero). Aya answers; the end card follows: after the timeout on a timer, aboard when the ride calls _end()
   finish(how) {
     if (this.finished) return;
-    this.finished = true;
+    this._footStop();      // boarded (or the train gone): the ride and free roam are not on the card
+    this.finished = true; this.how = how;
     const { ctx, game } = this, st = this.story, M = st.leg2Done(how);
     game.busy = true; game._syncFrozen(); game.hud?.prompt(null);
     try { if (ctx.phone && ctx.phone.isOpen) ctx.phone.close(true); } catch (e) { /* optional */ }
-    ctx.audio?.play?.(how === 'gate' ? 'notify' : 'train_depart');
-    setTimeout(() => { if (!this.ended) { try { this._end(); } catch (e) { console.error('[finish]', e); } } }, how === 'gate' ? 2600 : 3000);
+    ctx.audio?.play?.(how === 'board' ? 'notify' : 'train_depart');
+    if (how !== 'board') setTimeout(() => { if (!this.ended) { try { this._end(); } catch (e) { console.error('[finish]', e); } } }, 3000);
     return M;
+  }
+  // v26: a page killed after boarding comes back on the platform with the latched result: the end card, no second run at the scoring
+  resumeWon() {
+    this.finished = true; this.how = 'board';
+    this.game.busy = true; this.game._syncFrozen();
+    this.game.setQuest('train', 'done', QUESTS.train.made, true);
+    this.game.after(1.2, () => this._end());
   }
   _pickAya() {
     const { ctx } = this, b = this.biz;
@@ -471,7 +507,7 @@ export class Demo {
       const dx = aya.x - b.x, dz = aya.z - b.z, L = Math.hypot(dx, dz); if (L < 0.8) return;
       const ux = dx / L, uz = dz / L, hits = [];
       sim.near(aya.level, b.x + dx * 0.5, b.z + dz * 0.5, L * 0.5 + 1, (a) => {
-        if (!a || a === aya || !a.alive || a.ramp >= 0) return;
+        if (!a || a === aya || !a.alive || a.ramp >= 0 || a.still === a.serial) return;      // (still: the watcher)
         const t = (a.x - b.x) * ux + (a.z - b.z) * uz;
         if (t < 0.3 || t > L - 0.25) return;                         // behind the player, or behind/beside her
         if (Math.abs((a.x - b.x) * uz - (a.z - b.z) * ux) < 0.5) hits.push(a);
@@ -594,8 +630,8 @@ export class Demo {
     }
     const E = this.story.errand;
     const errand = E.state === 'none' || E.state === 'dropped' ? null : { delivered: !!E.got, item: E.got ? E.got.item : null, cafe: E.got ? E.got.name : E.name, mine: !!(E.got && E.got.slotId === E.slot) };
-    return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: Math.max(0, dEnd - this._walk0), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
-      mission: this.story.classic ? null : this.mission };      // v22: the other end card reads this (mission.js)
+    return { upgraded, before, after, progress, totalSeconds: tEnd, totalMeters: this.story.classic ? Math.max(0, dEnd - this._walk0) : this.footMetres(), phone: ps, offerWhy: this.offerWhy, clock: ctx.clock.hhmm, errand,
+      mission: this.story.classic ? null : this.mission, watcher: this.watcher.count, watcherOf: this.watcher.total };      // v22: the other end card reads this (mission.js)
   }
   async _end() {
     if (this.ended) return;
@@ -613,8 +649,12 @@ export class Demo {
     });
   }
   _roam() {
-    const { ctx, game } = this;
     this.card && this.card.close();
+    if (this.ride.on) { this.ride.leave(() => this._roam2()); return; }      // v26: off the train first (under black, back on the platform)
+    this._roam2();
+  }
+  _roam2() {
+    const { ctx, game } = this;
     game._endCard = false; game._allowUnlock = false;
     game.busy = false; game.clearLook(); game._syncFrozen();
     try { ctx.input.requestLock(); } catch (e) { /* optional */ }

@@ -20,12 +20,12 @@
 // player:zone (see js/core/events.js).
 // =============================================================================
 import * as THREE from 'three';
-import { LAYOUT, LEVELS } from '../world/layout.js?v=1cbbb27';
-import { params } from '../core/params.js?v=1cbbb27';
-import { HeadCam } from './headcam.js?v=1cbbb27';
-import { Look, InteractableSet } from './look.js?v=1cbbb27';
-import { surfaceOf } from './surface.js?v=1cbbb27';
-import { rampAlong, stairSurfaceY, stairTread, rampSlope } from './stairs.js?v=1cbbb27';
+import { LAYOUT, LEVELS } from '../world/layout.js?v=8c0ceb6';
+import { params } from '../core/params.js?v=8c0ceb6';
+import { HeadCam } from './headcam.js?v=8c0ceb6';
+import { Look, InteractableSet } from './look.js?v=8c0ceb6';
+import { surfaceOf } from './surface.js?v=8c0ceb6';
+import { rampAlong, stairSurfaceY, stairTread, rampSlope } from './stairs.js?v=8c0ceb6';
 
 // ---- tuning -------------------------------------------------------------------
 export const MOVE = {
@@ -131,16 +131,22 @@ export class Player {
     this._bumpCd -= dt; this._t += dt;
     const S = input.settings || {};
     const b = this.body;
+    input.runHeld = !!(this.frozen || this.carry); if (input.runHeld && input.restRun) input.restRun();      // pause, cut-scenes, the ride: the keyboard's sticky run waits and comes back
 
     // ---- look (raw, unaccelerated) --------------------------------------------
-    if (!this.frozen) {
+    // v26: `carry` (js/game/ride.js): the body belongs to a carriage. The view is free when the carrier says so; `frozen` keeps its meaning for everyone else
+    if (this.carry ? this.carry.look : !this.frozen) {
       const inv = S.invertY ? -1 : 1;
-      this.yaw -= input.look.x * input.sensitivity + (input.lookRad ? input.lookRad.x : 0);
+      const turn = input.look.x * input.sensitivity + (input.lookRad ? input.lookRad.x : 0);
+      this.yaw -= turn;
+      input.turned += Math.abs(turn); if (!input.locked) input.turnedFree += Math.abs(turn);
       this.pitch -= (input.look.y * input.sensitivity + (input.lookRad ? input.lookRad.y : 0)) * inv;
       this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch));
     }
     let dYaw = this.yaw - this._lastYaw; this._lastYaw = this.yaw;
     if (dYaw > Math.PI) dYaw -= Math.PI * 2; else if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+
+    if (this.carry) { this._carried(dt); return; }
 
     // ---- context ----------------------------------------------------------------
     const ramp = b.ramp >= 0 ? LAYOUT.ramps[b.ramp] : null;
@@ -214,6 +220,7 @@ export class Player {
     }
 
     // ---- velocity spring ---------------------------------------------------------
+    if (!Number.isFinite(this.vel.x + this.vel.y + this.acc.x + this.acc.y)) { this.vel.set(0, 0); this.acc.set(0, 0); }      // v26: a NaN never clears by itself
     const tl = Math.hypot(tvx, tvz), vl = this.vel.length();
     const P = shuffle ? MOVE.shuffle : tl < 1e-4 || tl < vl - 0.05 ? MOVE.brake : jog ? MOVE.accelJog : MOVE.accel;
     const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
@@ -284,6 +291,7 @@ export class Player {
       if (an > 0) { this.acc.x -= nx * an; this.acc.y -= nz * an; }
     }
     this.walkSpeed = this.vel.length();
+    input.walked += this.walkSpeed * dt;
 
     // ---- ramp transitions ---------------------------------------------------------
     if (b.ramp !== prevRamp) {
@@ -331,6 +339,17 @@ export class Player {
     this.head.update(dt, st);
     this._camY = this.head.y;
     this._pvx = this.vel.x; this._pvz = this.vel.y;
+  }
+  // v26: aboard a train: the carrier's pose for this frame's clock (transit has already updated), no walking, no steps, no walk grid
+  _carried(dt) {
+    const b = this.body, q = this.carry.pose(dt);
+    if (q) { b.x = q.x; b.z = q.z; b.y = q.y; b.level = q.level; b.ramp = -1; }
+    this.vel.set(0, 0); this.acc.set(0, 0); this._pvx = this._pvz = 0;
+    this.speed = 0; this.walkSpeed = 0; this.riding = false; this.onStairs = false; this._stair = null; this._support = null;
+    this._locate(false);
+    this._lookUpdate();
+    this.head.update(dt, this._headState(dt));
+    this._camY = this.head.y;
   }
   _bobScale() {
     const S = this.ctx.input.settings || {};

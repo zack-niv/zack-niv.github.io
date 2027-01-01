@@ -26,10 +26,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { BIT } from './looks.js?v=1cbbb27';
-import { ESC_STAND_SIDE } from './sim.js?v=1cbbb27';
-import { look as lookOn } from '../core/params.js?v=1cbbb27';
-import { gpuKind, loadGpuTexture } from '../render/textures/gpu.js?v=1cbbb27';
+import { BIT } from './looks.js?v=8c0ceb6';
+import { ESC_STAND_SIDE } from './sim.js?v=8c0ceb6';
+import { look as lookOn } from '../core/params.js?v=8c0ceb6';
+import { gpuKind, loadGpuTexture } from '../render/textures/gpu.js?v=8c0ceb6';
 
 export const TINT = { KEEP: 0, SKIN: 1, HAIR: 2, TOP: 3, BOTTOM: 4, SHOES: 5, INNER: 6, ACC: 7, ACC2: 8, PACK: 9, CASE: 10, CORD: 11, SCREEN: 12, CAP: 13 };
 const MAX_MATS = 28;   // polish: + phone screen (was 23 / 24 used)
@@ -55,7 +55,7 @@ export const LOCO = { walk: 1, run: 1, phonewalk: 1, cart: 1, walkcase: 1 };
 // ---------------------------------------------------------------------------
 // variant choice from a crowd look (deterministic)
 const VARIANTS = { m: ['M_Suit', 'M_Casual', 'M_Hoodie', 'M_Backpacker'], f: ['F_Suit', 'F_Casual', 'F_Dress', 'F_Backpacker'] };
-const PEOPLE_V = 2;      // raise it with every rebuild: a body and its picture must never come from different builds
+const PEOPLE_V = 3;      // raise it with every rebuild: a body and its picture must never come from different builds
 // textured people (?look=people): three outfits per gender stand in for the four above
 const ALIAS = { M_Hoodie: 'M_Jacket', M_Backpacker: 'M_Jacket', F_Suit: 'F_Jacket', F_Dress: 'F_Skirt', F_Backpacker: 'F_Jacket' };
 export const outfit = (rig, v) => rig.variants[v] || rig.variants[ALIAS[v]] || Object.values(rig.variants)[0];
@@ -104,7 +104,9 @@ export async function loadHumanLibrary(ctx, opts = {}) {
 
 // THE one place that loads an atlas. One colour atlas per person, power of two, sRGB colour, first row on top (flipY off). Alpha is
 // linear data (tint mask, hair cut-out), so it must never be premultiplied. GPU blocks when the GPU reads them, else the picture
+const HD = ['f_aya'];
 async function loadAtlas(ctx, name, small) {
+  if (HD.includes(name)) small = false;      // v37: seen from a metre away: the full picture on a phone too (+0.4 MB)
   const e = ctx.engine, kind = e && gpuKind(e.renderer, e.mobile || small), aniso = small ? 2 : 4; let t;
   if (kind) try { t = await loadGpuTexture(`${BASE}people/${name}`, kind, { anisotropy: aniso, version: PEOPLE_V }); } catch (er) { console.warn('[crowd]', er.message); }
   if (!t) {
@@ -158,14 +160,17 @@ export class HumanLibrary {
       const geos = [];
       for (const suf of ['', '_lod', '_lod2']) {
         const m = meshes[name + suf] || m0;
-        geos.push(this._withAccessories(m.geometry, acc, accBase, suf === '_lod2'));
+        geos.push(this._withAccessories(m.geometry, acc, accBase, suf === '_lod2', suf !== ''));
       }
       const mat = new Float32Array(MAX_MATS * 4);
       table.slice(0, MAX_MATS).forEach((e, i) => { mat[i * 4] = e.color.r; mat[i * 4 + 1] = e.color.g; mat[i * 4 + 2] = e.color.b; mat[i * 4 + 3] = e.tint; });
       const matU = Array.from({ length: MAX_MATS }, (_, i) => new THREE.Vector4(mat[i * 4], mat[i * 4 + 1], mat[i * 4 + 2], mat[i * 4 + 3]));
       // parts this outfit never shows (the backpacker already wears a pack)
       let mask = 0xffffff; if (hasPack) mask &= ~(1 << BIT.BACKPACK);
-      rig.variants[name] = { name, rig, geos, matU, mask, atlas: atlases && atlases[m0.userData.atlas], tris: geos.map(q => q.index.count / 3) };
+      // v26: the smile (see SMILE below) needs to know the eyebrow and eye materials: small dark meshes, not paint
+      const at = (n) => mats.findIndex(m => m.name === n && !(m.tint | 0));
+      rig.variants[name] = { name, rig, geos, matU, mask, atlas: atlases && atlases[m0.userData.atlas], faceM: new THREE.Vector2(at('Hair_Brown'), at('Brown')), tris: geos.map(q => q.index.count / 3),
+        eye: m0.userData.eye ? new THREE.Vector4(...m0.userData.eye) : null, shape: m0.userData.shape || 0 };
     }
     // standing height (top of the head in the idle pose)
     rig.height = rig.extra.height || this._height(rig);
@@ -431,6 +436,41 @@ export class HumanLibrary {
       });
       rig.tapPose[s] = tp;
     }
+    // v26: a small wave (Aya aboard the last train, 1 m from the camera): not a clip but the same kind of layer: elbow at the side, forearm up, open palm
+    // to the front, the hand rocking between two key poses beside the face. (The model's own 'Wave' swings the whole straight arm up and down every loop.)
+    {
+      const names = ['UpperArmR', 'LowerArmR', 'WristR'];
+      const at = (x) => {
+        S.cur = null; S.curClip = null; this._restore(rig); this._pose(rig, C.idle, 0);
+        aim('UpperArmR', 'LowerArmR', V(-0.42, -1, 0.3)); aim('LowerArmR', 'WristR', V(x, 1, 0.3)); palmTo('R', 1, V(0, 0.05, 1));
+        return names.map(n => B[n].quaternion.clone());
+      };
+      rig.hiPose = { names, a: at(-0.62), b: at(-0.02) };
+    }
+    // v40: the watcher's two moves (render.js _act): he tightens his tie, he looks at his wristwatch. Layers over the idle like the tap above, on the free (left)
+    // arm, hand and fingers; the briefcase stays in the other hand. MOVES has the timing; the poses are reached with two-bone IK from points on the body.
+    if (rig.g === 'm' && rig.textured) {
+      const names = ['UpperArmL', 'LowerArmL', 'WristL', ...['Index', 'Middle', 'Ring', 'Pinky'].flatMap(f => [f + '2L', f + '3L']), 'Thumb2L'].filter(n => B[n]);
+      const sh = new THREE.Vector3(), el = new THREE.Vector3(), to = new THREE.Vector3(), po = new THREE.Vector3();
+      const reach = (x, y, z, px, py, pz) => {      // wrist at (x, y, z), the elbow towards (px, py, pz)
+        sh.setFromMatrixPosition(B.UpperArmL.matrixWorld); el.setFromMatrixPosition(B.LowerArmL.matrixWorld); to.setFromMatrixPosition(B.WristL.matrixWorld);
+        const a = sh.distanceTo(el), b = el.distanceTo(to), d = to.set(x, y, z).sub(sh), l = Math.min(d.length(), (a + b) * 0.995); d.normalize();
+        const c = (a * a + l * l - b * b) / (2 * l), h = Math.sqrt(Math.max(0, a * a - c * c));
+        po.set(px, py, pz); po.addScaledVector(d, -po.dot(d)).normalize();
+        el.copy(d).multiplyScalar(c).addScaledVector(po, h);
+        const w = d.clone().multiplyScalar(l).sub(el).normalize();
+        aim('UpperArmL', 'LowerArmL', el.clone().normalize()); aim('LowerArmL', 'WristL', w);
+      };
+      const pose = (fn) => { S.cur = null; S.curClip = null; this._restore(rig); this._pose(rig, C.idle, 0); fn(); return names.map(n => B[n].quaternion.clone()); };
+      const tie = (dx, y, roll) => pose(() => {      // finger and thumb at the knot, the palm to the chest, the elbow low and out
+        reach(0.085 + dx, y - 0.075, 0.2, 0.75, -1, 0.1); palmTo('L', 0, V(-0.35, 0.25, -1));
+        aim('WristL', 'Middle1L', V(-0.78 + roll, 0.62, -0.12)); grip('L', 1.0, 0.95, 0.9);
+      });
+      const wrist = (y, dy) => pose(() => {      // the forearm level across the chest, the back of the wrist (and the dial) up to his eyes
+        reach(0.03, y, 0.31, 1, -0.45, 0.25); palmTo('L', 0, V(0.05, -0.8, -0.75 + dy)); aim('WristL', 'Middle1L', V(-1, -0.02, 0.06)); grip('L', 0.6, 0.6, 0.3);
+      });
+      rig.moves = { names, tie: [tie(0, 1.45, 0), tie(0.004, 1.47, 0.05), tie(-0.018, 1.465, -0.12), tie(0.016, 1.465, 0.12), tie(0, 1.34, -0.15)], watch: [wrist(1.31, 0), wrist(1.325, 0.12)] };
+    }
     S.cur = null; S.curClip = null; this._restore(rig);
   }
 
@@ -569,6 +609,16 @@ export class HumanLibrary {
     box(BIT.PHONE, 'WristR', A.phone, hR.x + palm * 0.028, hR.y - 0.025, hR.z + 0.005, 0.014, 0.078, 0.16);
     box(BIT.PHONE, 'WristR', A.screen, hR.x + palm * 0.0355, hR.y - 0.025, hR.z + 0.005, 0.002, 0.07, 0.148);   // polish: lit screen
     cyl(BIT.CUP, 'WristL', A.cup, hL.x - 0.01, hL.y - 0.05, hL.z + 0.03, 0.04, 0.12);
+    // v40: a wristwatch for men in a tie, over the end of the left cuff (near model only): strap, steel case, pale dial, two hands
+    if (rig.g === 'm' && rig.textured) {
+      const w = P('WristL'), f = w.clone().sub(P('LowerArmL')).normalize(), n = v3(1, 0, 0); n.addScaledVector(f, -n.x * f.x).normalize();
+      const M = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(f, n), f, n).setPosition(w.clone().addScaledVector(f, 0.011));      // y along the arm, z out of the back of the wrist
+      const put = (mat, g, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, y, z); g.applyMatrix4(M); parts.push({ bit: BIT.TIE, bone: 'WristL', mat, g, c: [0, 0, 0], r: [0, 0, 0], near: true }); };
+      const band = new THREE.CylinderGeometry(1, 1, 0.02, 14, 1, true); band.scale(WATCH.rx, 1, WATCH.rz); put(A.dark, band);
+      put(A.steel, new THREE.CylinderGeometry(0.0205, 0.022, 0.009, 16), 0, 0, WATCH.rz + 0.0035, Math.PI / 2);
+      put(A.white, new THREE.CircleGeometry(0.0172, 16), 0, 0, WATCH.rz + 0.0085);
+      put(A.dark, new THREE.PlaneGeometry(0.0022, 0.013), 0.0045, 0.0036, WATCH.rz + 0.0092, 0, -0.9); put(A.dark, new THREE.PlaneGeometry(0.0028, 0.009), -0.003, 0.0022, WATCH.rz + 0.0092, 0, 0.95);
+    }
     // body
     const chestZ = this._frontZ(rig, 1.25), hipZ = this._frontZ(rig, 0.85);
     // polish: shoulder bag = a soft bevelled satchel with a flap and a clasp on the left hip, and a cross-body strap that follows
@@ -751,9 +801,9 @@ export class HumanLibrary {
     return head ? 0.12 : (y > 1.1 ? 0.13 : 0.12);
   }
 
-  _withAccessories(src, acc, base, small) {
+  _withAccessories(src, acc, base, small, far = false) {
     const n0 = src.attributes.position.count;
-    const list = acc.filter(a => !small || a.big);
+    const list = acc.filter(a => (!small || a.big) && !(far && a.near));
     let n = n0; for (const a of list) n += a.g.attributes.position.count;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), mat = new Float32Array(n), part = new Float32Array(n);
     const P = src.attributes.position, N = src.attributes.normal, I = src.attributes.skinIndex, Wt = src.attributes.skinWeight, M = src.attributes._mat || src.attributes.mat;
@@ -793,6 +843,11 @@ export class HumanLibrary {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w8, 4, true));
       g.setAttribute('aMat', new THREE.InterleavedBufferAttribute(mp, 1, 0)); g.setAttribute('aPart', new THREE.InterleavedBufferAttribute(mp, 1, 1));
+      for (const [from, to] of [['_smile', 'aSmile'], ['_lid', 'aLid']]) if (src.attributes[from]) {      // v37: her two face shapes (offsets, see FACE below)
+        const D = src.attributes[from], d8 = new Int8Array(n * 4);
+        for (let i = 0; i < n0; i++) { d8[i * 4] = Math.round(D.getX(i) * 127); d8[i * 4 + 1] = Math.round(D.getY(i) * 127); d8[i * 4 + 2] = Math.round(D.getZ(i) * 127); }
+        g.setAttribute(to, new THREE.BufferAttribute(d8, 4, true));
+      }
       g.setIndex(new THREE.Uint16BufferAttribute(idx, 1));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
       return g;
@@ -846,9 +901,11 @@ const ACC_MATS = [
   { name: 'case', color: '#2b1c13', tint: TINT.CASE },     // briefcase: black / dark brown leather
   { name: 'cord', color: '#3a2a1e', tint: TINT.CORD },     // paper-bag handles: contrast with the bag
   { name: 'screen', color: '#a9c4ea', tint: TINT.SCREEN }, // polish: phone screen, faintly self-lit (cool white-blue)
+  { name: 'steel', color: '#b9bec4', tint: TINT.KEEP },     // v40: watch case
   { name: 'cap', color: '#222222', tint: TINT.CAP },       // polish: cap = the person's acc2 colour, muted
 ];
-const ACC_IDX = { acc: 0, acc2: 1, dark: 2, white: 3, cup: 4, phone: 5, pack: 6, case: 7, cord: 8, screen: 9, cap: 10 };
+const ACC_IDX = { acc: 0, acc2: 1, dark: 2, white: 3, cup: 4, phone: 5, pack: 6, case: 7, cord: 8, screen: 9, steel: 10, cap: 11 };
+const WATCH = { rx: 0.031, rz: 0.026 };      // half the wrist across / through (m)
 
 function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 function smooth(x) { return x * x * (3 - 2 * x); }
@@ -930,7 +987,14 @@ bool crowdHidden(float flags) {
 const NEAR_VERT_HEAD = /* glsl */`
 uniform vec4 crColA;
 uniform vec4 crColB;
-uniform vec4 crMisc; // fade, flags
+uniform vec4 crMisc; // fade, flags, grim 0..1 (the watcher), smile
+uniform vec2 crFaceM; // v26: material index of the eyebrows, of the eyes
+#ifdef CROWD_TEX
+uniform vec4 crEye;   // v37: someone with a face of their own (Aya): centre of the left eye and its radius, bind pose; 0 = nobody
+uniform vec4 crFace;  // smile 0..1, lids 0 (open)..1, -, scale of the shapes in m
+attribute vec3 aSmile, aLid;      // (a body without them reads zeros)
+#endif
+varying vec4 vSmile; // bind-pose position; w: smile * (1 skin of the head, 2 eye), 0 = nobody smiles here
 `;
 const NEAR_VERT_BEGIN = /* glsl */`
 vCrowdCol = crowdColour(crColA, crColB);
@@ -941,6 +1005,24 @@ crowdTex();
 #endif
 vec3 transformed = vec3(position);
 if (crowdHidden(crMisc.y)) transformed = vec3(0.0);
+vSmile = vec4(position, 0.0);
+#ifndef CROWD_TEX
+if (crMisc.w > 0.0 && aPart < 0.5 && position.y > 1.56) {
+  int crI = int(aMat + 0.5);
+  if (crI == int(crFaceM.x)) transformed.y += crMisc.w * (0.009 + (0.045 - abs(position.x)) * 0.1);   // brows up, the inner ends a little more: the modelled ones frown
+  vSmile.w = crI == int(crFaceM.y) ? 2.0 : int(crMat[crI].w + 0.5) == 1 && position.z > 0.08 ? 1.0 : 0.0;
+}
+#else
+if (crMisc.z > 0.0 && aPart < 0.5 && position.z > 0.09) {      // v40: the watcher: lips pressed thin, the corners of the mouth down
+  float gx = abs(position.x) / 0.023, gy = (position.y - 1.615) / 0.010;
+  float gk = exp(-gy * gy - max(0.0, gx - 1.0) * 5.0);
+  transformed.y += crMisc.z * gk * (0.55 * (1.6140 - position.y) - 0.0042 * gx * gx); transformed.z -= crMisc.z * gk * 0.0025;
+}
+if (crEye.w > 0.0 && aPart < 0.5) {
+  transformed += (aSmile * crFace.x * (1.0 - 0.35 * crFace.y) + aLid * crFace.y) * crFace.w;
+  if (aMat < 0.5 && length(vec3(abs(position.x), position.yz) - crEye.xyz) < crEye.w * 1.3) vSmile.w = 1.0;   // eyeball
+}
+#endif
 `;
 
 const FAR_VERT_HEAD = /* glsl */`
@@ -1018,6 +1100,118 @@ const FRAG_COLOR = /* glsl */`
   #endif
 `;
 
+// v26: a smile, painted on the bare head mesh of the near people whose crMisc.w is set (Aya on the train; render.js): the model has eyes and brows but no mouth
+const NEAR_FRAG_HEAD = FRAG_HEAD + /* glsl */`
+uniform vec4 crMisc;
+uniform vec4 crColB;
+varying vec4 vSmile;
+`;
+// v37: the face of someone you stand in front of (Aya; variant.eye). Her eyes are drawn here, not in the atlas: sharp at any distance, they look where the
+// game says (crGaze) and carry the light of the ceiling; her hair gets the long soft shine of strands. Both only where crEye is set
+const FACE_HEAD = /* glsl */`
+#ifdef CROWD_TEX
+uniform vec4 crEye;
+uniform vec3 crGaze;
+#endif
+`;
+const FACE_EYE = /* glsl */`
+  #ifdef CROWD_TEX
+  if (vSmile.w > 0.5) {
+    vec3 ec = crEye.xyz; ec.x *= sign(vSmile.x);
+    vec3 ed = normalize(vSmile.xyz - ec), eg = crGaze;
+    float ea = degrees(acos(clamp(dot(ed, eg), -1.0, 1.0))), ew = fwidth(ea) * 0.7 + 0.4;
+    vec3 white = vec3(0.58, 0.545, 0.52) * (1.0 - 0.8 * smoothstep(0.02, 0.36, ed.y)) * (1.0 - 0.3 * smoothstep(0.35, 0.75, abs(ed.x)));      // the lid's shadow, and rounder towards the corners
+    float er = atan(ed.y - eg.y, ed.x - eg.x);
+    vec3 iris = mix(vec3(0.075, 0.030, 0.012), vec3(0.012, 0.006, 0.004), smoothstep(21.0, 33.0, ea)) * (0.85 + 0.15 * sin(er * 23.0) * sin(er * 9.0 + 1.0));
+    iris *= 0.7 + 0.9 * smoothstep(0.05, -0.35, ed.y - eg.y);      // light gathers at the bottom of an iris
+    if (crMisc.z > 0.0) iris = vec3(0.125, 0.13, 0.13) * (0.75 + 0.25 * sin(er * 31.0) * sin(er * 13.0 + 1.0)) * (1.0 - 0.75 * smoothstep(17.0, 22.0, ea));      // the watcher: small pale ones
+    float ei = crMisc.z > 0.0 ? 21.5 : 35.5, ep = crMisc.z > 0.0 ? 7.5 : 14.0;
+    iris = mix(vec3(0.004), iris, smoothstep(ep - ew, ep + ew, ea));
+    diffuseColor.rgb = mix(iris, white, smoothstep(ei - ew - 1.0, ei + ew + 1.0, ea));
+  }
+  #endif
+`;
+const FACE_LIGHT = /* glsl */`
+  #ifdef CROWD_TEX
+  if (crEye.w > 0.0) {
+    vec3 fe = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.002));      // the light that falls here
+    float fl = dot(fe, vec3(0.3333));
+    vec3 fv = normalize(vViewPosition), fu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), fn = normalize(vNormal) * (dot(vNormal, vViewPosition) < 0.0 ? -1.0 : 1.0);
+    if (vSmile.w > 0.5) {
+      outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + 0.12 * (reflectedLight.directSpecular + reflectedLight.indirectSpecular);      // no sheen of the room over the iris (brown eyes went blue-grey in the train): the catch lights below are the reflection
+      vec3 h1 = normalize(fv + 0.30 * fu - 0.20 * normalize(cross(fu, fv))), h2 = normalize(fv - 0.26 * fu + 0.22 * normalize(cross(fu, fv)));
+      float c1 = degrees(acos(clamp(dot(fn, h1), -1.0, 1.0))), c2 = degrees(acos(clamp(dot(fn, h2), -1.0, 1.0)));
+      outgoingLight += max(fl, 0.25) * (1.5 * (1.0 - smoothstep(5.0, 7.5, c1)) + 0.12 * (1.0 - smoothstep(3.0, 9.0, c2)));
+    } else if (abs(vCrowdTex - 3.0) < 0.5) {
+      vec3 ft = normalize(fu - fn * dot(fu, fn) + vec3(0.0, 1e-4, 0.0)), fh = normalize(fv + fu * 0.9);
+      float st = texture2D(crAtlas, vCrowdUv).g, td = dot(ft, fh) - 0.25 * (st - 0.5);
+      outgoingLight += fe * vec3(0.95, 0.9, 0.85) * (0.10 * pow(max(0.0, 1.0 - td * td), 20.0) + 0.015) * st * st * 1.6;
+    }
+  }
+  #endif
+  #include <opaque_fragment>
+`;
+// (not on the textured people, CROWD_TEX: their heads have another shape and a mouth of their own)
+const SMILE = /* glsl */`
+  #ifndef CROWD_TEX
+  if (vSmile.w > 0.5) {
+    float sx = abs(vSmile.x), sy = vSmile.y, sw = max(fwidth(sx), fwidth(sy)) * 0.8 + 0.0004;
+    vec3 sc = diffuseColor.rgb;
+    if (vSmile.w > 1.5) {   // eye: the lower lid pushed up by the cheek, a catch light
+      float q = (sx - 0.0475) / 0.0135, sk = crColB.x;
+      vec3 crSkinC = pow(vec3(floor(sk / 65536.0), floor(mod(sk, 65536.0) / 256.0), mod(sk, 256.0)) / 255.0, vec3(2.2));
+      float lid = 1.6812 + 0.0048 * (1.0 - q * q);
+      sc = mix(crSkinC, sc, smoothstep(-sw, sw, sy - lid));
+      sc = mix(sc, vec3(0.85), 1.0 - smoothstep(0.0014, 0.0014 + sw, length(vec2(vSmile.x - sign(vSmile.x) * 0.0475 + 0.003, sy - 1.6962))));
+    } else {
+      float up = 1.6085 + 7.0 * sx * sx, lo = 1.5955 + 19.0 * sx * sx;   // the mouth: a crescent between two curves that meet at the corners (x = 33 mm)
+      float inM = smoothstep(-sw, sw, up - sy) * smoothstep(-sw, sw, sy - lo) * (1.0 - smoothstep(0.031, 0.034, sx));
+      float d = min(abs(sy - up), abs(sy - lo));
+      float lip = (1.0 - smoothstep(0.0011, 0.0011 + sw, d)) * (1.0 - smoothstep(0.032, 0.035, sx));
+      sc = mix(sc, sc * vec3(1.06, 0.8, 0.78), 0.55 * (1.0 - smoothstep(0.004, 0.02, length(vec2(sx - 0.055, (sy - 1.637) * 1.2)))));   // cheeks
+      vec3 mo = mix(vec3(0.30, 0.05, 0.05), vec3(0.82, 0.80, 0.77), smoothstep(-sw, sw, sy - (up - 0.0068)));      // upper teeth over a dark mouth
+      sc = mix(sc, mo, inM);
+      sc = mix(sc, vec3(0.42, 0.10, 0.09), lip * 0.85);
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, sc, crMisc.w);
+  }
+  #endif
+`;
+
+// v40: the watcher's face: the shipped head with a glare painted over it in bind-pose centimetres (sharp at any distance, no picture to load). Straight heavy brows
+// drawn down over the nose, eyes in their shadow, two lines between them, hollow cheeks, the corners of the mouth down. Runs for one person, crMisc.z
+export const STARE = [0.0323, 1.6957, 0.1287, 0.0174];      // M_Suit: centre of the left eyeball and its radius, bind pose (m)
+const GRIM = /* glsl */`
+  #ifdef CROWD_TEX
+  if (crMisc.z > 0.0 && vCrowdTex > 0.5 && vSmile.y > 1.565 && vSmile.z > 0.03) {
+    vec2 g = vec2(abs(vSmile.x), vSmile.y - 1.6) * 100.0;      // cm: x from the middle of the face, y from 1.60 m (eyes 9.5, brows 10.7, nose 4.4, mouth 1.5)
+    vec3 gc = diffuseColor.rgb;
+    float gw = max(fwidth(g.x), fwidth(g.y)) * 0.7 + 0.02, sk = abs(vCrowdTex - 2.0) < 0.5 ? 1.0 : 0.0;
+    #define BLOB(c, r) exp(-dot((g - c) / r, (g - c) / r))
+    #define LINE(d, w) (1.0 - smoothstep(w - gw, w + gw, abs(d)))
+    if (sk > 0.5) {
+      gc = mix(gc, vec3(dot(gc, vec3(0.3, 0.59, 0.11))), 0.22);                                       // the blood gone out of it
+      float sh = 0.62 * BLOB(vec2(2.6, 9.95), vec2(2.1, 0.95)) + 0.35 * BLOB(vec2(1.5, 9.5), vec2(0.7, 1.1));      // sockets
+      sh += 0.30 * BLOB(vec2(3.0, 8.35), vec2(1.5, 0.45)) + 0.34 * BLOB(vec2(5.3, 3.9), vec2(1.3, 2.6));                // under the eyes, the cheeks
+      float nl = g.x - (2.0 + (5.2 - g.y) * 0.36); sh += 0.34 * exp(-nl * nl / 0.10) * smoothstep(1.2, 2.2, g.y) * (1.0 - smoothstep(4.4, 5.4, g.y));      // nose to mouth
+      float fr = g.x - 0.62 + (g.y - 10.4) * 0.12; sh += 0.36 * exp(-fr * fr / 0.030) * smoothstep(9.7, 10.2, g.y) * (1.0 - smoothstep(11.2, 12.2, g.y));      // the frown
+      sh += 0.16 * BLOB(vec2(0.0, 3.3), vec2(1.5, 1.0));
+      gc *= 1.0 - min(0.85, sh * (1.0 + 0.45 * smoothstep(0.12, 0.6, gw)));      // (from afar a face is a few pixels: more of it, so that the glare still reads)
+      gc *= mix(vec3(1.0), vec3(0.80, 0.83, 0.87), (1.0 - smoothstep(2.6, 4.6, g.y + 0.25 * max(0.0, 3.0 - g.x))) * (1.0 - 0.7 * BLOB(vec2(0.0, 1.4), vec2(2.4, 0.7))));      // the shadow of a beard
+      float by = 9.98 + 0.33 * (g.x - 0.9) - 0.045 * (g.x - 0.9) * (g.x - 0.9), bt = 0.36 - 0.045 * (g.x - 0.9) + 0.25 * min(gw, 0.8);
+      gc = mix(gc, vec3(0.020, 0.017, 0.016), 0.92 * LINE(g.y - by, bt) * smoothstep(0.75, 1.05, g.x) * (1.0 - smoothstep(5.2, 5.9, g.x)));      // brows
+      float my = 1.35 + 0.045 * g.x * g.x;      // (the crease of the mesh: its corners are pulled down in the vertex shader)
+      gc = mix(gc, gc * vec3(0.80, 0.98, 1.0), 0.8 * BLOB(vec2(0.0, 1.5), vec2(2.6, 1.0)));                      // lips: less red
+      gc = mix(gc, vec3(0.035, 0.018, 0.016), 0.8 * LINE(g.y - my, 0.07) * (1.0 - smoothstep(2.2, 2.7, g.x)));
+    } else if (vSmile.w > 0.5) {
+      float lid = g.y - (9.34 + 0.16 * (g.x - 2.1));                                                        // the brow's shadow lies over the top of the eye
+      gc = mix(gc, vec3(0.028, 0.018, 0.015), 0.94 * smoothstep(-gw, gw, lid - 0.16));
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, gc, crMisc.z * smoothstep(1.566, 1.60, vSmile.y) * smoothstep(0.03, 0.075, vSmile.z));
+  }
+  #endif
+`;
+
 // ?look=people: same materials plus one atlas sample (and, near only, the cut-out of the hair's edges)
 function textured(m, variant, U, near) {
   if (!variant.atlas) return;
@@ -1032,15 +1226,16 @@ export function makeNearMaterial(variant, blend) {
   if (blend) { m.transparent = true; m.depthWrite = true; m.defines = { CROWD_BLEND: 1 }; }
   const U = {
     crMat: { value: variant.matU }, crMask: { value: variant.mask },
-    crColA: { value: new THREE.Vector4() }, crColB: { value: new THREE.Vector4() }, crMisc: { value: new THREE.Vector4(1, 0, 1, 0) },
+    crColA: { value: new THREE.Vector4() }, crColB: { value: new THREE.Vector4() }, crMisc: { value: new THREE.Vector4(1, 0, 0, 0) }, crFaceM: { value: variant.faceM },
+    crEye: { value: variant.eye || new THREE.Vector4() }, crFace: { value: new THREE.Vector4(0, 0, 0, variant.shape || 0) }, crGaze: { value: new THREE.Vector3(0, 0, 1) },
   };
   m.userData.crowd = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = COMMON_VERT_HEAD + NEAR_VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', NEAR_VERT_BEGIN);
-    sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_GLOW);
+    sh.fragmentShader = NEAR_FRAG_HEAD + FACE_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR + SMILE + FACE_EYE + GRIM).replace('#include <emissivemap_fragment>', FRAG_GLOW).replace('#include <opaque_fragment>', FACE_LIGHT);
   };
-  m.customProgramCacheKey = () => blend ? 'namba_people_near_blend_v1' : 'namba_people_near_v1';
+  m.customProgramCacheKey = () => blend ? 'namba_people_near_blend_v2' : 'namba_people_near_v2';
   textured(m, variant, U, true);
   m.name = blend ? 'crowd_person_fade' : 'crowd_person';
   return m;
@@ -1053,7 +1248,7 @@ export function twinNearMaterial(variant, base, blend) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = COMMON_VERT_HEAD + NEAR_VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', NEAR_VERT_BEGIN);
-    sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_GLOW);
+    sh.fragmentShader = NEAR_FRAG_HEAD + FACE_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR + SMILE + FACE_EYE + GRIM).replace('#include <emissivemap_fragment>', FRAG_GLOW).replace('#include <opaque_fragment>', FACE_LIGHT);
   };
   return m;
 }

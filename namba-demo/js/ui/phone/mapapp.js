@@ -14,16 +14,16 @@
 //   * PERFORMANCE: one visible canvas (box size x dpr, e.g. 600 x 510 px), floor-plan caches of 1-4 floors (ppm 2 on phones,
 //     3 on desktop), redrawn only when something changed (a gesture, the floor, the dot, the heading in 2-degree steps).
 // =============================================================================
-import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../../world/layout.js?v=1cbbb27';
-import { BUSINESSES, searchBusinesses, isOpen, CATEGORIES, FEATURED } from '../../world/directory.js?v=1cbbb27';
-import { businessBySlot } from '../../world/directory.js?v=1cbbb27';
-import { drawFloor, drawRoads, THEMES, catGroup, ROADS } from './maprender.js?v=1cbbb27';
-import { TRANSIT_PLACES, LINES, EXIT_INFO, FACILITIES, FACILITY_INFO, FLOOR_NAMES, areaOf } from './places.js?v=1cbbb27';
-import { routeLegs, simplify, fieldNoEntry } from './routes.js?v=1cbbb27';
-import { buildSteps, routeFloors } from './mapsteps.js?v=1cbbb27';
-import { hash } from '../../core/rng.js?v=1cbbb27';
-import { placeArt, reviewsFor, popularTimes } from './art.js?v=1cbbb27';
-import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml, levelLabel } from './destinations.js?v=1cbbb27';
+import { LAYOUT, LEVELS, LEVEL_ORDER, ZONES, rampEnds } from '../../world/layout.js?v=8c0ceb6';
+import { BUSINESSES, searchBusinesses, isOpen, CATEGORIES, FEATURED } from '../../world/directory.js?v=8c0ceb6';
+import { businessBySlot } from '../../world/directory.js?v=8c0ceb6';
+import { drawFloor, drawRoads, THEMES, catGroup, ROADS } from './maprender.js?v=8c0ceb6';
+import { TRANSIT_PLACES, LINES, EXIT_INFO, FACILITIES, FACILITY_INFO, FLOOR_NAMES, areaOf } from './places.js?v=8c0ceb6';
+import { routeLegs, simplify, fieldNoEntry } from './routes.js?v=8c0ceb6';
+import { buildSteps, routeFloors } from './mapsteps.js?v=8c0ceb6';
+import { hash } from '../../core/rng.js?v=8c0ceb6';
+import { placeArt, reviewsFor, popularTimes } from './art.js?v=8c0ceb6';
+import { DestList, destIdOf, defaultIds, bizSub, zoneShort, nextChip, nextChipHtml, levelLabel } from './destinations.js?v=8c0ceb6';
 
 const ZOOM_MIN = 0.5, ZOOM_MAX = 12;
 const MAX_BASE = 4;                  // floor-plan caches kept at once
@@ -36,6 +36,18 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&
 // v23: a distance from where the phone THINKS you are is never metre-precise: "about 150 m"
 export const fmtDist = (m) => m < 1000 ? `about ${Math.max(50, Math.round(m / 50) * 50)} m` : `about ${(m / 1000).toFixed(1)} km`;
 const lvl = levelLabel;
+// a place card names its floor once, in the floor chip: the same floor in the place's own line is left out ("Osaka Metro Namba Sta. · B1",
+// "Department store · food hall B1"); a line that says which floors a place covers ("2F–8F") gives the chip its words instead
+const FLOORS_ONLY = /^(?:B\d|\d+F)(?:\s*[\/–→-]\s*(?:B\d|\d+F))*$/;
+const floorAndSub = (p) => {
+  const own = lvl(p.level); let fl = own; const out = [];
+  for (const t of String(p.sub || '').split(' · ')) {
+    if (FLOORS_ONLY.test(t)) { if (t.includes('→')) continue; if (t !== own) fl = t; continue; }
+    const q = t.endsWith(' ' + own) ? t.slice(0, -own.length - 1) : t;
+    if (q && q !== p.en && !(p.kind === 'ramp' && p.en.startsWith(q))) out.push(q);
+  }
+  return { fl, sub: out.join(' · ') };
+};
 const FONT = 'Inter, "Noto Sans JP", sans-serif';
 const AREA_PLACES = [
   { id: 'a_parks', kind: 'area', en: 'Namba Parks', ja: 'なんばパークス', sub: 'Shopping mall & roof gardens · 2F–8F', level: '2F', x: 0, z: 205, keys: ['parks', 'namba parks', 'garden', 'パークス'] },
@@ -96,7 +108,7 @@ export class MapApp {
       <div class="mq-strip" role="tablist" aria-label="Floors"></div>
       <div class="mq-bar">
         <label class="mq-search"><span class="mq-s-ico">${I.search}</span><input type="text" placeholder="Where to?" spellcheck="false" autocomplete="off" aria-label="Search Namba"><button class="mq-clear" type="button" hidden aria-label="Clear">${I.close}</button></label>
-        <button class="mq-rt" type="button" hidden><i class="mq-rt-ic">${I.pin}</i><span class="mq-rt-t"><b></b><small></small></span><span class="mq-rt-go">Directions</span></button><button class="mq-rt-x" type="button" hidden aria-label="Clear destination">${I.close}</button>
+        <button class="mq-rt" type="button" hidden><i class="mq-rt-ic">${I.pin}</i><span class="mq-rt-t"><b></b><small></small></span><span class="mq-rt-go">Directions</span></button><button class="mq-ask" type="button">Ask Aya</button><button class="mq-rt-x" type="button" hidden aria-label="Clear destination">${I.close}</button>
       </div>
       <div class="mq-sugg" hidden></div>
       <div class="mq-panel" hidden><div class="mq-ph"><b class="mq-pt"></b><button class="mq-x" type="button" aria-label="Close">${I.close}</button></div><div class="mq-pb"></div></div>`;
@@ -124,6 +136,7 @@ export class MapApp {
     q('.mq-x').addEventListener('click', () => this.closePanel());
     this.rtEl.addEventListener('click', () => this.openSteps());
     this.rtX.addEventListener('click', () => this.endRoute());
+    q('.mq-ask').addEventListener('click', () => { this.phone._lastPhoneInput = this.phone._now; this.phone.openApp('messages'); });      // v41: shown on the horizontal iPhone
     const gpsTip = () => { this._lblUntil = this._clk + 5; this._toast('No GPS indoors\nFind a shop or a sign near you on the map, or send Aya a photo 📸', 5200); };
     this.meEl.addEventListener('click', () => this._toast(`GPS fix, accurate to about ${Math.round(this.pos.acc)} m. It only works outdoors.`, 3600));
     this.gpsEl.addEventListener('click', gpsTip);
@@ -236,14 +249,20 @@ export class MapApp {
   get H() { return this.canvas.clientHeight || 300; }
   _measure() {
     const bh = this.bar.offsetHeight || 46, sh = this.strip.offsetHeight || 44;
+    // a place card covers the floor strip: what it leaves free ends at its top edge
     const ph = this.sheet === 'place' ? Math.min(this.panel.offsetHeight || 0, this.H * 0.6) : 0;
-    this._ins = { t: bh, b: sh + ph + (this.ayaEl.hidden ? 0 : 60) };
+    this._ins = { t: bh, b: Math.max(sh, ph) + (this.ayaEl.hidden ? 0 : 60), l: 0, r: 0 };
+    // the steps stand under the plan, in place of the bar
+    if (this.sheet === 'steps') this._ins = { t: 30, b: this.H - this.panel.offsetTop, l: 0, r: 0 };
+    // v41: the horizontal iPhone: everything floats; a panel takes the left side, the round buttons and the floors the right edge
+    if (this.phone._hz) this._ins = { t: 54, b: this.ayaEl.hidden ? 0 : 56, l: this.panel.hidden ? 0 : this.panel.offsetLeft + this.panel.offsetWidth, r: this.panel.hidden ? 112 : 66 };
+    if (this.phone._hz && this.sheet === 'steps') this._ins.t = 8;
     this.root.style.setProperty('--mq-bar', (bh + 8) + 'px');
     this.root.style.setProperty('--mq-insb', this._ins.b + 'px');
     this._measured = true;
   }
   // the plan's centre is the middle of what the bar, the strip and a place card leave free
-  _anchor() { if (!this._measured) this._measure(); return [this.W / 2, this._ins.t + (this.H - this._ins.t - this._ins.b) / 2]; }
+  _anchor() { if (!this._measured) this._measure(); return [(this._ins.l + this.W - this._ins.r) / 2, this._ins.t + (this.H - this._ins.t - this._ins.b) / 2]; }
   toScreen(x, z) {
     const v = this.view, k = v.zoom, c = Math.cos(v.rot), s = Math.sin(v.rot);
     const dx = x - v.cx, dz = z - v.cz;
@@ -263,16 +282,22 @@ export class MapApp {
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     const c = Math.cos(v.rot), s = Math.sin(v.rot);
     // bounds in the rotated frame (the plan may be turned)
-    for (const [x, z] of pts) { const u = c * x + s * z, w = -s * x + c * z; x0 = Math.min(x0, u); x1 = Math.max(x1, u); z0 = Math.min(z0, w); z1 = Math.max(z1, w); }
+    for (const [x, z] of pts) { const u = c * x - s * z, w = s * x + c * z; x0 = Math.min(x0, u); x1 = Math.max(x1, u); z0 = Math.min(z0, w); z1 = Math.max(z1, w); }
     if (!this._measured) this._measure();
-    const fw = Math.max(60, this.W - 2 * pad), fh = Math.max(60, this.H - this._ins.t - this._ins.b - 2 * pad);
+    const fw = Math.max(60, this.W - this._ins.l - this._ins.r - 2 * pad), fh = Math.max(60, this.H - this._ins.t - this._ins.b - 2 * pad);
     const k = Math.min(maxZoom, fw / Math.max(8, x1 - x0), fh / Math.max(8, z1 - z0));
     v.zoom = Math.max(ZOOM_MIN, k);
     const mu = (x0 + x1) / 2, mw = (z0 + z1) / 2;
-    v.cx = c * mu - s * mw; v.cz = s * mu + c * mw;
+    v.cx = c * mu + s * mw; v.cz = -s * mu + c * mw;
     this.follow = false; this._dirty = true;
   }
 
+  // day colours everywhere; ?phonedark: the horizontal iPhone runs Maps at night
+  _theme() {
+    const T = this.phone._hzDark ? THEMES.night : THEMES.phone;
+    if (T !== this._themeNow) { if (this._themeNow) { for (const o of this.base.values()) o.canvas.width = o.canvas.height = 0; this.base.clear(); } this._themeNow = T; }
+    return T;
+  }
   // ---- floor plan caches (small, few) ----
   _baseFor(level) {
     let b = this.base.get(level);
@@ -283,7 +308,7 @@ export class MapApp {
     c.width = Math.ceil(grid.w * ppm); c.height = Math.ceil(grid.h * ppm);
     const g = c.getContext('2d');
     g.setTransform(ppm, 0, 0, ppm, -grid.x0 * ppm, -grid.z0 * ppm);
-    drawFloor(g, this.ctx.world, level, THEMES.phone, { businessBySlot });
+    drawFloor(g, this.ctx.world, level, this._theme(), { businessBySlot });
     b = { canvas: c, x0: grid.x0, z0: grid.z0, w: grid.w, h: grid.h, ppm };
     this.base.set(level, b);
     while (this.base.size > MAX_BASE) { const k = this.base.keys().next().value, o = this.base.get(k); o.canvas.width = o.canvas.height = 0; this.base.delete(k); }
@@ -332,7 +357,7 @@ export class MapApp {
     if (this._clk - this._lastPan > 5 || k.id === 1) { this.view.level = k.level; this.view.cx = k.x; this.view.cz = k.z; this.follow = false; }
     this.focus = -1; this._dirty = true;
     this._renderStrip(); this._syncUI(true);
-    if (this.sheet === 'steps') this.openSteps(true);
+    if (this.sheet === 'steps') { this.openSteps(true); if (this._clk - this._lastPan > 5) this._fitRoute(k.level); }
   }
 
   // ------------------------------------------------------------- update ----
@@ -376,7 +401,7 @@ export class MapApp {
     const W = this.W, H = this.H;
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); this._measured = false; }
     if (!this._measured) this._measure();
-    const v = this.view, T = THEMES.phone;
+    const v = this.view, T = this._theme();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = T.bg; g.fillRect(0, 0, c.width, c.height);
     // world transform
@@ -385,11 +410,11 @@ export class MapApp {
     const a = k * cs, b = k * sn, cc = -k * sn, d = k * cs;
     g.setTransform(a, b, cc, d, axp * dpr - (a * v.cx + cc * v.cz), ayp * dpr - (b * v.cx + d * v.cz));
     // city blocks outside + roads
-    g.fillStyle = '#e4e1d9'; g.fillRect(-400, -500, 900, 1100);
+    g.fillStyle = T.city || '#e4e1d9'; g.fillRect(-400, -500, 900, 1100);
     drawRoads(g, T, 1);
     // the complex's footprint (all floors) faintly: the building outline
     if (!this._foot) this._foot = this._footprint();
-    g.fillStyle = '#dcd8cf'; for (const r of this._foot) g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    g.fillStyle = T.foot || '#dcd8cf'; for (const r of this._foot) g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
     // the plan: the cached floor when zoomed out, drawn live (visible cells only) when zoomed in
     const base = this._baseFor(v.level);
     const vis = this._visibleBounds();
@@ -479,6 +504,7 @@ export class MapApp {
   }
 
   _drawLabels(g, vis) {
+    const T = this._theme();
     const v = this.view, k = v.zoom;
     const L = this._levelLabels(v.level), shops = this._levelShops(v.level);
     const boxes = [];
@@ -487,14 +513,18 @@ export class MapApp {
     g.textBaseline = 'middle';
     const R = this.route, dest = this.selected || (R && R.target);
     const onRoute = this._routeShopSet(v.level);
+    // the big pin keeps its room (_drawPins draws it there): other labels give way, and the sign of the place itself stands under its tip
+    const pinAt = dest && dest.level === v.level ? this.toScreen(dest.x, dest.z) : null;
+    this._pinBox = pinAt ? [pinAt[0] - 17, pinAt[1] - 46, 34, 49] : null;
+    if (pinAt) boxes.push(this._pinBox);
+    const under = (sx, sy, h, m = 2) => pinAt && Math.hypot(sx - pinAt[0], sy - pinAt[1]) < 4 + m * k ? pinAt[1] + 5 + h / 2 : sy;
     // ---- 1. the connectors (escalators / stairs) you can take from here; the route's own are big and ringed ----
     const routeRamps = new Set();
     if (R && R.legs) for (const lg of R.legs) if (lg.ramp >= 0 && lg.level === v.level) routeRamps.add(LAYOUT.ramps[lg.ramp].bank || LAYOUT.ramps[lg.ramp].id);
     const rampItems = L.ramps.map(o => ({ o, sc: this.toScreen(o.x, o.z), on: routeRamps.has(o.r.bank || o.r.id) })).filter(i => inView(i.sc[0], i.sc[1])).sort((a, b) => (b.on - a.on));
     for (const it of rampItems) {
-      const [sx, sy] = it.sc, o = it.o, big = it.on;
+      const o = it.o, big = it.on, s = big ? 28 : 22, sx = it.sc[0], sy = under(sx, it.sc[1], s);
       if (k < 0.75 && !big) continue;
-      const s = big ? 28 : 22;
       if (!free(sx - s / 2, sy - s / 2, s, s) && !big) continue;
       const stairs = o.r.kind !== 'escalator';
       g.save();
@@ -531,13 +561,13 @@ export class MapApp {
       const x = gt.axis === 'x' ? (gt.from + gt.to) / 2 : gt.at, z = gt.axis === 'x' ? gt.at : (gt.from + gt.to) / 2;
       const [sx, sy] = this.toScreen(x, z);
       if (!inView(sx, sy, 60) || k < 0.7) continue;
-      this._pill(g, sx, sy - 16, `改札 ${gt.name}`, '#3d4653', '#fff', 12, boxes);
+      const own = under(sx, sy, 20, 5);      // (a gate's pin stands a few metres before its line)
+      this._pill(g, sx, own === sy ? sy - 16 : own, `改札 ${gt.name}`, '#3d4653', '#fff', 12, boxes);
     }
     // exits
     for (const e of L.exits) {
-      const [sx, sy] = this.toScreen(e.x, e.z);
+      const w = 12 + e.no.length * 7, h = 20, sc = this.toScreen(e.x, e.z), sx = sc[0], sy = under(sx, sc[1], h);
       if (!inView(sx, sy)) continue;
-      const w = 12 + e.no.length * 7, h = 20;
       if (!free(sx - w / 2, sy - h / 2, w, h)) continue;
       g.fillStyle = '#ffd400'; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1;
       this._rr(g, sx - w / 2, sy - h / 2, w, h, 4); g.fill(); g.stroke();
@@ -546,7 +576,7 @@ export class MapApp {
     }
     // toilets (WC), lockers (L), taxis (T): round, 22 px
     for (const f of L.fac) {
-      const [sx, sy] = this.toScreen(f.x + f.nx * 1.2, f.z + f.nz * 1.2);
+      const sc = this.toScreen(f.x + f.nx * 1.2, f.z + f.nz * 1.2), sx = sc[0], sy = under(sx, sc[1], 22);
       if (!inView(sx, sy) || k < 1.2) continue;
       if (!free(sx - 11, sy - 11, 22, 22)) continue;
       g.fillStyle = f.kind === 'toilet' ? '#2b6cb0' : '#5a6372'; g.beginPath(); g.arc(sx, sy, 11, 0, Math.PI * 2); g.fill();
@@ -561,9 +591,9 @@ export class MapApp {
       const font = `700 12px ${FONT}`, w = this._textW(g, font, zl.en);
       if (!free(sx - w / 2, sy - 8, w, k > 1.6 ? 16 : 28)) continue;
       g.font = font; g.textAlign = 'center';
-      g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineJoin = 'round'; g.strokeText(zl.en, sx, sy);
-      g.fillStyle = ZONES[zl.zone].color; g.fillText(zl.en, sx, sy);
-      if (k <= 1.6) { g.font = `500 12px ${FONT}`; g.strokeText(zl.ja, sx, sy + 13); g.fillStyle = '#6f6a62'; g.fillText(zl.ja, sx, sy + 13); }
+      g.lineWidth = 3.5; g.strokeStyle = T.halo || 'rgba(255,255,255,0.95)'; g.lineJoin = 'round'; g.strokeText(zl.en, sx, sy);
+      g.fillStyle = T.text || ZONES[zl.zone].color; g.fillText(zl.en, sx, sy);
+      if (k <= 1.6) { g.font = `500 12px ${FONT}`; g.strokeText(zl.ja, sx, sy + 13); g.fillStyle = T.textDim || '#6f6a62'; g.fillText(zl.ja, sx, sy + 13); }
     }
     // ---- 3. shop names: the destination, the route's shops, landmarks and big tenants first; names that do not fit are left out ----
     const c = Math.cos(v.rot), s = Math.sin(v.rot);
@@ -595,12 +625,14 @@ export class MapApp {
       const fits = tw + 4 <= q.ew && lines.length * 14 <= q.eh + 2;
       if (!must && !fits && k < 3.2) continue;
       const lh = 14, hh = lines.length * lh;
+      // the place's own name moves down clear of its pin
+      if (q.isDest && pinAt && Math.abs(q.sx - pinAt[0]) < tw / 2 + 19 && q.sy - hh / 2 - 1 < pinAt[1] + 3 && q.sy + hh / 2 + 1 > pinAt[1] - 46) q.sy = pinAt[1] + 5 + hh / 2;
       if (!free(q.sx - tw / 2 - 2, q.sy - hh / 2 - 1, tw + 4, hh + 2)) continue;
       g.font = font; g.textAlign = 'center'; g.lineJoin = 'round';
       lines.forEach((t, i) => {
         const y = q.sy + (i - (lines.length - 1) / 2) * lh;
-        g.lineWidth = 3.2; g.strokeStyle = 'rgba(255,255,255,0.96)'; g.strokeText(t, q.sx, y);
-        g.fillStyle = q.isDest ? '#b3261e' : q.sh.b.cat === 'closed' ? '#8a8a8a' : '#2f2d29'; g.fillText(t, q.sx, y);
+        g.lineWidth = 3.2; g.strokeStyle = T.halo || 'rgba(255,255,255,0.96)'; g.strokeText(t, q.sx, y);
+        g.fillStyle = q.isDest ? T.textDest || '#b3261e' : q.sh.b.cat === 'closed' ? T.textDim || '#8a8a8a' : !T.text ? '#2f2d29' : /food|cafe/.test(catGroup(q.sh.b.cat)) ? T.textFood : T.textShop; g.fillText(t, q.sx, y);
       });
       this._hits.push({ x: q.sx, y: q.sy, place: this._bizPlace(q.sh.b) });
       n++;
@@ -616,7 +648,7 @@ export class MapApp {
       let ang = (along ? 0 : Math.PI / 2) + v.rot; if (Math.cos(ang) < 0) ang += Math.PI;
       g.rotate(ang);
       g.font = `600 12px ${FONT}`; g.textAlign = 'center';
-      g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.fillStyle = '#8c8577';
+      g.lineWidth = 3; g.strokeStyle = T.halo || '#ffffff'; g.fillStyle = T.textRoad || '#8c8577';
       const t = `${r.en}  ${r.ja}`; g.strokeText(t, 0, 0); g.fillText(t, 0, 0);
       g.restore();
     }
@@ -738,7 +770,7 @@ export class MapApp {
   // north marker on the plan when it is turned (heading up): a small "N" on a rose pointing north
   // the north rose, when the plan is turned (heading up)
   _drawRose(g) {
-    const v = this.view; if (Math.abs(v.rot) < 0.04) return;
+    const v = this.view; if (Math.abs(v.rot) < 0.04 || this.phone._hz) return;
     const x = this.W - 26, y = this.H - this._ins.b - 28;
     g.save(); g.translate(x, y); g.rotate(v.rot);
     g.fillStyle = 'rgba(255,255,255,.94)'; g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 4; g.beginPath(); g.arc(0, 0, 16, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
@@ -772,8 +804,8 @@ export class MapApp {
   _obstacles() {
     const out = [], off = (el, par) => { if (!el || el.hidden || !el.offsetWidth) return null; let x = el.offsetLeft, y = el.offsetTop; if (par) { x += par.offsetLeft; y += par.offsetTop; } return [x - 3, y - 3, el.offsetWidth + 6, el.offsetHeight + 6]; };
     const ch = this.root.querySelector('.mq-chips'), ctl = this.root.querySelector('.mq-ctl');
-    for (const r of [off(this.gpsEl), off(this.flEl, ch), off(this.meEl, ch), off(ctl)]) if (r) out.push(r);
-    if (Math.abs(this.view.rot) >= 0.04) out.push([this.W - 26 - 19, this.H - this._ins.b - 28 - 19, 38, 38]);
+    for (const r of [off(this.gpsEl), off(this.flEl, ch), off(this.meEl, ch), off(ctl), this.phone._hz ? off(this.strip) : null]) if (r) out.push(r);
+    if (Math.abs(this.view.rot) >= 0.04 && !this.phone._hz) out.push([this.W - 26 - 19, this.H - this._ins.b - 28 - 19, 38, 38]);
     return out;
   }
   // the one place the map shows where you were: the last known moment, ageing to a faint ghost. A pin shows its full label for 8 s
@@ -799,7 +831,7 @@ export class MapApp {
     // where it fits: right of the marker, left, above, below; clamped inside the free part of the plan, clear of the badge, the
     // floor chip, the round buttons and the marker itself
     const top = this._ins.t + 4, bot = this.H - this._ins.b - 4, obs = this._obstacles(), m = 15;
-    const hit = (x, y) => { let o = 0; for (const r of obs.concat([[sx - m, sy - m, 2 * m, 2 * m]])) { const ox = Math.min(x + w, r[0] + r[2]) - Math.max(x, r[0]), oy = Math.min(y + h, r[1] + r[3]) - Math.max(y, r[1]); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
+    const hit = (x, y) => { let o = 0; for (const r of obs.concat([[sx - m, sy - m, 2 * m, 2 * m]], this._pinBox ? [this._pinBox] : [])) { const ox = Math.min(x + w, r[0] + r[2]) - Math.max(x, r[0]), oy = Math.min(y + h, r[1] + r[3]) - Math.max(y, r[1]); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
     const cl = (x, y) => [Math.max(4, Math.min(this.W - 4 - w, x)), Math.max(top, Math.min(bot - h, y))];
     let best = null;
     for (const c of [[sx + 18, sy - h / 2], [sx - 18 - w, sy - h / 2], [sx - w / 2, sy - 18 - h], [sx - w / 2, sy + 18]]) {
@@ -895,7 +927,7 @@ export class MapApp {
   }
   _crow(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
   // "6F · about 300 m": the floor says more than the metres do
-  _farTxt(p) { return lvl(p.level); }
+  _farTxt(p) { return floorAndSub(p).fl; }
 
   _suggest(q) {
     if (!q || !q.trim()) {
@@ -944,13 +976,15 @@ export class MapApp {
     this.panel.hidden = false;
     this.panel.className = `mq-panel mq-p-${name}`;
     this.root.classList.toggle('mq-has-panel', name !== 'map');
+    this.root.classList.toggle('mq-has-steps', name === 'steps');
+    this.root.classList.toggle('mq-short', this.H < 400);
     this._syncUI(true);
   }
   closePanel() {
     if (this.sheet === 'map') return false;
     if (this.sheet === 'place' && this.route) this.selected = null;
     this.panel.hidden = true; this.sheet = 'map'; this._dirty = true; this._measured = false;
-    this.root.classList.remove('mq-has-panel');
+    this.root.classList.remove('mq-has-panel', 'mq-has-steps');
     this._hideSugg();
     this.list = null;
     this._syncUI(true);
@@ -974,7 +1008,7 @@ export class MapApp {
     const D = this.phone.dest, sug = D ? D.suggested : null, cur = D && D.current;
     const ids = defaultIds(sug && !(cur && cur.arrived && cur.id === sug) ? sug : null, cur && cur.arrived ? cur.id : null);
     // v25: the Midosuji South Gate is always one tap away (the way back to the train), whoever suggested what. v23-v24: the Nankai gates
-    const gate = this.phone.dest && 't:tp_m_sgate';
+    const st = this.ctx.game && this.ctx.game.story, gate = this.phone.dest && (st && st.gate ? 't:tp_m_plat2' : 't:tp_m_sgate');      // v26: tapped in: Track 2
     if (gate && !ids.includes(gate) && !(cur && !cur.arrived && cur.id === gate)) ids.splice(Math.min(2, ids.length), 0, gate);
     const items = ids.map(id => this._itemFor(id, id === sug ? (cur && cur.arrived ? 'Next · from Aya' : 'From Aya') : null)).filter(Boolean);
     this.list.render(items);
@@ -988,7 +1022,7 @@ export class MapApp {
       const name = aya && p.en !== b.raw.en ? b.raw.en : p.en, sub = aya && name !== p.en ? `${p.en} · ${s.sub}` : s.sub;
       return { id, place: p, name, iconHtml: this._iconHtml(p), aya, closed: s.closed, sub: s.status ? `${sub} · ${s.status}` : sub, right: this._farTxt(p) };
     }
-    return { id, place: p, name: p.en, iconHtml: this._iconHtml(p), aya, sub: `${p.sub || ''}`.split(' · ').slice(0, 2).join(' · ') || lvl(p.level), right: this._farTxt(p) };
+    return { id, place: p, name: p.en, iconHtml: this._iconHtml(p), aya, sub: floorAndSub(p).sub.split(' · ').slice(0, 2).join(' · '), right: this._farTxt(p) };
   }
   _pickItem(it) {
     const ph = this.phone;
@@ -1016,6 +1050,9 @@ export class MapApp {
     this.follow = false;
     this.closePanel();
     this.startRoute(p);
+    // asked for in Maps (Directions, a row of the list, Aya's Go): the steps show at once, beside the plan. Not for a route that
+    // comes back by itself (a resumed run), nor with the phone down
+    if (fromMaps && this.phone.showing('maps')) this.openSteps();
   }
   onArrived(d) {
     this.route = null; this.steps = []; this._routeV++; this.selected = null; this.results = []; this.focus = -1;
@@ -1057,7 +1094,7 @@ export class MapApp {
     const D = this.phone.dest, C = D && D.current, nx = D && D.next(), sug = nx && D.name(nx);
     if (C && C.arrived) return { kind: 'arr', icon: 'check', title: `Arrived · ${C.name}`, sub: sug ? `Next: ${sug}` : (pinTxt || ''), warn: '' };
     if (this.phone._ended) return { kind: 'pick', icon: 'pin', title: 'No route', sub: pinTxt || (sug ? `Where to? · Aya: ${sug}` : 'Where to?'), warn: '' };
-    return { kind: 'pick', icon: 'pin', title: 'Pick a place in Maps', sub: pinTxt || (sug ? `Aya: ${sug}` : 'Where to?'), warn: '' };
+    return { kind: 'pick', icon: 'pin', title: 'Where to?', sub: pinTxt || (sug ? `Aya: ${sug}` : 'Where to?'), warn: '' };
   }
   showResults() {
     const mins = this.ctx.clock.minutes;
@@ -1068,7 +1105,7 @@ export class MapApp {
     // like every maps app: rating, open / closed, floor and a rounded distance (Aya's pick is marked where it shows up)
     this.list.render(this.results.slice(0, 25).map(r => {
       const id = destIdOf(r);
-      let subHtml = esc(r.sub || ''), closed = false;
+      let subHtml = esc(floorAndSub(r).sub), closed = false;
       if (r.kind === 'biz') {
         const b = r.b, open = isOpen(b, mins); closed = !open;
         const st = b.cat === 'closed' ? `<span class="mp-closed">Closed for renovation</span>` : open ? `<span class="mp-open">Open</span>` : `<span class="mp-closed">Closed · opens ${hm(b.hours[0])}</span>`;
@@ -1092,18 +1129,17 @@ export class MapApp {
   }
   showPlace(p) {
     const mins = this.ctx.clock.minutes;
-    const otherFloor = p.level !== this.pos.level;
-    const floorNote = otherFloor ? `<div class="mp-note">📍 On <b>${lvl(p.level)}</b></div>` : '';
-    const crow = this._farTxt(p);
+    const F = floorAndSub(p), flMeta = (sub, more = '') => `<div class="mp-pc-meta"><span class="mp-fl">${esc(F.fl)}</span> ${esc(sub)}${more}</div>`;
+    // Directions has a row of its own under the name: whatever the name's length, neither covers the other
+    const goRow = '<div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>';
     let body = '';
     if (p.kind === 'biz') {
       const b = p.b, open = isOpen(b, mins);
       const st = b.cat === 'closed' ? `<span class="mp-closed">Closed for renovation</span>` : open ? `<span class="mp-open">Open now</span> · until ${hm(b.hours[1])}` : `<span class="mp-closed">Closed</span> · opens ${hm(b.hours[0])}`;
       const revs = reviewsFor(b).map(r => `<div class="mp-rev"><div class="mp-rev-h"><i>${r.who[0]}</i><b>${esc(r.who)}</b><span class="mp-st">${'★'.repeat(r.stars)}<u>${'★'.repeat(5 - r.stars)}</u></span><small>${r.when}</small></div><p>${esc(r.text)}</p></div>`).join('');
-      body = `<div class="mp-pc"><div class="mp-pc-t">${esc(b.en)}</div><div class="mp-pc-ja">${esc(b.ja)}</div>
+      body = `<div class="mp-pc"><div class="mp-pc-t">${esc(b.en)}</div><div class="mp-pc-ja">${esc(b.ja)}</div>${goRow}
         <div class="mp-pc-meta"><span class="mp-fl">${lvl(b.level)}</span> ${esc(ZONES[b.zone] ? ZONES[b.zone].name : '')} · <span class="mp-stars">${b.rating ? b.rating.toFixed(1) : '–'} ${this._stars(b.rating)}</span> <span class="mp-dim">(${b.reviews.toLocaleString('en')})</span></div>
-        <div class="mp-pc-meta">${esc(CATEGORIES[b.cat].en)} · ${st}</div>${floorNote}
-        <div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>
+        <div class="mp-pc-meta">${esc(CATEGORIES[b.cat].en)} · ${st}</div>
         <img class="mp-photo mp-photo-in" src="${placeArt(b)}" alt="">
         ${b.blurb ? `<p class="mp-blurb">${esc(b.blurb)}</p>` : ''}
         ${this._popularHtml(b)}
@@ -1113,14 +1149,12 @@ export class MapApp {
       const t = p.t, L = LINES[t.line];
       let trip = '';
       if (t.trip) trip = `<div class="mp-trip"><div class="mp-trip-l"><i class="mp-lb ${L.shape}" style="--c:${L.color}">${L.letter}</i><div><b>${esc(L.en)} ${esc(L.ja)}</b><small>${esc(t.trip.from)} → ${esc(t.trip.to)} · ${t.trip.stops} stops</small></div><div class="mp-trip-t">${t.trip.min} min<small>¥${t.trip.fare}</small></div></div><div class="mp-trip-dep">${this._departuresHtml(t.trip.track)}</div></div>`;
-      body = `<div class="mp-pc mp-pc-tr"><div class="mp-tr-h" style="--c:${L.color}"><i class="mp-lb ${L.shape}" style="--c:${L.color}">${L.letter}</i><div><div class="mp-pc-t">${esc(t.en)}</div><div class="mp-pc-ja">${esc(t.ja)}</div></div></div>
-        <div class="mp-pc-meta">${esc(t.sub)}</div><div class="mp-pc-meta"><span class="mp-fl">${lvl(p.level)}</span> · ${crow}${t.offmap ? ' · <span class="mp-dim">outside this map</span>' : ''}</div>${floorNote}
-        <div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>${trip}
+      body = `<div class="mp-pc mp-pc-tr"><div class="mp-tr-h" style="--c:${L.color}"><i class="mp-lb ${L.shape}" style="--c:${L.color}">${L.letter}</i><div><div class="mp-pc-t">${esc(t.en)}</div><div class="mp-pc-ja">${esc(t.ja)}</div></div></div>${goRow}
+        ${flMeta(F.sub, t.offmap ? ' · <span class="mp-dim">outside this map</span>' : '')}${trip}
         <p class="mp-blurb mp-dim">“Namba” is four different stations: Osaka Metro なんば, Nankai なんば, Kintetsu/Hanshin 大阪難波 and JR難波. Check the operator.</p></div>`;
     } else {
-      body = `<div class="mp-pc"><div class="mp-tr-h">${this._iconHtml(p)}<div><div class="mp-pc-t">${esc(p.en)}</div><div class="mp-pc-ja">${esc(p.ja || '')}</div></div></div>
-        <div class="mp-pc-meta">${esc(p.sub || '')}</div><div class="mp-pc-meta"><span class="mp-fl">${lvl(p.level)}</span> · ${crow}</div>${floorNote}
-        ${p.kind === 'ramp' ? '' : '<div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>'}</div>`;
+      body = `<div class="mp-pc"><div class="mp-tr-h">${this._iconHtml(p)}<div><div class="mp-pc-t">${esc(p.en)}</div><div class="mp-pc-ja">${esc(p.ja || '')}</div></div></div>${p.kind === 'ramp' ? '' : goRow}
+        ${flMeta(F.sub)}</div>`;
     }
     this._openPanel('place', '', body);
     this.panelT.textContent = '';
@@ -1273,6 +1307,10 @@ export class MapApp {
     }).join('');
     // scroll so the viewed floor, the destination's and the last known one are in view when they fit
     const on = this.strip.querySelector('.on'); if (!on) return;
+    if (this.phone._hz) {      // v41: a column at the right edge, 8F on top: the viewed floor in the middle
+      const a = on.getBoundingClientRect(), b = this.strip.getBoundingClientRect();
+      this.strip.scrollTop += a.top + a.height / 2 - b.top - b.height / 2; return;
+    }
     const idx = (l) => lv.indexOf(l), bw = on.offsetWidth || 44, vw = this.strip.clientWidth || 300;
     const set = [this.view.level].concat(T ? [T.level] : []).concat(K ? [K.level] : []).map(idx).filter(i => i >= 0);
     const lo = Math.min(...set), hi = Math.max(...set);
@@ -1332,7 +1370,16 @@ export class MapApp {
     if (!this.phone.setDestination(id, { app: 'maps' })) { const p = this.placeById(id); if (p) this.select(p); }
   }
 
-  // ---- the step list ----
+  // the route's stretch on a floor (the one it starts on, when it does not touch that floor), in what the panels leave free
+  _fitRoute(level) {
+    const R = this.route; if (!R || !R.legs || !R.legs.length) return;
+    const lg = R.legs.find(l => l.level === level && l.draw && l.draw.length > 1) || R.legs[0];
+    this._measured = false; this.view.level = lg.level;
+    this._fit(lg.draw.concat(R.target.level === lg.level && lg === R.legs[R.legs.length - 1] ? [[R.target.x, R.target.z]] : []), 3.0, 24);
+    this._renderStrip(); this._syncUI(true);
+  }
+
+  // ---- the step list: under the plan (beside it on the horizontal iPhone). keep: written again while it is open ----
   openSteps(keep) {
     const R = this.route; if (!R || R.failed) return;
     // a new last-known pin since the route was made: directions restart from it, quietly
@@ -1341,24 +1388,30 @@ export class MapApp {
     const t = R.target, minutes = Math.max(1, Math.round(R.total / 1.4 / 60));
     this._next = nextChip(this.phone);
     const rows = this.steps.map((s, i) => `<li><button type="button" class="mq-step" data-i="${i}"><span class="n">${i + 1}</span><i class="ic">${I[s.icon] || I.walk}</i><span class="tx"><b>${esc(s.text)}</b><small>${s.kind === 'ramp' ? `${lvl(s.level)} → ${lvl(s.to)}` : lvl(s.level)}</small></span><span class="go">Map</span></button></li>`).join('');
+    const top = keep && this.sheet === 'steps' ? this.panelB.scrollTop : 0;
+    if (!keep) this.focus = -1;
     this._openPanel('steps', `To ${t.en}`, `
       ${nextChipHtml(this._next, this.touch, 'dl-next-maps')}
-      <div class="mq-rt-from"><b>From</b> ${esc(R.fromWhere || '')}${this.known ? ` <span>(last known, ${this._ageTxt(this._clk - this.known.t0)} ago)</span>` : ''}</div>
       <div class="mq-rt-meta"><b>about ${minutes} min</b> · ${lvl(t.level)}</div>
       <ol class="mq-steps">${rows}</ol>
+      <div class="mq-rt-from"><b>From</b> ${esc(R.fromWhere || '')}${this.known ? ` <span class="mq-ago">${this._agoTxt()}</span>` : ''}</div>
       <div class="mq-rt-from">A suggestion between two known places. Check the signs as you go.</div>
       <div class="mq-actions mq-end-row"><button class="mq-show" type="button">Show map</button><button class="mq-end" type="button">End route</button></div>`);
     this.panelB.querySelectorAll('.mq-step').forEach(b => b.addEventListener('click', () => this._previewStep(+b.dataset.i)));
     this.panelB.querySelector('.mq-show').addEventListener('click', () => this.closePanel());
     this.panelB.querySelector('.mq-end').addEventListener('click', () => this.endRoute());
     const nb = this.panelB.querySelector('.dl-next'); if (nb) nb.addEventListener('click', (e) => { e.stopPropagation(); this._next && this._next.pick(); });
+    this._markStep();
+    if (top) this.panelB.scrollTop = top;
+    if (!keep) this._fitRoute(this.view.level);
   }
+  _agoTxt() { return `(last known, ${this._ageTxt(this._clk - this.known.t0)} ago)`; }
+  _markStep() { this.panelB.querySelectorAll('.mq-step').forEach((b, i) => b.classList.toggle('cur', i === this.focus)); }
   _recenterRoute() { const lg = this.route && this.route.legs.find(l => l.level === this.pos.level); if (lg) this._fit(lg.draw.concat([[this.pos.x, this.pos.z]]), 3.2, 34); }
-  // tap a step: that part of the plan, on its floor
+  // tap a step: that part of the plan, on its floor; the list stays beside it
   _previewStep(i) {
     const s = this.steps[i]; if (!s) return;
-    this.closePanel();
-    this.focus = i; this.follow = false;
+    this.focus = i; this.follow = false; this._markStep();
     this.view.level = s.level;
     const R = this.route, lg = R.legs.find(l => l.level === s.level && (s.kind === 'ramp' || s.kind === 'gate' || s.kind === 'walk' || s.kind === 'end'));
     const pts = [s.at];
@@ -1370,6 +1423,7 @@ export class MapApp {
   // called by the phone every few frames when the sheet shows live data
   tick() {
     this._refreshHome();
+    if (this.sheet === 'steps' && this.known) { const e = this.panelB.querySelector('.mq-ago'), t = this._agoTxt(); if (e && e.textContent !== t) e.textContent = t; }
     if (this.sheet === 'results' && this.list) this.list.refreshRight(it => it.place ? this._farTxt(it.place) : null);
   }
 }

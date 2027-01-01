@@ -8,9 +8,9 @@
 // robin: other level → heavy low-pass; same level but no line of sight to
 // the doorway → muffled.
 // =============================================================================
-import { LAYOUT, LEVELS, rampEnds } from '../world/layout.js?v=1cbbb27';
-import { ESCALATOR_LINES, IRASSHAI } from './phrases.js?v=1cbbb27';
-import { params } from '../core/params.js?v=1cbbb27';
+import { LAYOUT, LEVELS, rampEnds } from '../world/layout.js?v=8c0ceb6';
+import { ESCALATOR_LINES, IRASSHAI } from './phrases.js?v=8c0ceb6';
+import { params } from '../core/params.js?v=8c0ceb6';
 
 // shop music level by the soundscape you are in: NAMBAWALK is a wall of BGM, the malls are softer, outdoors it leaks faintly
 const MUSIC_K = { arcade: 1.0, passage: 0.9, metro: 0.5, department: 0.55, mall: 0.6, parks: 0.5, canyon: 0.5, garden: 0.35, street: 0.5, terminal: 0.4, platform: 0, nkplatform: 0, dining: 0.5, shop: 1 };
@@ -141,7 +141,8 @@ export class Sources {
     const keep = new Set([...want.values()].map(s => s.recipe).filter(Boolean));
     const old = [];
     for (const k of this.bank.cache.keys()) if (k.startsWith('mus:') && !keep.has(k)) old.push(k);
-    for (let i = 0; i < old.length - 3; i++) this.bank.drop(old[i]);
+    const idle = this.sys.profile === 'phone' ? 1 : 3;      // v38: a track is 7-14 MB; one that was dropped is rendered again by the worker when it is wanted
+    for (let i = 0; i < old.length - idle; i++) this.bank.drop(old[i]);
   }
 
   _occlude(v, L, instant = false) {

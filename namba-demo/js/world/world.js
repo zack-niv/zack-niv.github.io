@@ -7,7 +7,7 @@
 // the same `edges` / `cells` data, so what you see is exactly what you collide
 // with.
 // =============================================================================
-import { LAYOUT, LEVELS, LEVEL_ORDER, rampProfile, rampLocal, rampLength } from './layout.js?v=1cbbb27';
+import { LAYOUT, LEVELS, LEVEL_ORDER, rampProfile, rampLocal, rampLength } from './layout.js?v=8c0ceb6';
 
 export const CELL = { SOLID: 0, WALK: 1, VOID: 2, TRACK: 3, RAMP: 4 };
 // edge kinds
@@ -357,6 +357,11 @@ export class World {
       b.push(i);
     }
   }
+  // loose collision lines for the player (kerbs); the crowd's grid does not know them
+  addSegs(lv, list) {
+    const ex = this._rampExtra || (this._rampExtra = {}); (ex[lv] = ex[lv] || []).push(...list);
+    if (this.hash[lv]) for (const s of list) { this.segs[lv].push(s); this._hashSeg(this.hash[lv], s, this.segs[lv].length - 1); }
+  }
   _insertBox(lv, o) {
     for (const s of this._boxSegs(o)) { this.segs[lv].push(s); this._hashSeg(this.hash[lv], s, this.segs[lv].length - 1); }
   }
@@ -369,6 +374,7 @@ export class World {
   // Returns true if the body changed level/ramp state.
   move(body, dx, dz, r = 0.3) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.8)));
+    if (!(steps <= 400)) return false;      // v26: a non-finite or absurd displacement would loop for ever
     let changed = false;
     const px0 = body.x, pz0 = body.z;
     for (let k = 0; k < steps; k++) {
