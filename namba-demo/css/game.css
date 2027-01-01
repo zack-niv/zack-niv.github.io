@@ -617,6 +617,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   :is(#overlay, body) .g-end.e-race.e-short .e-msg.hint { display: none; } :is(#overlay, body) .g-end.e-race.e-short .e-r { min-height: 24px; }
 }
 @media (max-width: 720px) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn small { display: none; } .e-r { column-gap: 6px; } }
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 720px) { .e-lines li { padding: 1px 0; } .e-acts { margin-top: 7px; } :is(#overlay, body) .g-end.e-race.e-short.e-open .e-credit { display: none; } }
 /* a narrow, upright window: one column, the page itself scrolls */
 @media (max-width: 560px) {
   :is(#overlay, body) .g-end.e-race .e-wrap { width: calc(100% - 32px); height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 20px; padding: 24px 0; } :is(#overlay, body) .g-end.e-race .e-board { max-height: none; }
