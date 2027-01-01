@@ -368,6 +368,8 @@ export class Phone {
     if (this.isOpen && !this._held && this.app === 'messages' && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && this.upgradeStage !== 'offer') {
       const id = this.messages && this.messages.lastPlace; if (id && this.openPlace(id)) return eat();
     }
+    // Esc on the steps of a route: back to the plain map, the route stays on (with the phone up Esc does nothing else)
+    if (e.code === 'Escape' && !e.repeat && this.isOpen && !this._held && this.app === 'maps' && this.maps.sheet === 'steps') { this.maps.closePanel(); return eat(); }
     const L = this._activeList(); if (!L) return;
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (m) {

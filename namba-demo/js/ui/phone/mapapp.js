@@ -252,8 +252,11 @@ export class MapApp {
     // a place card covers the floor strip: what it leaves free ends at its top edge
     const ph = this.sheet === 'place' ? Math.min(this.panel.offsetHeight || 0, this.H * 0.6) : 0;
     this._ins = { t: bh, b: Math.max(sh, ph) + (this.ayaEl.hidden ? 0 : 60), l: 0, r: 0 };
+    // the steps stand under the plan, in place of the bar
+    if (this.sheet === 'steps') this._ins = { t: 30, b: this.H - this.panel.offsetTop, l: 0, r: 0 };
     // v41: the horizontal iPhone: everything floats; a panel takes the left side, the round buttons and the floors the right edge
-    if (this.phone._hz) this._ins = { t: 54, b: this.ayaEl.hidden ? 0 : 56, l: this.panel.hidden ? 0 : this.panel.offsetLeft + this.panel.offsetWidth, r: 112 };
+    if (this.phone._hz) this._ins = { t: 54, b: this.ayaEl.hidden ? 0 : 56, l: this.panel.hidden ? 0 : this.panel.offsetLeft + this.panel.offsetWidth, r: this.panel.hidden ? 112 : 66 };
+    if (this.phone._hz && this.sheet === 'steps') this._ins.t = 8;
     this.root.style.setProperty('--mq-bar', (bh + 8) + 'px');
     this.root.style.setProperty('--mq-insb', this._ins.b + 'px');
     this._measured = true;
@@ -279,13 +282,13 @@ export class MapApp {
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     const c = Math.cos(v.rot), s = Math.sin(v.rot);
     // bounds in the rotated frame (the plan may be turned)
-    for (const [x, z] of pts) { const u = c * x + s * z, w = -s * x + c * z; x0 = Math.min(x0, u); x1 = Math.max(x1, u); z0 = Math.min(z0, w); z1 = Math.max(z1, w); }
+    for (const [x, z] of pts) { const u = c * x - s * z, w = s * x + c * z; x0 = Math.min(x0, u); x1 = Math.max(x1, u); z0 = Math.min(z0, w); z1 = Math.max(z1, w); }
     if (!this._measured) this._measure();
     const fw = Math.max(60, this.W - this._ins.l - this._ins.r - 2 * pad), fh = Math.max(60, this.H - this._ins.t - this._ins.b - 2 * pad);
     const k = Math.min(maxZoom, fw / Math.max(8, x1 - x0), fh / Math.max(8, z1 - z0));
     v.zoom = Math.max(ZOOM_MIN, k);
     const mu = (x0 + x1) / 2, mw = (z0 + z1) / 2;
-    v.cx = c * mu - s * mw; v.cz = s * mu + c * mw;
+    v.cx = c * mu + s * mw; v.cz = -s * mu + c * mw;
     this.follow = false; this._dirty = true;
   }
 
@@ -354,7 +357,7 @@ export class MapApp {
     if (this._clk - this._lastPan > 5 || k.id === 1) { this.view.level = k.level; this.view.cx = k.x; this.view.cz = k.z; this.follow = false; }
     this.focus = -1; this._dirty = true;
     this._renderStrip(); this._syncUI(true);
-    if (this.sheet === 'steps') this.openSteps(true);
+    if (this.sheet === 'steps') { this.openSteps(true); if (this._clk - this._lastPan > 5) this._fitRoute(k.level); }
   }
 
   // ------------------------------------------------------------- update ----
@@ -973,13 +976,15 @@ export class MapApp {
     this.panel.hidden = false;
     this.panel.className = `mq-panel mq-p-${name}`;
     this.root.classList.toggle('mq-has-panel', name !== 'map');
+    this.root.classList.toggle('mq-has-steps', name === 'steps');
+    this.root.classList.toggle('mq-short', this.H < 400);
     this._syncUI(true);
   }
   closePanel() {
     if (this.sheet === 'map') return false;
     if (this.sheet === 'place' && this.route) this.selected = null;
     this.panel.hidden = true; this.sheet = 'map'; this._dirty = true; this._measured = false;
-    this.root.classList.remove('mq-has-panel');
+    this.root.classList.remove('mq-has-panel', 'mq-has-steps');
     this._hideSugg();
     this.list = null;
     this._syncUI(true);
@@ -1045,6 +1050,9 @@ export class MapApp {
     this.follow = false;
     this.closePanel();
     this.startRoute(p);
+    // asked for in Maps (Directions, a row of the list, Aya's Go): the steps show at once, beside the plan. Not for a route that
+    // comes back by itself (a resumed run), nor with the phone down
+    if (fromMaps && this.phone.showing('maps')) this.openSteps();
   }
   onArrived(d) {
     this.route = null; this.steps = []; this._routeV++; this.selected = null; this.results = []; this.focus = -1;
@@ -1362,7 +1370,16 @@ export class MapApp {
     if (!this.phone.setDestination(id, { app: 'maps' })) { const p = this.placeById(id); if (p) this.select(p); }
   }
 
-  // ---- the step list ----
+  // the route's stretch on a floor (the one it starts on, when it does not touch that floor), in what the panels leave free
+  _fitRoute(level) {
+    const R = this.route; if (!R || !R.legs || !R.legs.length) return;
+    const lg = R.legs.find(l => l.level === level && l.draw && l.draw.length > 1) || R.legs[0];
+    this._measured = false; this.view.level = lg.level;
+    this._fit(lg.draw.concat(R.target.level === lg.level && lg === R.legs[R.legs.length - 1] ? [[R.target.x, R.target.z]] : []), 3.0, 24);
+    this._renderStrip(); this._syncUI(true);
+  }
+
+  // ---- the step list: under the plan (beside it on the horizontal iPhone). keep: written again while it is open ----
   openSteps(keep) {
     const R = this.route; if (!R || R.failed) return;
     // a new last-known pin since the route was made: directions restart from it, quietly
@@ -1371,24 +1388,30 @@ export class MapApp {
     const t = R.target, minutes = Math.max(1, Math.round(R.total / 1.4 / 60));
     this._next = nextChip(this.phone);
     const rows = this.steps.map((s, i) => `<li><button type="button" class="mq-step" data-i="${i}"><span class="n">${i + 1}</span><i class="ic">${I[s.icon] || I.walk}</i><span class="tx"><b>${esc(s.text)}</b><small>${s.kind === 'ramp' ? `${lvl(s.level)} → ${lvl(s.to)}` : lvl(s.level)}</small></span><span class="go">Map</span></button></li>`).join('');
+    const top = keep && this.sheet === 'steps' ? this.panelB.scrollTop : 0;
+    if (!keep) this.focus = -1;
     this._openPanel('steps', `To ${t.en}`, `
       ${nextChipHtml(this._next, this.touch, 'dl-next-maps')}
-      <div class="mq-rt-from"><b>From</b> ${esc(R.fromWhere || '')}${this.known ? ` <span>(last known, ${this._ageTxt(this._clk - this.known.t0)} ago)</span>` : ''}</div>
       <div class="mq-rt-meta"><b>about ${minutes} min</b> · ${lvl(t.level)}</div>
       <ol class="mq-steps">${rows}</ol>
+      <div class="mq-rt-from"><b>From</b> ${esc(R.fromWhere || '')}${this.known ? ` <span class="mq-ago">${this._agoTxt()}</span>` : ''}</div>
       <div class="mq-rt-from">A suggestion between two known places. Check the signs as you go.</div>
       <div class="mq-actions mq-end-row"><button class="mq-show" type="button">Show map</button><button class="mq-end" type="button">End route</button></div>`);
     this.panelB.querySelectorAll('.mq-step').forEach(b => b.addEventListener('click', () => this._previewStep(+b.dataset.i)));
     this.panelB.querySelector('.mq-show').addEventListener('click', () => this.closePanel());
     this.panelB.querySelector('.mq-end').addEventListener('click', () => this.endRoute());
     const nb = this.panelB.querySelector('.dl-next'); if (nb) nb.addEventListener('click', (e) => { e.stopPropagation(); this._next && this._next.pick(); });
+    this._markStep();
+    if (top) this.panelB.scrollTop = top;
+    if (!keep) this._fitRoute(this.view.level);
   }
+  _agoTxt() { return `(last known, ${this._ageTxt(this._clk - this.known.t0)} ago)`; }
+  _markStep() { this.panelB.querySelectorAll('.mq-step').forEach((b, i) => b.classList.toggle('cur', i === this.focus)); }
   _recenterRoute() { const lg = this.route && this.route.legs.find(l => l.level === this.pos.level); if (lg) this._fit(lg.draw.concat([[this.pos.x, this.pos.z]]), 3.2, 34); }
-  // tap a step: that part of the plan, on its floor
+  // tap a step: that part of the plan, on its floor; the list stays beside it
   _previewStep(i) {
     const s = this.steps[i]; if (!s) return;
-    this.closePanel();
-    this.focus = i; this.follow = false;
+    this.focus = i; this.follow = false; this._markStep();
     this.view.level = s.level;
     const R = this.route, lg = R.legs.find(l => l.level === s.level && (s.kind === 'ramp' || s.kind === 'gate' || s.kind === 'walk' || s.kind === 'end'));
     const pts = [s.at];
@@ -1400,6 +1423,7 @@ export class MapApp {
   // called by the phone every few frames when the sheet shows live data
   tick() {
     this._refreshHome();
+    if (this.sheet === 'steps' && this.known) { const e = this.panelB.querySelector('.mq-ago'), t = this._agoTxt(); if (e && e.textContent !== t) e.textContent = t; }
     if (this.sheet === 'results' && this.list) this.list.refreshRight(it => it.place ? this._farTxt(it.place) : null);
   }
 }
