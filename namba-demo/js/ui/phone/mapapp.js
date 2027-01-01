@@ -36,6 +36,18 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&
 // v23: a distance from where the phone THINKS you are is never metre-precise: "about 150 m"
 export const fmtDist = (m) => m < 1000 ? `about ${Math.max(50, Math.round(m / 50) * 50)} m` : `about ${(m / 1000).toFixed(1)} km`;
 const lvl = levelLabel;
+// a place card names its floor once, in the floor chip: the same floor in the place's own line is left out ("Osaka Metro Namba Sta. · B1",
+// "Department store · food hall B1"); a line that says which floors a place covers ("2F–8F") gives the chip its words instead
+const FLOORS_ONLY = /^(?:B\d|\d+F)(?:\s*[\/–→-]\s*(?:B\d|\d+F))*$/;
+const floorAndSub = (p) => {
+  const own = lvl(p.level); let fl = own; const out = [];
+  for (const t of String(p.sub || '').split(' · ')) {
+    if (FLOORS_ONLY.test(t)) { if (t.includes('→')) continue; if (t !== own) fl = t; continue; }
+    const q = t.endsWith(' ' + own) ? t.slice(0, -own.length - 1) : t;
+    if (q && q !== p.en && !(p.kind === 'ramp' && p.en.startsWith(q))) out.push(q);
+  }
+  return { fl, sub: out.join(' · ') };
+};
 const FONT = 'Inter, "Noto Sans JP", sans-serif';
 const AREA_PLACES = [
   { id: 'a_parks', kind: 'area', en: 'Namba Parks', ja: 'なんばパークス', sub: 'Shopping mall & roof gardens · 2F–8F', level: '2F', x: 0, z: 205, keys: ['parks', 'namba parks', 'garden', 'パークス'] },
@@ -237,8 +249,9 @@ export class MapApp {
   get H() { return this.canvas.clientHeight || 300; }
   _measure() {
     const bh = this.bar.offsetHeight || 46, sh = this.strip.offsetHeight || 44;
+    // a place card covers the floor strip: what it leaves free ends at its top edge
     const ph = this.sheet === 'place' ? Math.min(this.panel.offsetHeight || 0, this.H * 0.6) : 0;
-    this._ins = { t: bh, b: sh + ph + (this.ayaEl.hidden ? 0 : 60), l: 0, r: 0 };
+    this._ins = { t: bh, b: Math.max(sh, ph) + (this.ayaEl.hidden ? 0 : 60), l: 0, r: 0 };
     // v41: the horizontal iPhone: everything floats; a panel takes the left side, the round buttons and the floors the right edge
     if (this.phone._hz) this._ins = { t: 54, b: this.ayaEl.hidden ? 0 : 56, l: this.panel.hidden ? 0 : this.panel.offsetLeft + this.panel.offsetWidth, r: 112 };
     this.root.style.setProperty('--mq-bar', (bh + 8) + 'px');
@@ -497,14 +510,18 @@ export class MapApp {
     g.textBaseline = 'middle';
     const R = this.route, dest = this.selected || (R && R.target);
     const onRoute = this._routeShopSet(v.level);
+    // the big pin keeps its room (_drawPins draws it there): other labels give way, and the sign of the place itself stands under its tip
+    const pinAt = dest && dest.level === v.level ? this.toScreen(dest.x, dest.z) : null;
+    this._pinBox = pinAt ? [pinAt[0] - 17, pinAt[1] - 46, 34, 49] : null;
+    if (pinAt) boxes.push(this._pinBox);
+    const under = (sx, sy, h, m = 2) => pinAt && Math.hypot(sx - pinAt[0], sy - pinAt[1]) < 4 + m * k ? pinAt[1] + 5 + h / 2 : sy;
     // ---- 1. the connectors (escalators / stairs) you can take from here; the route's own are big and ringed ----
     const routeRamps = new Set();
     if (R && R.legs) for (const lg of R.legs) if (lg.ramp >= 0 && lg.level === v.level) routeRamps.add(LAYOUT.ramps[lg.ramp].bank || LAYOUT.ramps[lg.ramp].id);
     const rampItems = L.ramps.map(o => ({ o, sc: this.toScreen(o.x, o.z), on: routeRamps.has(o.r.bank || o.r.id) })).filter(i => inView(i.sc[0], i.sc[1])).sort((a, b) => (b.on - a.on));
     for (const it of rampItems) {
-      const [sx, sy] = it.sc, o = it.o, big = it.on;
+      const o = it.o, big = it.on, s = big ? 28 : 22, sx = it.sc[0], sy = under(sx, it.sc[1], s);
       if (k < 0.75 && !big) continue;
-      const s = big ? 28 : 22;
       if (!free(sx - s / 2, sy - s / 2, s, s) && !big) continue;
       const stairs = o.r.kind !== 'escalator';
       g.save();
@@ -541,13 +558,13 @@ export class MapApp {
       const x = gt.axis === 'x' ? (gt.from + gt.to) / 2 : gt.at, z = gt.axis === 'x' ? gt.at : (gt.from + gt.to) / 2;
       const [sx, sy] = this.toScreen(x, z);
       if (!inView(sx, sy, 60) || k < 0.7) continue;
-      this._pill(g, sx, sy - 16, `改札 ${gt.name}`, '#3d4653', '#fff', 12, boxes);
+      const own = under(sx, sy, 20, 5);      // (a gate's pin stands a few metres before its line)
+      this._pill(g, sx, own === sy ? sy - 16 : own, `改札 ${gt.name}`, '#3d4653', '#fff', 12, boxes);
     }
     // exits
     for (const e of L.exits) {
-      const [sx, sy] = this.toScreen(e.x, e.z);
+      const w = 12 + e.no.length * 7, h = 20, sc = this.toScreen(e.x, e.z), sx = sc[0], sy = under(sx, sc[1], h);
       if (!inView(sx, sy)) continue;
-      const w = 12 + e.no.length * 7, h = 20;
       if (!free(sx - w / 2, sy - h / 2, w, h)) continue;
       g.fillStyle = '#ffd400'; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1;
       this._rr(g, sx - w / 2, sy - h / 2, w, h, 4); g.fill(); g.stroke();
@@ -556,7 +573,7 @@ export class MapApp {
     }
     // toilets (WC), lockers (L), taxis (T): round, 22 px
     for (const f of L.fac) {
-      const [sx, sy] = this.toScreen(f.x + f.nx * 1.2, f.z + f.nz * 1.2);
+      const sc = this.toScreen(f.x + f.nx * 1.2, f.z + f.nz * 1.2), sx = sc[0], sy = under(sx, sc[1], 22);
       if (!inView(sx, sy) || k < 1.2) continue;
       if (!free(sx - 11, sy - 11, 22, 22)) continue;
       g.fillStyle = f.kind === 'toilet' ? '#2b6cb0' : '#5a6372'; g.beginPath(); g.arc(sx, sy, 11, 0, Math.PI * 2); g.fill();
@@ -605,6 +622,8 @@ export class MapApp {
       const fits = tw + 4 <= q.ew && lines.length * 14 <= q.eh + 2;
       if (!must && !fits && k < 3.2) continue;
       const lh = 14, hh = lines.length * lh;
+      // the place's own name moves down clear of its pin
+      if (q.isDest && pinAt && Math.abs(q.sx - pinAt[0]) < tw / 2 + 19 && q.sy - hh / 2 - 1 < pinAt[1] + 3 && q.sy + hh / 2 + 1 > pinAt[1] - 46) q.sy = pinAt[1] + 5 + hh / 2;
       if (!free(q.sx - tw / 2 - 2, q.sy - hh / 2 - 1, tw + 4, hh + 2)) continue;
       g.font = font; g.textAlign = 'center'; g.lineJoin = 'round';
       lines.forEach((t, i) => {
@@ -809,7 +828,7 @@ export class MapApp {
     // where it fits: right of the marker, left, above, below; clamped inside the free part of the plan, clear of the badge, the
     // floor chip, the round buttons and the marker itself
     const top = this._ins.t + 4, bot = this.H - this._ins.b - 4, obs = this._obstacles(), m = 15;
-    const hit = (x, y) => { let o = 0; for (const r of obs.concat([[sx - m, sy - m, 2 * m, 2 * m]])) { const ox = Math.min(x + w, r[0] + r[2]) - Math.max(x, r[0]), oy = Math.min(y + h, r[1] + r[3]) - Math.max(y, r[1]); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
+    const hit = (x, y) => { let o = 0; for (const r of obs.concat([[sx - m, sy - m, 2 * m, 2 * m]], this._pinBox ? [this._pinBox] : [])) { const ox = Math.min(x + w, r[0] + r[2]) - Math.max(x, r[0]), oy = Math.min(y + h, r[1] + r[3]) - Math.max(y, r[1]); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
     const cl = (x, y) => [Math.max(4, Math.min(this.W - 4 - w, x)), Math.max(top, Math.min(bot - h, y))];
     let best = null;
     for (const c of [[sx + 18, sy - h / 2], [sx - 18 - w, sy - h / 2], [sx - w / 2, sy - 18 - h], [sx - w / 2, sy + 18]]) {
@@ -905,7 +924,7 @@ export class MapApp {
   }
   _crow(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
   // "6F · about 300 m": the floor says more than the metres do
-  _farTxt(p) { return lvl(p.level); }
+  _farTxt(p) { return floorAndSub(p).fl; }
 
   _suggest(q) {
     if (!q || !q.trim()) {
@@ -998,7 +1017,7 @@ export class MapApp {
       const name = aya && p.en !== b.raw.en ? b.raw.en : p.en, sub = aya && name !== p.en ? `${p.en} · ${s.sub}` : s.sub;
       return { id, place: p, name, iconHtml: this._iconHtml(p), aya, closed: s.closed, sub: s.status ? `${sub} · ${s.status}` : sub, right: this._farTxt(p) };
     }
-    return { id, place: p, name: p.en, iconHtml: this._iconHtml(p), aya, sub: `${p.sub || ''}`.split(' · ').slice(0, 2).join(' · ') || lvl(p.level), right: this._farTxt(p) };
+    return { id, place: p, name: p.en, iconHtml: this._iconHtml(p), aya, sub: floorAndSub(p).sub.split(' · ').slice(0, 2).join(' · '), right: this._farTxt(p) };
   }
   _pickItem(it) {
     const ph = this.phone;
@@ -1078,7 +1097,7 @@ export class MapApp {
     // like every maps app: rating, open / closed, floor and a rounded distance (Aya's pick is marked where it shows up)
     this.list.render(this.results.slice(0, 25).map(r => {
       const id = destIdOf(r);
-      let subHtml = esc(r.sub || ''), closed = false;
+      let subHtml = esc(floorAndSub(r).sub), closed = false;
       if (r.kind === 'biz') {
         const b = r.b, open = isOpen(b, mins); closed = !open;
         const st = b.cat === 'closed' ? `<span class="mp-closed">Closed for renovation</span>` : open ? `<span class="mp-open">Open</span>` : `<span class="mp-closed">Closed · opens ${hm(b.hours[0])}</span>`;
@@ -1102,18 +1121,17 @@ export class MapApp {
   }
   showPlace(p) {
     const mins = this.ctx.clock.minutes;
-    const otherFloor = p.level !== this.pos.level;
-    const floorNote = otherFloor ? `<div class="mp-note">📍 On <b>${lvl(p.level)}</b></div>` : '';
-    const crow = this._farTxt(p);
+    const F = floorAndSub(p), flMeta = (sub, more = '') => `<div class="mp-pc-meta"><span class="mp-fl">${esc(F.fl)}</span> ${esc(sub)}${more}</div>`;
+    // Directions has a row of its own under the name: whatever the name's length, neither covers the other
+    const goRow = '<div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>';
     let body = '';
     if (p.kind === 'biz') {
       const b = p.b, open = isOpen(b, mins);
       const st = b.cat === 'closed' ? `<span class="mp-closed">Closed for renovation</span>` : open ? `<span class="mp-open">Open now</span> · until ${hm(b.hours[1])}` : `<span class="mp-closed">Closed</span> · opens ${hm(b.hours[0])}`;
       const revs = reviewsFor(b).map(r => `<div class="mp-rev"><div class="mp-rev-h"><i>${r.who[0]}</i><b>${esc(r.who)}</b><span class="mp-st">${'★'.repeat(r.stars)}<u>${'★'.repeat(5 - r.stars)}</u></span><small>${r.when}</small></div><p>${esc(r.text)}</p></div>`).join('');
-      body = `<div class="mp-pc"><div class="mp-pc-t">${esc(b.en)}</div><div class="mp-pc-ja">${esc(b.ja)}</div>
+      body = `<div class="mp-pc"><div class="mp-pc-t">${esc(b.en)}</div><div class="mp-pc-ja">${esc(b.ja)}</div>${goRow}
         <div class="mp-pc-meta"><span class="mp-fl">${lvl(b.level)}</span> ${esc(ZONES[b.zone] ? ZONES[b.zone].name : '')} · <span class="mp-stars">${b.rating ? b.rating.toFixed(1) : '–'} ${this._stars(b.rating)}</span> <span class="mp-dim">(${b.reviews.toLocaleString('en')})</span></div>
-        <div class="mp-pc-meta">${esc(CATEGORIES[b.cat].en)} · ${st}</div>${floorNote}
-        <div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>
+        <div class="mp-pc-meta">${esc(CATEGORIES[b.cat].en)} · ${st}</div>
         <img class="mp-photo mp-photo-in" src="${placeArt(b)}" alt="">
         ${b.blurb ? `<p class="mp-blurb">${esc(b.blurb)}</p>` : ''}
         ${this._popularHtml(b)}
@@ -1123,14 +1141,12 @@ export class MapApp {
       const t = p.t, L = LINES[t.line];
       let trip = '';
       if (t.trip) trip = `<div class="mp-trip"><div class="mp-trip-l"><i class="mp-lb ${L.shape}" style="--c:${L.color}">${L.letter}</i><div><b>${esc(L.en)} ${esc(L.ja)}</b><small>${esc(t.trip.from)} → ${esc(t.trip.to)} · ${t.trip.stops} stops</small></div><div class="mp-trip-t">${t.trip.min} min<small>¥${t.trip.fare}</small></div></div><div class="mp-trip-dep">${this._departuresHtml(t.trip.track)}</div></div>`;
-      body = `<div class="mp-pc mp-pc-tr"><div class="mp-tr-h" style="--c:${L.color}"><i class="mp-lb ${L.shape}" style="--c:${L.color}">${L.letter}</i><div><div class="mp-pc-t">${esc(t.en)}</div><div class="mp-pc-ja">${esc(t.ja)}</div></div></div>
-        <div class="mp-pc-meta">${esc(t.sub)}</div><div class="mp-pc-meta"><span class="mp-fl">${lvl(p.level)}</span> · ${crow}${t.offmap ? ' · <span class="mp-dim">outside this map</span>' : ''}</div>${floorNote}
-        <div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>${trip}
+      body = `<div class="mp-pc mp-pc-tr"><div class="mp-tr-h" style="--c:${L.color}"><i class="mp-lb ${L.shape}" style="--c:${L.color}">${L.letter}</i><div><div class="mp-pc-t">${esc(t.en)}</div><div class="mp-pc-ja">${esc(t.ja)}</div></div></div>${goRow}
+        ${flMeta(F.sub, t.offmap ? ' · <span class="mp-dim">outside this map</span>' : '')}${trip}
         <p class="mp-blurb mp-dim">“Namba” is four different stations: Osaka Metro なんば, Nankai なんば, Kintetsu/Hanshin 大阪難波 and JR難波. Check the operator.</p></div>`;
     } else {
-      body = `<div class="mp-pc"><div class="mp-tr-h">${this._iconHtml(p)}<div><div class="mp-pc-t">${esc(p.en)}</div><div class="mp-pc-ja">${esc(p.ja || '')}</div></div></div>
-        <div class="mp-pc-meta">${esc(p.sub || '')}</div><div class="mp-pc-meta"><span class="mp-fl">${lvl(p.level)}</span> · ${crow}</div>${floorNote}
-        ${p.kind === 'ramp' ? '' : '<div class="mq-actions"><button class="mq-go" type="button">Directions</button></div>'}</div>`;
+      body = `<div class="mp-pc"><div class="mp-tr-h">${this._iconHtml(p)}<div><div class="mp-pc-t">${esc(p.en)}</div><div class="mp-pc-ja">${esc(p.ja || '')}</div></div></div>${p.kind === 'ramp' ? '' : goRow}
+        ${flMeta(F.sub)}</div>`;
     }
     this._openPanel('place', '', body);
     this.panelT.textContent = '';

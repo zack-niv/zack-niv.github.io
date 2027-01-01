@@ -1312,15 +1312,17 @@ html.is-touch #phone-root .ld-x3d { position: absolute; }
 html:has(#phone-root.ph-cam-on) .tu-point { opacity: 0 !important; }
 /* the pause button stays clear of the raised phone's frame whatever the touch column measured (it sits left of the phone, never over it) */
 html.ph-wide #touch-ui.ph-up .tu-pause { right: max(calc(14px + max(var(--tu-right, 0px), var(--sr, 0px)) + 4px), calc(var(--ph-wide-gap, 0px) + 14px)); }
-/* ---- Maps place sheet: Directions sits on the name's row (right side, 36 px+), never below the fold ---- */
-.mq-p-place .mp-pc { position: relative; }
-.mq-p-place .mp-pc > .mq-actions { position: absolute; top: 0; right: 38px; margin: 0; z-index: 2; }
-.mq-p-place .mp-pc > .mq-actions .mq-go { flex: 0 0 auto; min-height: 36px; height: 36px; padding: 0 14px; font-size: 14px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-.mq-p-place .mp-pc-t { padding-right: 150px; min-height: 36px; display: flex; align-items: center; }
-.mq-p-place .mp-tr-h .mp-pc-t { padding-right: 0; display: block; min-height: 0; }
-.mq-p-place .mp-tr-h { padding-right: 150px; min-height: 36px; }
-#phone-root:not(.ph-touch) .mq-p-place .mp-pc-t, #phone-root:not(.ph-touch) .mq-p-place .mp-tr-h { padding-right: 195px; }
-#phone-root:not(.ph-touch) .mq-p-place .mp-tr-h .mp-pc-t { padding-right: 0; }
+/* ---- Maps place sheet: the name (two lines at most, clear of the close button), Directions on a row of its own right under it
+   (so it never falls below the fold), then the rest ---- */
+.mq-p-place .mq-ph { height: 0; min-height: 0; padding: 0; }
+.mq-p-place .mq-pb { padding-top: 12px; }
+.mq-p-place .mp-tr-h { padding-right: 38px; }
+.mq-p-place .mp-tr-h > div { min-width: 0; }
+.mq-p-place .mp-pc-t { padding-right: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 17px; }
+.mq-p-place .mp-pc > .mp-pc-t, .mq-p-place .mp-pc > .mp-pc-ja { margin-right: 38px; }
+.mq-p-place .mq-actions { margin: 9px 0 4px; }
+.mq-p-place .mq-actions .mq-go { min-height: 40px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.mq-p-place .mq-go .mp-k { font: 700 12px/1 Inter, sans-serif; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,.22); }
 /* the floor strip is opaque (map labels no longer ghost through it); the camera button is 40 px like the chat bar */
 .mq-strip { background: #fff; }
 .ms-cam { width: 40px; height: 40px; }
@@ -1432,6 +1434,7 @@ html.ph-hz-tight.tu-use-on #phone-root .ph-lower > span { display: none; }
 #phone-root.ph-hz.ph-land .mq-panel { left: 24px; right: auto; top: 10px; bottom: 0; width: 250px; border-radius: 20px 20px 0 0; overflow: hidden; }
 #phone-root.ph-hz.ph-land .mq-panel.mq-p-place { top: auto; max-height: 64%; }
 #phone-root.ph-hz.ph-land .mq-ph { height: 38px; }
+#phone-root#phone-root.ph-hz.ph-land .mq-p-place .mq-ph { height: 0; }
 #phone-root#phone-root.ph-hz.ph-land .mq-rt-t, #phone-root#phone-root.ph-hz.ph-land .mq-rt-t * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #phone-root.ph-hz.ph-land .mq-rt-t { min-width: 0; }
 #phone-root.ph-hz.ph-land .mq:has(.mq-panel:not([hidden]):not(.mq-p-place)) .mq-bar { display: none; }
