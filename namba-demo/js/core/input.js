@@ -11,7 +11,9 @@
 //                            scaled, sign: +x turns right, +y looks down
 //   input.jog / input.running   brisk walk (Shift, L3, touch stick pushed past its ring, the Run toggle), true only while moving
 //   input.runLatch              the sticky run: the phone's Run button; on a keyboard a tap on Shift, or R. Off after 1.5 s without moving
-//   input.dropRun()             clears a latch the KEYBOARD set (pause, end card, ride, phone raised); a phone's own latch is left alone
+//   input.dropRun()             clears a latch the KEYBOARD set (test scripts, input switched off); a phone's own latch is left alone
+//   input.restRun()             an interruption (focus or mouse lost, controls sheet): the keyboard's sticky run stays on, and its 1.5 s start
+//                               only once the player has walked again. input.runHeld (frozen, riding) and holdRun(on) (phone up) do the same
 //   input.lookLost              desktop, playing, phone down, mouse not captured (set by js/game/game.js); dragging the scene looks then
 //   input.turned / input.walked radians the player has turned the view / metres walked on foot since the start (js/player/player.js)
 //   input.turnedFree            the part of `turned` made without a captured mouse (arrow keys, dragging)
@@ -76,6 +78,9 @@ export class Input {
     this._cDown = 0;
     this._slowLatch = false;
     this._keyRun = false;               // runLatch was set from the keyboard
+    this.runHeld = false;               // the player is held (js/player/player.js): the sticky run waits, Shift and R do not flip it
+    this._runWait = false;              // the phone is up: a sticky run is on but does not run (running would lower the phone)
+    this._runRest = false;              // interrupted: standing still does not count until the next step
     this._shiftTap = null;              // { code, t } while a Shift press can still turn out to be a tap
     this._keyTurn = { dir: 0, k: 0 };
     this._drag = null;                  // { x, y } while the scene is dragged to look
@@ -115,7 +120,7 @@ export class Input {
       const tap = this._shiftTap;
       if (tap && tap.code === e.code) { this._shiftTap = null; if (e.timeStamp - tap.t <= TAP_MS && !typing(e)) this._flipRun(); }
       this.keys.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
-    addEventListener('blur', () => { this.keys.clear(); this._cDown = 0; this._drag = null; this.dropRun(); });
+    addEventListener('blur', () => { this.keys.clear(); this._cDown = 0; this._drag = null; this.restRun(); });
     addEventListener('mousemove', e => {
       const D = this._drag;
       if (D) {
@@ -136,7 +141,7 @@ export class Input {
     addEventListener('mousedown', e => { this._shiftTap = null; this._pressed.add('Mouse' + e.button); if (!this.touchOnly && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents)) this.device = 'kbm'; });
     // (keys are NOT cleared on lock loss: opening the phone drops pointer lock and
     // you should keep walking while you glance at it; blur still clears them)
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; this.restRun(); });
     addEventListener('gamepadconnected', e => { if (this._pad.index < 0) this._pad.index = e.gamepad.index; });
     addEventListener('gamepaddisconnected', e => { if (this._pad.index === e.gamepad.index) this._pad.index = -1; });
     this._touchSetup();
@@ -172,7 +177,13 @@ export class Input {
   get running() { return this.jog; } // legacy name
   get dragging() { return !!this._drag; }
   get shiftHeld() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
-  _flipRun() { this.runLatch = !this.runLatch; this._keyRun = this.runLatch; this._runIdle = 0; }
+  _flipRun() {
+    if (this.runHeld) return;
+    if (this.runLatch && this._runWait) { this._runWait = false; this._runIdle = 0; return; }      // phone up, run waiting: the tap means "run now"
+    this.runLatch = !this.runLatch; this._keyRun = this.runLatch; this._runIdle = 0; this._runRest = this._runWait = false;
+  }
+  restRun() { this._shiftTap = null; if (this._keyRun) { this._runRest = true; this._runIdle = 0; } }
+  holdRun(on) { this.restRun(); this._runWait = !!on && this._keyRun; }
   dropRun() { this._shiftTap = null; if (this._keyRun) { this.runLatch = false; this._keyRun = false; } }
   setScript(s) { this._script = s ? { x: 0, y: 0, jog: false, slow: false, ...s } : null; }
 
@@ -196,20 +207,25 @@ export class Input {
     if (this.down('KeyD')) x += 1;
     this._turnKeys(dt);
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    let jog = this.shiftHeld || (this.runLatch && l > 0);
+    let jog = this.shiftHeld || (this.runLatch && !this._runWait && l > 0);
     // browse walk: C toggles, Alt holds. (Ctrl is deliberately NOT bound:
     // Ctrl+W closes the browser tab and cannot be intercepted.)
     let slow = this.down('AltLeft') || this.down('AltRight') || this._slowLatch;
     // touch stick overrides keyboard while active
     if (this._stick.active) {
       x = this._stick.vx; y = this._stick.vy;
-      jog = this._stick.jog || (this.runLatch && Math.hypot(x, y) > 0.2);
+      jog = this._stick.jog || (this.runLatch && !this._runWait && Math.hypot(x, y) > 0.2);
     }
     // the Run toggle switches itself off once you stop (like mobile FPS sprint locks)
     // (x, y = the stick while a thumb is on it, else the walk keys)
     if (!this.enabled) this.dropRun();
-    if (this.runLatch) { this._runIdle = Math.hypot(x, y) > 0.2 ? 0 : this._runIdle + dt; if (this._runIdle > 1.5) this.runLatch = false; }
-    if (!this.runLatch) this._keyRun = false;
+    // (a keyboard's sticky run does not count the time the player could not run: phone up, held, interrupted)
+    if (this.runLatch) {
+      if (Math.hypot(x, y) > 0.2) { this._runIdle = 0; this._runRest = false; }
+      else if (!(this._keyRun && (this._runRest || this._runWait || this.runHeld))) this._runIdle += dt;
+      if (this._runIdle > 1.5) this.runLatch = false;
+    }
+    if (!this.runLatch) this._keyRun = this._runRest = this._runWait = false;
     // gamepad
     const pad = this._pollPad(dt);
     if (pad && (Math.abs(pad.x) > 0 || Math.abs(pad.y) > 0)) { x = pad.x; y = pad.y; }

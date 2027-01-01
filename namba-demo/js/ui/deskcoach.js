@@ -126,6 +126,7 @@ export class DeskCoach {
   frame(dt) {
     const inp = this.ctx.input, p = this.ctx.player, playing = this._playing() && !this.touch;
     if (this.open && !playing) this.show(false);
+    if (this.open && inp) inp.restRun();      // reading the sheet is not "stopped": a sticky run stays
     if (!playing) { this._chip(false); return; }
     const mv = !!inp && Math.hypot(inp.move.x, inp.move.y) > 0.1, sp = p ? p.speed || 0 : 0;
     this.moving = mv && sp > 0.4;

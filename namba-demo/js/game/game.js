@@ -819,6 +819,7 @@ export class Game {
       if (lost && inp.turnedFree - this._lostTurn > 0.5) mode = '';
     }
     document.documentElement.classList.toggle('look-lost', mode === 'free' && !!inp && inp.lookLost);      // = the message is on screen
+    if (mode === 'free' && inp && inp.lookLost) inp.restRun();      // getting the mouse back is not "stopped": a sticky run stays
     if (mode === this._chipMode) return;
     this._chipMode = mode;
     if (!this._chip) {

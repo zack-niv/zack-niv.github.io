@@ -577,7 +577,7 @@ export class Phone {
     if (app) this._showApp(app);
     if (this.isOpen) { if (!hold && this._held) { this._held = false; this._unlockForUse(); } return; }
     this.isOpen = true;
-    if (this.ctx.input && this.ctx.input.dropRun) this.ctx.input.dropRun();      // running lowers the phone: a sticky run must not
+    if (this.ctx.input && this.ctx.input.holdRun) this.ctx.input.holdRun(true);      // running lowers the phone: a sticky run waits until it is down
     this._upAt = this._now; this._walkUp = 0; this._raises = (this._raises || 0) + 1;
     const H = this._low; H.t = this._hzWantHint() ? HINT_S : 0; H.counted = false;
     if (this._wideOK) this._setLand(true);
@@ -610,6 +610,7 @@ export class Phone {
     if (!this.isOpen) return;
     const wasHeld = this._held;
     this.isOpen = false; this._held = false; this._keepUpAfterHold = false;
+    if (this.ctx.input && this.ctx.input.holdRun) this.ctx.input.holdRun(false);
     document.documentElement.classList.remove('ph-wide');       // (the wide layout itself stays until it is down: _applyPose)
     this.wrap.classList.remove('open');
     this.root.classList.remove('ph-is-open');

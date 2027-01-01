@@ -131,7 +131,7 @@ export class Player {
     this._bumpCd -= dt; this._t += dt;
     const S = input.settings || {};
     const b = this.body;
-    if ((this.frozen || this.carry) && input.dropRun) input.dropRun();      // pause, end card, cut-scenes, the ride: the keyboard's sticky run ends here
+    input.runHeld = !!(this.frozen || this.carry); if (input.runHeld && input.restRun) input.restRun();      // pause, cut-scenes, the ride: the keyboard's sticky run waits and comes back
 
     // ---- look (raw, unaccelerated) --------------------------------------------
     // v26: `carry` (js/game/ride.js): the body belongs to a carriage. The view is free when the carrier says so; `frozen` keeps its meaning for everyone else
