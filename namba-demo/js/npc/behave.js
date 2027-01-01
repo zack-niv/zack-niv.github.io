@@ -90,6 +90,7 @@ export class Behave {
         else S.goTo(a, s.sx ?? s.x, s.sz ?? s.z, B.rect, s.real ? 0.12 : 0.3);
         // the group comes along
         if (a.followers) for (const f of a.followers) {
+          if (f.ramp >= 0 && !L.inside) continue;      // still on the escalator: rides on and catches up (taken off the ride half-way, the steps behind stood still for good)
           const fs = P.takeSpot(B); if (!fs) continue;
           f.fstate = 'dine'; f.spot = fs; f.biz = B; f.mode = MODE.PATH;
           if (L.inside) { S.setPos(f, B.level, fs.sx ?? fs.x, fs.sz ?? fs.z); f.mode = MODE.STAND; f.faceYaw = fs.real ? fs.yaw : Math.atan2(B.door.nx, B.door.nz) + Math.PI + (this.r() - 0.5); f.faceSet = true; f.yaw = f.faceYaw; this._seatOn(f, fs, B, true); this._reveal(f); }

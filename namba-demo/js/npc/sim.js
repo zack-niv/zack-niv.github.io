@@ -640,11 +640,12 @@ export class CrowdSim {
   _ride(a, dt) {
     const R = this.places.ramps[a.ramp];
     let sp = a.rspd;
-    // spacing: don't run into the rider ahead on the same side
+    // spacing: don't run into the rider ahead on the same side. A strict order (with a 1 cm tie band three people close together could each
+    // wait for another of the three, for good): the front one always moves
     for (const b of R.riders) {
       if (b === a || b.rdir !== a.rdir || Math.abs(b.ru - a.ru) > 0.35) continue;
       const ahead = (b.rs - a.rs) * a.rdir * R.len;
-      if (ahead < 0.7 && (ahead > 0.01 || (ahead > -0.01 && b.serial < a.serial))) sp = Math.min(sp, b.rspd * Math.max(0, (ahead - 0.42) / 0.28));
+      if (ahead < 0.7 && (ahead > 0 || (ahead === 0 && b.serial < a.serial))) sp = Math.min(sp, b.rspd * Math.max(0, (ahead - 0.42) / 0.28));
     }
     // boarding: the speed along the ramp relaxes from the walking speed to the belt speed (a stander arriving at 1.2 m/s slows, a
     // person stepping on from rest picks up) instead of jumping
