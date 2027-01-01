@@ -116,7 +116,6 @@ html.duo-open.ph-wide.tu-use-on .g-tip[data-at="phoneup"] { opacity: 0; }
 /* no room for subtitles beside two panes: they come back with the fold, in the lane left of the buttons */
 html.duo-on.ph-wide #hud .h-captions { left: calc(var(--tu-sl, 0px) + 8px); right: calc(var(--tu-r, 0px) + 72px); width: auto; transform: none; }
 html.duo-open.ph-wide #hud .h-amb, html.duo-open.ph-wide #hud .h-captions, html.duo-open.ph-wide #hud .h-prompt { visibility: hidden; }
-html.duo-open.ph-wide .vp-chip { visibility: hidden; }      /* (Safari's "tap to pause" chip: Pause itself is right there) */
 /* a short screen (Safari's bars on a real iPhone, 335 to 343 px): Pause beside Run, so the walk ghost and the Use card fit under Lower */
 @media (min-height: 301px) and (max-height: 360px) {
   html.duo-open.ph-wide #touch-ui.ph-up .tu-pause { top: 66px; right: calc(100vw - var(--duo-strip) + 66px); }

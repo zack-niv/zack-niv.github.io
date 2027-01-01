@@ -4,6 +4,7 @@
 //   new Title(ctx, { onBegin }) · show() · hide() · update(dt)
 // =============================================================================
 import { buildSettingsPanel, buildControlsCard } from '../game/settings.js?v=1cbbb27';
+import { mountBarSlide } from './barslide.js?v=1cbbb27';
 import { LAYOUT } from '../world/layout.js?v=1cbbb27';
 
 export class Title {
@@ -37,7 +38,6 @@ export class Title {
         <div class="t-tag">Somewhere in this labyrinth, a tempura lunch is waiting.</div>
         <div class="t-tag-ja">この迷宮のどこかで、天ぷらが待っている。</div>
         <button type="button" class="t-begin"><span class="t-begin-line"></span><span>${ctx.resumeFrom ? (touch ? 'Tap to continue' : 'Click to continue') : touch ? 'Tap to begin' : 'Click to begin'}</span><small>${ctx.resumeFrom ? 'つづきから' : touch ? 'タップしてはじめる' : 'クリックしてはじめる'}</small></button>
-        <div class="t-swipe" aria-hidden="true">Swipe up for full screen ↑</div>
         <div class="t-a2hs">Best full screen: Share → Add to Home Screen</div>
         <div class="t-inapp">For full screen: ⋯ menu → Open in browser</div>
       </div>
@@ -74,6 +74,19 @@ export class Title {
       if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.begin(); }
     };
     addEventListener('keydown', this._keys);
+    // iPhone Safari with its bars showing: one slide folds them and starts the game. Safari does not start sound on a
+    // slide (seen on the owner's iPhone, 1 Jan 2027; webkit.org/b/212117): then the title stays, bars folded, and "Tap to begin" lights up, so nobody plays in silence
+    mountBarSlide(el, { onSettled: ({ folded }) => {
+      if (!folded || !this.visible) return;
+      const t0 = performance.now(), au = this.ctx.audio;
+      const go = () => {
+        if (!this.visible) return;
+        if (!au || !au.enabled || (au.ac && au.ac.state === 'running')) return this.begin();
+        el.classList.add('t-now');
+        if (performance.now() - t0 < 700) setTimeout(go, 80);
+      };
+      go();
+    } });
     this.built = true;
   }
   show() {

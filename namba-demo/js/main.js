@@ -24,6 +24,7 @@ import { LAYOUT } from './world/layout.js?v=1cbbb27';
 import { Loader } from './core/loader.js?v=1cbbb27';
 import { precompileVisible, precompileRest } from './render/precompile.js?v=1cbbb27';
 import { bootTouch, TouchUI } from './ui/touch.js?v=1cbbb27';
+import { mountBarSlide } from './ui/barslide.js?v=1cbbb27';
 import { setCanvasRes } from './render/canvasres.js?v=1cbbb27';
 import { flushAtlases } from './world/env/atlas.js?v=1cbbb27';
 import { readRecovery, armRecovery } from './core/resilience.js?v=1cbbb27';
@@ -85,6 +86,7 @@ const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-p
 // v18: frame cap. Phones run at 30 fps (every second frame of a 60 Hz display is skipped: half the work and heat). 0 = uncapped; ?fps=60 or ?fps=0 lifts it.
 const fpsCap = params.has('fps') ? Math.max(0, +params.get('fps') || 0) : (touchOnly ? 30 : 0);
 bootTouch();
+mountBarSlide(document.getElementById('loading'));      // iPhone Safari, bars showing: slide up to fold them while it loads
 const touchAck = Promise.resolve();
 // v11.1 (iOS crash): did the last run die on screen (jetsam / lost GPU)? Then this boot starts a safe tier.
 const recovery = reporting ? null : readRecovery();

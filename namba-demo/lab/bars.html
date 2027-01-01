@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/game.css?v=1cbbb27">
 <link rel="stylesheet" href="css/touch.css?v=1cbbb27">
 <link rel="stylesheet" href="css/touchmenu.css?v=1cbbb27">
-<link rel="stylesheet" href="css/barslide.css">
+<link rel="stylesheet" href="css/barslide.css?v=1cbbb27">
 <style>
   /* the test page only: the real screens' markup and styles, a still picture instead of the 3D world */
   #pic { position: fixed; inset: 0; background: #08080a url(og.jpg) center / cover; }
@@ -54,7 +54,7 @@
 <div id="rotate" role="dialog"><div class="rt-card"><h2 class="rt-h">Turn your phone sideways</h2><p class="rt-p">The game plays sideways, so this test does too.</p></div></div>
 <script type="module">
 import { bootTouch, iosSwipe, iphoneSafari } from './js/ui/touch.js?v=1cbbb27';
-import { mountBarSlide, barsShowing } from './js/ui/barslide.js';
+import { mountBarSlide, barsShowing } from './js/ui/barslide.js?v=1cbbb27';
 const $ = (s) => document.querySelector(s);
 bootTouch();
 const load = $('#loading'), title = $('#title'), inn = $('#in'), out = $('.lab output');

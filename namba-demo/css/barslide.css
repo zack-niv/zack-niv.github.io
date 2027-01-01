@@ -1,7 +1,7 @@
 /* The slide-up control that folds iPhone Safari's bars (js/ui/barslide.js).
    Visible only under html.ios-cue: iPhone Safari, landscape, bars showing (iosSwipe in js/ui/touch.js). */
 .bar-slide { display: none; }
-html.ios-cue .bar-slide { display: flex; flex-direction: column; align-items: center; gap: 9px; position: absolute; z-index: 60;
+html.ios-cue .bar-slide:not(.bs-play), html.bars-pause .g-pause > .bar-slide, html.bars-play #ui > .bar-slide { display: flex; flex-direction: column; align-items: center; gap: 9px; position: absolute; z-index: 60;
   right: max(18px, calc(env(safe-area-inset-right, 0px) + 4px)); bottom: max(34px, calc(env(safe-area-inset-bottom, 0px) + 18px));
   width: 84px; padding: 0; border: 0; background: none; color: #f4f1ea; text-align: center; cursor: pointer; pointer-events: auto;
   touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
@@ -23,6 +23,30 @@ html.ios-cue .bar-slide { display: flex; flex-direction: column; align-items: ce
 .bs-t small { display: block; margin-top: 2px; font: 500 12px/1.2 'Inter', system-ui, sans-serif; opacity: .82; }
 @keyframes bs-in { from { opacity: 0; } }
 @keyframes bs-bob { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(-13px); } }
-@keyframes bs-nudge { 0%, 100% { transform: none; } 45%, 60% { transform: translateY(-86px); } }
+@keyframes bs-nudge { 0%, 100% { transform: none; } 45%, 60% { transform: translateY(var(--tr, -86px)); } }
 @keyframes bs-chev { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bar-slide .bs-knob, .bs-chev path { animation: none !important; } }
+
+/* loading: the progress line leaves the slide its own column */
+html.ios-cue .nbl-inner { width: min(560px, calc(100vw - 2 * (102px + max(18px, env(safe-area-inset-right, 0px) + 4px)))); }
+/* title: gone while the Settings drawer is open; "Tap to begin" lights up when the bars are folded but sound still needs a tap */
+#title .t-drawer:not([hidden]) ~ .bar-slide { display: none; }
+#title.t-now .t-begin { color: #ffcc33; }
+#title.t-now .t-begin-line { background: #ffcc33; }
+/* pause: the narrow column under the round Play button */
+html.bars-pause .g-pause > .bar-slide { z-index: 3; right: calc(8px + var(--tu-sr, 0px)); bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 4px)); width: 52px; gap: 5px; }
+.g-pause .bs-track { width: 52px; height: 134px; border-radius: 26px; }
+.g-pause .bs-knob { width: 44px; height: 44px; }
+.g-pause .bs-fill { height: calc(44px + var(--y, 0px)); }
+.g-pause .bs-t { font-size: 12px; } .g-pause .bs-t small { display: none; }
+@media (max-height: 278px) { html.ios-cue #title .bs-track { height: 130px; } }      /* the smallest iPhones: clear of Settings above it */
+/* in play, when the bars come back mid-run: a small one on the left edge, above the walk stick. Only it may scroll the page */
+#ui > .bar-slide { pointer-events: auto; }
+html.bars-play #ui > .bar-slide { z-index: 30; right: auto; left: calc(10px + var(--tu-sl, 0px)); bottom: auto; top: calc(max(6px, var(--tu-st, 0px)) + 50px); width: 46px; gap: 0; opacity: .9; }
+.bs-play .bs-track { width: 46px; height: 108px; border-radius: 23px; }
+.bs-play .bs-knob { width: 38px; height: 38px; } .bs-play .bs-knob svg { width: 20px; height: 20px; }
+.bs-play .bs-fill { height: calc(38px + var(--y, 0px)); }
+.bs-play .bs-chev { top: 10px; }
+.bs-play .bs-t { position: absolute; left: 54px; top: 50%; width: max-content; margin-top: -16px; text-align: left; pointer-events: none; animation: bs-hint 7s ease both; }
+@keyframes bs-hint { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+html.bars-play #view, html.bars-play #touch-ui { touch-action: none; }

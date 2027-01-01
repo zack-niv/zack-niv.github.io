@@ -14,6 +14,7 @@ import { Panels, yen, esc } from './panel.js?v=1cbbb27';
 import { Journal } from './journal.js?v=1cbbb27';
 import { loadSettings, applySettings, buildSettingsPanel, buildControlsCard } from './settings.js?v=1cbbb27';
 import { Title } from '../ui/title.js?v=1cbbb27';
+import { mountBarSlide } from '../ui/barslide.js?v=1cbbb27';
 import { Demo } from './demo.js?v=1cbbb27';
 import * as V from './vignettes.js?v=1cbbb27';
 import { QUESTS, DEMO, ENDCARD } from './script.js?v=1cbbb27';
@@ -208,11 +209,11 @@ export class Game {
           <button type="button" data-a="controls">Controls <small>操作</small></button>
           <button type="button" data-a="restart" class="p-restart">Restart <small>最初から</small></button>
         </nav>
-        <p class="p-bars" aria-live="polite">Swipe up to hide Safari's bars&nbsp;<span aria-hidden="true">↑</span></p>
         <p class="p-esc"><b>Esc</b> frees your mouse and opens this menu. <b>Click Resume</b>, or anywhere outside the menu, and the mouse steers your view again.</p>
       </div>
       <div class="p-body"></div>`;
     (this.ctx.ui.overlay || document.body).appendChild(el);
+    mountBarSlide(el);                                       // iPhone Safari's bars came back mid-run: slide them away (html.bars-pause)
     this.pauseEl = el;
     const body = el.querySelector('.p-body');
     const show = (a) => {
