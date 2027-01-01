@@ -134,7 +134,7 @@ export class Watcher {
       if (!this._sim() || !t || c.axis !== 'z' || t.state !== 'doors' || t.open < 1 || (t.svc.doorsCloseAt - T.now()) * T.RS < 12 || b.level !== c.level) return null;
       const all = T._doorList(c, t.svc), d = all.filter(d => d.z >= b.z && d.z < b.z + GLANCE.far).sort((p, q) => p.z - q.z)[0], at = T.carAt(GLANCE.track, t.svc, 0); if (!d || !at) return null;
       const x = c.edge + n * GLANCE.me[0], z = d.z + GLANCE.me[1]; if (!this._stands(c.level, x, z, this._walls(c.level, x, z, 3), 0.45)) return null;
-      this._g = { svc: t.svc, z: d.z, dz: d.z + GLANCE.him[1] - at.along, edge: c.edge, spot: [c.level, c.edge - n * GLANCE.him[0], d.z + GLANCE.him[1], x, z], doors: all.filter(q => q !== d) };
+      this._g = { svc: t.svc, z: d.z, dz: d.z + GLANCE.him[1] - at.along, edge: c.edge, end: c.visRange[1] - 10, spot: [c.level, c.edge - n * GLANCE.him[0], d.z + GLANCE.him[1], x, z], doors: all.filter(q => q !== d) };
       return { level: c.level, x, z };
     } catch (e) { console.warn('[watcher]', e); this._g = null; return null; }
   }
@@ -156,8 +156,9 @@ export class Watcher {
     const s = this.s, g = s.train, a = this._him(); if (!a) { this.s = null; return; }
     const at = this.ctx.transit.carAt(GLANCE.track, g.svc, 0), b = this.ctx.player.body, shown = this._shown();
     if (shown) s.shown = true;
-    if (!at || this.demo.ended || (!shown && (s.shown || !this.game.intro))) { this._vanish(a); this.s = null; return; }      // (not shown yet: the camera is still on its way from the title)
-    const z = at.along + g.dz; if (Math.abs(z - a.z) > 1e-3) a.z = s.spot[2] = z;
+    const z = at ? at.along + g.dz : 0;
+    if (!at || z > g.end || this.demo.ended || (!shown && (s.shown || !this.game.intro))) { this._vanish(a); this.s = null; return; }      // (not shown yet: the camera is still on its way from the title; end: the train itself is no longer drawn)
+    if (Math.abs(z - a.z) > 1e-3) a.z = s.spot[2] = z;
     const cam = this.ctx.engine.camera.position, dx = cam.x - a.x, dz = cam.z - a.z, d = Math.hypot(dx, dz);
     this._habit(a, dt);
     this._gaze(a, yawOf(dx, dz), Math.atan2(cam.y - a.y - 1.72, d) - 0.045, dt);
