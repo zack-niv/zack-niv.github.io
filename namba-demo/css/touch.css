@@ -200,7 +200,7 @@ html.is-touch #phone-root .dl-chips { padding-top: 6px; padding-bottom: 12px; }
    ============================================================================= */
 
 /* ---- iPhone Safari: the title is a scrollable page so Safari can collapse its bars (js/ui/touch.js iosSwipe) ---- */
-#swipe-spacer { position: absolute; left: 0; top: 0; width: 1px; height: calc(var(--vh, 100vh) + 160px); pointer-events: none; visibility: hidden; }
+#swipe-spacer { position: absolute; left: 0; top: 0; width: 1px; height: calc(var(--vh, 100vh) + 420px); pointer-events: none; visibility: hidden; }
 html.ios-swipe { overflow-y: auto; touch-action: pan-y; }
 html.ios-swipe body { overflow: visible; touch-action: pan-y; }
 html.ios-swipe #title { touch-action: pan-y; }
