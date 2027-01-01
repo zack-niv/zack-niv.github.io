@@ -57,7 +57,8 @@ import { Tutorial } from './tutorial.js?v=1cbbb27';
 //   R2 unprompted beats (not a direct answer to a reply / a photo) wait quietS after her last bubble and after the player's last reply.
 //      Direct answers (say() inside an onReply, a photo answer, or {direct:true}) skip that and come after their typing time.
 //   R3 open question: while its pills are up and unanswered, no unprompted beat for openGuardS ACTIVE seconds; then ONE nudge, same
-//      pills. Pills are only withdrawn when answered, or MOOT (valid() false: the link was opened, the errand ended, a photo answered it).
+//      pills. Pills are only withdrawn when answered, or MOOT (valid() false: the errand ended, a photo answered it, the run is over). Looking at Maps
+//      never withdraws them.
 //      Every withdrawal is logged: 'aya:closed' {reason}. Nothing is ever withdrawn because another text arrived or because time ran out
 //      (except {lapse}: a long safety net for the optional questions, see DEMO.lapseS).
 //   R4 a direct QUESTION that arrives while another question is open parks the old one; when the new one is done the old one comes back
@@ -372,7 +373,7 @@ export class Story {
     this.tHold = tHold;
     ev.on('phone:pose', (e) => { if (e && e.pose === 'up') { this.f.raised = true; this.tut.poke('raise'); } });
     ev.on('phone:open', (e) => { this.f.raised = true; if (e && e.app === 'maps' && this.aya.wasSent('meet')) this.f.mapsEv = true; });
-    ev.on('phone:app', (e) => { if (e && e.app === 'maps' && this.aya.wasSent('meet')) { this.f.maps = true; this.f.mapsEv = true; } });      // (v24: mapsEv = you SWITCHED to Maps after her text came: the "meet me" question is moot)
+    ev.on('phone:app', (e) => { if (e && e.app === 'maps' && this.aya.wasSent('meet')) { this.f.maps = true; this.f.mapsEv = true; } });      // (mapsEv = you SWITCHED to Maps after her text came: opens the stall ladder, _ladderOpen; not a reply)
     ev.on('interact', () => { this.f.interacted = true; });
     // v24: the ladder opens once she has nudged the unanswered "meet me" (a player who never answers is never left without help)
     ev.on('aya:nudge', (e) => { if (e && e.msgId === 'meet') this._meetNudged = true; });
@@ -570,12 +571,12 @@ export class Story {
     if (anyway) m.text = AYA.meetAnyway + m.text;
     this._beat('meet', anyway ? 'patience' : 'reply');
     const done = (how) => { this._meetDone = true; if (!this._meetHow) this._meetHow = how; };
-    // v24 (R3): the pills stay until you answer, or until it is moot: you opened her link in Maps (or picked a place, or the run is over). One
-    // nudge after openGuardS active seconds ("psst, tap my link"), same pills. (v9-v23: they were withdrawn after meetGiveUp / meetGiveUpM)
+    // v24 (R3): the pills stay until you answer, or until the question is over: the door (lunchDone drops it) or the end of the run. Opening Maps or
+    // picking a place is not an answer. One nudge after openGuardS active seconds, same pills. (v9-v23: withdrawn after meetGiveUp / meetGiveUpM)
     this.aya.say(m, { wait, opening: true, supersede: !!anyway,
       run: () => { this.game.setQuest('tempura', 'active', null, true); this._meetW = this.walked; if (!this.classic) this._missionStart(); },
       patience: this.classic ? [null, DEMO.meetGiveUp] : [DEMO.openGuardS, null], nudge: this.classic ? null : AYA.meetNudge,
-      valid: this.classic ? null : () => !(this.f.mapsEv || this.f.picked) && !this.demo.over,
+      valid: this.classic ? null : () => !this.demo.over,
       onTimeout: () => done('patience'), onExpire: () => done('moot'),
       onReply: (r, reply) => {
         done('reply');
@@ -613,7 +614,8 @@ export class Story {
       { id: 'reply', core: true,
         available: () => !!aya.open,
         done: () => aya.replied > 0 || aya.wasSent('coffee') || (this._meetDone && !aya.open && this._noLatte()),
-        hint: () => (up() ? (aya.rich ? { html: TUTORIAL.reply, at: 'phoneup' } : readHint) : { html: TUTORIAL.replyDown, at: 'phone' }) },
+        // (no "tap a reply" over the map: the pills now outlast a look at Maps, and there is nothing to tap there)
+        hint: () => (up() ? (ph().app === 'maps' ? null : aya.rich ? { html: TUTORIAL.reply, at: 'phoneup' } : readHint) : { html: TUTORIAL.replyDown, at: 'phone' }) },
     ]);
     this._gateSteps();
   }
@@ -1300,7 +1302,7 @@ export class Story {
   _help(why, src) {
     const { aya, demo } = this;
     if (this.classic || demo.over || this.game.ended || !aya.wasSent('meet') || this._asking()) return false;
-    if (!this._ladderOpen()) return false;      // v24 (R5): not before the "meet me" was seen and answered (or its link opened, or she nudged it once)
+    if (!this._ladderOpen()) return false;      // v24 (R5): not before the "meet me" was seen and answered (or Maps opened, or she nudged it once)
     if (this._helpT != null && this.at - this._helpT < DEMO.helpGap) return false;      // (v24: active seconds)
     if (this._nearTarget()) return false;      // v23: within 25 m of the door (or at the café counter) she stays quiet: you are nearly there
     const key = why === 'floors' ? 'floors' : why === 'parks' ? 'parks' : why === 'behind' ? 'behind' : 'lost';
@@ -1401,9 +1403,9 @@ export class Story {
   _nearTarget() { const r = this._remTo(this._ltarget()); return (r != null && r < DEMO.stallNearM) || this._atCafe(); }
   // stuck right now (for the seats / train warnings): no progress for DEMO.stallNowS s on the current target, not by the door
   _stuckNow() { const S = this._stall; return !this.classic && S.key === this._ltarget() && this.at - S.tBest >= DEMO.stallNowS && !this._nearTarget(); }
-  // v24 (R5): the ladder and the check-ins start only once the "meet me" text has been seen and answered (or its link opened: moot), or she has
-  // nudged it once and it is still unanswered (a player who never answers is not left alone with the clock)
-  _ladderOpen() { return !!this._meetDone || this._meetNudged; }
+  // v24 (R5): the ladder and the check-ins start only once the "meet me" text has been seen and answered (or Maps opened / a place picked: its
+  // pills stay), or she has nudged it once and it is still unanswered (a player who never answers is not left alone with the clock)
+  _ladderOpen() { return !!(this._meetDone || this._meetNudged || this.f.mapsEv || this.f.picked); }
   // test helper: forget the ladder (a teleport is not walking; the next sample starts a clean window and count)
   ladderReset() { this._stall.key = null; this._stallT = -1e9; }
   _ladderTick(dt) {
