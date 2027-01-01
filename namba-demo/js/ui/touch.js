@@ -57,7 +57,7 @@ export function iphoneSafari() {
 }
 const fullLandscapeH = () => Math.min(screen.width || 9999, screen.height || 9999);   // iOS reports portrait dims: the short side is the landscape height
 export const iosSwipe = {
-  on: false, base: 0, begun: false, unlock: false,
+  on: false, base: 0, begun: false, unlock: false, hold: false,
   init() {
     if (NOFS || !iphoneSafari()) return;
     const html = document.documentElement;
@@ -75,9 +75,14 @@ export const iosSwipe = {
   },
   begin() { this.begun = true; this.sync(); },            // the game started: lock, whatever the bars are doing
   // v24: paused with Safari's bars back up: scroll again, as on the title, so a swipe can collapse them (viewportBars below)
+  // a finger is on the slide control (js/ui/barslide.js): locking the page under a moving finger would cut the scroll that is
+  // folding the bars, so nothing changes until it lifts
+  setHold(on) { this.hold = !!on; if (!on) this.sync(); },
+  // after a slide that did not fold the bars: back to the top, so the next one has the whole page to scroll
+  rearm() { if (this.on && !document.documentElement.classList.contains('ios-lock')) scrollTo(0, 0); },
   setUnlock(on) { on = !!on; if (!this.on || on === this.unlock) return; this.unlock = on; this.sync(); },
   sync() {
-    if (!this.on) return;
+    if (!this.on || this.hold) return;
     const html = document.documentElement, h = innerHeight, full = fullLandscapeH();
     if (innerHeight > innerWidth * 1.05) return;           // portrait: the rotate card is up; nothing to do
     if (!this.base || h < this.base) this.base = h;        // the smallest visible height seen = "bars showing"
