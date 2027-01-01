@@ -512,6 +512,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
 :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"] { background: none; color: var(--g-ink); border-color: rgba(244, 241, 234, .24); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"] small { color: var(--g-dim); }
 @media (pointer: fine) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn.sel { box-shadow: 0 0 0 4px rgba(244, 241, 234, .16); } :is(#overlay, body) .g-end.e-race .e-btns .g-btn[data-a="roam"].sel { border-color: var(--g-ink); } }
 .e-credit { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 400 13px/1.3 var(--g-sans); color: var(--g-dim); white-space: nowrap; }
+.e-credit > span { flex: 1 1 11em; min-width: 0; white-space: normal; text-wrap: pretty; } .e-credit > span b { font-weight: 600; color: var(--g-ink); } .e-credit > .e-link { flex: none; }      /* the love-letter line wraps beside the LinkedIn button */
 
 /* the board: title and Copy on top, then the list in its own box, which is the only thing that ever scrolls */
 :is(#overlay, body) .g-end.e-race .e-board { display: flex; flex-direction: column; max-height: 100%; box-sizing: border-box; padding: 12px 16px 14px; }
@@ -602,6 +603,7 @@ html.is-touch:has(.h-ic.on) .tcz-look .tcz-lab { opacity: 0; }      /* the first
   :is(#overlay, body) .g-end.e-race.e-short .e-facts { margin-top: 5px; } :is(#overlay, body) .g-end.e-race.e-short .e-acts { margin-top: 8px; } :is(#overlay, body) .g-end.e-race.e-short .e-credit { margin-top: 6px; }
   :is(#overlay, body) .g-end.e-race.e-short .e-msg.hint { display: none; } :is(#overlay, body) .g-end.e-race.e-short .e-r { min-height: 24px; }
 }
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 850px) { .e-credit .e-love { display: none; } .e-credit > span { flex: 0 1 auto; white-space: nowrap; } .e-credit > span b { font-weight: 400; color: inherit; } }      /* the smallest phones on their side: "Built by Zack Niv" alone, the whole line does not fit without scrolling */
 @media (max-width: 720px) { :is(#overlay, body) .g-end.e-race .e-btns .g-btn small { display: none; } .e-r { column-gap: 6px; } }
 @media (max-height: 500px) and (min-width: 561px) and (max-width: 720px) { .e-lines li { padding: 1px 0; } .e-acts { margin-top: 7px; } :is(#overlay, body) .g-end.e-race.e-short.e-open .e-credit { display: none; } }
 /* a narrow, upright window: one column, the page itself scrolls */

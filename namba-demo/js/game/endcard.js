@@ -194,7 +194,7 @@ function showMission(ctx, s, { onRoam, onReplay } = {}) {
             <button type="button" class="g-btn sel" data-a="replay">Run it again <small>もう一度</small></button>
             <button type="button" class="g-btn" data-a="roam">Keep exploring <small>まだ歩く</small></button>
           </div>
-          <div class="e-credit"><span>Built by Zack Niv</span>${linkedinButton()}</div>
+          <div class="e-credit"><span>Built by <b>Zack Niv</b><span class="e-love"> — a love letter to Namba and to getting lost in Japan.</span></span>${linkedinButton()}</div>
         </div>
       </section>
       <section class="e-right e-board" aria-label="Top scores">
