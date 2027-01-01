@@ -161,6 +161,7 @@ export function lampPoints(key) {
 export function buildCar(key, lo = false) {
   const s = SPECS[key];
   const fine = NEXT && !lo && key[0] === 'm';      // the car you ride at the end of the run (cabin.js)
+  const shut = lo && key[1] === '_';      // m_*, s_*: the two subway lines
   const mb = new MB(4), OV = lo ? 4 : NEXT ? 12 : 0;      // OV: smoother round windows (0 = as before)
   const pane = { uv: iswUV('ceiling'), colf: (p) => { const k = 0.1 + 0.3 * sstep(1.0, 1.95, p[1]); return [k, k * 0.98, k * 0.93]; } };
   const hw = s.W / 2, L2 = s.L / 2, inr = s.inner;
@@ -289,7 +290,7 @@ export function buildCar(key, lo = false) {
         mb.shape(M.BODY, shp, (x, y) => [x, y, zl], [0, 0, side], LV(s.doorLiv, dd), side < 0);
         if (!lo) mb.shape(fine ? M.INT : M.BODY, shp, (x, y) => [x, y, zl - side * 0.02], [0, 0, -side], fine ? I('door_in', dd) : B('stainless', dd), side > 0);
         const gl = new THREE.Shape(); roundRectPath(gl, wx0, 0.98, wx1, s.dh - 0.2, 0.05);
-        mb.shape(lo ? M.INT : M.GLASS, gl, (x, y) => [x, y, zl - side * 0.01], [0, 0, side], lo ? pane : Object.assign({ uv: [0.5, 0.5] }, dd), side < 0);
+        mb.shape(lo ? M.INT : M.GLASS, gl, (x, y) => [x, y, zl - side * 0.01], [0, 0, side], lo ? (shut ? Object.assign({}, pane, dd) : pane) : Object.assign({ uv: [0.5, 0.5] }, dd), side < 0);
         if (lo) continue;
         // rubber meeting edge
         const me = lf.slide < 0 ? lf.x1 - 0.02 : lf.x0 + 0.02;
@@ -334,6 +335,13 @@ export function buildCar(key, lo = false) {
       if (side > 0) mb.quad(M.EMIT, [xl - w / 2, y0, zz], [xl + w / 2, y0, zz], [xl + w / 2, y1, zz], [xl - w / 2, y1, zz], { uvs: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], kind: 1, col: [1.6, 1.6, 1.6] });
       else mb.quad(M.EMIT, [xl + w / 2, y0, zz], [xl - w / 2, y0, zz], [xl - w / 2, y1, zz], [xl + w / 2, y1, zz], { uvs: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], kind: 1, col: [1.6, 1.6, 1.6] });
     }
+  }
+
+  // The far version has no interior (shut: the subway cars; their door panes also slide with the leaves): through its open doors you looked along the empty shell at the red stripe on the end of the next car (dark red
+  // patches in the far doors). One flat wall a side, the whole length, in the colour of the lit interior, closes the view.
+  if (shut) for (const side of [1, -1]) {
+    const z = side * (hw - 0.12), k = { uv: iswUV('ceiling'), colf: (p) => { const c = p[1] > 1 ? 0.8 : 0.5; return [c, c * 0.99, c * 0.97]; } };
+    mb.quad(M.INT, [xRear + 0.02, 0, z], [xCab, 0, z], [xCab, s.dh + 0.05, z], [xRear + 0.02, s.dh + 0.05, z], k);
   }
 
   // ---- roof -----------------------------------------------------------------------------------

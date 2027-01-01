@@ -327,8 +327,8 @@ export function buildPSD(ctx, cfg, doorsAlong, dw) {
     const m = (a + b) / 2, bb = bAt(m);
     T.box(bb, 'transit_psd_body', m, y + H / 2, cLine, b - a, H, TH);
     T.box(bb, 'transit_psd_cap', m, y + H + 0.03, cLine, b - a + 0.01, 0.06, TH + 0.04);
-    T.box(bb, red, m, y + H - 0.16, cLine, b - a + 0.004, 0.06, TH + 0.006, { faces: 'nsew' });
-    T.box(bb, 'steel_dark', m, y + 0.04, cLine, b - a, 0.08, TH + 0.01, { faces: 'nsew' });
+    T.box(bb, red, m, y + H - 0.16, cLine, b - a + 0.012, 0.06, TH + 0.012, { faces: 'nsew' });      // (stripe and kick plate stand 6 mm proud of the body on every side, the jambs too)
+    T.box(bb, 'steel_dark', m, y + 0.04, cLine, b - a + 0.012, 0.08, TH + 0.012, { faces: 'nsew' });
     boxes.push([m, (b - a) / 2]);
   };
   const glassPanel = (a, b) => {
@@ -358,7 +358,8 @@ export function buildPSD(ctx, cfg, doorsAlong, dw) {
   const P = (s, yy, c) => T.P(s, yy, c);
   openings.forEach(([a, b], k) => {
     if (a < p0 || b > p1) return;
-    for (const [la, lb, slide] of [[a, a + leafW, -leafW], [b - leafW, b, leafW]]) {
+    const run = leafW + 0.03;      // fully open, the leaf's rubber edge ends 3 cm inside the pocket, not flush with the jamb (two surfaces in one plane flicker)
+    for (const [la, lb, slide] of [[a, a + leafW, -run], [b - leafW, b, run]]) {
       const door = [slide, 0];
       const c = cLine;
       // leaf: lower panel (white), glass upper, black rubber edge, red band
@@ -370,10 +371,11 @@ export function buildPSD(ctx, cfg, doorsAlong, dw) {
           mb.quad(m, A, B2, C, D, o); mb.quad(m, A, D, C, B2, o);
         };
         quad(0, la, lb, y + 0.02, y + 0.55, { door, uv: [0.5, 0.5], col: [0.92, 0.93, 0.94] });
-        quad(0, la, lb, y + 1.12, y + H - 0.02, { door, col: [0.92, 0.93, 0.94] });
+        quad(0, la, lb, y + H - 0.13, y + H - 0.02, { door, col: [0.92, 0.93, 0.94] });
         quad(0, la, la + 0.06, y + 0.55, y + 1.12, { door, col: [0.92, 0.93, 0.94] });
         quad(0, lb - 0.06, lb, y + 0.55, y + 1.12, { door, col: [0.92, 0.93, 0.94] });
-        quad(2, la, lb, y + H - 0.2, y + H - 0.13, { door, col: line.id === 'midosuji' ? [0.9, 0.09, 0.12] : [0.89, 0.3, 0.58] });
+        // the red band is its own strip of the leaf, between glass and top rail: it used to lie on the white panel in the very same plane and flickered
+        quad(2, la, lb, y + 1.12, y + H - 0.13, { door, col: line.id === 'midosuji' ? [0.9, 0.09, 0.12] : [0.89, 0.3, 0.58] });
         quad(1, la + 0.06, lb - 0.06, y + 0.55, y + 1.12, { door });
       }
       const me = slide < 0 ? lb - 0.02 : la + 0.02;
