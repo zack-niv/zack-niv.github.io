@@ -69,7 +69,6 @@ html:not(.duo-on) .g-ctl-use { border-bottom: 0; }
 
 /* ---- 2. phones -------------------------------------------------------------------------------------------- */
 html.is-touch .p-phone { --edge: max(14px, calc(var(--tu-sl) + 8px)); --play: calc(var(--tu-sr) + 68px); }      /* --play: the column the round Resume button keeps for itself */
-html.is-touch .p-phone .p-bars { pointer-events: none; }      /* it bobs: never over the button above it */
 html.is-touch .p-phone .p-esc, html.is-touch .p-phone .p-nav .p-restart { display: none; }
 /* the headline block: 一時停止 and the time on one line, then the place */
 html.is-touch .p-phone .p-side { position: relative; }
@@ -137,7 +136,7 @@ html.is-touch .p-phone .p-confirm-btns { margin-top: 12px; }
   html.is-touch .p-phone .p-talk .e-ic { width: 26px; height: 26px; }
   html.is-touch .p-phone .p-talk .e-tx b { font-size: 13px; }
 }
-/* Safari's bars up (852 x 283, 667 x 265): the rail still fits without scrolling. The swipe line takes the place line's row where both do not fit */
+/* Safari's bars up (852 x 283, 667 x 265): the rail still fits without scrolling. */
 @media (orientation: landscape) and (max-height: 330px) {
   html.is-touch .p-phone .p-side { padding-top: max(6px, var(--tu-st)); padding-bottom: 4px; }
   html.is-touch .p-phone .p-kana { font-size: 22px; line-height: 24px; }
@@ -145,15 +144,7 @@ html.is-touch .p-phone .p-confirm-btns { margin-top: 12px; }
   html.is-touch .p-phone .p-where { margin-top: 0; font-size: 12px; line-height: 16px; height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html.is-touch .p-phone .p-where b { top: max(6px, var(--tu-st)); line-height: 24px; }
   html.is-touch .p-phone .p-nav { margin-top: 5px; }
-  html.bars-pause .p-phone .p-bars { margin: 3px 0 0; line-height: 14px; letter-spacing: 0; white-space: nowrap; }
-  html.bars-pause .p-phone .p-bars span { display: none; }      /* the arrow: the line is as wide as the rail without it */
   html.is-touch .p-phone .p-body { padding-top: 10px; padding-bottom: calc(12px + var(--tu-sb)); }
-}
-@media (orientation: landscape) and (max-height: 278px) {
-  html.bars-pause .p-phone .p-side { display: grid; align-content: start; }
-  html.bars-pause .p-phone .p-where { height: 0; }
-  html.bars-pause .p-phone .p-bars { order: 1; margin: 1px 0 0; height: 15px; }
-  html.bars-pause .p-phone .p-nav { order: 2; }
 }
 
 /* upright (after "Play upright anyway"): the headline and the row of buttons stay, the page scrolls under them */
